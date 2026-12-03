@@ -1,0 +1,35 @@
+# --- .NET / Visual Studio ---
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+**/publish/
+
+# --- Angular / Node ---
+**/node_modules/
+**/dist/
+**/.angular/
+npm-debug.log*
+yarn-error.log*
+.npm
+
+# --- Docker & Exports ---
+*.tar
+*.tar.gz
+
+# --- Secrets & Local Overrides ---
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+
+# --- OS & Editors ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
