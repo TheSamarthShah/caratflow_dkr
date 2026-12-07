@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: caratflow_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - internal_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
+    container_name: caratflow_api
+    restart: unless-stopped
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - ASPNETCORE_ENVIRONMENT=Production
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal_network
+
+  ui:
+    image: ${DOCKERHUB_USER}/caratflow:ui-${APP_VERSION}
+    container_name: caratflow_ui
+    restart: unless-stopped
+    depends_on:
+      - api
+    networks:
+      - internal_network
+    ports:
+      - "${UI_PORT:-80}:80"
+
+volumes:
+  pgdata:
+
+networks:
+  internal_network:
+    driver: bridge
