@@ -10,6 +10,7 @@
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="dbup-postgresql" Version="7.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="NLog.Web.AspNetCore" Version="6.3.0" />
     <PackageReference Include="Npgsql" Version="11.0.0" />
   </ItemGroup>
 
