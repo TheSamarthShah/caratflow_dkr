@@ -8,6 +8,7 @@ CREATE TABLE core.branches (
     code            VARCHAR(20)  NOT NULL UNIQUE,
     name            VARCHAR(150) NOT NULL,
     gstin           VARCHAR(15),
+	bis_license_no 	VARCHAR(30),
     phone           VARCHAR(20),
     address         TEXT,
     city            VARCHAR(100),
@@ -15,12 +16,16 @@ CREATE TABLE core.branches (
     is_default      BOOLEAN      NOT NULL DEFAULT FALSE,
     is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    created_by      VARCHAR(60),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by      VARCHAR(60),
+    discontinued_at TIMESTAMPTZ,
+    discontinued_by VARCHAR(60)
 );
 
--- 2. Users (App logins & audit actors)
+-- 2. Users (String User IDs — supports custom codes, usernames, or UUIDs)
 CREATE TABLE core.users (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id              VARCHAR(60)  PRIMARY KEY,
     branch_id       BIGINT       NOT NULL REFERENCES core.branches(id),
     username        VARCHAR(60)  NOT NULL UNIQUE,
     full_name       VARCHAR(150) NOT NULL,
@@ -30,8 +35,18 @@ CREATE TABLE core.users (
     role            VARCHAR(30)  NOT NULL DEFAULT 'STAFF', -- ADMIN, MANAGER, CASHIER, AUDITOR
     is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    created_by      VARCHAR(60)  REFERENCES core.users(id),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by      VARCHAR(60)  REFERENCES core.users(id),
+    discontinued_at TIMESTAMPTZ,
+    discontinued_by VARCHAR(60)  REFERENCES core.users(id)
 );
+
+-- Link core.branches audit columns to core.users now that core.users exists
+ALTER TABLE core.branches
+    ADD CONSTRAINT fk_branches_created_by      FOREIGN KEY (created_by)      REFERENCES core.users(id),
+    ADD CONSTRAINT fk_branches_updated_by      FOREIGN KEY (updated_by)      REFERENCES core.users(id),
+    ADD CONSTRAINT fk_branches_discontinued_by FOREIGN KEY (discontinued_by) REFERENCES core.users(id);
 
 -- 3. Parties (Unified master: Customers, Suppliers, Labour/Artisans, Hallmarking Centers)
 CREATE TABLE core.parties (
@@ -46,21 +61,22 @@ CREATE TABLE core.parties (
     address             TEXT,
     city                VARCHAR(100),
     state_code          VARCHAR(5),
-    -- Multi-role flags (a supplier can also be a customer or labour party)
     is_customer         BOOLEAN      NOT NULL DEFAULT FALSE,
     is_supplier         BOOLEAN      NOT NULL DEFAULT FALSE,
     is_labour           BOOLEAN      NOT NULL DEFAULT FALSE,
     is_hallmark_center  BOOLEAN      NOT NULL DEFAULT FALSE,
-    -- KYC & Compliance (Required for >= ₹2L transactions / B2B GST)
     gstin               VARCHAR(15),
     pan_number          VARCHAR(10),
     aadhaar_last4       VARCHAR(4),
-    -- Credit & Metal Exposure Limits
     credit_limit_inr    NUMERIC(14, 2) NOT NULL DEFAULT 0,
     metal_limit_grams   NUMERIC(12, 4) NOT NULL DEFAULT 0,
     is_active           BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    created_by          VARCHAR(60)  REFERENCES core.users(id),
+    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by          VARCHAR(60)  REFERENCES core.users(id),
+    discontinued_at     TIMESTAMPTZ,
+    discontinued_by     VARCHAR(60)  REFERENCES core.users(id)
 );
 
 CREATE INDEX idx_core_parties_phone ON core.parties(phone);
@@ -73,9 +89,14 @@ CREATE TABLE core.metal_purities (
     name                VARCHAR(60)    NOT NULL,        -- e.g., '24K Gold (999)', '22K Gold (916)'
     metal_type          VARCHAR(20)    NOT NULL,        -- GOLD, SILVER, PLATINUM
     touch_percent       NUMERIC(6, 3)  NOT NULL CHECK (touch_percent > 0 AND touch_percent <= 100),
-    is_fine_reference   BOOLEAN        NOT NULL DEFAULT FALSE, -- TRUE for 999 fine metal
+    is_fine_reference   BOOLEAN        NOT NULL DEFAULT FALSE,
     is_active           BOOLEAN        NOT NULL DEFAULT TRUE,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    created_by          VARCHAR(60)    REFERENCES core.users(id),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    updated_by          VARCHAR(60)    REFERENCES core.users(id),
+    discontinued_at     TIMESTAMPTZ,
+    discontinued_by     VARCHAR(60)    REFERENCES core.users(id)
 );
 
 -- 5. Measurement Units (Grams, Carats, Milligrams, Pieces)
@@ -84,19 +105,27 @@ CREATE TABLE core.units (
     code                VARCHAR(10)    NOT NULL UNIQUE, -- GM, CT, MG, PCS
     name                VARCHAR(50)    NOT NULL,
     conversion_to_grams NUMERIC(12, 6),                 -- 1 GM = 1.0, 1 CT = 0.2, NULL for PCS
-    is_active           BOOLEAN        NOT NULL DEFAULT TRUE
+    is_active           BOOLEAN        NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    created_by          VARCHAR(60)    REFERENCES core.users(id),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    updated_by          VARCHAR(60)    REFERENCES core.users(id),
+    discontinued_at     TIMESTAMPTZ,
+    discontinued_by     VARCHAR(60)    REFERENCES core.users(id)
 );
 
--- 6. Daily Metal Rates (Timestamped for intraday rate changes)
+-- 6. Daily Metal Rates (Timestamped for intraday rate changes - basic audit only)
 CREATE TABLE core.daily_rates (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    branch_id           BIGINT         REFERENCES core.branches(id), -- NULL = global rate
+    branch_id           BIGINT         REFERENCES core.branches(id),
     purity_id           BIGINT         NOT NULL REFERENCES core.metal_purities(id),
     effective_from      TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
-    sell_rate_per_gram  NUMERIC(12, 2) NOT NULL CHECK (sell_rate_per_gram > 0),
-    buy_rate_per_gram   NUMERIC(12, 2) NOT NULL CHECK (buy_rate_per_gram > 0),
-    created_by          BIGINT         REFERENCES core.users(id),
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+    sell_rate_per_gram  NUMERIC(12, 4) NOT NULL CHECK (sell_rate_per_gram > 0),
+    buy_rate_per_gram   NUMERIC(12, 4) NOT NULL CHECK (buy_rate_per_gram > 0),
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    created_by          VARCHAR(60)    REFERENCES core.users(id),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    updated_by          VARCHAR(60)    REFERENCES core.users(id)
 );
 
 CREATE INDEX idx_core_daily_rates_lookup
@@ -105,13 +134,19 @@ CREATE INDEX idx_core_daily_rates_lookup
 -- 7. Tax Rules (GST slabs by HSN/SAC)
 CREATE TABLE core.tax_rules (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    code                VARCHAR(30)    NOT NULL UNIQUE, -- GST_3_GOLD, GST_5_LABOUR, GST_18_SERVICE
+    code                VARCHAR(30)    NOT NULL UNIQUE, -- GST_3_JEWELLERY, GST_5_LABOUR, GST_18_SERVICE
     name                VARCHAR(100)   NOT NULL,
     hsn_sac_code        VARCHAR(12)    NOT NULL,        -- e.g., '7113' (jewelry), '9988' (job work)
     cgst_percent        NUMERIC(5, 2)  NOT NULL DEFAULT 0,
     sgst_percent        NUMERIC(5, 2)  NOT NULL DEFAULT 0,
     igst_percent        NUMERIC(5, 2)  NOT NULL DEFAULT 0,
-    is_active           BOOLEAN        NOT NULL DEFAULT TRUE
+    is_active           BOOLEAN        NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    created_by          VARCHAR(60)    REFERENCES core.users(id),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    updated_by          VARCHAR(60)    REFERENCES core.users(id),
+    discontinued_at     TIMESTAMPTZ,
+    discontinued_by     VARCHAR(60)    REFERENCES core.users(id)
 );
 
 -- 8. System Settings & Feature Flags (For tier gating without separate DBs)
@@ -119,5 +154,6 @@ CREATE TABLE core.system_settings (
     key                 VARCHAR(100) PRIMARY KEY,
     value               JSONB        NOT NULL,
     description         TEXT,
-    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by          VARCHAR(60)  REFERENCES core.users(id)
 );
