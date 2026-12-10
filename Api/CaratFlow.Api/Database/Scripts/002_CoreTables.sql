@@ -157,3 +157,50 @@ CREATE TABLE core.system_settings (
     updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_by          VARCHAR(60)  REFERENCES core.users(id)
 );
+
+-- 1. Supported Languages Master
+CREATE TABLE core.languages (
+    code            VARCHAR(10)  PRIMARY KEY, -- 'en', 'gu', 'hi'
+    name            VARCHAR(50)  NOT NULL,    -- 'English', 'Gujarati'
+    native_name     VARCHAR(50)  NOT NULL,    -- 'English', 'ગુજરાતી'
+    is_default      BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    created_by      VARCHAR(60)  REFERENCES core.users(id),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by      VARCHAR(60)  REFERENCES core.users(id),
+    discontinued_at TIMESTAMPTZ,
+    discontinued_by VARCHAR(60)  REFERENCES core.users(id)
+);
+
+-- 2. Message Definitions (Behavior & Metadata — stored ONCE per code)
+CREATE TABLE core.app_messages (
+    code            VARCHAR(80)  PRIMARY KEY, -- e.g., 'PARTY_CREATED', 'CREDIT_LIMIT_EXCEEDED'
+    module          VARCHAR(30)  NOT NULL DEFAULT 'COMMON',
+    scope           VARCHAR(10)  NOT NULL DEFAULT 'SERVER'
+                        CHECK (scope IN ('SERVER', 'CLIENT', 'BOTH')),
+    severity        VARCHAR(15)  NOT NULL DEFAULT 'INFO'
+                        CHECK (severity IN ('SUCCESS', 'INFO', 'WARNING', 'ERROR')),
+    display_type    VARCHAR(15)  NOT NULL DEFAULT 'TOAST'
+                        CHECK (display_type IN ('TOAST', 'DIALOG', 'INLINE', 'BANNER')),
+    is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    created_by      VARCHAR(60)  REFERENCES core.users(id),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by      VARCHAR(60)  REFERENCES core.users(id),
+    discontinued_at TIMESTAMPTZ,
+    discontinued_by VARCHAR(60)  REFERENCES core.users(id)
+);
+
+-- 3. Translations (Text per language — basic audit)
+CREATE TABLE core.app_message_translations (
+    message_code    VARCHAR(80)  NOT NULL REFERENCES core.app_messages(code) ON DELETE CASCADE,
+    lang_code       VARCHAR(10)  NOT NULL REFERENCES core.languages(code),
+    title           VARCHAR(120),             -- Optional header for TOAST / DIALOG
+    message_text    TEXT         NOT NULL,    -- Supports {{named}} placeholders
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    created_by      VARCHAR(60)  REFERENCES core.users(id),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_by      VARCHAR(60)  REFERENCES core.users(id),
+    PRIMARY KEY (message_code, lang_code)
+);

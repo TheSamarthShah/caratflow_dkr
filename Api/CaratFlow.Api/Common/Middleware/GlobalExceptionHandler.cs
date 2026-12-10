@@ -1,19 +1,15 @@
-﻿using CaratFlow.Api.Common.Exceptions;
+﻿using CaratFlow.Api.Common.Constants;
+using CaratFlow.Api.Common.Exceptions;
+using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Npgsql;
 
 namespace CaratFlow.Api.Common.Middleware;
 
-public sealed record ApiErrorResponse(
-    int Status,
-    string Code,
-    string Message,
-    string TraceId,
-    IDictionary<string, string[]>? Errors = null);
-
 public sealed class GlobalExceptionHandler(
-    ILogger<GlobalExceptionHandler> logger,
-    IHostEnvironment env) : IExceptionHandler
+    MessageService messageService,
+    ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -21,46 +17,74 @@ public sealed class GlobalExceptionHandler(
         CancellationToken ct)
     {
         var traceId = httpContext.TraceIdentifier;
+        var lang = httpContext.Request.Headers.AcceptLanguage.FirstOrDefault() ?? "en";
 
-        var (status, code, message, errors) = exception switch
+        int statusCode;
+        var messages = new List<ApiMessage>();
+
+        switch (exception)
         {
-            ValidationException ex => (ex.StatusCode, ex.ErrorCode, ex.Message, ex.Errors),
-            AppException ex => (ex.StatusCode, ex.ErrorCode, ex.Message, (IDictionary<string, string[]>?)null),
+            case AppException appEx:
+                statusCode = appEx.StatusCode;
+                foreach (var err in appEx.Errors)
+                {
+                    var msg = await messageService.GetAsync(
+                        err.MessageCode, lang, err.Field, err.Parameters, ct);
+                    messages.Add(msg);
+                }
+                break;
 
-            // PostgreSQL unique violation (e.g., duplicate party_code or purity code)
-            PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg => (
-                StatusCodes.Status409Conflict,
-                "DUPLICATE_RECORD",
-                $"A record with the same value already exists ({pg.ConstraintName}).",
-                null),
+            case PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg:
+                statusCode = StatusCodes.Status409Conflict;
+                messages.Add(await messageService.GetAsync(
+                    MessageCodes.DuplicateRecord,
+                    lang,
+                    parameters: new Dictionary<string, object?> { ["constraint"] = pg.ConstraintName },
+                    ct: ct));
+                break;
 
-            // PostgreSQL FK violation (e.g., trying to delete a referenced master)
-            PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } => (
-                StatusCodes.Status409Conflict,
-                "RECORD_IN_USE",
-                "This record is referenced by other transactions and cannot be deleted. Discontinue it instead.",
-                null),
+            case PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation }:
+                statusCode = StatusCodes.Status409Conflict;
+                messages.Add(await messageService.GetAsync(
+                    MessageCodes.RecordInUse, lang, ct: ct));
+                break;
 
-            _ => (
-                StatusCodes.Status500InternalServerError,
-                "INTERNAL_SERVER_ERROR",
-                env.IsDevelopment() ? exception.Message : "An unexpected error occurred.",
-                null)
-        };
+            default:
+                statusCode = StatusCodes.Status500InternalServerError;
+                messages.Add(await messageService.GetAsync(
+                    MessageCodes.InternalError,
+                    lang,
+                    parameters: new Dictionary<string, object?> { ["traceId"] = traceId },
+                    ct: ct));
+                break;
+        }
 
-        if (status >= 500)
+        if (statusCode >= 500)
         {
-            logger.LogError(exception, "Unhandled exception [{TraceId}]: {Message}", traceId, exception.Message);
+            logger.LogError(
+                exception,
+                "Unhandled {Status} [{TraceId}] {Method} {Path}",
+                statusCode, traceId, httpContext.Request.Method, httpContext.Request.Path);
+        }
+        else if (exception.InnerException is not null)
+        {
+            logger.LogWarning(
+                exception.InnerException,
+                "Handled {Status} [{TraceId}] {Method} {Path} | Codes: {Codes}",
+                statusCode, traceId, httpContext.Request.Method, httpContext.Request.Path,
+                string.Join(",", messages.Select(m => m.Code)));
         }
         else
         {
-            logger.LogWarning("Handled {Status} [{Code}] [{TraceId}]: {Message}", status, code, traceId, message);
+            logger.LogWarning(
+                "Handled {Status} [{TraceId}] {Method} {Path} | Codes: {Codes}",
+                statusCode, traceId, httpContext.Request.Method, httpContext.Request.Path,
+                string.Join(",", messages.Select(m => m.Code)));
         }
 
-        httpContext.Response.StatusCode = status;
-        await httpContext.Response.WriteAsJsonAsync(
-            new ApiErrorResponse(status, code, message, traceId, errors),
-            ct);
+        httpContext.Response.StatusCode = statusCode;
+        var response = ApiResponse<object>.Fail(traceId, [.. messages]);
+        await httpContext.Response.WriteAsJsonAsync(response, ct);
 
         return true;
     }
