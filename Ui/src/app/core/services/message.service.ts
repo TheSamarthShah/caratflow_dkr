@@ -6,6 +6,7 @@ import {
   ClientMessageBundle,
   ClientMessageItem,
 } from '../models/api.model';
+import { environment } from '../../../environments/environment';
 
 export interface ToastItem extends ApiMessage {
   id: number;
@@ -36,7 +37,7 @@ export class MessageService {
     try {
       const res = await firstValueFrom(
         this.http.get<ApiResponseWrapper<ClientMessageBundle>>(
-          `environment.apiBaseUrl/core/messages/client`,
+          `${environment.apiBaseUrl}/core/messages/client`,
           { params: { lang } }
         )
       );

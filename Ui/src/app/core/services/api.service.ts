@@ -3,12 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { ApiResponse } from '../models/api.model';
 import { MessageService } from './message.service';
+import { environment } from '../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly messages = inject(MessageService);
-  private readonly baseUrl = "environment.apiBaseUrl";
+  private readonly baseUrl = environment.apiBaseUrl;
 
   get<T>(
     endpoint: string,

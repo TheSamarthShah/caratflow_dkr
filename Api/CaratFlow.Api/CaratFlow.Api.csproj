@@ -26,4 +26,8 @@
     <ItemGroup>
       <None Include="nlog.config" />
     </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Core\Controllers\" />
+    </ItemGroup>
 </Project>

@@ -5,6 +5,7 @@ using Dapper;
 using DbUp;
 using DbUp.Engine;
 using DbUp.Support;
+using Microsoft.AspNetCore.HttpOverrides;
 using NLog;
 using NLog.Web;
 using Npgsql;
@@ -19,34 +20,57 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    // 2. Dapper snake_case -> PascalCase mapping
+    // 2. Kestrel hardening & limits
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.AddServerHeader = false;
+        options.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
+        options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+        options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
+    });
+
+    // 3. Dapper snake_case -> PascalCase mapping
     DefaultTypeMap.MatchNamesWithUnderscores = true;
 
-    // 3. PostgreSQL DataSource
+    // 4. PostgreSQL DataSource
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("DefaultConnection is missing.");
 
     builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 
-    // 4. Caching, DI Auto-Registration & Global Exception Handling
+    // 5. Caching, DI Auto-Registration & Global Exception Handling
     builder.Services.AddMemoryCache();
     builder.Services.AddApplicationServices();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
 
-    // 5. CORS & Controllers
+    // 6. CORS & Controllers (single policy registration)
+    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+
     builder.Services.AddCors(options =>
     {
         options.AddPolicy("UiPolicy", policy =>
-            policy.WithOrigins("http://localhost:4200")
-                  .AllowAnyHeader()
-                  .AllowAnyMethod());
+        {
+            if (builder.Environment.IsDevelopment())
+            {
+                policy.SetIsOriginAllowed(origin =>
+                        Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
+                      .AllowAnyHeader()
+                      .AllowAnyMethod();
+            }
+            else
+            {
+                policy.WithOrigins(allowedOrigins)
+                      .AllowAnyHeader()
+                      .AllowAnyMethod();
+            }
+        });
     });
     builder.Services.AddControllers();
 
     var app = builder.Build();
 
-    // 6. Create DB & Run DbUp Migrations
+    // 7. Create DB & Run DbUp Migrations
     EnsureDatabase.For.PostgresqlDatabase(connectionString);
 
     var upgrader = DeployChanges.To
@@ -69,14 +93,20 @@ try
         throw new Exception("Database migration failed.", result.Error);
     }
 
-    // 7. HTTP Pipeline (TraceId must be set before UseExceptionHandler)
+    // 8. HTTP Pipeline
+    app.UseForwardedHeaders(new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    });
+
     app.Use(async (context, next) =>
     {
         context.TraceIdentifier = $"CF-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
         await next();
     });
-    app.UseExceptionHandler();
+
     app.UseCors("UiPolicy");
+    app.UseExceptionHandler();
     app.MapControllers();
 
     app.Run();

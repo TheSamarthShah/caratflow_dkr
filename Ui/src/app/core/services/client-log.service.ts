@@ -1,35 +1,81 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { environment } from '../../../environments/environment';
+import { SKIP_GLOBAL_ERROR } from '../interceptors/api.interceptor';
+import { ApiResponse } from '../models/api.model';
 import { MessageService } from './message.service';
-import { SKIP_GLOBAL_ERROR } from './api.interceptor';
 
 @Injectable({ providedIn: 'root' })
 export class ClientLogService {
   private readonly http = inject(HttpClient);
   private readonly messageService = inject(MessageService);
+
+  // Keep native reference so local console output never re-triggers our wrapper
+  private readonly nativeConsoleError = console.error.bind(console);
   private readonly recentErrors = new Map<string, number>();
   private readonly dedupeWindowMs = 10_000;
+  private isConsoleHooked = false;
+  private isHandlingConsole = false;
+
+  constructor() {
+    this.installConsoleInterceptor();
+  }
+
+  installConsoleInterceptor(): void {
+    if (this.isConsoleHooked) return;
+    this.isConsoleHooked = true;
+
+    console.error = (...args: unknown[]) => {
+      // 1. Always preserve normal browser console output
+      this.nativeConsoleError(...args);
+
+      // 2. Prevent re-entrancy loops
+      if (this.isHandlingConsole || args.length === 0) return;
+
+      // 3. Skip normalized API errors already logged by backend GlobalExceptionHandler
+      if (args.some((arg) => this.isHandledApiError(arg))) return;
+
+      this.isHandlingConsole = true;
+      try {
+        const primaryError = args.find((arg) => arg instanceof Error);
+        const formattedMessage = args.map((arg) => this.stringifyArg(arg)).join(' | ');
+        const stack = primaryError?.stack ?? new Error().stack;
+
+        // Log to backend NLog silently (notifyUser = false so console warnings don't pop blocking modals)
+        this.logPayload(formattedMessage, stack, 'ConsoleError', false);
+      } finally {
+        this.isHandlingConsole = false;
+      }
+    };
+  }
 
   logError(error: unknown, context = 'UnhandledException', notifyUser = true): void {
     const { message, stack } = this.extractDetails(error);
+    const clientTraceId = this.logPayload(message, stack, context, notifyUser);
 
-    // 1. Deduplicate rapid repeat errors (e.g., inside reactive effects or loops)
+    if (clientTraceId) {
+      this.nativeConsoleError(`[${clientTraceId}]`, error);
+    }
+  }
+
+  private logPayload(
+    message: string,
+    stack: string | undefined,
+    context: string,
+    notifyUser: boolean
+  ): string | null {
     const now = Date.now();
     const lastSeen = this.recentErrors.get(message);
     if (lastSeen && now - lastSeen < this.dedupeWindowMs) {
-      return;
+      return null;
     }
     this.recentErrors.set(message, now);
 
     const clientTraceId = `CF-UI-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
-    // 2. Always keep local dev console output intact
-    console.error(`[${clientTraceId}]`, error);
-
-    // 3. Ship silently to backend NLog file
     this.http
       .post(
-        `environment.apiBaseUrl/common/client`,
+        `${environment.apiBaseUrl}/common/client-log`,
         {
           clientTraceId,
           message,
@@ -42,7 +88,6 @@ export class ClientLogService {
       )
       .subscribe({ error: () => { /* Drop silently if server is unreachable */ } });
 
-    // 4. Inform the user with the reference ID
     if (notifyUser) {
       this.messageService.dispatch({
         code: 'CLIENT_ERROR',
@@ -52,19 +97,34 @@ export class ClientLogService {
         text: `Something went wrong on this screen. Reference ID: ${clientTraceId}`,
       });
     }
+
+    return clientTraceId;
+  }
+
+  private isHandledApiError(val: unknown): val is ApiResponse<unknown> {
+    return (
+      typeof val === 'object' &&
+      val !== null &&
+      'success' in val &&
+      'traceId' in val &&
+      'messages' in val
+    );
+  }
+
+  private stringifyArg(arg: unknown): string {
+    if (arg instanceof Error) return arg.message || arg.name;
+    if (typeof arg === 'string') return arg;
+    try {
+      return JSON.stringify(arg);
+    } catch {
+      return String(arg);
+    }
   }
 
   private extractDetails(error: unknown): { message: string; stack?: string } {
     if (error instanceof Error) {
       return { message: error.message || error.name, stack: error.stack };
     }
-    if (typeof error === 'string') {
-      return { message: error };
-    }
-    try {
-      return { message: JSON.stringify(error) };
-    } catch {
-      return { message: String(error) };
-    }
+    return { message: this.stringifyArg(error) };
   }
 }
