@@ -37,7 +37,7 @@ export class MessageService {
     try {
       const res = await firstValueFrom(
         this.http.get<ApiResponseWrapper<ClientMessageBundle>>(
-          `${environment.apiBaseUrl}/core/messages/client`,
+          `${environment.apiBaseUrl}/common/messages`,
           { params: { lang } }
         )
       );

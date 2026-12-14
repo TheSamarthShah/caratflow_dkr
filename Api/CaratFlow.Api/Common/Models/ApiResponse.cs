@@ -38,12 +38,21 @@ public sealed record ApiResponse<T>
         };
 
     public static ApiResponse<T> Fail(
-        string traceId,
-        params ApiMessage[] messages) => new()
-        {
-            Success = false,
-            Data = default,
-            Messages = [.. messages],
-            TraceId = traceId
-        };
+    string traceId,
+    params ApiMessage[] messages) => new()
+    {
+        Success = false,
+        Data = default,
+        Messages = [.. messages],
+        TraceId = traceId
+    };
+}
+public sealed class SaveObj<T>
+{
+    public List<T> Add { get; init; } = [];
+    public List<T> Update { get; init; } = [];
+    public List<T> Delete { get; init; } = [];
+
+    public bool HasChanges => Add.Count > 0 || Update.Count > 0 || Delete.Count > 0;
+    public int TotalCount => Add.Count + Update.Count + Delete.Count;
 }

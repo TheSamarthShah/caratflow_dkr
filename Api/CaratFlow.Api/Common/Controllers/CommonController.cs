@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CaratFlow.Api.Common.Controllers;
 
 public sealed record ClientErrorLogRequest(
-    string ClientTraceId,
-    string Message,
+    string? ClientTraceId,
+    string? Message,
     string? StackTrace,
     string? Url,
     string? UserAgent,
@@ -22,9 +22,9 @@ public sealed class CommonController(
     [HttpGet("messages")]
     [AllowAnonymous]
     public async Task<ActionResult<ApiResponse<ClientMessageBundle>>> GetClientMessages(
-        [FromQuery] string lang = "en",
-        CancellationToken ct = default)
-    {
+    [FromQuery] string lang = "en",
+    CancellationToken ct = default)
+    { 
         var bundle = await messageService.GetClientBundleAsync(lang, ct);
         return Ok(ApiResponse<ClientMessageBundle>.Ok(bundle, HttpContext.TraceIdentifier));
     }
