@@ -1,0 +1,311 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, signal, viewChild } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CfLookupSource, EntityDef, FieldMessage, FormLayout, Mode, provideCfLookupSource } from '@cf/ui/core';
+import { provideCfBuiltIns } from '@cf/ui/editors';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CfForm } from './cf-form';
+
+const entity: EntityDef = {
+  name: 'item',
+  rowKey: 'id',
+  rowVersion: 'updatedAt',
+  fields: [
+    { name: 'id', label: 'ID', type: 'number', key: 'auto', access: 'hidden' },
+    { name: 'tagNo', label: 'TAG_NO', type: 'text', key: 'primary', required: true },
+    // The lookup field stores the id; the same pick writes partyName, which Detail mode shows.
+    {
+      name: 'partyId', label: 'PARTY', type: 'lookup', storage: 'number', required: true,
+      lookup: { id: 'party', valueField: 'id', displayField: 'name', codeField: 'code', map: { partyName: 'name' } },
+    },
+    { name: 'partyName', label: 'PARTY_NAME', type: 'text', access: 'hidden' },
+    { name: 'grossWt', label: 'GROSS_WT', type: 'number', required: true, scale: 3, serverName: 'gross_wt' },
+    { name: 'stoneWt', label: 'STONE_WT', type: 'number', scale: 3 },
+    { name: 'netWt', label: 'NET_WT', type: 'number', scale: 3, access: 'read', formula: 'grossWt - stoneWt' },
+    { name: 'purity', label: 'PURITY', type: 'select', options: [{ code: 91.6, label: '22K' }, { code: 75, label: '18K' }] },
+    { name: 'remarks', label: 'REMARKS', type: 'textarea' },
+    { name: 'updatedAt', label: 'VER', type: 'datetime', access: 'hidden' },
+  ],
+};
+
+const layout: FormLayout = {
+  sections: [
+    { title: 'MAIN', fields: ['tagNo', 'partyId', 'grossWt', 'stoneWt'] },
+    { fields: ['netWt', 'purity', { name: 'remarks', span: 3 }] },
+  ],
+};
+
+const record = {
+  id: 9, tagNo: 'T-100', partyId: 3, partyName: 'Acme', grossWt: 10.255, stoneWt: 0.25, netWt: 10.005,
+  purity: 91.6, remarks: 'rush', updatedAt: '2026-12-14T10:00:00.123456+00:00',
+};
+
+@Component({
+  imports: [CfForm],
+  template: `<cf-form
+    [entity]="entity"
+    [layout]="layout"
+    [mode]="mode()"
+    [(value)]="value"
+    [initial]="initial()"
+    [messages]="messages()"
+    (exitEnd)="exits.push('end')"
+    (exitStart)="exits.push('start')"
+  />`,
+})
+class Host {
+  readonly entity = entity;
+  readonly layout = layout;
+  readonly mode = signal<Mode>('Add');
+  readonly value = signal<Record<string, unknown>>({});
+  readonly initial = signal<Record<string, unknown>>({});
+  readonly messages = signal<FieldMessage[]>([]);
+  readonly exits: string[] = [];
+  readonly form = viewChild.required(CfForm);
+}
+
+describe('cf-form', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const field = (name: string) => el().querySelector<HTMLElement>(`[data-cf-field="${name}"]`);
+  const input = (name: string) => field(name)!.querySelector<HTMLInputElement>('[data-cf-input]')!;
+  const activeField = () => document.activeElement?.closest('[data-cf-field]')?.getAttribute('data-cf-field');
+  const errorText = (name: string) => field(name)?.querySelector('mat-error')?.textContent?.trim() ?? null;
+  const settle = () => fixture.whenStable();
+
+  async function press(key: string, init: KeyboardEventInit = {}): Promise<KeyboardEvent> {
+    const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
+    const e = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...init });
+    (document.activeElement ?? document.body).dispatchEvent(e);
+    await settle();
+    return e;
+  }
+
+  async function type(name: string, text: string): Promise<void> {
+    const i = input(name);
+    i.focus();
+    i.value = text;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  }
+
+  async function start(mode: Mode, initial: Record<string, unknown> = {}): Promise<void> {
+    host.mode.set(mode);
+    host.initial.set(initial);
+    await settle();
+  }
+
+  // cf-lookup searches through this; the FORM itself must never call it (or anything else).
+  const lookupSource = { search: vi.fn(), resolve: vi.fn() } satisfies CfLookupSource;
+
+  beforeEach(async () => {
+    lookupSource.search.mockReset();
+    lookupSource.resolve.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideCfBuiltIns(),
+        provideCfLookupSource(() => lookupSource),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    await settle();
+  });
+
+  it('Enter / Shift+Enter follow the layout order and skip read-only and hidden fields', async () => {
+    expect(host.form().focusFirst()).toBe(true);
+    expect(activeField()).toBe('tagNo');
+
+    const order: (string | null | undefined)[] = [];
+    for (let i = 0; i < 4; i++) {
+      await press('Enter');
+      order.push(activeField());
+    }
+    // netWt is read-only (calculated) and is skipped; purity is a CLOSED mat-select: Enter moves on
+    expect(order).toEqual(['partyId', 'grossWt', 'stoneWt', 'purity']);
+    const e = await press('Enter');
+    expect(e.defaultPrevented).toBe(true);
+    expect(activeField()).toBe('remarks');
+
+    await press('Enter'); // textarea: Enter is a new line, focus stays
+    expect(activeField()).toBe('remarks');
+
+    host.form().focusField('purity');
+    await press('Enter', { shiftKey: true });
+    expect(activeField()).toBe('stoneWt');
+  });
+
+  it('shows client errors only after the field is touched or a submit was attempted', async () => {
+    expect(el().querySelectorAll('mat-error').length).toBe(0);
+
+    input('grossWt').focus();
+    input('grossWt').blur();
+    await settle();
+    expect(errorText('grossWt')).toBe('FIELD_REQUIRED'); // default CF_TEXT_RESOLVER returns the code
+    expect(errorText('tagNo')).toBeNull();
+    // Material leaves aria-invalid off an EMPTY required input (aria-required already says it)
+    expect(input('grossWt').getAttribute('aria-required')).toBe('true');
+
+    expect(host.form().submit()).toBe(false);
+    await settle();
+    expect(errorText('tagNo')).toBe('FIELD_REQUIRED');
+    expect(errorText('partyId')).toBe('FIELD_REQUIRED');
+
+    expect(host.form().focusFirstError()).toBe(true);
+    expect(activeField()).toBe('tagNo');
+  });
+
+  it('shows an INLINE server error under its field (matched by serverName) and clears it on edit', async () => {
+    await start('Edit', record);
+    host.messages.set([{ code: 'WT_LIMIT', displayType: 'INLINE', text: 'Too heavy for this counter', field: 'GROSS_WT' }]);
+    await settle();
+    expect(errorText('grossWt')).toBe('Too heavy for this counter');
+
+    await type('grossWt', '9');
+    expect(errorText('grossWt')).toBeNull();
+    expect(host.value()['grossWt']).toBe(9);
+  });
+
+  it('Detail mode renders formatted text, not editors', async () => {
+    await start('Detail', record);
+    expect(el().querySelectorAll('input, textarea, mat-select').length).toBe(0);
+    const text = (name: string) => field(name)!.querySelector('.cf-detail__value')!.textContent!.trim();
+    expect(text('grossWt')).toBe('10.255');
+    expect(text('purity')).toBe('22K');
+    expect(text('partyId')).toBe('Acme'); // the lookup shows its display field, not the id 3
+    expect(field('partyName')).toBeNull(); // hidden stays hidden
+  });
+
+  it('Copy clears keys (and the row version) and keeps the rest', async () => {
+    await start('Copy', record);
+    expect(input('tagNo').value).toBe('');
+    expect(input('grossWt').value).toBe('10.255');
+    expect(host.value()).toMatchObject({ id: null, tagNo: null, partyName: 'Acme' });
+    expect(host.value()).not.toHaveProperty('updatedAt');
+  });
+
+  it('knows nothing about lookups: F2 on a plain field is left alone', async () => {
+    input('grossWt').focus();
+    const e = await press('F2');
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('emits exitStart on Shift+Enter before the first field; focus stays for the template to move', async () => {
+    host.form().focusFirst();
+    await press('Enter', { shiftKey: true });
+    expect(host.exits).toEqual(['start']);
+    expect(activeField()).toBe('tagNo');
+
+    expect(host.form().focusLast()).toBe(true);
+    expect(activeField()).toBe('remarks'); // the last field ends in a textarea: Enter is a new line there
+  });
+
+  it('emits exitEnd on Enter past the last field', async () => {
+    const short: FormLayout = { sections: [{ fields: ['tagNo', 'grossWt'] }] };
+    fixture.destroy();
+    @Component({
+      imports: [CfForm],
+      template: `<cf-form [entity]="entity" [layout]="layout" mode="Add" (exitEnd)="ended = ended + 1" />`,
+    })
+    class ShortHost {
+      readonly entity = entity;
+      readonly layout = short;
+      ended = 0;
+    }
+    const f = TestBed.createComponent(ShortHost);
+    await f.whenStable();
+    const grossWt = (f.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-cf-field="grossWt"] input')!;
+    grossWt.focus();
+    grossWt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+    await f.whenStable();
+    expect(f.componentInstance.ended).toBe(1);
+  });
+
+  it('offers the CfFormApi surface: valid, dirty, errors, modified, set, submit, focus*, describe', async () => {
+    await start('Edit', record);
+    const form = host.form();
+    expect(form.valid()).toBe(true);
+    expect(form.dirty()).toBe(false);
+    expect(form.errors()).toEqual([]);
+
+    const result = form.set({ stoneWt: 0.5 }, 'system');
+    expect(result.changed).toEqual(['stoneWt', 'netWt']);
+    expect(form.dirty()).toBe(true);
+    expect([...form.modified()]).toEqual(['stoneWt', 'netWt']);
+
+    form.set({ grossWt: null }); // a write counts as a touch, so its error shows at once
+    expect(form.valid()).toBe(false);
+    expect(form.errors()).toEqual([{ field: 'grossWt', label: 'GROSS_WT', text: 'FIELD_REQUIRED' }]);
+    expect(form.submit()).toBe(false);
+
+    expect(form.focusFirst()).toBe(true);
+    expect(activeField()).toBe('partyId'); // tagNo is a primary key: read-only in Edit
+    expect(form.describe()).toMatchObject({ mode: 'Edit', isValid: false });
+  });
+
+  it('never calls an API: no HTTP request and no lookup search while using the form', async () => {
+    await start('Edit', record);
+    await type('grossWt', '11');
+    host.form().submit();
+    await start('Copy', record);
+    await start('Detail', record);
+    TestBed.inject(HttpTestingController).verify(); // throws if any request was made
+    expect(lookupSource.search).not.toHaveBeenCalled();
+    expect(lookupSource.resolve).not.toHaveBeenCalled(); // records arrive with their display text
+  });
+
+  describe('number editor', () => {
+    it('is raw while focused (select-all), formatted on blur, and recalculates live', async () => {
+      await start('Edit', { ...record, grossWt: 1234.5 });
+      const i = input('grossWt');
+      expect(i.value).toBe('1,234.500');
+      expect(i.getAttribute('inputmode')).toBe('decimal');
+
+      i.focus();
+      await settle();
+      expect(i.value).toBe('1234.5');
+      expect([i.selectionStart, i.selectionEnd]).toEqual([0, 6]);
+
+      await type('grossWt', '1,0.5'); // stray comma from fast typing
+      expect(i.value).toBe('1,0.5'); // the typed text is not rewritten under the cursor
+      expect(host.value()).toMatchObject({ grossWt: 10.5, netWt: 10.25 });
+
+      i.blur();
+      await settle();
+      expect(i.value).toBe('10.500');
+    });
+
+    it('shows a scale error instead of rounding what the user typed', async () => {
+      await type('grossWt', '1.2345');
+      input('grossWt').blur();
+      await settle();
+      expect(host.value()['grossWt']).toBe(1.2345);
+      expect(errorText('grossWt')).toBe('FIELD_SCALE_EXCEEDED');
+      expect(input('grossWt').getAttribute('aria-invalid')).toBe('true');
+    });
+  });
+
+  it('marks AI-filled values until a person confirms them', async () => {
+    host.form().set({ grossWt: 5 }, 'ai');
+    await settle();
+    expect(field('grossWt')!.classList).toContain('cf-field--machine');
+    expect(field('grossWt')!.getAttribute('data-cf-source')).toBe('ai');
+
+    field('grossWt')!.querySelector<HTMLButtonElement>('[data-cf-action="confirm"]')!.click();
+    await settle();
+    expect(field('grossWt')!.classList).not.toContain('cf-field--machine');
+  });
+
+  it('highlights modified fields in Edit mode', async () => {
+    await start('Edit', record);
+    await type('stoneWt', '1');
+    expect(field('stoneWt')!.classList).toContain('cf-field--modified');
+    expect(field('netWt')!.classList).toContain('cf-field--modified');
+    expect(field('grossWt')!.classList).not.toContain('cf-field--modified');
+  });
+});

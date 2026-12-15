@@ -1,4 +1,4 @@
-﻿namespace CaratFlow.Api.Common.Constants;
+namespace CaratFlow.Api.Common.Constants;
 
 public static class MessageCodes
 {
@@ -11,6 +11,9 @@ public static class MessageCodes
     public const string Forbidden = "FORBIDDEN";
     public const string InternalError = "INTERNAL_ERROR";
     public const string FieldRequired = "FIELD_REQUIRED";
+
+    /// <summary>Row changed or was deleted by someone else since it was loaded (HTTP 409).</summary>
+    public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
 
     // Core module
     public const string PartyCreated = "PARTY_CREATED";

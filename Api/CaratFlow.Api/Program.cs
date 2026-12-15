@@ -1,4 +1,4 @@
-using System.Reflection;
+using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Middleware;
 using Dapper;
@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using NLog;
 using NLog.Web;
 using Npgsql;
+using System.Reflection;
 
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 
@@ -31,6 +32,7 @@ try
 
     // 3. Dapper snake_case -> PascalCase mapping
     DefaultTypeMap.MatchNamesWithUnderscores = true;
+    DapperTypeHandlers.Register();
 
     // 4. PostgreSQL DataSource
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")

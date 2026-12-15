@@ -1,0 +1,24 @@
+@let c = ctx();
+<div class="cf-choice">
+  <span class="cf-choice__label" [id]="id + '-label'">
+    {{ c.def.label | cfText }}@if (c.state().required) {<span aria-hidden="true"> *</span>}
+  </span>
+  <mat-radio-group
+    data-cf-input
+    [value]="c.value()"
+    [disabled]="!c.state().editable"
+    [required]="c.state().required"
+    [attr.aria-labelledby]="id + '-label'"
+    [attr.aria-invalid]="!!c.error()"
+    [attr.aria-describedby]="c.error() ? id + '-error' : null"
+    (change)="onChange($event)"
+    (focusout)="c.touch()"
+  >
+    @for (option of options(); track option.code) {
+      <mat-radio-button [value]="option.code">{{ option.label | cfText }}</mat-radio-button>
+    }
+  </mat-radio-group>
+  @if (c.error(); as error) {
+    <div class="cf-choice__error" role="alert" [id]="id + '-error'">{{ error }}</div>
+  }
+</div>

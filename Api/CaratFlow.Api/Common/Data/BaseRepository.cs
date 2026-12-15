@@ -1,12 +1,22 @@
-﻿using CaratFlow.Api.Common.Models;
+using System.Text.RegularExpressions;
+using CaratFlow.Api.Common.Constants;
+using CaratFlow.Api.Common.Exceptions;
+using CaratFlow.Api.Common.Models;
 using Dapper;
 using Npgsql;
 
 namespace CaratFlow.Api.Common.Data;
 
+/// <param name="AffectedRows">Total rows deleted + updated + inserted.</param>
+/// <param name="InsertedKeys">Keys of inserted rows, in the order of <c>SaveObj.Add</c>.</param>
+/// <param name="RowVersions">
+/// New <c>updated_at</c> per key for every updated and inserted row. Send these back to the client
+/// so a form that stays open can save again without conflicting with its own previous save.
+/// </param>
 public sealed record SaveResult<TKey>(
     int AffectedRows,
-    IReadOnlyList<TKey> InsertedKeys);
+    IReadOnlyList<TKey> InsertedKeys,
+    IReadOnlyDictionary<TKey, DateTimeOffset>? RowVersions = null) where TKey : notnull;
 
 public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
     where TEntity : class
@@ -24,12 +34,26 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
     protected abstract TKey GetKey(TEntity entity);
     protected abstract object MapToParameters(TEntity entity);
 
+    /// <summary>
+    /// Column used for optimistic concurrency. Default <c>updated_at</c> (maintained by the audit trigger).
+    /// Return <c>null</c> ONLY for tables without the trigger (e.g. core.system_settings), where
+    /// updated_at never changes on UPDATE and the check would protect nothing.
+    /// </summary>
+    protected virtual string? RowVersionColumn => "updated_at";
+
+    /// <summary>Reads the token the client loaded. Default: <see cref="IHasRowVersion"/>.</summary>
+    protected virtual DateTimeOffset? GetRowVersion(TEntity entity) =>
+        entity is IHasRowVersion versioned ? versioned.UpdatedAt : null;
+
+    /// <summary>Columns allowed in <c>orderBy</c>. Anything else is rejected (no SQL injection via sorting).</summary>
+    protected virtual IReadOnlySet<string> SortableColumns =>
+        new HashSet<string>([KeyColumn, .. InsertColumns, .. UpdateColumns], StringComparer.OrdinalIgnoreCase);
+
     public virtual async Task<IReadOnlyList<TEntity>> GetAllAsync(
         string? orderBy = null,
         CancellationToken ct = default)
     {
-        var orderClause = string.IsNullOrWhiteSpace(orderBy) ? KeyColumn : orderBy;
-        var sql = $"SELECT * FROM {TableName} ORDER BY {orderClause}";
+        var sql = $"SELECT * FROM {TableName} ORDER BY {BuildOrderClause(orderBy)}";
 
         await using var conn = await DataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<TEntity>(new CommandDefinition(sql, cancellationToken: ct));
@@ -48,6 +72,8 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
     /// <summary>
     /// Saves Add/Update/Delete lists. Pass an existing <paramref name="tx"/> to participate
     /// in a multi-table transaction, or omit it to run as a standalone atomic transaction.
+    /// Throws 409 <c>CONCURRENCY_CONFLICT</c> if any updated/deleted row changed since the client loaded it;
+    /// the whole transaction then rolls back.
     /// </summary>
     public virtual async Task<SaveResult<TKey>> SaveAsync(
         SaveObj<TEntity> changes,
@@ -81,29 +107,84 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
         var conn = tx.Connection
             ?? throw new InvalidOperationException("Transaction does not have an open connection.");
 
+        var versionColumn = RowVersionColumn;
         var affected = 0;
         var insertedKeys = new List<TKey>(changes.Add.Count);
+        var rowVersions = new Dictionary<TKey, DateTimeOffset>();
 
         // 1. DELETE first to prevent unique-constraint collisions when re-adding same natural keys
         if (changes.Delete.Count > 0)
         {
-            var ids = changes.Delete.Select(GetKey).ToArray();
-            var deleteSql = $"DELETE FROM {TableName} WHERE {KeyColumn} = ANY(@Ids)";
+            var toDelete = changes.Delete.DistinctBy(GetKey).ToList();
+            var ids = toDelete.Select(GetKey).ToArray();
 
-            affected += await conn.ExecuteAsync(
-                new CommandDefinition(deleteSql, new { Ids = ids }, transaction: tx, cancellationToken: ct));
+            if (versionColumn is null)
+            {
+                var deleteSql = $"DELETE FROM {TableName} WHERE {KeyColumn} = ANY(@Ids)";
+                affected += await conn.ExecuteAsync(
+                    new CommandDefinition(deleteSql, new { Ids = ids }, transaction: tx, cancellationToken: ct));
+            }
+            else
+            {
+                // unnest(a, b) zips two arrays into rows (id, ver), so each row is deleted only
+                // if it still carries the version the user saw.
+                var versions = toDelete.Select(RequireRowVersion).ToArray();
+                var deleteSql = $"""
+                    DELETE FROM {TableName} AS t
+                    USING unnest(@Ids, @Versions) AS v(id, ver)
+                    WHERE t.{KeyColumn} = v.id AND t.{versionColumn} = v.ver
+                    """;
+                var deleted = await conn.ExecuteAsync(
+                    new CommandDefinition(deleteSql, new { Ids = ids, Versions = versions }, transaction: tx, cancellationToken: ct));
+
+                if (deleted != toDelete.Count)
+                {
+                    AppErrors.Conflict(MessageCodes.ConcurrencyConflict, new { Expected = toDelete.Count, Deleted = deleted });
+                }
+                affected += deleted;
+            }
         }
 
         // 2. UPDATE modified rows
         if (changes.Update.Count > 0)
         {
             var setClause = string.Join(", ", UpdateColumns.Select(c => $"{c} = @{c}"));
-            var updateSql = $"UPDATE {TableName} SET {setClause} WHERE {KeyColumn} = @{KeyColumn}";
 
-            foreach (var item in changes.Update)
+            if (versionColumn is null)
             {
-                affected += await conn.ExecuteAsync(
-                    new CommandDefinition(updateSql, MapToParameters(item), transaction: tx, cancellationToken: ct));
+                var updateSql = $"UPDATE {TableName} SET {setClause} WHERE {KeyColumn} = @{KeyColumn}";
+                foreach (var item in changes.Update)
+                {
+                    affected += await conn.ExecuteAsync(
+                        new CommandDefinition(updateSql, MapToParameters(item), transaction: tx, cancellationToken: ct));
+                }
+            }
+            else
+            {
+                // WHERE ... AND updated_at = <what the user loaded>. If another user saved in between,
+                // the trigger already moved updated_at, so 0 rows match → conflict.
+                // Under READ COMMITTED a concurrent UPDATE waits for the row lock, then re-checks
+                // this WHERE against the committed row, so the race is closed with no explicit locking.
+                var updateSql = $"""
+                    UPDATE {TableName} SET {setClause}
+                    WHERE {KeyColumn} = @{KeyColumn} AND {versionColumn} = @cf_row_version
+                    RETURNING {KeyColumn} AS "Key", {versionColumn} AS "Version"
+                    """;
+                foreach (var item in changes.Update)
+                {
+                    var parameters = new DynamicParameters(MapToParameters(item));
+                    parameters.Add("cf_row_version", RequireRowVersion(item));
+
+                    var row = await conn.QuerySingleOrDefaultAsync<KeyVersion>(
+                        new CommandDefinition(updateSql, parameters, transaction: tx, cancellationToken: ct));
+
+                    if (row is null)
+                    {
+                        AppErrors.Conflict(MessageCodes.ConcurrencyConflict, new { Key = GetKey(item) });
+                    }
+                    rowVersions[row.Key] = row.Version;
+                    affected++;
+                }
             }
         }
 
@@ -112,30 +193,64 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
         {
             var cols = string.Join(", ", InsertColumns);
             var vals = string.Join(", ", InsertColumns.Select(c => $"@{c}"));
+            var returning = versionColumn is null
+                ? $"RETURNING {KeyColumn} AS \"Key\""
+                : $"RETURNING {KeyColumn} AS \"Key\", {versionColumn} AS \"Version\"";
+            var insertSql = $"INSERT INTO {TableName} ({cols}) VALUES ({vals}) {returning}";
 
-            if (IsAutoGeneratedKey)
+            foreach (var item in changes.Add)
             {
-                var insertSql = $"INSERT INTO {TableName} ({cols}) VALUES ({vals}) RETURNING {KeyColumn}";
-                foreach (var item in changes.Add)
-                {
-                    var newId = await conn.QuerySingleAsync<TKey>(
-                        new CommandDefinition(insertSql, MapToParameters(item), transaction: tx, cancellationToken: ct));
-                    insertedKeys.Add(newId);
-                    affected++;
-                }
-            }
-            else
-            {
-                var insertSql = $"INSERT INTO {TableName} ({cols}) VALUES ({vals})";
-                foreach (var item in changes.Add)
-                {
-                    affected += await conn.ExecuteAsync(
-                        new CommandDefinition(insertSql, MapToParameters(item), transaction: tx, cancellationToken: ct));
-                    insertedKeys.Add(GetKey(item));
-                }
+                var row = await conn.QuerySingleAsync<KeyVersion>(
+                    new CommandDefinition(insertSql, MapToParameters(item), transaction: tx, cancellationToken: ct));
+
+                var key = IsAutoGeneratedKey ? row.Key : GetKey(item);
+                insertedKeys.Add(key);
+                if (versionColumn is not null) rowVersions[key] = row.Version;
+                affected++;
             }
         }
 
-        return new SaveResult<TKey>(affected, insertedKeys);
+        return new SaveResult<TKey>(affected, insertedKeys, rowVersions);
     }
+
+    private DateTimeOffset RequireRowVersion(TEntity entity) =>
+        // Npgsql only writes UTC DateTimeOffsets to timestamptz; normalize defensively.
+        GetRowVersion(entity)?.ToUniversalTime()
+        ?? throw new InvalidOperationException(
+            $"{TableName}: row '{GetKey(entity)}' was sent for update/delete without its row version " +
+            $"({RowVersionColumn}). The client must send back the value it loaded, unchanged.");
+
+    private string BuildOrderClause(string? orderBy)
+    {
+        if (string.IsNullOrWhiteSpace(orderBy)) return KeyColumn;
+
+        var allowed = SortableColumns;
+        var parts = new List<string>();
+        foreach (var raw in orderBy.Split(','))
+        {
+            var match = SqlIdentifiers.OrderByPart().Match(raw);
+            if (!match.Success || !allowed.Contains(match.Groups["col"].Value))
+            {
+                AppErrors.Validation(MessageCodes.ValidationError, field: "orderBy");
+            }
+            var direction = match.Groups["dir"].Success ? $" {match.Groups["dir"].Value.ToUpperInvariant()}" : "";
+            parts.Add(match.Groups["col"].Value + direction);
+        }
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>Shape of the RETURNING clause. A class (not a tuple) so Dapper applies the DateTimeOffset type handler.</summary>
+    private sealed class KeyVersion
+    {
+        public TKey Key { get; set; } = default!;
+        public DateTimeOffset Version { get; set; }
+    }
+}
+
+/// <summary>Regex source generators don't support generic types, so the pattern lives here.</summary>
+internal static partial class SqlIdentifiers
+{
+    /// <summary>One ORDER BY part: an identifier with optional ASC/DESC, nothing else.</summary>
+    [GeneratedRegex(@"^\s*(?<col>[A-Za-z_][A-Za-z0-9_]*)\s*(?<dir>asc|desc)?\s*$", RegexOptions.IgnoreCase)]
+    public static partial Regex OrderByPart();
 }

@@ -1,0 +1,84 @@
+@let c = ctx();
+@let l = lookup();
+<mat-form-field class="cf-editor" cdkOverlayOrigin #origin="cdkOverlayOrigin">
+  <mat-label>{{ c.def.label | cfText }}</mat-label>
+  <input
+    #input
+    matInput
+    data-cf-input
+    role="combobox"
+    autocomplete="off"
+    spellcheck="false"
+    aria-autocomplete="list"
+    aria-keyshortcuts="F2"
+    [attr.aria-controls]="listId"
+    [attr.aria-expanded]="open()"
+    [attr.aria-activedescendant]="open() && active() >= 0 ? listId + '-' + active() : null"
+    [attr.aria-busy]="searching()"
+    [attr.data-cf-own-enter]="ownsEnter() ? '' : null"
+    [cfFieldErrorState]="c"
+    [value]="text()"
+    [readonly]="!c.state().editable"
+    [required]="c.state().required"
+    [placeholder]="c.def.placeholder ? (c.def.placeholder | cfText) : ''"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
+    (blur)="onBlur()"
+  />
+  @if (c.state().editable) {
+    <button
+      matIconButton
+      matSuffix
+      type="button"
+      tabindex="-1"
+      data-cf-action="lookup"
+      [disabled]="!!blockedHint()"
+      [attr.aria-label]="'CF_OPEN_LOOKUP' | cfText"
+      [title]="'CF_OPEN_LOOKUP' | cfText"
+      (click)="openDialog()"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+        <path
+          d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"
+        />
+      </svg>
+    </button>
+  }
+  @if (blockedHint(); as blocked) {
+    <mat-hint class="cf-lookup__blocked">{{ blocked }}</mat-hint>
+  } @else if (c.def.hint) {
+    <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
+  }
+  @if (c.error(); as error) {
+    <mat-error>{{ error }}</mat-error>
+  }
+</mat-form-field>
+
+<!-- Type-ahead list in a CDK overlay, so no container's overflow can clip it. -->
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayWidth]="panelWidth()"
+  (detach)="close()"
+>
+  <ul class="cf-lookup__panel" role="listbox" [id]="listId" [attr.aria-label]="c.def.label | cfText">
+    @for (row of results(); track $index; let i = $index) {
+      <li
+        role="option"
+        class="cf-lookup__option"
+        [id]="listId + '-' + i"
+        [class.cf-lookup__option--active]="i === active()"
+        [attr.aria-selected]="i === active()"
+        (mousedown)="onOptionMousedown($event, row)"
+      >
+        <span class="cf-lookup__name">{{ cell(row, l?.displayField) }}</span>
+        @if (l?.codeField; as code) {
+          <span class="cf-lookup__code">{{ cell(row, code) }}</span>
+        }
+      </li>
+    } @empty {
+      <li class="cf-lookup__empty" role="option" aria-selected="false" aria-disabled="true">{{ 'CF_LOOKUP_NO_MATCHES' | cfText }}</li>
+    }
+  </ul>
+</ng-template>

@@ -1,0 +1,17 @@
+@let c = ctx();
+<div class="cf-choice">
+  <mat-checkbox
+    data-cf-input
+    [checked]="c.value() === true"
+    [disabled]="!c.state().editable"
+    [required]="c.state().required"
+    [aria-describedby]="c.error() ? id + '-error' : ''"
+    (change)="onChange($event)"
+    (focusout)="c.touch()"
+  >
+    {{ c.def.label | cfText }}
+  </mat-checkbox>
+  @if (c.error(); as error) {
+    <div class="cf-choice__error" role="alert" [id]="id + '-error'">{{ error }}</div>
+  }
+</div>

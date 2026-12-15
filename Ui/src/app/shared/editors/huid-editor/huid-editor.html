@@ -1,0 +1,25 @@
+@let c = ctx();
+<mat-form-field class="cf-editor">
+  <mat-label>{{ c.def.label | msg }}</mat-label>
+  <input
+    matInput
+    data-cf-input
+    class="huid"
+    autocomplete="off"
+    autocapitalize="characters"
+    spellcheck="false"
+    [cfFieldErrorState]="c"
+    [maxLength]="maxLength"
+    [value]="text()"
+    [readonly]="!c.state().editable"
+    [required]="c.state().required"
+    (input)="onInput($event)"
+    (blur)="c.touch()"
+  />
+  @if (c.def.hint) {
+    <mat-hint>{{ c.def.hint | msg }}</mat-hint>
+  }
+  @if (c.error(); as error) {
+    <mat-error>{{ error }}</mat-error>
+  }
+</mat-form-field>

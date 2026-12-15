@@ -1,0 +1,107 @@
+<header class="bar">
+  <h1>{{ 'DEV_FORM_PLAYGROUND' | msg }}</h1>
+  <mat-button-toggle-group
+    hideSingleSelectionIndicator
+    [attr.aria-label]="'DEV_MODE' | msg"
+    [value]="mode()"
+    (change)="switchMode($event.value)"
+  >
+    @for (m of modes; track m) {
+      <mat-button-toggle [value]="m" [attr.data-cf-action]="'mode-' + m">{{ 'MODE_' + m.toUpperCase() | msg }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</header>
+
+@if (draftOffer(); as draft) {
+  <div class="banner" role="alert" data-cf-draft>
+    <span>{{ 'DEV_DRAFT_FOUND' | msg: { mode: draft.mode } }}</span>
+    <button matButton="filled" type="button" data-cf-action="restore-draft" (click)="restoreDraft()">{{ 'DEV_DRAFT_RESTORE' | msg }}</button>
+    <button matButton type="button" data-cf-action="discard-draft" (click)="discardDraft()">{{ 'DEV_DRAFT_DISCARD' | msg }}</button>
+  </div>
+}
+
+<!-- ONE error summary for the whole screen (all parts). Each entry is a button: Enter jumps to the field. -->
+@if (screenMessages().length || parts.errors().length) {
+  <section class="summary" role="alert" aria-labelledby="summary-title">
+    <h2 id="summary-title">{{ 'DEV_ERROR_SUMMARY' | msg }}</h2>
+    <ul>
+      @for (m of screenMessages(); track $index) {
+        <li>{{ m.text }}</li>
+      }
+      @for (e of parts.errors(); track e.part + e.field) {
+        <li>
+          <button type="button" class="summary__link" (click)="goToError(e)">{{ e.label }}: {{ e.text }}</button>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<section class="part" data-cf-part="header" (focusin)="onPartFocus('header')">
+  <h2 class="part__title">{{ 'SECTION_TAG' | msg }} <kbd>Alt+1</kbd></h2>
+  <cf-form
+    #header
+    [entity]="headerEntity"
+    [layout]="headerLayout"
+    [mode]="mode()"
+    [initial]="headerInitial()"
+    [(value)]="headerValue"
+    [messages]="headerMessages()"
+    (exitEnd)="headerDone()"
+  />
+</section>
+
+<section class="part" data-cf-part="details" (focusin)="onPartFocus('details')">
+  <h2 class="part__title">{{ 'SECTION_PIECE' | msg }} <kbd>Alt+2</kbd></h2>
+  <cf-form
+    #details
+    [entity]="detailsEntity"
+    [layout]="detailsLayout"
+    [mode]="mode()"
+    [initial]="detailsInitial()"
+    [(value)]="detailsValue"
+    [messages]="detailsMessages()"
+    (exitEnd)="detailsDone()"
+    (exitStart)="detailsBack()"
+  />
+</section>
+
+<div class="actions">
+  <!-- Buttons call the registry: the same path as the shortcuts (and, later, an AI agent). -->
+  <button
+    #saveButton
+    matButton="filled"
+    type="button"
+    data-cf-action="save"
+    [disabled]="mode() === 'Detail' || saving()"
+    (click)="registry.run('save')"
+  >
+    {{ 'ACTION_SAVE' | msg }} <kbd>{{ keymap.save.join(' / ') }}</kbd>
+  </button>
+  <button matButton="outlined" type="button" data-cf-action="cancel" [disabled]="mode() === 'Detail'" (click)="registry.run('cancel')">
+    {{ 'ACTION_CANCEL' | msg }} <kbd>{{ keymap.cancel.join(' / ') }}</kbd>
+  </button>
+  <span class="hint">{{ 'DEV_PART_KEYS' | msg }} <kbd>F6</kbd> / <kbd>Shift+F6</kbd></span>
+  <span class="spacer"></span>
+  <button matButton type="button" data-cf-action="dev-ai-fill" [disabled]="mode() === 'Detail'" (click)="aiFill()">
+    {{ 'DEV_AI_FILL' | msg }}
+  </button>
+  <button matButton type="button" data-cf-action="dev-scale-read" [disabled]="mode() === 'Detail'" (click)="scaleRead()">
+    {{ 'DEV_SCALE_READ' | msg }}
+  </button>
+  <button matButton type="button" data-cf-action="dev-server-errors" (click)="simulateServerErrors()">
+    {{ 'DEV_SIMULATE_SERVER_ERRORS' | msg }}
+  </button>
+</div>
+
+<details class="debug">
+  <summary>{{ 'DEV_DEBUG' | msg }}</summary>
+  <p>
+    <strong>{{ 'DEV_STATE' | msg }}:</strong>
+    valid={{ parts.valid() }} · dirty={{ parts.dirty() }}
+  </p>
+  <div class="debug__cols">
+    <pre>{{ { header: headerValue(), details: detailsValue() } | json }}</pre>
+    <pre>{{ lastPayload() | json }}</pre>
+  </div>
+</details>

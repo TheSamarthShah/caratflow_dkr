@@ -1,0 +1,61 @@
+import { Signal, Type } from '@angular/core';
+import { ValidationError } from '../engine/field-validation';
+import { WriteResult } from '../engine/normalize';
+import { FieldDef, FieldState, InputSource, Option } from '../models/field';
+import { GridQuery } from '../models/filter';
+import { FieldMessage } from '../models/message';
+import { SaveObj } from '../models/save-obj.model';
+
+/**
+ * Everything an editor component gets, and its ONLY input:
+ *   readonly ctx = input.required<CfFieldContext>();
+ * Built-in and app editors use the same contract, so custom ones get no special treatment.
+ * Writes go through `set()` / `setMany()`, i.e. the host's single write path.
+ */
+export interface CfFieldContext {
+  def: FieldDef;
+  value: Signal<unknown>;
+  state: Signal<FieldState>;
+  error: Signal<string | null>;   // already resolved to text
+  source: Signal<InputSource | null>;
+  /** The whole current row/form value: for editors that depend on other fields (lookup params, display text). */
+  row: Signal<Readonly<Record<string, unknown>>>;
+  set(value: unknown, source?: InputSource): WriteResult;
+  /** Several fields in ONE write (a lookup pick fills the id and every mapped field together). */
+  setMany(patch: Readonly<Record<string, unknown>>, source?: InputSource): WriteResult;
+  /**
+   * An error only the editor can know (e.g. LOOKUP_NOT_FOUND for unresolved text). It counts as a client
+   * validation error, so it blocks submit(). Pass null to clear it.
+   */
+  setError(error: ValidationError | null): void;
+  /** Resolved label of another field (e.g. "Select Metal first"). */
+  labelOf(field: string): string;
+  touch(): void;
+  next(direction?: 1 | -1): void; // Enter / Shift+Enter (past the last field the host emits exitEnd)
+}
+
+/** Loads an editor component. Lazy: `() => import('./weight-editor').then(m => m.WeightEditor)`; eager: `() => TextEditor`. */
+export type CfEditorLoader = () => Type<unknown> | Promise<Type<unknown>>;
+
+/** Display text for a value in read cells and Detail mode. `row` lets a lookup show its display field, not the id. */
+export type CfFormatter = (value: unknown, def: FieldDef, row?: Readonly<Record<string, unknown>>) => string;
+
+/** Options loaded by name, e.g. `options: { source: 'branches' }`. A Promise, so the library needs no RxJS. */
+export type CfOptionSource = (params?: Record<string, string>) => Promise<readonly Option[]>;
+
+/**
+ * OPTIONAL template-side contract (docs §5). Components never see it: cf-form and cf-grid never load
+ * or save. A screen template MAY take one as an input so one master template works for every entity.
+ */
+export interface CfDataSource<T> {
+  list(query: GridQuery): Promise<{ rows: T[]; total: number }>;
+  get(key: unknown): Promise<T>;
+  save(changes: SaveObj<T>): Promise<SaveOutcome>;
+}
+
+export interface SaveOutcome {
+  ok: boolean;
+  messages: FieldMessage[];       // the template routes these to its parts (CfScreenParts.routeMessages)
+  insertedKeys?: unknown[];
+  rowVersions?: Record<string, string>;   // key → new rowVersion (string, never a Date)
+}

@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+.cf-choice {
+  padding: 8px 0;
+}
+
+.cf-choice__error {
+  font: var(--mat-sys-body-small);
+  color: var(--cf-error, var(--mat-sys-error));
+}

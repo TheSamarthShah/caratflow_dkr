@@ -1,0 +1,52 @@
+<h2 mat-dialog-title>{{ data.title | cfText }}</h2>
+<mat-dialog-content>
+  <mat-form-field class="cf-lookup-dialog__search">
+    <mat-label>{{ 'CF_LOOKUP_SEARCH' | cfText }}</mat-label>
+    <input
+      matInput
+      autocomplete="off"
+      role="combobox"
+      aria-expanded="true"
+      [attr.aria-controls]="tableId"
+      [attr.aria-activedescendant]="rows().length ? tableId + '-' + active() : null"
+      [attr.aria-busy]="loading()"
+      [value]="text()"
+      (input)="onInput($event)"
+      (keydown)="onKeydown($event)"
+    />
+  </mat-form-field>
+
+  <table mat-table [id]="tableId" [dataSource]="rows()" class="cf-lookup-dialog__table">
+    @for (col of columns(); track col.field) {
+      <ng-container [matColumnDef]="col.field">
+        <th mat-header-cell *matHeaderCellDef [style.width.px]="col.width ?? null">{{ col.label | cfText }}</th>
+        <td mat-cell *matCellDef="let row">{{ cell(row, col.field) }}</td>
+      </ng-container>
+    }
+    <tr mat-header-row *matHeaderRowDef="columnIds(); sticky: true"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: columnIds(); let i = index"
+      class="cf-lookup-dialog__row"
+      tabindex="-1"
+      [id]="tableId + '-' + i"
+      [class.cf-lookup-dialog__row--active]="i === active()"
+      [attr.aria-selected]="i === active()"
+      (click)="pick(row)"
+      (keydown.enter)="pick(row)"
+    ></tr>
+  </table>
+
+  <p class="cf-lookup-dialog__status" aria-live="polite">
+    @if (loading()) {
+      {{ 'CF_LOOKUP_SEARCHING' | cfText }}
+    } @else if (!rows().length) {
+      {{ 'CF_LOOKUP_NO_MATCHES' | cfText }}
+    } @else if (total() > rows().length) {
+      {{ 'CF_LOOKUP_SHOWING' | cfText: { shown: rows().length, total: total() } }}
+    }
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton type="button" mat-dialog-close data-cf-action="close">{{ 'CF_CLOSE' | cfText }}</button>
+</mat-dialog-actions>

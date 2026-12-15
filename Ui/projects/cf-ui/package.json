@@ -1,0 +1,20 @@
+{
+  "name": "@cf/ui",
+  "version": "0.0.1",
+  "peerDependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/material": "^22.3.3",
+    "@angular/cdk": "^22.3.3"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/public-api.ts",
+    "./core": "./src/core/index.ts",
+    "./text": "./src/text/index.ts",
+    "./date": "./src/date/index.ts",
+    "./actions": "./src/actions/index.ts",
+    "./editors": "./src/editors/index.ts",
+    "./form": "./src/form/index.ts"
+  }
+}

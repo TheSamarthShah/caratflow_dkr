@@ -1,0 +1,60 @@
+import { Injectable } from '@angular/core';
+import { CfLookupQuery, CfLookupResult, CfLookupSource, LookupColumn } from '@cf/ui/core';
+
+export interface FakeParty extends Record<string, unknown> {
+  id: number;
+  code: string;
+  name: string;
+  phone: string;
+  stateCode: string;
+}
+
+const FIRST = ['Shree', 'Mahalaxmi', 'Kundan', 'Sona', 'Rajesh', 'Navkar', 'Shubh', 'Ratna', 'Om', 'Jay Ambe'];
+const LAST = ['Jewellers', 'Gold House', 'Bullion', 'Ornaments', 'Karigar'];
+const STATES = ['24', '27', '08', '29', '33']; // GST state codes: GJ, MH, RJ, KA, TN
+
+/** 50 deterministic parties: P001 … P050, phones 98250 00001 … */
+export const FAKE_PARTIES: readonly FakeParty[] = Array.from({ length: 50 }, (_, i) => ({
+  id: i + 1,
+  code: `P${String(i + 1).padStart(3, '0')}`,
+  name: `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.length) % LAST.length]}`,
+  phone: `98250${String(i + 1).padStart(5, '0')}`,
+  stateCode: STATES[i % STATES.length],
+}));
+
+const COLUMNS: LookupColumn[] = [
+  { field: 'code', label: 'PARTY_CODE', width: 90 },
+  { field: 'name', label: 'PARTY_NAME' },
+  { field: 'phone', label: 'PARTY_PHONE', width: 130 },
+  { field: 'stateCode', label: 'PARTY_STATE', width: 80 },
+];
+
+/** Simulated network latency, so the debounce, stale-response and "searching…" paths get exercised. */
+export const FAKE_LATENCY_MS = 200;
+
+/**
+ * Stand-in for the real app source (one `POST /api/lookup/{id}` backed by a server-side registry).
+ * Exact = code or phone; otherwise name/code "contains". Provided on the dev route only.
+ */
+@Injectable()
+export class FakePartyLookupSource implements CfLookupSource {
+  async search(id: string, query: CfLookupQuery): Promise<CfLookupResult> {
+    await delay();
+    if (id !== 'party.supplier') return { rows: [], total: 0, columns: COLUMNS };
+    const text = query.text.trim().toLowerCase();
+    const rows = query.exact
+      ? FAKE_PARTIES.filter((p) => p.code.toLowerCase() === text || p.phone === text)
+      : FAKE_PARTIES.filter((p) => !text || p.name.toLowerCase().includes(text) || p.code.toLowerCase().includes(text));
+    const { index, size } = query.page;
+    return { rows: rows.slice(index * size, index * size + size), total: rows.length, columns: COLUMNS };
+  }
+
+  async resolve(_id: string, values: unknown[]): Promise<Record<string, unknown>[]> {
+    await delay();
+    return FAKE_PARTIES.filter((p) => values.includes(p.id));
+  }
+}
+
+function delay(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, FAKE_LATENCY_MS));
+}

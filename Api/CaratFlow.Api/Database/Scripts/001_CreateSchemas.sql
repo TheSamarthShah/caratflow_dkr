@@ -1,3 +1,5 @@
+--ALTER DATABASE caratflow SET timezone TO 'UTC';
+
 -- 1. Master data, branches, users, parties, purities, daily rates, tax rules
 CREATE SCHEMA IF NOT EXISTS core;
 COMMENT ON SCHEMA core IS 'Master data: branches, users, parties, purities, units, daily rates, and settings.';

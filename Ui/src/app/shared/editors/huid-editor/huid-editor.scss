@@ -1,0 +1,13 @@
+:host {
+  display: block;
+}
+
+.cf-editor {
+  width: 100%;
+}
+
+// Monospace + letter spacing: 0/O and 1/I are easy to tell apart when copying a HUID off the piece.
+.huid {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.15em;
+}

@@ -1,1 +1,36 @@
-/* You can add global styles to this file, and also import other style files */
+// Global styles: Angular Material M3 theme + the @cf/ui theming variables (docs/cf-ui-design.md §8).
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+
+  // mat.theme() emits the M3 system tokens (--mat-sys-*) for every Material component.
+  // density -3 = the most compact form fields Material allows: more fields per screen at a billing counter.
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$orange-palette,
+      ),
+      typography: (
+        plain-family: (system-ui, 'Segoe UI', Roboto, sans-serif),
+        brand-family: (system-ui, 'Segoe UI', Roboto, sans-serif),
+      ),
+      density: -3,
+    )
+  );
+
+  // @cf/ui theming hooks. The library only reads these (with fallbacks), so another app can restyle it.
+  --cf-dirty-bg: #fff4d6; // modified-but-unsaved field (Edit mode)
+  --cf-ai-marker: #7c4dff; // AI / scale / barcode value awaiting a person's confirmation
+  --cf-error: var(--mat-sys-error);
+  --cf-row-height: 32px;
+  --cf-cell-padding: 4px 8px;
+}
+
+body {
+  margin: 0;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}

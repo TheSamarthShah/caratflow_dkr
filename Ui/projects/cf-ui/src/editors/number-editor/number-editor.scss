@@ -1,0 +1,11 @@
+:host {
+  display: block;
+}
+
+.cf-editor {
+  width: 100%;
+}
+
+input {
+  font-variant-numeric: tabular-nums; // digits line up in columns of weights
+}

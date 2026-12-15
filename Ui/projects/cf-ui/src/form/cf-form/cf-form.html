@@ -1,0 +1,53 @@
+@if (ready()) {
+  <div class="cf-form__sections" [style.--cf-form-columns]="effectiveLayout().columns ?? 1">
+    @for (section of sections(); track $index) {
+      <section class="cf-form__section" [style.grid-column]="'span ' + section.span">
+        @if (section.title) {
+          <h3 class="cf-form__title">{{ section.title | cfText }}</h3>
+        }
+        <div class="cf-form__grid" [style.--cf-section-columns]="section.columns">
+          @for (f of section.fields; track f.name) {
+            @let c = f.ctx;
+            @if (c.state().visible) {
+              @let marker = markerText(c);
+              <div
+                class="cf-field"
+                [attr.data-cf-field]="f.name"
+                [attr.data-cf-source]="c.source()"
+                [style.--cf-span]="f.span"
+                [class.cf-field--new-row]="f.newRow"
+                [class.cf-field--modified]="isModified(f.name)"
+                [class.cf-field--machine]="!!marker"
+              >
+                @if (detail()) {
+                  <div class="cf-detail" role="group" [attr.aria-labelledby]="uid + '-' + f.name">
+                    <span class="cf-detail__label" [id]="uid + '-' + f.name">{{ f.def.label | cfText }}</span>
+                    <span class="cf-detail__value" [style.text-align]="f.def.align ?? null">{{ displayText(f.def, c.value()) }}</span>
+                  </div>
+                } @else {
+                  @if (editorType(f.name); as type) {
+                    <ng-container *ngComponentOutlet="type; inputs: f.inputs" />
+                  }
+                  @if (marker) {
+                    <button
+                      type="button"
+                      class="cf-field__confirm"
+                      data-cf-action="confirm"
+                      [attr.aria-label]="marker | cfText"
+                      [title]="marker | cfText"
+                      (click)="engine.confirm(f.name)"
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
+                        <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                      </svg>
+                    </button>
+                  }
+                }
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+  </div>
+}

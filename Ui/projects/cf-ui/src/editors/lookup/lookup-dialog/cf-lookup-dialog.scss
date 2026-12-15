@@ -1,0 +1,20 @@
+.cf-lookup-dialog__search {
+  width: 100%;
+}
+
+.cf-lookup-dialog__table {
+  width: 100%;
+}
+
+.cf-lookup-dialog__row {
+  cursor: pointer;
+}
+
+.cf-lookup-dialog__row--active {
+  background: var(--mat-sys-secondary-container, #e8def8);
+}
+
+.cf-lookup-dialog__status {
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant, #666);
+}
