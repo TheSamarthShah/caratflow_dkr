@@ -1,0 +1,487 @@
+import { NgComponentOutlet } from '@angular/common';
+import {
+  afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, input, model, output,
+  PendingTasks, signal, Type, viewChild,
+} from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { normalizeShortcut, shortcutFromEvent } from '@cf/ui/actions';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTableModule } from '@angular/material/table';
+import {
+  cellKey, CF_KEYMAP, CfGridApi, FieldDef, formatNumber, GridDef, GridQuery, InputSource,
+  Mode, resolveGridCellState, RowKey,
+} from '@cf/ui/core';
+import { CfTextPipe } from '@cf/ui/text';
+import { FilterChange, GridFilter } from './grid-filter';
+import { EditSession, GridEditing, ServerErrors } from './grid-editing';
+import { filterRows, GridRow, gridTotals, GridTotals, gridValue, pageRows, resolveColumns, sortRows } from './grid-query';
+
+type Column = ReturnType<typeof resolveColumns>[number];
+interface Position { row: number; col: number }
+
+@Component({
+  selector: 'cf-grid',
+  imports: [NgComponentOutlet, MatTooltipModule, MatTableModule, MatCheckboxModule, MatButtonModule, MatMenuModule, MatPaginatorModule,
+    MatProgressBarModule, GridFilter, CfTextPipe],
+  templateUrl: './cf-grid.html',
+  styleUrl: './cf-grid.scss',
+})
+export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
+  readonly def = input.required<GridDef>();
+  readonly mode = input<Mode>('Detail');
+  // [rows] is the parent's snapshot. CfGridApi.rows() must stay a separate signal of current edits.
+  // eslint-disable-next-line @angular-eslint/no-input-rename
+  readonly inputRows = input.required<readonly T[]>({ alias: 'rows' });
+  readonly context = input<Readonly<GridRow>>({});
+  readonly serverErrors = input<ServerErrors>(new Map());
+  readonly loading = input(false);
+  readonly total = input(0);
+  readonly totals = input<GridTotals>();
+  readonly query = model<GridQuery>({ sort: [], filters: {}, match: 'all', page: null });
+  readonly selected = model<readonly RowKey[]>([]);
+  readonly rowActivated = output<T>();
+  readonly rowAction = output<{ action: string; row: T }>();
+  readonly exitStart = output<void>();
+  readonly exitEnd = output<void>();
+  protected readonly editing = new GridEditing<T>({
+    def: this.def, mode: this.mode, inputRows: this.inputRows, context: this.context, serverErrors: this.serverErrors,
+    move: direction => this.commit(direction), cancel: () => this.cancel(),
+  });
+  readonly rows = this.editing.rows;
+  readonly saveObj = this.editing.saveObj;
+  readonly cellErrors = this.editing.cellErrors;
+  readonly valid = this.editing.valid;
+  readonly dirty = this.editing.dirty;
+  readonly errors = this.editing.errors;
+  private readonly registry = this.editing.registry;
+  private readonly injector = inject(Injector);
+  private readonly pending = inject(PendingTasks);
+  private readonly keymap = inject(CF_KEYMAP);
+  // The template reference defaults to MatTable. Focus uses the native table's rows and cells.
+  private readonly table = viewChild.required<unknown, ElementRef<HTMLTableElement>>('table', { read: ElementRef });
+  protected readonly server = computed(() => this.def().data === 'server');
+  protected readonly sizes = computed(() => {
+    const paging = this.def().paging;
+    return paging === false ? [] : paging?.sizes ?? [25, 50, 100];
+  });
+  protected readonly page = computed(() => this.def().paging === false ? null :
+    this.query().page ?? { index: 0, size: this.sizes()[0] ?? 25 });
+  protected readonly selection = computed(() => (this.def().selection ?? 'none') !== 'none');
+  protected readonly actions = computed(() => this.def().rowActions ?? []);
+  private readonly filterState = computed(() => ({ filters: this.query().filters, match: this.query().match }),
+    { equal: (a, b) => a.filters === b.filters && a.match === b.match });
+  private readonly filtered = computed(() => this.server() ? this.rows() :
+    filterRows(this.rows(), this.def(), this.filterState()));
+  private readonly sortKeys = computed(() => this.query().sort);
+  private readonly sorted = computed(() => this.server() ? this.rows() :
+    sortRows(this.filtered(), this.def(), this.sortKeys()));
+  private readonly visible = computed(() => this.editing.project(
+    this.server() ? this.rows() : pageRows(this.sorted(), this.page())));
+  protected readonly rowCount = computed(() => this.length() + 1 + (this.summaries() ? 1 : 0) +
+    (this.editing.trailing() !== null ? 1 : 0) + (this.editing.inserted() ? 1 : 0));
+  protected readonly length = computed(() => this.server() ? this.total() : this.filtered().length);
+  protected readonly offset = computed(() => {
+    const page = this.page();
+    return page ? page.index * page.size : 0;
+  });
+  protected readonly summaries = computed(() => {
+    if (this.server()) return this.def().totals === false ? undefined : this.totals();
+    return this.def().totals ? gridTotals(this.filtered(), this.def(), this.mode()) : undefined;
+  });
+
+  private readonly fields = computed(() => resolveColumns(this.def()).filter(c =>
+    resolveGridCellState(c.fieldDef, c, this.def(), this.mode(), false, {}).visible ||
+    this.visible().some(row => this.editing.tracker()?.stateOf(this.keyOf(row), c.field)?.visible ??
+      resolveGridCellState(c.fieldDef, c, this.def(), this.mode(), false, row).visible)));
+  protected readonly names = computed(() => [
+    ...(this.def().showRowNumbers ? ['__number'] : []),
+    ...(this.selection() ? ['__select'] : []),
+    ...this.fields().map(c => c.field),
+    ...(this.actions().length ? ['__actions'] : []),
+  ]);
+  protected readonly columns = computed(() => this.fields().map(c => {
+    const priority = this.sortKeys().findIndex(s => s.field === c.field);
+    const dir = this.sortKeys()[priority]?.dir;
+    const value = this.summaries()?.[c.field];
+    return {
+      ...c, index: this.names().indexOf(c.field),
+      sort: dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none',
+      arrow: (dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : '') +
+        (priority >= 0 && this.sortKeys().length > 1 ? priority + 1 : ''),
+      filtered: Object.hasOwn(this.query().filters, c.field),
+      summaryText: value == null ? '' : formatNumber(value, c.summary === 'count' ? 0 : c.fieldDef.scale ?? 2),
+    };
+  }));
+
+  // A definition or mode change invalidates all text. Paging and selection retain the cache.
+  private readonly format = computed(() => {
+    const def = this.def();
+    const mode = this.mode();
+    const columns = this.fields().map(c => ({ ...c, formatter: this.registry.formatterFor(c.fieldDef) }));
+    const cache = new WeakMap<T, Record<string, string>>();
+    return (row: T) => {
+      let cells = cache.get(row);
+      if (!cells) {
+        cells = Object.fromEntries(columns.map(c => {
+          const f = c.fieldDef;
+          const visible = this.editing.tracker()?.stateOf(this.keyOf(row), f.name)?.visible ??
+            resolveGridCellState(f, c, def, mode, false, row).visible;
+          const text = !visible || f.secret ? '' : c.formatter?.(row[f.name], f, row) ?? String(gridValue(row, f) ?? '');
+          return [f.name, text];
+        }));
+        cache.set(row, cells);
+      }
+      return cells;
+    };
+  });
+  protected readonly view = computed(() => {
+    const selected = new Set(this.selected());
+    const tracker = this.editing.tracker();
+    const editing = this.editing.session();
+    const errors = this.cellErrors();
+    return this.visible().map((row, index) => {
+      const key = this.keyOf(row);
+      const cells = this.format()(row);
+      const state = tracker || errors.size ? Object.fromEntries(this.fields().map(({ field }) => {
+        const source = tracker?.sourceOf(key, field);
+        return [field, {
+          editable: tracker?.stateOf(key, field)?.editable,
+          dirty: tracker?.isCellDirty(key, field) || (tracker?.isNew(key) && !!source),
+          marked: source === 'ai' || source === 'scale' || source === 'barcode',
+          error: errors.get(cellKey(key, field)),
+          session: editing?.key === key && editing.field === field ? editing : null,
+        }];
+      })) : {};
+      return { row, index: index + 1, key, selected: selected.has(key), cells, state, draft: tracker?.isDraft(key) };
+    });
+  });
+  protected readonly trackRow = (_: number, item: { key: RowKey }) => item.key;
+
+  constructor() {
+    // Capture Enter before a closed Material select opens. An open list owns its selection keys.
+    const host = inject(ElementRef<HTMLElement>).nativeElement;
+    const capture = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (event.key === 'Enter' && target.matches('.cell-editor mat-select[aria-expanded="false"]')) {
+        this.keydown(event);
+      }
+    };
+    host.addEventListener('keydown', capture, true);
+    inject(DestroyRef).onDestroy(() => host.removeEventListener('keydown', capture, true));
+  }
+
+  keyOf(row: T) { return this.editing.keyOf(row); }
+  submit() {
+    const session = this.editing.session();
+    // A pending scan has no stored id yet. Keep the editor alive until the lookup resolves.
+    if (session && (!session.ready || this.pendingLookup())) return false;
+    this.editing.finish();
+    return this.valid();
+  }
+
+  private pendingLookup() {
+    return this.table().nativeElement.querySelector<HTMLInputElement>('.cell-editor [data-cf-own-enter]');
+  }
+  acceptSaved(rows: readonly T[]) { this.editing.load(rows); }
+  /** Screen-supplied rows (e.g. a batch lookup) enter through the same write path as an editor. */
+  addRow(patch: Partial<T>, source: InputSource = 'user') {
+    const tracker = this.editing.tracker();
+    if (!tracker || this.def().allowAdd === false) return undefined;
+    const key = tracker.addRow({}, tracker.rows().length, true);
+    tracker.updateRow(key, patch, source);
+    if (tracker.commitDraft(key)) return key;
+    tracker.deleteRows([key]);
+    return undefined;
+  }
+  setCell(key: RowKey, field: string, value: unknown, source: InputSource = 'user') {
+    return this.editing.setCell(key, field, value, source);
+  }
+  confirm(key: RowKey, field: string) { this.editing.tracker()?.confirm(key, field); }
+  describe() {
+    return { columns: this.fields().map(c => c.field), query: { ...this.query(), page: this.page() },
+      visibleRowCount: this.view().filter(r => !r.draft).length, totals: this.summaries(),
+      errors: this.errors(), dirty: this.dirty(), dirtyRows: Object.values(this.saveObj()).flat().map(row => this.keyOf(row)) };
+  }
+
+  private change(patch: Partial<GridQuery>) {
+    this.editing.finish();
+    const page = this.page();
+    this.query.set({ ...this.query(), page: page && { ...page, index: 0 }, ...patch });
+  }
+
+  protected paginate(event: PageEvent) {
+    this.change({ page: { index: event.pageIndex, size: event.pageSize } });
+  }
+
+  protected sort(column: Column, shift: boolean) {
+    if (column.sortable === false) return;
+    const field = column.field;
+    const current = this.sortKeys().find(s => s.field === field);
+    const sort = shift ? [...this.sortKeys()] : [];
+    const index = current && shift ? sort.indexOf(current) : sort.length;
+    if (current?.dir === 'desc') sort.splice(index, 1);
+    else sort.splice(index, 1, { field, dir: current ? 'desc' : 'asc' });
+    this.change({ sort });
+  }
+
+  protected filter(field: FieldDef, event: FilterChange, trigger: MatMenuTrigger) {
+    const filters = { ...this.query().filters };
+    if (event.filter) filters[field.name] = event.filter;
+    else delete filters[field.name];
+    if (event.match !== this.query().match ||
+        JSON.stringify(event.filter) !== JSON.stringify(this.query().filters[field.name])) {
+      this.change({ filters, match: event.match });
+    }
+    if (event.close) trigger.closeMenu();
+  }
+
+  protected toggle(key: RowKey) {
+    if (!this.selection() || this.editing.tracker()?.isDraft(key)) return;
+    this.selected.update(keys => keys.includes(key) ? keys.filter(k => k !== key)
+      : this.def().selection === 'single' ? [key] : [...keys, key]);
+  }
+
+  private readonly position = signal<Position>({ row: 1, col: 0 });
+  protected readonly active = computed(() => this.clamp(this.position()));
+  private clamp({ row, col }: Position) {
+    return { row: Math.max(0, Math.min(row, this.visible().length)),
+      col: Math.max(0, Math.min(col, this.names().length - 1)) };
+  }
+  protected activate(event: Event) {
+    if ((event.target as Element).closest('.cell-editor')) return;
+    const cell = (event.target as Element).closest<HTMLTableCellElement>('th,td');
+    if (!cell || cell.parentElement?.closest('tfoot')) return;
+    const row = (cell.parentElement as HTMLTableRowElement).rowIndex;
+    const session = this.editing.session();
+    if (session && (this.view()[row - 1]?.key !== session.key || cell.dataset['cfField'] !== session.field)) {
+      this.editing.finish();
+    }
+    this.position.set({ row, col: cell.cellIndex });
+    if (event.type === 'click' && !(event.target as Element).closest('button,mat-checkbox')) cell.focus();
+  }
+  private focus(position: Position) {
+    const p = this.clamp(position);
+    const cell = this.table().nativeElement.rows[p.row]?.cells[p.col];
+    if (!cell) return false;
+    this.position.set(p);
+    cell.focus();
+    return true;
+  }
+  protected restoreHeader(col: number) { this.focus({ row: 0, col }); }
+  focusFirst() { return this.focus(this.nextEditable(0, 0, 1) ?? { row: 1, col: 0 }); }
+  focusLast() {
+    const row = this.visible().length;
+    return this.focus(this.nextEditable(row + 1, 0, -1) ?? { row, col: this.names().length - 1 });
+  }
+
+  focusCell(key: RowKey, field: string) {
+    const index = this.view().findIndex(r => r.key === key);
+    const col = this.names().indexOf(field);
+    return index >= 0 && col >= 0 && this.focus({ row: index + 1, col });
+  }
+
+  private nextEditable(row: number, col: number, direction: 1 | -1): Position | null {
+    const tracker = this.editing.tracker();
+    if (!tracker) return null;
+    const columns = direction === 1 ? this.columns() : [...this.columns()].reverse();
+    for (let i = row; i >= 0 && i <= this.view().length + 1; i += direction) {
+      const item = this.view()[i - 1];
+      if (!item) continue;
+      for (const c of columns) {
+        if (i === row && (c.index - col) * direction <= 0) continue;
+        if (tracker.stateOf(item.key, c.field)?.editable) return { row: i, col: c.index };
+      }
+    }
+    return null;
+  }
+
+  private refocus(position: Position) {
+    this.position.set(position);
+    // A commit may insert, remove or reorder DOM rows. Resolve the cell after MatTable renders.
+    afterNextRender(() => {
+      if (this.position() === position && !this.editing.session()) this.focus(position);
+    }, { injector: this.injector });
+  }
+
+  private cancel() {
+    const position = this.active();
+    this.editing.finish(true);
+    this.refocus(position);
+  }
+
+  private commit(direction: 1 | -1) {
+    const session = this.editing.session();
+    if (!session) return;
+    const { row, col } = this.active();
+    this.editing.finish();
+    const index = this.view().findIndex(r => r.key === session.key);
+    const next = index < 0 ? this.nextEditable(row, direction === 1 ? -1 : this.names().length, direction)
+      : this.nextEditable(index + 1, col, direction);
+    if (next) this.refocus(next);
+    else {
+      this.focus({ row, col });
+      (direction === 1 ? this.exitEnd : this.exitStart).emit();
+    }
+  }
+
+  protected edit(key: RowKey, def: FieldDef, typed = '', lookup = false) {
+    if (this.editing.session() || !this.editing.tracker()?.stateOf(key, def.name)?.editable) return;
+    const loader = this.registry.editorFor(def);
+    if (!loader) return;
+    const order = this.view().map(r => r.key);
+    this.position.set({ row: order.indexOf(key) + 1, col: this.names().indexOf(def.name) });
+    const session = this.editing.begin(key, def, order, typed);
+    const display = (type: Type<unknown>) => {
+      if (this.editing.session() !== session) return;
+      this.editing.editor.set(type);
+      afterNextRender(() => this.focusEditor(session, lookup), { injector: this.injector });
+    };
+    const fail = (error: unknown) => {
+      if (this.editing.session() === session) this.cancel();
+      this.editing.log(error, 'cf-grid editor ' + def.type);
+    };
+    try {
+      const editor = loader();
+      if (editor instanceof Promise) void this.pending.run(() => editor.then(display, fail));
+      else display(editor);
+    } catch (error) { fail(error); }
+  }
+
+  private focusEditor(session: EditSession, lookup: boolean) {
+    if (session !== this.editing.session()) return;
+    const host = this.table().nativeElement.querySelector('.cell-editor');
+    const control = host?.querySelector<HTMLElement>('input:checked,input:not([type=radio]),textarea,mat-select') ??
+      host?.querySelector<HTMLElement>('input,button,[contenteditable=true]') ??
+      host?.querySelector<HTMLElement>('[data-cf-input]');
+    if (!control) return;
+    control.focus();
+    session.ready = true;
+    if (lookup) host?.querySelector<HTMLButtonElement>('[data-cf-action="lookup"]')?.click();
+    // Replay the first key and any scan burst through the editor's own normalization/lookup path.
+    if (session.typed && control.matches('mat-select')) {
+      for (const key of session.typed) control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    } else if (session.typed && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) {
+      control.value = session.typed;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (session.enter) control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  }
+
+  protected leave(event: FocusEvent) {
+    const target = event.relatedTarget;
+    if (!this.editing.session()?.ready) return;
+    if (!(target instanceof Element) || target.closest('.cdk-overlay-container') ||
+        this.table().nativeElement.contains(target)) return;
+    this.editing.finish();
+  }
+
+  private command(event: KeyboardEvent, key: RowKey | undefined) {
+    const combo = shortcutFromEvent(event);
+    const matches = (keys: readonly string[]) => keys.some(k => normalizeShortcut(k) === combo);
+    const { row, col } = this.active();
+    if (matches(this.keymap.undoDelete)) {
+      const restored = this.editing.undo();
+      if (restored !== undefined) {
+        this.injector.get(MatSnackBar).dismiss();
+        this.refocus({ row: this.view().findIndex(r => r.key === restored) + 1, col });
+      }
+    } else if (key !== undefined && matches(this.keymap.deleteRow) && this.def().allowDelete !== false) {
+      if (this.editing.remove(key)) {
+        this.injector.get(MatSnackBar).open(this.editing.text('CF_GRID_DELETED'), undefined, { duration: 3500 });
+        this.refocus(this.clamp({ row, col }));
+      }
+    } else if (key !== undefined && matches(this.keymap.addRow) && this.def().allowAdd !== false) {
+      const newKey = this.editing.insert(key, row);
+      const first = this.columns().find(c => this.editing.tracker()?.stateOf(newKey, c.field)?.editable);
+      if (first) this.edit(newKey, first.fieldDef);
+    } else return false;
+    return true;
+  }
+
+  protected keydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing) return;
+    const session = this.editing.session();
+    const printable = event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey;
+    if (session) {
+      if (event.key === 'Escape') session.inputs.ctx.cancel();
+      else if (!session.ready && printable) session.typed += event.key;
+      else if (!session.ready && event.key === 'Enter') session.enter = true;
+      else if (event.key === 'Tab' && this.pendingLookup()) {
+        this.pendingLookup()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      }
+      else if (event.key === 'Enter' || event.key === 'Tab') session.inputs.ctx.next(event.shiftKey ? -1 : 1);
+      else return; // Native caret movement and undo belong to the editor.
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.key === 'Tab') {
+      const focused = this.table().nativeElement.ownerDocument.activeElement;
+      (event.shiftKey ? this.exitStart : this.exitEnd).emit();
+      if (this.table().nativeElement.ownerDocument.activeElement !== focused) event.preventDefault();
+      return;
+    }
+    const { row, col } = this.active();
+    const item = this.view()[row - 1];
+    const column = this.columns().find(c => c.index === col);
+    if (this.editing.tracker() && this.command(event, item?.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (item && column && this.editing.tracker()?.stateOf(item.key, column.field)?.editable) {
+      const lookup = this.keymap.lookup.some(k => normalizeShortcut(k) === shortcutFromEvent(event));
+      if (lookup || event.key === 'Enter' || (printable && event.key !== ' ')) {
+        event.preventDefault();
+        if (event.key === 'Enter' && item.key === this.editing.trailing() &&
+            this.nextEditable(row, -1, 1)?.col === col) this.exitEnd.emit();
+        else this.edit(item.key, column.fieldDef, printable ? event.key : '', lookup);
+        return;
+      }
+    }
+    const cell = this.table().nativeElement.rows[row]?.cells[col];
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        const direction = event.key === 'ArrowLeft' ? -1 : 1;
+        // Row actions are reachable from the last cell without adding extra Tab stops.
+        const buttons = Array.from(cell?.querySelectorAll('button') ?? []);
+        const index = buttons.indexOf(event.target as HTMLButtonElement);
+        if (item && buttons[index + direction]) buttons[index + direction].focus();
+        else if (item && index === 0 && direction < 0) cell?.focus();
+        else this.focus({ row, col: col + direction });
+        break;
+      }
+      case 'ArrowUp': this.focus({ row: row - 1, col }); break;
+      case 'ArrowDown':
+        if (!row && event.altKey) cell?.querySelector<HTMLButtonElement>('[data-cf-action="filter"]')?.click();
+        else this.focus({ row: row + 1, col });
+        break;
+      case 'Home': this.focus({ row: event.ctrlKey ? 0 : row, col: 0 }); break;
+      case 'End': this.focus({ row: event.ctrlKey ? this.view().length : row, col: this.names().length - 1 }); break;
+      case 'PageUp':
+      case 'PageDown': {
+        const step = Math.max(1, Math.floor(this.table().nativeElement.parentElement!.clientHeight /
+          (cell?.offsetHeight || 32)) - 1);
+        this.focus({ row: row + (event.key === 'PageUp' ? -step : step), col });
+        break;
+      }
+      case 'Enter':
+        if ((event.target as Element).closest('button')) return;
+        if (item) this.rowActivated.emit(item.row);
+        else if (column) this.sort(column, event.shiftKey);
+        break;
+      case ' ':
+        if ((event.target as Element).closest('button,input')) return;
+        if (item) this.toggle(item.key);
+        break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+}

@@ -1,6 +1,6 @@
 @let c = ctx();
 <div class="cf-choice">
-  <span class="cf-choice__label" [id]="id + '-label'">
+  <span class="cf-choice__label" [class.cdk-visually-hidden]="c.variant === 'cell'" [id]="id + '-label'">
     {{ c.def.label | cfText }}@if (c.state().required) {<span aria-hidden="true"> *</span>}
   </span>
   <mat-radio-group

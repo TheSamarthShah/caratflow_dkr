@@ -10,6 +10,7 @@
       "@cf/ui/date": ["./projects/cf-ui/src/date/index.ts"],
       "@cf/ui/actions": ["./projects/cf-ui/src/actions/index.ts"],
       "@cf/ui/editors": ["./projects/cf-ui/src/editors/index.ts"],
+      "@cf/ui/grid": ["./projects/cf-ui/src/grid/index.ts"],
       "@cf/ui/form": ["./projects/cf-ui/src/form/index.ts"]
     },
     "noImplicitOverride": true,

@@ -1,0 +1,31 @@
+<mat-form-field>
+  <mat-label>{{ 'CF_GRID_OPERATOR' | cfText }}</mat-label>
+  <mat-select [value]="op()" (selectionChange)="op.set($event.value)">
+    @for (operator of operators(); track operator) {
+      <mat-option [value]="operator">{{ ('CF_GRID_' + operator) | cfText }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+@if (op() === 'in') {
+  @for (option of choices(); track option.code) {
+    <mat-checkbox [checked]="option.checked" (change)="toggle(option.code, $event.checked)">{{ option.label | cfText }}</mat-checkbox>
+  }
+} @else if (op() !== 'empty') {
+  <mat-form-field>
+    <mat-label>{{ field().label | cfText }}</mat-label>
+    <input matInput #a [value]="first()" [placeholder]="date() ? ('CF_GRID_DATE' | cfText) : ''"
+      (input)="first.set(a.value); typing()" (keydown.enter)="apply()" />
+  </mat-form-field>
+  @if (op() === 'between') {
+    <mat-form-field>
+      <mat-label>{{ 'CF_GRID_TO' | cfText }}</mat-label>
+      <input matInput #b [value]="second()" [placeholder]="date() ? ('CF_GRID_DATE' | cfText) : ''"
+        (input)="second.set(b.value); typing()" (keydown.enter)="apply()" />
+    </mat-form-field>
+  }
+}
+<mat-checkbox [checked]="any()" (change)="any.set($event.checked)">{{ 'CF_GRID_ANY' | cfText }}</mat-checkbox>
+<div>
+  <button mat-button data-cf-action="clear" (click)="apply(true, true)">{{ 'CF_GRID_CLEAR' | cfText }}</button>
+  <button mat-flat-button data-cf-action="apply" [disabled]="!draft()" (click)="apply()">{{ 'CF_GRID_APPLY' | cfText }}</button>
+</div>

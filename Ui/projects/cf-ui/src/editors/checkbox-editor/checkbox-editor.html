@@ -2,6 +2,7 @@
 <div class="cf-choice">
   <mat-checkbox
     data-cf-input
+    [aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : ''"
     [checked]="c.value() === true"
     [disabled]="!c.state().editable"
     [required]="c.state().required"
@@ -9,7 +10,7 @@
     (change)="onChange($event)"
     (focusout)="c.touch()"
   >
-    {{ c.def.label | cfText }}
+    @if (c.variant === 'form') { {{ c.def.label | cfText }} }
   </mat-checkbox>
   @if (c.error(); as error) {
     <div class="cf-choice__error" role="alert" [id]="id + '-error'">{{ error }}</div>

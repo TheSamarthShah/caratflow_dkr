@@ -1,0 +1,8 @@
+<h1>{{ 'DEV_GRID_TAGS' | msg }}</h1>
+<output aria-live="polite">{{ activated() }}</output>
+<h2>{{ 'DEV_GRID_CLIENT' | msg }}</h2>
+<cf-grid [def]="client" [rows]="clientRows" (rowActivated)="activated.set($event.tagNo)"
+  (rowAction)="activated.set($event.row.tagNo)" />
+<h2>{{ 'DEV_GRID_SERVER' | msg }}</h2>
+<cf-grid [def]="server" [rows]="result().rows" [total]="result().total" [loading]="loading()" [(query)]="query"
+  (rowActivated)="activated.set($event.tagNo)" (rowAction)="activated.set($event.row.tagNo)" />

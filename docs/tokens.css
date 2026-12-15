@@ -1,0 +1,123 @@
+/* CaratFlow — generated from tokens.json */
+:root, [data-theme="light"] {
+  --cf-surface-page: #f6f5f2; /* App background behind panels. Never put inputs directly on it; place them in a cf-surface panel. */
+  --cf-surface: #ffffff; /* Panels, editable inputs, grid body rows, menus. The default working ground. */
+  --cf-surface-sunken: #efede8; /* Read-only and calculated values, grid header and totals footer, calculated grid columns. Tells the user 'you cannot type here'. */
+  --cf-surface-zebra: #fafaf8; /* Every second grid body row, so the eye can follow a 12-column weight row. */
+  --cf-line: #e3e0d9; /* Decorative dividers: grid cell borders, panel borders, separators. Never the only boundary of a control. */
+  --cf-line-strong: #8a8478; /* Borders of editable inputs, selects and checkboxes (3.6:1 on cf-surface). */
+  --cf-ink: #1c1a17; /* All primary text and values, on every surface token, cf-dirty-bg and every *-soft fill. */
+  --cf-ink-muted: #5a554d; /* Field labels, grid headers, totals labels, secondary text on cf-surface, cf-surface-sunken, cf-surface-page and cf-dirty-bg. */
+  --cf-ink-subtle: #6b665d; /* Hints, placeholders, row numbers, keyboard hints on cf-surface, cf-surface-sunken and cf-surface-zebra. */
+  --cf-primary: #0b6e69; /* Primary buttons, links, active nav item, sort arrow, focus ring (2px, 3:1+ on every surface and fill). */
+  --cf-primary-hover: #085a56; /* Hover and pressed state of primary buttons. */
+  --cf-primary-soft: #e0f0ee; /* Selected grid row, Add mode badge, active filter button background. Text on it is cf-ink. */
+  --cf-on-primary: #ffffff; /* Text and icons on cf-primary, cf-primary-hover and cf-error fills. */
+  --cf-gold: #835c00; /* Metal-rate figures and Edit mode badge text, on cf-gold-soft or cf-surface. */
+  --cf-gold-soft: #fbf1d6; /* Rate chips in the top bar and the Edit mode badge background. */
+  --cf-gold-fill: #c9a227; /* Brand mark and decorative accents only. Never a text ground. */
+  --cf-error: #b42318; /* Error text, invalid input border, invalid grid cell ring, destructive button fill. */
+  --cf-error-soft: #fdecea; /* Error summary banner background. Text on it is cf-ink, links cf-error. */
+  --cf-warning: #7d4c00; /* Warning text and the 'modified' legend on cf-dirty-bg or cf-surface. */
+  --cf-dirty-bg: #fff4d6; /* Background of a field or grid cell changed since load (Edit mode). Same value the library already reads. */
+  --cf-success: #1b6a3e; /* Saved / posted status text and icons on cf-success-soft or cf-surface. Always paired with a word or icon. */
+  --cf-success-soft: #e4f3ea; /* Saved status badge background. */
+  --cf-ai-marker: #6a44d4; /* 3px left bar and confirm chip on values filled by AI, scale or barcode and not yet confirmed by a person. */
+  --cf-ai-soft: #f0ebfc; /* Background of the 'machine-filled' legend chip. Text on it is cf-ink or cf-ai-marker. */
+  --cf-shell: #13302e; /* Top bar and left navigation rail. */
+  --cf-shell-raised: #1d413e; /* Hovered or active item inside the top bar and nav rail. */
+  --cf-on-shell: #ffffff; /* Text and icons on cf-shell and cf-shell-raised. */
+  --cf-on-shell-muted: #b7cbc8; /* Secondary text (fiscal year, user role) on cf-shell. */
+  --cf-shadow-panel: 0 1px 2px rgba(28, 26, 23, 0.06); /* Panels on cf-surface-page. Borders do the real separation. */
+  --cf-shadow-popover: 0 6px 20px rgba(28, 26, 23, 0.18); /* Menus, lookup type-ahead, filter menu, toasts, dialogs. */
+}
+:root {
+  --cf-space-1: 4px; /* Gap between label and input; icon to text. */
+  --cf-space-2: 8px; /* Gap between form rows; horizontal cell padding; button icon gap. */
+  --cf-space-3: 12px; /* Gap between form columns; panel header padding. */
+  --cf-space-4: 16px; /* Panel body padding; gap between panels. */
+  --cf-space-5: 24px; /* Gap between screen regions (header strip, lines, totals rail). */
+  --cf-radius-sm: 4px; /* Inputs, buttons, chips, cells' focus ring. */
+  --cf-radius-md: 6px; /* Panels, menus, toasts, banners. */
+  --cf-radius-lg: 10px; /* Dialogs only. */
+  --cf-control-height: 32px; /* Every input, select, lookup and button. Equal to cf-row-height so a cell editor fits its cell exactly. */
+  --cf-row-height: 32px; /* Grid body, header and footer rows. */
+  --cf-cell-pad-x: 8px; /* Horizontal padding inside grid cells and inputs. */
+  --cf-cell-pad-y: 4px; /* Vertical padding inside grid cells. */
+  --cf-topbar-height: 44px; /* App top bar. */
+  --cf-statusbar-height: 26px; /* Keyboard hint bar at the bottom of the screen. */
+  --cf-rail-width: 320px; /* Totals / summary rail on document screens and the detail drawer on master screens. */
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Nirmala UI", "Noto Sans", "Noto Sans Gujarati", "Noto Sans Devanagari", sans-serif;
+  --text-cf-amount-xl: 700 28px/32px var(--font-sans); /* The grand total / net payable on a document. One per screen. */
+  --text-cf-title-lg: 600 18px/24px var(--font-sans); /* Screen title in the screen bar. */
+  --text-cf-title-md: 600 15px/20px var(--font-sans); /* Panel titles. */
+  --text-cf-title-sm: 600 13px/18px var(--font-sans); /* Section titles inside a panel. */
+  --text-cf-body: 400 14px/20px var(--font-sans); /* Input values, menu items, body text. */
+  --text-cf-figure: 600 14px/20px var(--font-sans); /* Totals values and key figures. Always with tabular numerals. */
+  --text-cf-cell: 400 13px/18px var(--font-sans); /* Grid cells and grid cell editors. */
+  --text-cf-label: 500 12px/16px var(--font-sans); /* Field labels above inputs, grid column headers, totals labels. */
+  --text-cf-caption: 400 11px/14px var(--font-sans); /* Hints, error messages under fields, keyboard hints, status bar. */
+}
+.cf-amount-xl {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.cf-title-lg {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.cf-title-md {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.cf-title-sm {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.cf-body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.cf-figure {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.cf-cell {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.cf-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.cf-caption {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

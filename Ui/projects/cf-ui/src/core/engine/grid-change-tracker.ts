@@ -12,7 +12,7 @@ import {
 import { resolveGridCellState } from './field-state';
 import { validateValue, ValidationError, ValidatorMap } from './field-validation';
 import { cloneDefault, normalizeInput, RejectedWrite, TRUSTED_SOURCES, WriteResult } from './normalize';
-import { valuesEqual } from './values';
+import { isEmptyValue, valuesEqual } from './values';
 
 export type RowKey = string | number;
 
@@ -24,6 +24,7 @@ export function cellKey(rowKey: RowKey, field: string): string {
 const NEW_ROW_PREFIX = '_new_';
 
 interface Entry<T> {
+  readonly draft?: boolean;
   readonly key: RowKey;
   readonly data: T;
   readonly isNew: boolean;
@@ -72,9 +73,7 @@ export type GridCellChangeHandler<T> = (change: GridCellChange<T>) => void;
 /**
  * Owns an editable grid's rows and turns edits into SaveObj<T> for the server's batch save.
  *
- * The parent screen creates it, loads server rows, and passes `tracker.rows()` to cf-grid.
- * cf-grid calls updateCell/addRow/deleteRows. On save the screen sends `tracker.saveObj()`
- * and, after success, reloads and calls `load(freshRows)` so new row versions arrive.
+ * cf-grid owns the tracker. The screen supplies fresh rows and sends the grid's saveObj().
  *
  * Row status is DERIVED by diffing against the originals, not kept as flags.
  * Edit 10 → 12 → 10 and the row is clean again, so no pointless UPDATE is sent.
@@ -99,7 +98,10 @@ export class GridChangeTracker<T extends Record<string, unknown>> {
   private readonly columnMap = computed(() => new Map(this.options.def().columns.map((c) => [c.field, c] as const)));
 
   /** Current rows in insertion order. Sorting/filtering is a view concern of cf-grid. */
-  readonly rows = computed(() => this.entries().map((e) => e.data));
+  readonly rows = computed(() => this.entries().filter(e => !e.draft).map((e) => e.data));
+
+  rowOf(key: RowKey): T | undefined { return this.entryByKey().get(key)?.data; }
+  isDraft(key: RowKey): boolean { return !!this.entryByKey().get(key)?.draft; }
 
   private readonly keyByRow = computed(() => new Map(this.entries().map((e) => [e.data, e.key] as const)));
   private readonly entryByKey = computed(() => new Map(this.entries().map((e) => [e.key, e] as const)));
@@ -140,14 +142,14 @@ export class GridChangeTracker<T extends Record<string, unknown>> {
   });
 
   readonly hasChanges = computed(
-    () => this.deleted().length > 0 || this.modifiedKeys().size > 0 || this.entries().some((e) => e.isNew),
+    () => this.deleted().length > 0 || this.modifiedKeys().size > 0 || this.entries().some((e) => e.isNew && !e.draft),
   );
 
   /** Ready-to-send payload for the server's batch save (executed server-side as Delete → Update → Add). */
   readonly saveObj = computed<SaveObj<T>>(() => {
     const modified = this.modifiedKeys();
     return {
-      add: this.entries().filter((e) => e.isNew).map((e) => e.data),
+      add: this.entries().filter((e) => e.isNew && !e.draft).map((e) => e.data),
       update: this.entries().filter((e) => modified.has(e.key)).map((e) => e.data),
       delete: this.deleted().map((d) => d.data),
     };
@@ -165,7 +167,7 @@ export class GridChangeTracker<T extends Record<string, unknown>> {
     const validators = this.options.validators ?? {};
 
     for (const entry of this.entries()) {
-      if (!entry.isNew && !modified.has(entry.key)) continue;
+      if (entry.draft || (!entry.isNew && !modified.has(entry.key))) continue;
       for (const def of this.fields()) {
         const state = this.cellState(def, entry);
         if (!state.visible) continue;
@@ -223,8 +225,9 @@ export class GridChangeTracker<T extends Record<string, unknown>> {
   }
 
   /** Adds a row with defaults and runs calculations. Returns its temporary key ('_new_1', ...). */
-  addRow(initial: Partial<T> = {}, index?: number): RowKey {
-    const key = `${NEW_ROW_PREFIX}${++this.seq}`;
+  addRow(initial: Partial<T> = {}, index?: number, draft = false): RowKey {
+    let key = `${NEW_ROW_PREFIX}${++this.seq}`;
+    while (this.originals().has(key)) key = `${NEW_ROW_PREFIX}${++this.seq}`;
     const defaults: Record<string, unknown> = {};
     for (const def of this.fields()) {
       defaults[def.name] = cloneDefault(def.defaults?.add ?? null);
@@ -234,10 +237,59 @@ export class GridChangeTracker<T extends Record<string, unknown>> {
 
     this.entries.update((list) => {
       const next = [...list];
-      next.splice(index ?? next.length, 0, { key, data, isNew: true });
+      next.splice(index ?? next.length, 0, { key, data, isNew: true, draft });
       return next;
     });
     return key;
+  }
+
+  /** Defaults and calculated values alone never turn a placeholder into an addition. */
+  commitDraft(key: RowKey): boolean {
+    const entry = this.entryByKey().get(key);
+    if (!entry?.draft || !this.fields().some(f => {
+      const source = this.sourceOf(key, f.name);
+      return source && !f.formula && !isEmptyValue(entry.data[f.name]);
+    })) return false;
+    this.entries.update(list => list.map(e => e === entry ? { ...e, draft: false } : e));
+    return true;
+  }
+
+  /** Restore only the editor's writes, including mapped targets and the original source markers. */
+  checkpoint(key: RowKey) {
+    const original = this.rowOf(key)!;
+    const sources = this.cellSources();
+    return (fields: ReadonlySet<string>) => {
+      if (!fields.size || !this.rowOf(key)) return;
+      const patch = Object.fromEntries([...fields].map(f => [f, original[f]]));
+      const result = this.updateRow(key, patch as Partial<T>, 'system');
+      const restored = new Map(this.cellSources());
+      for (const name of result.changed) {
+        const k = cellKey(key, name);
+        const source = sources.get(k);
+        if (source) restored.set(k, source);
+        else restored.delete(k);
+      }
+      this.cellSources.set(restored);
+    };
+  }
+
+  /** Keyboard undo keeps unsaved edits and temporary keys. Deletes still send the original version. */
+  removeForUndo(key: RowKey): (() => void) | undefined {
+    const entry = this.entryByKey().get(key);
+    if (!entry || entry.draft) return undefined;
+    const index = this.entries().indexOf(entry);
+    const originals = this.originals();
+    this.deleteRows([key]);
+    return () => {
+      if (originals !== this.originals() || this.rowOf(key)) return;
+      this.deleted.update(list => list.filter(d => d.key !== key));
+      const data = applyCalculations(this.calculation().graph, entry.data, undefined, this.context()).values;
+      this.entries.update(list => {
+        const next = [...list];
+        next.splice(index, 0, { ...entry, data });
+        return next;
+      });
+    };
   }
 
   updateCell(key: RowKey, field: string, value: unknown, source: InputSource = 'user'): WriteResult {

@@ -8,7 +8,7 @@ import { CF_ERROR_LOGGER, CfFieldContext, CfRegistry, Option } from '@cf/ui/core
  * `resource()` (stable in Angular 22) runs an async loader whenever its `params` signal changes
  * and exposes the result as signals (value, isLoading, error). Must be called in an injection context.
  */
-export function injectOptions(ctx: Signal<CfFieldContext>): Signal<readonly Option[]> {
+export function injectOptions(ctx: Signal<Pick<CfFieldContext, 'def'>>): Signal<readonly Option[]> {
   const registry = inject(CfRegistry);
   const logError = inject(CF_ERROR_LOGGER);
 

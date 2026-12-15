@@ -1,0 +1,6 @@
+:host { display: block; padding: 16px; max-width: 1280px; margin: auto; }
+h1 { font: var(--mat-sys-title-large); }
+h2 { font: var(--mat-sys-title-medium); }
+footer, [role="alert"] { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+[role="alert"] button { color: var(--cf-error); }
+pre { overflow: auto; }

@@ -32,6 +32,12 @@ const COLUMNS: LookupColumn[] = [
 /** Simulated network latency, so the debounce, stale-response and "searching…" paths get exercised. */
 export const FAKE_LATENCY_MS = 200;
 
+export const SALE_TAGS = Array.from({ length: 50 }, (_, i) => ({
+  id: i + 1, tagNo: 'T' + String(i + 1).padStart(4, '0'),
+  grossWt: [12.345, 8.125, 4.65][i % 3], stoneWt: [0.345, 0.125, 0.15][i % 3],
+  purity: [91.6, 75, 99.9][i % 3],
+}));
+
 /**
  * Stand-in for the real app source (one `POST /api/lookup/{id}` backed by a server-side registry).
  * Exact = code or phone; otherwise name/code "contains". Provided on the dev route only.
@@ -40,6 +46,15 @@ export const FAKE_LATENCY_MS = 200;
 export class FakePartyLookupSource implements CfLookupSource {
   async search(id: string, query: CfLookupQuery): Promise<CfLookupResult> {
     await delay();
+    if (id === 'item.tag') {
+      const text = query.text.trim().toUpperCase();
+      const rows = SALE_TAGS.filter(t => query.exact ? t.tagNo === text : t.tagNo.includes(text));
+      const { index, size } = query.page;
+      return {
+        rows: rows.slice(index * size, index * size + size), total: rows.length,
+        columns: [{ field: 'tagNo', label: 'TAG_NO' }, { field: 'grossWt', label: 'TAG_GROSS_WT' }],
+      };
+    }
     if (id !== 'party.supplier') return { rows: [], total: 0, columns: COLUMNS };
     const text = query.text.trim().toLowerCase();
     const rows = query.exact
@@ -51,6 +66,7 @@ export class FakePartyLookupSource implements CfLookupSource {
 
   async resolve(_id: string, values: unknown[]): Promise<Record<string, unknown>[]> {
     await delay();
+    if (_id === 'item.tag') return SALE_TAGS.filter(t => values.includes(t.id));
     return FAKE_PARTIES.filter((p) => values.includes(p.id));
   }
 }

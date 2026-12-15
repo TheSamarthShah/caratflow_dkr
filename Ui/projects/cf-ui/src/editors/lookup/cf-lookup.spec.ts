@@ -56,6 +56,8 @@ function makeCtx(def: FieldDef, row: WritableSignal<Row>) {
     return { ok: true, changed: Object.keys(patch), rejected: [] };
   };
   const ctx = {
+    variant: 'form',
+    cancel: vi.fn(),
     def,
     value: computed(() => row()[def.name]),
     state: signal(EDITABLE),

@@ -52,6 +52,44 @@ const make = (mode: Mode = 'Edit', logError?: (e: unknown, c: string) => void) =
 };
 
 describe('GridChangeTracker', () => {
+  it('excludes uncommitted drafts from rows, validation and payload even with defaults', () => {
+    const t = make();
+    const key = t.addRow({}, undefined, true);
+    expect(t.commitDraft(key)).toBe(false);
+    expect(t.isValid()).toBe(true);
+    expect(t.hasChanges()).toBe(false);
+    t.updateCell(key, 'grossWt', 0);
+    expect(t.rows()).toHaveLength(2);
+    expect(t.saveObj().add).toHaveLength(0);
+    expect(t.commitDraft(key)).toBe(true);
+    expect(t.saveObj().add).toEqual([expect.objectContaining({ grossWt: 0, netWt: 0 })]);
+  });
+
+  it('rolls back a multi-field pick and source without reverting unrelated edits', () => {
+    const t = make();
+    t.updateCell(1, 'grossWt', 12, 'ai');
+    const restore = t.checkpoint(1);
+    t.updateRow(1, { grossWt: 8, stoneWt: 2 }, 'lookup');
+    t.updateCell(2, 'grossWt', 9);
+    restore(new Set(['grossWt', 'stoneWt']));
+    expect(t.rowOf(1)).toMatchObject({ grossWt: 12, stoneWt: server[0].stoneWt });
+    expect(t.sourceOf(1, 'grossWt')).toBe('ai');
+    expect(t.sourceOf(1, 'stoneWt')).toBeUndefined();
+    expect(t.rowOf(2)?.grossWt).toBe(9);
+  });
+
+  it('keyboard undo keeps a temporary key and cannot cross a reload', () => {
+    const t = make();
+    const key = t.addRow({ grossWt: 3 });
+    const restore = t.removeForUndo(key)!;
+    expect(t.saveObj().add).toEqual([]);
+    restore();
+    expect(t.keyOf(t.saveObj().add[0])).toBe(key);
+    const stale = t.removeForUndo(key)!;
+    t.load(server);
+    stale();
+    expect(t.hasChanges()).toBe(false);
+  });
   it('starts clean', () => {
     const t = make();
     expect(t.hasChanges()).toBe(false);

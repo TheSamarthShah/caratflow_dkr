@@ -8,12 +8,14 @@ import { FieldDef, LookupDef } from '@cf/ui/core';
 export function lookupDisplayField(def: FieldDef): string | null {
   const lookup = def.lookup;
   if (!lookup) return null;
+  if (lookup.textField) return lookup.textField;
   return Object.entries(lookup.map ?? {}).find(([, from]) => from === lookup.displayField)?.[0] ?? null;
 }
 
 /** ONE patch for a pick: the field gets `valueField`, every `map` target gets its row field. */
 export function lookupPatch(field: string, lookup: LookupDef, row: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const patch: Record<string, unknown> = { [field]: row[lookup.valueField] ?? null };
+  if (lookup.textField) patch[lookup.textField] = row[lookup.displayField] ?? null;
   for (const [target, from] of Object.entries(lookup.map ?? {})) patch[target] = row[from] ?? null;
   return patch;
 }
@@ -21,6 +23,7 @@ export function lookupPatch(field: string, lookup: LookupDef, row: Readonly<Reco
 /** The patch that forgets a pick: the field and EVERY mapped field, so no stale party id stays behind. */
 export function lookupClearPatch(field: string, lookup: LookupDef): Record<string, unknown> {
   const patch: Record<string, unknown> = { [field]: null };
+  if (lookup.textField) patch[lookup.textField] = null;
   for (const target of Object.keys(lookup.map ?? {})) patch[target] = null;
   return patch;
 }

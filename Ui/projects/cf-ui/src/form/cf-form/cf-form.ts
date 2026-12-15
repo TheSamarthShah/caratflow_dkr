@@ -277,6 +277,8 @@ export class CfForm implements CfFormApi {
     const engine = this.engine;
     const name = def.name;
     return {
+      variant: 'form',
+      cancel: () => undefined, // Screen actions own form cancellation.
       def,
       value: computed(() => this.value()[name]),
       state: computed(() => engine.fieldStates().get(name)!),

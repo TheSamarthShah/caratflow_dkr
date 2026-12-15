@@ -1,0 +1,100 @@
+{
+  "manifestVersion": 3,
+  "name": "CaratFlow",
+  "namespace": "CaratFlow",
+  "files": [
+    "components/AppShell/README.md",
+    "components/Button/README.md",
+    "components/Choice/README.md",
+    "components/DataGrid/README.md",
+    "components/DocumentTemplate/README.md",
+    "components/Feedback/README.md",
+    "components/Field/README.md",
+    "components/Lookup/README.md",
+    "components/MasterTemplate/README.md",
+    "components/NumberField/README.md",
+    "components/Panel/README.md",
+    "components/ReportTemplate/README.md",
+    "components/StatusBar/README.md",
+    "components/Totals/README.md",
+    "components/bundle.css",
+    "tokens.css"
+  ],
+  "libraries": [],
+  "components": [
+    {
+      "name": "AppShell",
+      "group": "Shell",
+      "summary": "The app frame every screen sits in: a cf-shell top bar with branch, fiscal year and live metal rates, and a 52px nav rail."
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Buttons trigger ScreenActions."
+    },
+    {
+      "name": "Choice",
+      "group": "Inputs",
+      "summary": "Small closed sets: a select for 5 or more options, a segmented control (cf-seg) for 2–4 options that should be visible at once, a checkbox for a single yes/no."
+    },
+    {
+      "name": "DataGrid",
+      "group": "Data",
+      "summary": "The table for lists, line items and reports: bordered cells, zebra rows, sticky header and totals footer, and one active cell editor that fits its cell exactly."
+    },
+    {
+      "name": "DocumentTemplate",
+      "group": "Templates",
+      "summary": "A document screen rendered from JSON: a header form, one or more line grids and a totals rail.",
+      "page": true
+    },
+    {
+      "name": "Feedback",
+      "group": "Feedback",
+      "summary": "How the screen talks back: one error summary per screen, a restore banner for local drafts, and a toast for undoable actions."
+    },
+    {
+      "name": "Field",
+      "group": "Inputs",
+      "summary": "One labelled value in a form: label above, a 32px control, then an optional hint or error line."
+    },
+    {
+      "name": "Lookup",
+      "group": "Inputs",
+      "summary": "Picks a record from a server-registered list."
+    },
+    {
+      "name": "MasterTemplate",
+      "group": "Templates",
+      "summary": "A master-data screen rendered from JSON: search and quick filters, a list grid, and a detail form in a right drawer.",
+      "page": true
+    },
+    {
+      "name": "NumberField",
+      "group": "Inputs",
+      "summary": "A Field for weights, money and percentages: right-aligned tabular numerals, with units as affixes."
+    },
+    {
+      "name": "Panel",
+      "group": "Layout",
+      "summary": "A titled group of fields or a grid: one \"part\" of a screen."
+    },
+    {
+      "name": "ReportTemplate",
+      "group": "Templates",
+      "summary": "A report screen rendered from JSON: a filter panel, a server-side grid with grouping and totals, and export.",
+      "page": true
+    },
+    {
+      "name": "StatusBar",
+      "group": "Shell",
+      "summary": "A thin bar at the bottom of every screen listing the keys that work in the focused part, plus save state on the right."
+    },
+    {
+      "name": "Totals",
+      "group": "Data",
+      "summary": "The right-hand rail on a document screen: metal weights first, then the value build-up, GST, deductions, the net payable, and payments."
+    }
+  ],
+  "assetGroups": []
+}

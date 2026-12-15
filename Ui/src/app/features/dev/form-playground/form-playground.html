@@ -21,7 +21,7 @@
 }
 
 <!-- ONE error summary for the whole screen (all parts). Each entry is a button: Enter jumps to the field. -->
-@if (screenMessages().length || parts.errors().length) {
+@if (screenMessages().length || (viewReady() && parts.errors().length)) {
   <section class="summary" role="alert" aria-labelledby="summary-title">
     <h2 id="summary-title">{{ 'DEV_ERROR_SUMMARY' | msg }}</h2>
     <ul>
@@ -98,7 +98,9 @@
   <summary>{{ 'DEV_DEBUG' | msg }}</summary>
   <p>
     <strong>{{ 'DEV_STATE' | msg }}:</strong>
-    valid={{ parts.valid() }} · dirty={{ parts.dirty() }}
+    @if (viewReady()) {
+      valid={{ parts.valid() }} · dirty={{ parts.dirty() }}
+    }
   </p>
   <div class="debug__cols">
     <pre>{{ { header: headerValue(), details: detailsValue() } | json }}</pre>

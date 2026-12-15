@@ -1,0 +1,163 @@
+import { TestBed } from '@angular/core/testing';
+import { cellKey, CfScreenParts, GridDef, Mode } from '@cf/ui/core';
+import { provideCfBuiltIns } from '@cf/ui/editors';
+import { describe, expect, it, vi } from 'vitest';
+import { CfGrid } from './cf-grid';
+
+const def: GridDef = {
+  entity: { name: 'lines', rowKey: 'id', fields: [
+    { name: 'code', type: 'text', key: 'primary', label: 'CODE', required: true },
+    { name: 'qty', type: 'number', label: 'QTY', scale: 2, required: true },
+    { name: 'total', type: 'number', label: 'TOTAL', scale: 2, formula: 'qty * ctx_rate', access: 'read' },
+    { name: 'note', type: 'text', label: 'NOTE' },
+  ] },
+  columns: [{ field: 'code', editable: true }, { field: 'qty', editable: true },
+    { field: 'total' }, { field: 'note', editable: true }],
+  editable: true, paging: false,
+};
+const rows = [{ id: 7, code: 'B', qty: 1, total: 5, note: 'one' }, { id: 2, code: 'A', qty: 2, total: 10, note: 'two' }];
+
+async function setup(mode: Mode = 'Edit') {
+  TestBed.configureTestingModule({ providers: [provideCfBuiltIns()] });
+  const f = TestBed.createComponent(CfGrid);
+  const grid = f.componentInstance;
+  const root = f.nativeElement as HTMLElement;
+  const input = () => root.querySelector<HTMLInputElement>('.cell-editor input')!;
+  const body = () => root.querySelectorAll('tbody tr');
+  f.componentRef.setInput('mode', mode);
+  f.componentRef.setInput('rows', rows);
+  f.componentRef.setInput('context', { rate: 5 });
+  f.componentRef.setInput('def', def);
+  const render = async () => { f.detectChanges(); await f.whenStable(); };
+  await render();
+  const press = async (key: string, options: KeyboardEventInit = {}) => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }));
+    await render();
+  };
+  const write = async (value: string) => {
+    input().value = value;
+    input().dispatchEvent(new Event('input'));
+    await render();
+  };
+  grid.focusFirst();
+  return { f, grid, root, input, press, write, body, render };
+}
+
+describe('editable CfGrid', () => {
+  it('edits live, cancels the typed replacement and restores the source', async () => {
+    const { grid, input, press, write, root } = await setup();
+    grid.setCell(7, 'qty', 3, 'scale');
+    await press('4');
+    expect(input().value).toBe('4');
+    expect(grid.rows()[0]['total']).toBe(20);
+    await write('6.125');
+    expect(grid.valid()).toBe(false);
+    expect(root.querySelector('.invalid')).toBeTruthy();
+    await press('Escape');
+    expect(input()).toBeNull();
+    expect(grid.rows()[0]).toMatchObject({ qty: 3, total: 15 });
+    expect(root.querySelector('.marked.dirty')).toBeTruthy();
+    expect(grid.valid()).toBe(true);
+    expect(grid.setCell(7, 'code', 'x').ok).toBe(false);
+  });
+
+  it('commits and wraps past calculated cells and existing primary keys, Tab goes back', async () => {
+    const { press, write, grid, root } = await setup();
+    await press('Enter');
+    expect(root.querySelectorAll('.cell-editor')).toHaveLength(1);
+    await write('8');
+    await press('Enter');
+    expect(document.activeElement?.getAttribute('data-cf-field')).toBe('note');
+    await press('F2');
+    await press('Enter');
+    expect(document.activeElement).toBe(root.querySelector('[data-cf-row="2"][data-cf-field="qty"]'));
+    await press('Enter');
+    await press('Tab', { shiftKey: true });
+    expect(document.activeElement?.getAttribute('data-cf-field')).toBe('note');
+    expect(grid.saveObj().update).toEqual([{ ...rows[0], qty: 8, total: 40 }]);
+  });
+
+  it('keeps exactly one blank, exits on Enter, and promotes only a committed value', async () => {
+    const { grid, press, body } = await setup();
+    const exit = vi.fn();
+    grid.exitEnd.subscribe(exit);
+    expect(body()).toHaveLength(3);
+    grid.focusLast();
+    await press('Home');
+    await press('Enter');
+    expect(exit).toHaveBeenCalledOnce();
+    await press('Z');
+    await press('Escape');
+    expect(grid.dirty()).toBe(false);
+    expect(grid.saveObj().add).toEqual([]);
+    await press('Y');
+    await press('Enter');
+    expect(body()).toHaveLength(4);
+    expect(grid.saveObj().add).toHaveLength(1);
+    expect(grid.rows()).toHaveLength(3);
+    expect(document.activeElement?.getAttribute('data-cf-field')).toBe('qty');
+    await press('3');
+    await press('Enter');
+    expect(grid.saveObj().add[0]).toMatchObject({ code: 'Y', qty: 3, total: 15 });
+    expect(grid.saveObj().update).toEqual([]);
+  });
+
+  it('inserts below, deletes and restores both new and modified rows by key', async () => {
+    const { grid, press, input, write } = await setup();
+    const ctrlKey = true;
+    await press('Insert', { ctrlKey });
+    expect(input()).toBeTruthy();
+    await write('C');
+    await press('Enter');
+    expect(grid.rows()[1]['code']).toBe('C');
+    await press('Delete', { ctrlKey });
+    expect(grid.dirty()).toBe(false);
+    await press('z', { ctrlKey });
+    expect(grid.rows()[1]['code']).toBe('C');
+    grid.focusFirst();
+    grid.setCell(7, 'qty', 7);
+    await press('Delete', { ctrlKey });
+    expect(grid.saveObj().delete).toEqual([rows[0]]);
+    await press('z', { ctrlKey });
+    expect(grid.saveObj().update[0]['qty']).toBe(7);
+  });
+
+  it('recomputes context and resets after acceptSaved or a new rows reference', async () => {
+    const { grid, f, render } = await setup();
+    f.componentRef.setInput('context', { rate: 8 });
+    await render();
+    expect(grid.saveObj().update.map(r => r['total'])).toEqual([8, 16]);
+    grid.acceptSaved([{ ...rows[1], total: 16 }]);
+    await render();
+    expect(grid.dirty()).toBe(false);
+    expect(grid.rows()).toHaveLength(1);
+    grid.setCell(2, 'qty', 4);
+    f.componentRef.setInput('rows', [...rows]);
+    await render();
+    expect(grid.rows()).toEqual(rows);
+    expect(grid.dirty()).toBe(false);
+  });
+
+  it('routes by payload index even after sorting', async () => {
+    const { grid, f, render, root } = await setup();
+    const parts = new CfScreenParts({ lines: () => grid });
+    grid.setCell(7, 'qty', 8);
+    grid.query.set({ ...grid.query(), sort: [{ field: 'code', dir: 'asc' }] });
+    const messages = parts.routeMessages([{ field: 'lines.update[0].qty', displayType: 'INLINE', text: 'Rejected', code: 'ERR' }]);
+    f.componentRef.setInput('serverErrors', new Map(messages.parts['lines'].map(m => [m.field!, m])));
+    await render();
+    expect(grid.cellErrors().get(cellKey(7, 'qty'))).toBe('Rejected');
+    expect(root.querySelector('tbody tr:nth-child(2) .invalid')?.getAttribute('data-cf-row')).toBe('7');
+    expect(parts.submitAll()).toBe(false);
+  });
+
+  it('never mounts an editor or trailing row in Detail', async () => {
+    const { grid, press, input, body } = await setup('Detail');
+    await press('Enter');
+    await press('F2');
+    await press('x');
+    expect(input()).toBeNull();
+    expect(body()).toHaveLength(2);
+    expect(grid.setCell(7, 'qty', 6).ok).toBe(false);
+  });
+});

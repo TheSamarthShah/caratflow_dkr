@@ -1,11 +1,12 @@
 @let c = ctx();
 @let l = lookup();
 <mat-form-field class="cf-editor" cdkOverlayOrigin #origin="cdkOverlayOrigin">
-  <mat-label>{{ c.def.label | cfText }}</mat-label>
+  @if (c.variant === 'form') { <mat-label>{{ c.def.label | cfText }}</mat-label> }
   <input
     #input
     matInput
     data-cf-input
+    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
     role="combobox"
     autocomplete="off"
     spellcheck="false"
@@ -46,10 +47,10 @@
   }
   @if (blockedHint(); as blocked) {
     <mat-hint class="cf-lookup__blocked">{{ blocked }}</mat-hint>
-  } @else if (c.def.hint) {
+  } @else if (c.variant === 'form' && c.def.hint) {
     <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
   }
-  @if (c.error(); as error) {
+  @if (c.variant === 'form' && c.error(); as error) {
     <mat-error>{{ error }}</mat-error>
   }
 </mat-form-field>

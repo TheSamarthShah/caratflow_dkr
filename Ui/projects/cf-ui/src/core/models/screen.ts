@@ -50,12 +50,12 @@ export interface CfFormApi extends CfPart {
   focusField(name: string): boolean;
 }
 
-/** cf-grid's public surface (type only: cf-grid comes later). */
+/** cf-grid's public surface, shared by read-only lists and document lines. */
 export interface CfGridApi<T extends Record<string, unknown> = Record<string, unknown>> extends CfPart {
   readonly saveObj: Signal<SaveObj<T>>;
   /** Current rows (edits and calculations included). */
   readonly rows: Signal<readonly T[]>;
-  /** Client errors keyed by cellKey(rowKey, field). */
+  /** Merged client and server errors keyed by cellKey(rowKey, field). */
   readonly cellErrors: Signal<ReadonlyMap<string, unknown>>;
   /** After a successful save: replace rows with the server's fresh rows (new keys and row versions). */
   acceptSaved(freshRows: readonly T[]): void;

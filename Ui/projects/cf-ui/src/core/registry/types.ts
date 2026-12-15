@@ -13,6 +13,8 @@ import { SaveObj } from '../models/save-obj.model';
  * Writes go through `set()` / `setMany()`, i.e. the host's single write path.
  */
 export interface CfFieldContext {
+  variant: 'form' | 'cell';
+  cancel(): void;
   def: FieldDef;
   value: Signal<unknown>;
   state: Signal<FieldState>;

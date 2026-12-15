@@ -1,0 +1,13 @@
+<!-- @dsCard group="Inputs" height=250 subtitle="Label above, 32px control; editable, read-only, calculated, modified, invalid, machine-filled" -->
+<div class="cf-root" style="padding:16px;background:var(--cf-surface)">
+  <div class="cf-form-grid" style="--cols:4">
+    <label class="cf-field "><span class="cf-field__label">Customer name<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><input value="Meena Patel" aria-label="Customer name"></span></label>
+    <label class="cf-field "><span class="cf-field__label">Mobile</span><span class="cf-input"><input value="98250 41763" aria-label="Mobile"></span><span class="cf-field__hint">10 digits</span></label>
+    <label class="cf-field cf-field--readonly"><span class="cf-field__label">Bill no</span><span class="cf-input"><span class="cf-input__value">SB/26-27/01842</span></span></label>
+    <label class="cf-field cf-field--readonly"><span class="cf-field__label">Net wt</span><span class="cf-input cf-input--num"><span class="cf-input__value"><span class="cf-icon cf-icon--sm cf-calc-mark" title="Calculated: gross − stone">function</span>24.560</span><span class="cf-affix">g</span></span></label>
+    <label class="cf-field cf-field--dirty"><span class="cf-field__label">Making / g</span><span class="cf-input cf-input--num"><span class="cf-affix cf-affix--pre">₹</span><input value="550.00" aria-label="Making / g"></span><span class="cf-field__hint">Changed from 450.00</span></label>
+    <label class="cf-field cf-field--error"><span class="cf-field__label">HUID<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><input value="AB12C" aria-label="HUID"></span><span class="cf-field__msg"><span class="cf-icon cf-icon--sm">error</span>HUID must be 6 letters or digits</span></label>
+    <label class="cf-field cf-field--machine"><span class="cf-field__label">Gross wt</span><span class="cf-input cf-input--num"><input value="24.560" aria-label="Gross wt"><span class="cf-affix">g</span><button class="cf-confirm" title="Read from scale. Enter to confirm"><span class="cf-icon cf-icon--sm">scale</span>Scale ✓</button></span></label>
+    <label class="cf-field "><span class="cf-field__label">Remarks</span><span class="cf-input"><input placeholder="Optional" aria-label="Remarks"></span></label>
+  </div>
+</div>

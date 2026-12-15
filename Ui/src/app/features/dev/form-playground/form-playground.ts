@@ -58,7 +58,7 @@ const SAMPLE_DETAILS: Row = {
 };
 
 /**
- * /dev/form-playground: a mini DOCUMENT TEMPLATE (docs/cf-ui-design.md §6a).
+ * /dev/tag-playground: a mini DOCUMENT TEMPLATE (docs/cf-ui-design.md §6a).
  *
  * The forms are presenters. This template is the container: it owns mode, the Save / Cancel / F6
  * ScreenActions, saving one combined payload, routing server messages to each part, focus between
@@ -106,6 +106,12 @@ export class FormPlayground implements CfScreenTemplate {
   protected readonly parts = new CfScreenParts<PartName>({ header: this.header, details: this.details });
   /** The part that has focus (F6 moves on from here). */
   private readonly currentPart = signal<PartName | null>(null);
+  /**
+   * True after the first render. Before that a viewChild may already hold the cf-form instance while its
+   * inputs are not bound yet: reading its state then throws NG0950 ("required input ... no value yet").
+   * So the template and the autosave effect read `parts.*` only once this is true.
+   */
+  protected readonly viewReady = signal(false);
 
   // ---------------------------------------------------------------- draft
   private readonly drafts = new DraftStore('cf.dev.formPlayground.draft');
@@ -163,12 +169,14 @@ export class FormPlayground implements CfScreenTemplate {
   constructor() {
     const destroyRef = inject(DestroyRef);
     this.registry.register(this.actionList, { destroyRef });
+    // afterNextRender: runs once, after Angular has created AND bound the whole view (all cf-form inputs set).
+    afterNextRender(() => this.viewReady.set(true));
 
     // Draft autosave: debounced, only for real unsaved work, never in Detail.
     effect(() => {
       const mode = this.mode();
       const values = { header: this.headerValue(), details: this.detailsValue() };
-      const dirty = this.partsReady() && this.parts.dirty();
+      const dirty = this.viewReady() && this.parts.dirty();
       untracked(() => this.scheduleDraft(mode, values, dirty));
     });
     destroyRef.onDestroy(() => clearTimeout(this.draftTimer));
@@ -306,17 +314,6 @@ export class FormPlayground implements CfScreenTemplate {
 
   private form(name: PartName): CfFormApi {
     return this.parts.part(name) as CfFormApi;
-  }
-
-  /** viewChild.required throws before the view exists, and the autosave effect may run before that. */
-  private partsReady(): boolean {
-    try {
-      this.header();
-      this.details();
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   private applyServerMessages(messages: readonly FieldMessage[]): void {

@@ -53,6 +53,7 @@ export interface FieldDef {
  * The field itself stores `valueField` (e.g. the party id); `map` fills other fields from the same pick.
  */
 export interface LookupDef {
+  textField?: string;            // local field holding displayField for read-only views
   id: string;                        // server-registered lookup id, e.g. 'party.customer', 'item.tag'
   valueField: string;                // lookup row field stored in this field, e.g. 'id'
   displayField: string;              // lookup row field shown in the input, e.g. 'name'

@@ -1,8 +1,9 @@
 @let c = ctx();
 <mat-form-field class="cf-editor">
-  <mat-label>{{ c.def.label | cfText }}</mat-label>
+  @if (c.variant === 'form') { <mat-label>{{ c.def.label | cfText }}</mat-label> }
   <mat-select
     data-cf-input
+    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
     [cfFieldErrorState]="c"
     [multiple]="multiple()"
     [value]="selected()"
@@ -19,10 +20,10 @@
       <mat-option [value]="option.code">{{ option.label | cfText }}</mat-option>
     }
   </mat-select>
-  @if (c.def.hint) {
+  @if (c.variant === 'form' && c.def.hint) {
     <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
   }
-  @if (c.error(); as error) {
+  @if (c.variant === 'form' && c.error(); as error) {
     <mat-error>{{ error }}</mat-error>
   }
 </mat-form-field>

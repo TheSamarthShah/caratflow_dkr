@@ -97,6 +97,8 @@ export interface LookupDef {
   id: string;                    // server-registered lookup id, e.g. 'party.customer', 'item.tag'
   valueField: string;            // lookup row field stored in this field, e.g. 'id'
   displayField: string;          // lookup row field shown in the input, e.g. 'name'
+  textField?: string;            // field in THIS record that holds the display text (e.g. 'partyName'),
+                                 // so grids and Detail mode show a name without calling resolve()
   codeField?: string;            // exact-match fast path on Enter: code / phone / tag no / barcode
   map?: Record<string, string>;  // other target field ← lookup row field (e.g. { stateCode: 'stateCode' })
   params?: Record<string, string>;  // server param ← current value of a field (dependent lookups)
@@ -246,19 +248,15 @@ export interface CfFieldContext {
   state: Signal<FieldState>;
   error: Signal<string | null>;   // already resolved to text
   source: Signal<InputSource | null>;
-  row: Signal<Record<string, unknown>>;   // the whole value: lookup params and display text come from other fields
   set(value: unknown, source?: InputSource): WriteResult;
   setMany(patch: Record<string, unknown>, source?: InputSource): WriteResult;   // lookups fill several fields at once
-  setError(error: ValidationError | null): void;   // an error only the editor knows (LOOKUP_NOT_FOUND); blocks submit()
-  labelOf(field: string): string;          // resolved label of another field ("Select Metal first")
   touch(): void;
   next(direction?: 1 | -1): void; // Enter / Shift+Enter (past the last field the host emits exitEnd)
+  variant: 'form' | 'cell';       // 'cell' = compact, no label/hint, Enter commits instead of moving focus
+  cancel(): void;                 // cell only: Esc restores the value from when editing started
 }
 // an editor component has exactly one input: ctx = input.required<CfFieldContext>()
-// formatters get the row too: (value, def, row?) => string, so a lookup shows its display text in Detail mode
 ```
-
-`provideCfBuiltIns()` (from `@cf/ui/editors`) registers the built-in editors, formatters and the DateOnlyAdapter; call it first so the app can override a built-in. Built-in editors load lazily (one chunk each); cf-form renders only once all of a form's editors are loaded, so fields never pop in one by one. An editor that needs Enter for itself (cf-lookup with unresolved text) marks its input `data-cf-own-enter`; cf-form then leaves that Enter alone.
 
 **Optional template-side contract.** Components never see it. A template *may* take one as an input so the same master template works for every entity:
 
@@ -283,18 +281,46 @@ export interface SaveOutcome {
 ### cf-form
 - **In (inputs):** `layout`, `entity`, `mode`, `initial`, `messages` (server messages for this form, already picked out by the parent).
 - **Out:** `value = model()` (two-way data), `changed({ field, value, source })`, `exitEnd` / `exitStart` (Enter pressed past the last field, Shift+Enter before the first).
-- **Public surface (read via `viewChild`):** signals `valid`, `dirty`, `errors`, `modified`, `value`; methods `set(patch, source)`, `submit()` (reveals errors, returns valid), `focusFirst()`, `focusLast()`, `focusField(name)`, `focusFirstError()`, `describe()`. Typed as `CfFormApi` (`core/models/screen.ts`); every part shares `CfPart` = `valid`, `dirty`, `errors`, `describe()`, `submit()`, `focusFirst()`, `focusLast()`.
+- **Public surface (read via `viewChild`):** signals `valid`, `dirty`, `errors`, `modified`; methods `set(patch, source)`, `submit()` (reveals errors, returns valid), `focusFirst()`, `focusLast()`, `focusField(name)`, `describe()`.
 - cf-form knows nothing about lookups: `'lookup'` is just another registered editor (section 6b).
 - Renders sections → fields through the editor registry (`NgComponentOutlet` with `ngComponentOutletInputs`). In Detail mode it renders formatted text through the formatter registry.
 
 ### cf-grid
-- **In:** `def`, `mode`, `rows`, `loading`, `total` (server mode), `serverErrors` (keyed by cellKey, already mapped by the parent).
+`@cf/ui/grid` implements `CfGridApi`. Selection is an array of row keys. Replace changed row objects to invalidate cached display text. A lookup uses `textField` or the existing `map` target fed by `displayField`.
+
+Draft rows participate in live calculations. They enter the public rows, validation and save payload on the first non-empty commit. Escape restores the editor's writes, including mapped lookup targets and source markers. While editing, the visible order stays fixed so sorting and filtering cannot remove an active editor. Keyboard undo restores unsaved edits and temporary keys. The delete payload always carries the original server row version.
+
+In read-only navigation Enter activates the row. In a column header Enter cycles the sort direction (Shift preserves other columns) and Alt+Down opens the filter. Home/End move within the row and PageUp/PageDown move by a viewport within the loaded page. The paginator is a separate control.
+
+Client summaries use the filtered set. The optional server `totals` input is a field-to-value record of decimal strings, numbers or nulls. A zero denominator displays a blank. Numeric summaries default to two places when the field has no scale. Counts are whole numbers.
+
+- **In:** `def`, `mode`, `rows`, `loading`, `total` (server mode), `serverErrors` (keyed by cellKey, already mapped by the parent), `context` (values from other parts that formulas read as `ctx_*`).
 - **Out:** `query = model<GridQuery>()`, `selected = model()`, `rowActivated`, `rowAction({ action, row })`, `exitEnd` / `exitStart`.
-- **Editable grids:** the grid owns a `GridChangeTracker` internally, loaded from `rows`. Public surface (`CfGridApi`): `saveObj()`, `valid`, `dirty`, `cellErrors`, `rows` (current), `acceptSaved(freshRows)`, `setCell(key, field, value, source)`, `keyOf(row)` (row key of a saveObj row, for message routing), `focusFirst()`, `describe()`.
+- **Editable grids:** the grid owns a `GridChangeTracker` internally, loaded from `rows`. Public surface: `saveObj()`, `valid`, `dirty`, `cellErrors`, `rows` (current), `acceptSaved(freshRows)`, `setCell(key, field, value, source)`, `focusFirst()`, `describe()`.
 - The grid never loads data. In server mode it only changes `query`; the parent fetches and passes new `rows` + `total`.
-- Read cells = formatter text only. **One active cell editor at a time** (Excel style): arrows/Tab move, Enter or typing starts editing, Enter commits and moves down, Esc cancels. Ctrl+Insert adds a row, Ctrl+Delete deletes one, Ctrl+Z restores the last deleted row.
-- Sticky header, row numbers, selection, `frozen` columns, row-action column, sticky totals footer.
+- Read cells = formatter text only (formatted once per row object, cached in a WeakMap, so a re-render doesn't re-format 500 rows). **One active cell editor at a time**, built from the same editor registry with `variant: 'cell'`.
+- `rows` input: a NEW array reference reloads the grid (discarding edits). After a save, templates call `acceptSaved(fresh)` instead. A template must never feed `grid.rows()` back into the `rows` input.
+- Sticky header, row numbers, selection (by row key), `frozen` columns, row-action column, sticky totals footer.
 - Client mode: sort/filter/page computed locally from `query`. Server mode: emits `query` changes only.
+- Totals use `Decimal` over the **filtered** rows (not just the current page), rounded to each column's scale. `weightedAvg` = Σ(v × w) / Σw.
+- Mode `Detail` or `editable: false` → no editors at all.
+
+**Grid keyboard (ARIA grid pattern: the grid is ONE tab stop, arrows move inside it).**
+
+| Key | Navigating | Editing a cell |
+|---|---|---|
+| Arrows | move active cell | move caret inside the editor |
+| Enter | start editing | commit, then move right to the next editable cell; after the last one in a row, go to the next row's first editable cell |
+| Typing a character | start editing, replacing the content (Excel) | n/a |
+| F2 | open lookup (lookup cells) / start editing (other cells) | lookup: open dialog |
+| Esc | n/a | cancel and restore the original value |
+| Tab / Shift+Tab | leave the grid (exitEnd / exitStart) | commit, move to next / previous editable cell |
+| Ctrl+Insert | add a row below and start editing its first editable cell | |
+| Ctrl+Delete | delete the row (no confirm; a toast says "Ctrl+Z to undo") | |
+| Ctrl+Z | restore the last deleted row | native undo inside the editor |
+| Space | toggle row selection (selection mode) | |
+
+**Document line entry:** when `allowAdd` is on, there's always one trailing blank row. Committing anything in it makes it a real row and adds a new blank row below. Enter on the first cell of a still-blank trailing row emits `exitEnd` (header → lines → totals/payment). Blank rows are never part of `saveObj()`.
 
 ### Templates (built from real screens, not in advance)
 Templates are the **containers**: they own mode, data loading, saving, actions and everything that spans parts. Components are the **presenters**.
@@ -317,10 +343,8 @@ To avoid writing the same coordination in every template, the library ships an o
 private header = viewChild.required(CfForm);
 private lines  = viewChild.required(CfGrid);
 protected parts = new CfScreenParts({ header: this.header, lines: this.lines });
-// parts.valid(), parts.dirty(), parts.errors(), parts.describe(), parts.saveObj(), parts.submitAll(),
-// parts.routeMessages(messages) → { parts: { header: [...], lines: [...] }, screen: [...] },
-// parts.focusNext(current) / focusPrev(current) / focusPart(n) / focusFirstInvalid()
-// Parts are read lazily (only in computed()/methods), so creating it in a field initializer is safe.
+// parts.valid(), parts.dirty(), parts.errors(), parts.describe(), parts.saveObj(),
+// parts.routeMessages(messages), parts.focusNext(current)
 ```
 
 What the template (with or without the helper) is responsible for:
@@ -330,7 +354,7 @@ What the template (with or without the helper) is responsible for:
 - **Routing server messages:** INLINE `field` uses `header.grossWt`, `lines.add[2].fineWt` or `lines.update[0].rate`. The index is the position in that part's SaveObj list; the template maps it back to the row key and passes each part only its own messages. No temp keys leak into DTOs.
 - **Cross-part calculations:**
   - totals: a `computed()` over `grid.rows()` (e.g. Σ fineWt), pushed into the header with `form.set({ totalFineWt }, 'system')`
-  - header values a line formula needs (e.g. `rate`): passed into the grid as a `context` input that formulas read with a `ctx_` prefix (`netWt * ctx_rate`). Changing it recomputes every row (`GridChangeTracker` option `context` + `setContext()`; recomputed cells are tagged `'system'`). `ctx_` refs are only allowed where a context exists; in a FormEngine they stay an "unknown field" error, so typos are loud.
+  - header values a line formula needs (e.g. `rate`): passed into the grid as a `context` input that formulas read with a `ctx_` prefix (`netWt * ctx_rate`). Changing it recomputes every row.
 - **Focus between parts:** on a part's `exitEnd`, call the next part's `focusFirst()` (header → first line cell → totals/payment). F6 / Shift+F6 and Alt+1…9 are ScreenActions registered by the template.
 - **UX rules for counter screens:**
   - one primary work area per screen (the lines grid for documents)
@@ -351,9 +375,7 @@ All behaviour lives here. Forms and grids just render an editor.
 - Selecting writes `valueField` → field, plus every `map` entry, through the host's write path (`ctx.setMany(patch, 'lookup')`), in one call.
 - Editing the text after a selection clears the value AND every mapped field, so a stale party id can never stay behind a changed name.
 - On blur, unresolved text is a validation error (`LOOKUP_NOT_FOUND`).
-- `params` sends dependent values (e.g. `{ metalType: 'metal' }`). Every declared param counts as required: an empty one blocks the search with a hint.
-- The field stores `valueField` with the field's declared `storage` (e.g. `storage: 'number'` for an id), not forced to text.
-- Without a `map` entry for `displayField`, cf-lookup asks `resolve()` once for the stored value's text.
+- `params` sends dependent values (e.g. `{ metalType: 'metal' }`). An empty required param blocks the search with a hint.
 
 **Library ↔ app contract.** The library knows no URLs:
 ```ts
@@ -384,8 +406,8 @@ export interface LookupColumn { field: string; label: string; type?: FieldType; 
 |---|---|
 | Enter / Shift+Enter | next / previous field (on a closed select: advance; Alt+↓ opens) |
 | F2 | open the full lookup dialog for the focused lookup field |
-| F6 / Shift+F6 | next / previous screen part (header, lines, totals…) · `CfKeymap.nextPart` / `prevPart` |
-| Alt+1…9 | jump to screen part n · `CfKeymap.parts[n-1]` |
+| F6 / Shift+F6 | next / previous screen part (header, lines, totals…) |
+| Alt+1…9 | jump to screen part n |
 | Ctrl+S / F10 | save |
 | Esc | cancel edit / close |
 | Ctrl+Insert / Ctrl+Delete | add / delete grid row |

@@ -1,0 +1,28 @@
+<h1>{{ 'SALE_DEMO' | msg }}</h1>
+<section data-cf-part="header" (focusin)="current.set('header')">
+  <cf-form #header [entity]="headerDef" [layout]="layout" mode="Edit" [initial]="initial"
+    [(value)]="values" (exitEnd)="lines.focusFirst()" />
+</section>
+<section data-cf-part="lines" (focusin)="current.set('lines')">
+  <h2>{{ 'SALE_LINES' | msg }}</h2>
+  <p>{{ 'SALE_SCAN_HINT' | msg }}</p>
+  <cf-grid #lines [def]="lineDef" mode="Edit" [rows]="initialLines" [context]="context()"
+    [serverErrors]="serverErrors()" (exitStart)="header.focusLast()" (exitEnd)="save.focus()" />
+</section>
+@if (ready()) {
+  <div role="alert">
+    @for (error of parts.errors(); track error.part + error.rowKey + error.field) {
+      <button mat-button (click)="error.rowKey !== undefined ? lines.focusCell(error.rowKey, error.field) : header.focusField(error.field)">
+        {{ error.label }} · {{ error.text }}
+      </button>
+    }
+    @for (message of screenErrors(); track $index) { <p>{{ message.text }}</p> }
+  </div>
+}
+<footer>
+  <button #save mat-flat-button data-cf-action="save" (click)="registry.run('save')">{{ 'ACTION_SAVE' | msg }}</button>
+  <button mat-button data-cf-action="simulateErrors" (click)="registry.run('simulateErrors')">
+    {{ 'DEV_SIMULATE_SERVER_ERRORS' | msg }}
+  </button>
+</footer>
+@if (payload()) { <pre>{{ payload() | json }}</pre> }

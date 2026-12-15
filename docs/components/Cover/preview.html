@@ -1,0 +1,25 @@
+<!-- @dsCard height=288 -->
+<div class="cf-root" style="position:relative;width:960px;height:288px;overflow:hidden;background:var(--cf-surface-page)">
+  <svg width="960" height="288" viewBox="0 0 960 288" style="position:absolute;inset:0" aria-hidden="true">
+    <!--
+      blocks: cf-shell slab 176x288 (11 x cf-space-4), cf-primary 176x128, cf-gold-fill 96x96 (3 x cf-row-height), cf-gold-soft tint 288x144 bleeding right and bottom
+      arrangement: one tall shell slab on the left of the box with satellites to its right; the gold blocks bleed off the top-right and bottom-right edges
+      pattern: tiles cut by the radius tokens, some merged two-wide like grid cells. Chosen because the README's core rule is "everything fits a 32px row": dense, modular, cell-based UI
+      scales: pitch cf-row-height (32px), tile 24px + gap cf-space-2 (8px), tile corners cf-radius-sm, block corners cf-radius-md
+    -->
+    <style>
+      .shell{fill:var(--cf-shell)} .primary{fill:var(--cf-primary)} .goldfill{fill:var(--cf-gold-fill)}
+      .goldsoft{fill:var(--cf-gold-soft)} .surface{fill:var(--cf-surface)}
+      .r-sm{rx:var(--cf-radius-sm)} .r-md{rx:var(--cf-radius-md)}
+    </style>
+    <rect class="shell r-md" x="480" y="-8" width="176" height="304"/>
+    <rect class="primary r-md" x="672" y="-8" width="176" height="136"/>
+    <rect class="goldfill r-md" x="864" y="-8" width="104" height="104"/>
+    <rect class="goldsoft r-md" x="672" y="144" width="296" height="152"/>
+    <rect class="surface r-sm" x="680" y="152" width="24" height="24"/><rect class="surface r-sm" x="712" y="152" width="24" height="24"/><rect class="surface r-sm" x="744" y="152" width="24" height="24"/><rect class="surface r-sm" x="776" y="152" width="24" height="24"/><rect class="goldfill r-sm" x="808" y="152" width="24" height="24"/><rect class="surface r-sm" x="840" y="152" width="24" height="24"/><rect class="goldfill r-sm" x="872" y="152" width="56" height="24"/><rect class="surface r-sm" x="936" y="152" width="24" height="24"/><rect class="surface r-sm" x="680" y="184" width="24" height="24"/><rect class="surface r-sm" x="712" y="184" width="24" height="24"/><rect class="primary r-sm" x="744" y="184" width="56" height="24"/><rect class="surface r-sm" x="808" y="184" width="24" height="24"/><rect class="surface r-sm" x="840" y="184" width="24" height="24"/><rect class="goldfill r-sm" x="872" y="184" width="24" height="24"/><rect class="surface r-sm" x="904" y="184" width="24" height="24"/><rect class="surface r-sm" x="936" y="184" width="24" height="24"/><rect class="surface r-sm" x="680" y="216" width="24" height="24"/><rect class="surface r-sm" x="712" y="216" width="24" height="24"/><rect class="surface r-sm" x="744" y="216" width="24" height="24"/><rect class="surface r-sm" x="776" y="216" width="24" height="24"/><rect class="surface r-sm" x="808" y="216" width="24" height="24"/><rect class="surface r-sm" x="840" y="216" width="24" height="24"/><rect class="surface r-sm" x="872" y="216" width="24" height="24"/><rect class="surface r-sm" x="904" y="216" width="24" height="24"/><rect class="goldfill r-sm" x="936" y="216" width="24" height="24"/><rect class="surface r-sm" x="680" y="248" width="24" height="24"/><rect class="surface r-sm" x="712" y="248" width="24" height="24"/><rect class="surface r-sm" x="744" y="248" width="24" height="24"/><rect class="surface r-sm" x="776" y="248" width="24" height="24"/><rect class="surface r-sm" x="808" y="248" width="24" height="24"/><rect class="goldfill r-sm" x="840" y="248" width="56" height="24"/><rect class="surface r-sm" x="904" y="248" width="24" height="24"/><rect class="surface r-sm" x="936" y="248" width="24" height="24"/>
+  </svg>
+  <div style="position:absolute;left:40px;bottom:40px;max-width:420px">
+    <div style="font:700 80px/0.95 var(--font-sans);color:var(--cf-ink);letter-spacing:-0.02em">CaratFlow</div>
+    <div style="margin-top:16px;font:400 14px/20px var(--font-sans);color:var(--cf-ink-muted)">Keyboard-first ERP for Indian jewellers.</div>
+  </div>
+</div>

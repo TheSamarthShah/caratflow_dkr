@@ -1,9 +1,10 @@
 @let c = ctx();
 <mat-form-field class="cf-editor">
-  <mat-label>{{ c.def.label | msg }}</mat-label>
+  @if (c.variant === 'form') { <mat-label>{{ c.def.label | msg }}</mat-label> }
   <input
     matInput
     data-cf-input
+    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | msg) : null"
     class="huid"
     autocomplete="off"
     autocapitalize="characters"
@@ -16,10 +17,10 @@
     (input)="onInput($event)"
     (blur)="c.touch()"
   />
-  @if (c.def.hint) {
+  @if (c.variant === 'form' && c.def.hint) {
     <mat-hint>{{ c.def.hint | msg }}</mat-hint>
   }
-  @if (c.error(); as error) {
+  @if (c.variant === 'form' && c.error(); as error) {
     <mat-error>{{ error }}</mat-error>
   }
 </mat-form-field>
