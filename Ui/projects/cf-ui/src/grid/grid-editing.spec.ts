@@ -160,6 +160,27 @@ describe('editable CfGrid', () => {
     expect(grid.dirty()).toBe(false);
   });
 
+  it('keeps typed values when the parent passes a new def object with the same structure', async () => {
+    const { grid, f, render, press, write } = await setup();
+    await press('Enter');
+    await write('9');
+    // A template recomputing its def (e.g. a computed() that returns a fresh object) must not drop edits.
+    f.componentRef.setInput('def', { ...def, columns: def.columns.map(c => ({ ...c })) });
+    await render();
+    expect(grid.rows()[0]['qty']).toBe(9);
+    expect(grid.dirty()).toBe(true);
+    expect(grid.saveObj().update).toEqual([{ ...rows[0], qty: 9, total: 45 }]);
+  });
+
+  it('reloads when the def structure changes (a column removed)', async () => {
+    const { grid, f, render } = await setup();
+    grid.setCell(7, 'qty', 9);
+    f.componentRef.setInput('def', { ...def, columns: def.columns.filter(c => c.field !== 'note') });
+    await render();
+    expect(grid.dirty()).toBe(false);
+    expect(grid.rows()[0]['qty']).toBe(1);
+  });
+
   it('routes by payload index even after sorting', async () => {
     const { grid, f, render, root } = await setup();
     const parts = new CfScreenParts({ lines: () => grid });

@@ -88,12 +88,25 @@ export class GridEditing<T extends GridRow> {
     return result;
   });
 
+  /**
+   * What forces a reload: new rows, a new mode, or a def whose STRUCTURE differs (row key, column names,
+   * and the flags that decide whether a tracker / trailing row exists). A new def object with the same
+   * structure must not drop unsaved edits: the tracker reads `def` live, so rule and formula changes still apply.
+   * `computed(..., { equal })` only notifies dependents when `equal` says the value really changed.
+   */
+  private readonly reloadKey = computed(() => {
+    const def = this.options.def();
+    return {
+      rows: this.options.inputRows(), mode: this.options.mode(), rowKey: def.entity.rowKey,
+      columns: def.columns.map(c => c.field).join('\u0000'), enabled: this.enabled(), allowAdd: def.allowAdd !== false,
+    };
+  }, { equal: (a, b) => a.rows === b.rows && a.mode === b.mode && a.rowKey === b.rowKey &&
+    a.columns === b.columns && a.enabled === b.enabled && a.allowAdd === b.allowAdd });
+
   constructor(private readonly options: EditOptions<T>) {
     // Reload only on an input change. Reading live tracker signals here would reset every keystroke.
     effect(() => {
-      const rows = options.inputRows();
-      options.def();
-      options.mode();
+      const { rows } = this.reloadKey();
       untracked(() => this.load(rows));
     });
     effect(() => {
