@@ -7,7 +7,7 @@ import {
   makeEnvironmentProviders,
   Type,
 } from '@angular/core';
-import { CfDataSource, EntityDef, GridQuery } from '@cf/ui/core';
+import { CfDataSource, EntityDef, FieldMessage, GridQuery } from '@cf/ui/core';
 import type { GridTotals } from '@cf/ui/grid';
 
 /**
@@ -22,9 +22,20 @@ type Row = Record<string, unknown>;
 
 /** What a report template asks the app for. One call per run or page change. */
 export interface CfReportSource {
-  run(filters: Readonly<Row>, query: GridQuery): Promise<CfReportResult>;
+  run(filters: Readonly<Row>, query: GridQuery): Promise<CfReportResult | CfReportRejected>;
+}
+
+/**
+ * The server refused the filters (e.g. a 422 "date range too long"). Like a failed SaveOutcome: INLINE
+ * messages with a field go under that filter field, the rest to the error summary. Throw only for
+ * real failures (offline, 500): those show the generic CF_LOAD_FAILED.
+ */
+export interface CfReportRejected {
+  ok: false;
+  messages: readonly FieldMessage[];
 }
 export interface CfReportResult {
+  ok?: true;
   rows: Row[];
   total: number;
   /** Server totals for the grid footer: field → decimal string / number / null (computed over ALL matching rows). */

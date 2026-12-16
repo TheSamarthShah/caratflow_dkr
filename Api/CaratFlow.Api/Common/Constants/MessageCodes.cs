@@ -106,4 +106,23 @@ public static class MessageCodes
     public const string PartyCodeExists = "PARTY_CODE_EXISTS";
     /// <summary>A party needs at least one role: customer, supplier, labour or hallmark centre (field <c>isCustomer</c>).</summary>
     public const string PartyRoleRequired = "PARTY_ROLE_REQUIRED";
+
+    // Shared validation
+    /// <summary>Must be greater than zero (a rate, a weight that can't be 0).</summary>
+    public const string ValueMustBePositive = "VALUE_MUST_BE_POSITIVE";
+    /// <summary>"To" date before "from" date (field <c>toDate</c>).</summary>
+    public const string DateRangeInvalid = "DATE_RANGE_INVALID";
+    /// <summary>Date range longer than allowed, param <c>days</c> (field <c>toDate</c>).</summary>
+    public const string DateRangeTooLong = "DATE_RANGE_TOO_LONG";
+
+    // Daily rates (D12: add-only)
+    public const string RateNotFound = "RATE_NOT_FOUND";
+    /// <summary>Rates are never edited or deleted; enter a newer rate (HTTP 422; DB guard CFA01 → 409).</summary>
+    public const string RateAddOnly = "RATE_ADD_ONLY";
+    /// <summary>Buy rate above sell rate: almost always swapped fields (field <c>buyRatePerGram</c>).</summary>
+    public const string RateBuyAboveSell = "RATE_BUY_ABOVE_SELL";
+    /// <summary>effectiveFrom in the past (field <c>effectiveFrom</c>).</summary>
+    public const string RateBackdated = "RATE_BACKDATED";
+    /// <summary>Unknown or inactive purity (field <c>purityId</c>).</summary>
+    public const string PurityNotFound = "PURITY_NOT_FOUND";
 }

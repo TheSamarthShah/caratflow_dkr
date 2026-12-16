@@ -21,6 +21,7 @@ import {
   CF_TEXT_RESOLVER,
   CfScreenTemplate,
   EntityDef,
+  FieldMessage,
   GridDef,
   GridQuery,
   ReportScreenConfig,
@@ -86,6 +87,8 @@ export class CfReportScreen implements CfScreenTemplate {
   protected readonly totals = signal<GridTotals | undefined>(undefined);
   protected readonly loading = signal(false);
   protected readonly messages = signal<readonly string[]>([]);
+  /** INLINE server messages of a rejected run, shown under their filter field. */
+  protected readonly filterMessages = signal<readonly FieldMessage[]>([]);
   protected readonly hasRun = computed(() => this.applied() !== null);
   private request = 0;
   /** Only a Run moves focus to the results; paging keeps focus on the paginator. */
@@ -154,9 +157,14 @@ export class CfReportScreen implements CfScreenTemplate {
     const request = ++this.request;
     this.loading.set(true);
     this.messages.set([]);
+    this.filterMessages.set([]);
     try {
       const result = await source.run(filters, query);
       if (request !== this.request) return; // an older, slower answer never overwrites a newer one
+      if (result.ok === false) {
+        this.reject(result.messages);
+        return;
+      }
       this.rows.set(result.rows);
       this.total.set(result.total);
       this.totals.set(result.totals);
@@ -169,6 +177,18 @@ export class CfReportScreen implements CfScreenTemplate {
     } finally {
       if (request === this.request) this.loading.set(false);
     }
+  }
+
+  /** INLINE messages with a field go under that filter; everything else to the summary. Focus goes back to fix it. */
+  private reject(messages: readonly FieldMessage[]): void {
+    const inline = messages.filter((m) => m.displayType === 'INLINE' && m.field);
+    this.filterMessages.set(inline);
+    this.messages.set(messages.filter((m) => !inline.includes(m)).map((m) => m.text));
+    this.rows.set([]);
+    this.total.set(0);
+    this.totals.set(undefined);
+    this.focusAfterFetch = false;
+    afterNextRender(() => this.filters().focusFirstError() || this.filters().focusFirst(), { injector: this.injector });
   }
 
   /** Results panel: focus the grid after a run with rows (the keyboard user reads on with arrows). */

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CF_DRAFT_SCOPE,
   CfConfirm,
+  CfReportRejected,
   CfReportResult,
   CfReportSource,
   CfScreenHost,
@@ -86,8 +87,10 @@ class FakeItems implements CfDataSource<Row> {
 @Injectable()
 class FakeHistory implements CfReportSource {
   readonly calls: { filters: Row; query: GridQuery }[] = [];
-  async run(filters: Row, query: GridQuery): Promise<CfReportResult> {
+  nextRejection: CfReportRejected | null = null;
+  async run(filters: Row, query: GridQuery): Promise<CfReportResult | CfReportRejected> {
     this.calls.push({ filters: { ...filters }, query });
+    if (this.nextRejection) return this.nextRejection;
     return { rows: [{ id: 1, code: 'RING' }, { id: 2, code: 'CHAIN' }], total: 3, totals: { id: 3 } };
   }
 }
@@ -309,5 +312,22 @@ describe('cf-report-screen', () => {
     el().querySelector<HTMLButtonElement>('button[aria-label*="Next"], .mat-mdc-paginator-navigation-next')?.click();
     await settle();
     expect(history.calls.at(-1)).toMatchObject({ filters: { text: 'ring' }, query: { page: { index: 1 } } });
+  });
+
+  it('a rejected run puts INLINE messages under the filter field and the rest in the summary', async () => {
+    setup('history');
+    await settle();
+    TestBed.inject(FakeHistory).nextRejection = {
+      ok: false,
+      messages: [
+        { code: 'DATE_RANGE_TOO_LONG', text: 'At most 366 days.', field: 'text', displayType: 'INLINE' },
+        { code: 'OTHER', text: 'Something else.', displayType: 'TOAST' },
+      ],
+    };
+    await run('run');
+    expect(el().querySelector('cf-form [data-cf-field="text"]')?.textContent).toContain('At most 366 days.');
+    expect(el().querySelector('cf-error-summary')?.textContent).toContain('Something else.');
+    expect(el().querySelector('cf-error-summary')?.textContent).not.toContain('At most 366 days.');
+    expect(el().querySelectorAll('cf-grid tr[mat-row]').length).toBe(0);
   });
 });

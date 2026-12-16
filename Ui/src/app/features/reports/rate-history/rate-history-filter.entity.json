@@ -1,0 +1,13 @@
+{
+  "name": "rateHistoryFilter",
+  "rowKey": "purityId",
+  "fields": [
+    {
+      "name": "purityId", "label": "RATE_PURITY", "type": "lookup", "required": true, "textField": "purityName",
+      "lookup": { "id": "purity", "valueField": "id", "displayField": "name", "codeField": "code", "map": { "purityName": "name" } }
+    },
+    { "name": "purityName", "label": "RATE_PURITY_NAME", "type": "text", "access": "hidden" },
+    { "name": "fromDate", "label": "RATE_FROM_DATE", "type": "date", "hint": "RATE_FROM_DATE_HINT" },
+    { "name": "toDate", "label": "RATE_TO_DATE", "type": "date", "hint": "RATE_TO_DATE_HINT" }
+  ]
+}

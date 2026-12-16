@@ -4,7 +4,7 @@ import { provideCfBuiltIns } from '@cf/ui/editors';
 import { ClientLogService } from './core/services/client-log.service';
 import { MessageService } from './core/services/message.service';
 import { AppLookupSource } from './core/data/app-lookup.source';
-import { provideMasterScreens } from './features/masters/masters.providers';
+import { provideJsonScreens } from './features/json-screens.providers';
 import { huidValidator } from './shared/editors/huid-editor/huid.validator';
 import { gstinValidator, panValidator } from './shared/validators/gst.validators';
 
@@ -46,6 +46,6 @@ export function provideCfUi(): EnvironmentProviders {
     // Every lookup field searches through POST /api/lookup/{id} (a route may provide its own, e.g. the playground's fake).
     provideCfLookupSource(AppLookupSource),
     // JSON master and report screens (/s/:screenId).
-    provideMasterScreens(),
+    provideJsonScreens(),
   ]);
 }

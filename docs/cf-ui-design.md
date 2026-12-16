@@ -374,6 +374,7 @@ interface ReportScreenConfig {
 }
 ```
 Registries (`@cf/ui/templates`): `provideCfEntities`, `provideCfScreens` (id → lazy loader of the JSON), `provideCfDataSources`, `provideCfReportSources`. A data source is the app's class around its API; the template calls it, components never see it.
+A `CfReportSource.run(filters, query)` resolves to `{ rows, total, totals? }` (totals are computed by the server over ALL matching rows, field → value), or to `{ ok: false, messages }` when the server refuses the filters (a 422): like a failed save, INLINE messages go under their filter field and the rest to the error summary. It throws only for real failures (offline, 500), which show `CF_LOAD_FAILED`.
 `validateScreenConfig(config, registries)` checks that the entity, data source and every referenced field exist and the action ids are known; the host runs it on load (the configs will come from the DB) and a spec runs it over every config file. `screen-config.schema.json` gives editors autocomplete via `"$schema"`.
 
 **Unsaved changes.** The template exposes `dirty`; `cfUnsavedChangesGuard` (a functional `canDeactivate`) asks before leaving, and so does choosing another list row. While dirty, `beforeunload` warns too.

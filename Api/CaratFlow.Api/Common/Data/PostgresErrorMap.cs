@@ -13,12 +13,15 @@ public static class PostgresErrorMap
     public const string DocumentPosted = "CFP01";
     public const string VoidReasonRequired = "CFP02";
     public const string VoidOwnerOnly = "CFP03";
+    /// <summary>Add-only table (core.daily_rates): UPDATE, DELETE or TRUNCATE refused (migration 107).</summary>
+    public const string AddOnly = "CFA01";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
         DocumentPosted => new AppException(MessageCodes.DocumentPosted, StatusCodes.Status409Conflict, innerException: ex),
         VoidReasonRequired => new AppException(MessageCodes.VoidReasonRequired, StatusCodes.Status422UnprocessableEntity, field: "reason", innerException: ex),
         VoidOwnerOnly => new AppException(MessageCodes.VoidOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),
+        AddOnly => new AppException(MessageCodes.RateAddOnly, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

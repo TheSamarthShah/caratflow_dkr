@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { CfTemplateRegistry, resolveScreen } from '@cf/ui/templates';
 import { describe, expect, it } from 'vitest';
-import { provideMasterScreens } from './masters.providers';
+import { provideJsonScreens } from './json-screens.providers';
 
 /**
  * Every registered JSON screen config resolves and validates (D12): a typo in a .json file ("partyCod")
@@ -12,7 +12,7 @@ import { provideMasterScreens } from './masters.providers';
  */
 describe('JSON screen configs', () => {
   it('all resolve without errors', async () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideMasterScreens()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideJsonScreens()] });
     const registry = TestBed.inject(CfTemplateRegistry);
     const ids = registry.screenIds();
     expect(ids.length).toBeGreaterThan(0);

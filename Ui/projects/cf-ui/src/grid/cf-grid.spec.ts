@@ -110,6 +110,17 @@ describe('CfGrid', () => {
     expect(activate).toHaveBeenCalledWith(rows[0]);
   });
 
+  it('leaves Ctrl+Enter to the screen (Run): no activation, not consumed', () => {
+    const { grid } = setup({ paging: false });
+    const activate = vi.fn();
+    grid.rowActivated.subscribe(activate);
+    expect(grid.focusFirst()).toBe(true);
+    const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    expect(activate).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it('roves through body and header, cycles sort, activates, selects by key and exits', () => {
     const { grid, root, key } = setup({ selection: 'multiple', paging: false });
     const activate = vi.fn(), start = vi.fn(), end = vi.fn();

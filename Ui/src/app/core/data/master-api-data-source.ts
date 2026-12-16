@@ -1,9 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { CfDataSource, GridQuery, SaveObj, SaveOutcome } from '@cf/ui/core';
 import { firstValueFrom } from 'rxjs';
-import { ApiResponse } from '../models/api.model';
 import { ApiService } from '../services/api.service';
+import { apiResponseOf } from './api-error';
 
 type Row = Record<string, unknown>;
 
@@ -58,13 +57,3 @@ export abstract class MasterApiDataSource implements CfDataSource<Row> {
   }
 }
 
-/** The envelope, whether the interceptor already unwrapped it or it still sits in an HttpErrorResponse. */
-function apiResponseOf(error: unknown): ApiResponse<unknown> | null {
-  if (isApiResponse(error)) return error;
-  if (error instanceof HttpErrorResponse && isApiResponse(error.error)) return error.error;
-  return null;
-}
-
-function isApiResponse(value: unknown): value is ApiResponse<unknown> {
-  return typeof value === 'object' && value !== null && Array.isArray((value as ApiResponse<unknown>).messages);
-}

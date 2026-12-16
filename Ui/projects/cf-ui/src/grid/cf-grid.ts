@@ -423,6 +423,8 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
 
   protected keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing) return;
+    // Ctrl/Alt/Meta+Enter is a screen shortcut (e.g. Run a report), never grid navigation: let it bubble.
+    if (event.key === 'Enter' && (event.ctrlKey || event.altKey || event.metaKey)) return;
     const session = this.editing.session();
     const printable = event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (session) {

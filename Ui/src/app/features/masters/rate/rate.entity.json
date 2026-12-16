@@ -1,0 +1,26 @@
+{
+  "name": "rate",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "RATE_ID", "type": "number", "key": "auto", "access": "hidden" },
+    {
+      "name": "purityId", "label": "RATE_PURITY", "type": "lookup", "required": true, "textField": "purityName",
+      "lookup": {
+        "id": "purity", "valueField": "id", "displayField": "name", "codeField": "code",
+        "map": { "purityCode": "code", "purityName": "name", "metalType": "metalType" }
+      }
+    },
+    { "name": "purityCode", "label": "RATE_PURITY_CODE", "type": "text", "access": "read" },
+    { "name": "purityName", "label": "RATE_PURITY_NAME", "type": "text", "access": "read" },
+    { "name": "metalType", "label": "RATE_METAL", "type": "text", "access": "read" },
+    { "name": "effectiveFrom", "label": "RATE_EFFECTIVE_FROM", "type": "datetime", "hint": "RATE_EFFECTIVE_HINT", "defaults": { "copy": "clear" } },
+    { "name": "sellRatePerGram", "label": "RATE_SELL", "type": "number", "required": true, "precision": 12, "scale": 4, "min": 0, "prefix": "UNIT_INR", "suffix": "RATE_PER_GRAM", "align": "end" },
+    { "name": "buyRatePerGram", "label": "RATE_BUY", "type": "number", "required": true, "precision": 12, "scale": 4, "min": 0, "prefix": "UNIT_INR", "suffix": "RATE_PER_GRAM", "align": "end", "hint": "RATE_BUY_HINT" },
+    { "name": "allBranches", "label": "RATE_ALL_BRANCHES", "type": "checkbox", "hint": "RATE_ALL_BRANCHES_HINT", "defaults": { "add": false } },
+    { "name": "branchName", "label": "RATE_BRANCH", "type": "text", "access": "read", "modes": { "Add": "hidden" } },
+    { "name": "createdBy", "label": "RATE_CREATED_BY", "type": "text", "access": "read", "modes": { "Add": "hidden" } },
+    { "name": "createdAt", "label": "RATE_CREATED_AT", "type": "datetime", "access": "read", "modes": { "Add": "hidden" } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}

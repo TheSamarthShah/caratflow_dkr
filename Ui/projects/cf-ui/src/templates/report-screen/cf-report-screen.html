@@ -13,7 +13,7 @@
     <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'CF_FILTERS' | cfText }}</h3></header>
     <div class="cf-panel__body">
       <cf-form #filters [entity]="filterEntity()" [layout]="config().filters" mode="Add" [initial]="filterInitial()"
-        [(value)]="filterValue" (exitEnd)="filtersDone()" />
+        [(value)]="filterValue" [messages]="filterMessages()" (exitEnd)="filtersDone()" />
     </div>
   </section>
 

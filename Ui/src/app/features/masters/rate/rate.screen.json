@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../projects/cf-ui/screen-config.schema.json",
+  "kind": "master",
+  "id": "rate",
+  "title": "RATE_TITLE",
+  "entity": "rate",
+  "dataSource": "rate",
+  "addOnly": true,
+  "list": {
+    "columns": [
+      { "field": "effectiveFrom", "width": 150, "sortable": true, "filterable": true },
+      { "field": "purityCode", "width": 90, "sortable": true, "filterable": true },
+      { "field": "sellRatePerGram", "width": 120, "sortable": true },
+      { "field": "buyRatePerGram", "width": 120, "sortable": true },
+      { "field": "allBranches", "width": 90, "filterable": true }
+    ],
+    "pageSizes": [25, 50, 100],
+    "defaultSort": [{ "field": "effectiveFrom", "dir": "desc" }]
+  },
+  "form": {
+    "sections": [
+      {
+        "title": "RATE_SECTION_MAIN",
+        "columns": 2,
+        "fields": ["purityId", "effectiveFrom", "sellRatePerGram", "buyRatePerGram", "allBranches"]
+      },
+      { "title": "RATE_SECTION_ENTRY", "columns": 3, "fields": ["branchName", "createdBy", "createdAt"] }
+    ]
+  }
+}
