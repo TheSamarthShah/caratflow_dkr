@@ -81,7 +81,29 @@ public static class MessageCodes
     /// <summary>A required lookup param (e.g. metal type) was empty (HTTP 422, field <c>params.x</c>).</summary>
     public const string LookupParamRequired = "LOOKUP_PARAM_REQUIRED";
 
+    // Field validation (INLINE, field = the UI field name)
+    public const string FieldTooLong = "FIELD_TOO_LONG";
+    public const string ValueNegative = "VALUE_NEGATIVE";
+    /// <summary>More decimals than the column stores: never rounded silently (HTTP 422).</summary>
+    public const string TooManyDecimals = "TOO_MANY_DECIMALS";
+    public const string ValueTooLarge = "VALUE_TOO_LARGE";
+    public const string CodeInvalid = "CODE_INVALID";
+    public const string PhoneInvalid = "PHONE_INVALID";
+    public const string EmailInvalid = "EMAIL_INVALID";
+    public const string GstinInvalid = "GSTIN_INVALID";
+    /// <summary>The GSTIN's first two digits name another state than the state code (HTTP 422, field <c>stateCode</c>).</summary>
+    public const string GstinStateMismatch = "GSTIN_STATE_MISMATCH";
+    public const string StateCodeInvalid = "STATE_CODE_INVALID";
+
+    // Masters (D12)
+    /// <summary>Masters are never deleted; deactivate them instead (HTTP 422).</summary>
+    public const string MasterDeleteNotAllowed = "MASTER_DELETE_NOT_ALLOWED";
+
     // Core module
     public const string PartyCreated = "PARTY_CREATED";
     public const string PartyNotFound = "PARTY_NOT_FOUND";
+    /// <summary>Another party already uses this code (HTTP 422, field <c>partyCode</c>).</summary>
+    public const string PartyCodeExists = "PARTY_CODE_EXISTS";
+    /// <summary>A party needs at least one role: customer, supplier, labour or hallmark centre (field <c>isCustomer</c>).</summary>
+    public const string PartyRoleRequired = "PARTY_ROLE_REQUIRED";
 }

@@ -1,0 +1,46 @@
+{
+  "name": "party",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "PARTY_ID", "type": "number", "key": "auto", "access": "hidden" },
+    { "name": "partyCode", "label": "PARTY_CODE", "type": "text", "key": "primary", "required": true, "maxLength": 30, "serverName": "party_code", "hint": "PARTY_CODE_HINT" },
+    { "name": "name", "label": "PARTY_NAME", "type": "text", "required": true, "maxLength": 200 },
+    { "name": "tradeName", "label": "PARTY_TRADE_NAME", "type": "text", "maxLength": 200 },
+    { "name": "phone", "label": "PARTY_PHONE", "type": "text", "maxLength": 20 },
+    { "name": "altPhone", "label": "PARTY_ALT_PHONE", "type": "text", "maxLength": 20 },
+    { "name": "email", "label": "PARTY_EMAIL", "type": "text", "maxLength": 150 },
+    { "name": "address", "label": "PARTY_ADDRESS", "type": "textarea" },
+    { "name": "city", "label": "PARTY_CITY", "type": "text", "maxLength": 100 },
+    { "name": "isCustomer", "label": "PARTY_IS_CUSTOMER", "type": "checkbox", "defaults": { "add": true } },
+    { "name": "isSupplier", "label": "PARTY_IS_SUPPLIER", "type": "checkbox", "defaults": { "add": false } },
+    { "name": "isLabour", "label": "PARTY_IS_LABOUR", "type": "checkbox", "defaults": { "add": false } },
+    { "name": "isHallmarkCenter", "label": "PARTY_IS_HALLMARK", "type": "checkbox", "defaults": { "add": false } },
+    { "name": "gstin", "label": "PARTY_GSTIN", "type": "text", "maxLength": 15, "validators": ["gstin"], "hint": "PARTY_GSTIN_HINT" },
+    {
+      "name": "stateCode", "label": "PARTY_STATE_CODE", "type": "select",
+      "options": [
+        { "code": "01", "label": "GST_STATE_01" }, { "code": "02", "label": "GST_STATE_02" }, { "code": "03", "label": "GST_STATE_03" },
+        { "code": "04", "label": "GST_STATE_04" }, { "code": "05", "label": "GST_STATE_05" }, { "code": "06", "label": "GST_STATE_06" },
+        { "code": "07", "label": "GST_STATE_07" }, { "code": "08", "label": "GST_STATE_08" }, { "code": "09", "label": "GST_STATE_09" },
+        { "code": "10", "label": "GST_STATE_10" }, { "code": "11", "label": "GST_STATE_11" }, { "code": "12", "label": "GST_STATE_12" },
+        { "code": "13", "label": "GST_STATE_13" }, { "code": "14", "label": "GST_STATE_14" }, { "code": "15", "label": "GST_STATE_15" },
+        { "code": "16", "label": "GST_STATE_16" }, { "code": "17", "label": "GST_STATE_17" }, { "code": "18", "label": "GST_STATE_18" },
+        { "code": "19", "label": "GST_STATE_19" }, { "code": "20", "label": "GST_STATE_20" }, { "code": "21", "label": "GST_STATE_21" },
+        { "code": "22", "label": "GST_STATE_22" }, { "code": "23", "label": "GST_STATE_23" }, { "code": "24", "label": "GST_STATE_24" },
+        { "code": "26", "label": "GST_STATE_26" }, { "code": "27", "label": "GST_STATE_27" }, { "code": "29", "label": "GST_STATE_29" },
+        { "code": "30", "label": "GST_STATE_30" }, { "code": "31", "label": "GST_STATE_31" }, { "code": "32", "label": "GST_STATE_32" },
+        { "code": "33", "label": "GST_STATE_33" }, { "code": "34", "label": "GST_STATE_34" }, { "code": "35", "label": "GST_STATE_35" },
+        { "code": "36", "label": "GST_STATE_36" }, { "code": "37", "label": "GST_STATE_37" }, { "code": "38", "label": "GST_STATE_38" },
+        { "code": "97", "label": "GST_STATE_97" }
+      ],
+      "hint": "PARTY_STATE_HINT"
+    },
+    { "name": "pan", "label": "PARTY_PAN", "type": "text", "secret": true, "maxLength": 10, "validators": ["pan"], "defaults": { "copy": "clear" }, "hint": "PARTY_PAN_HINT" },
+    { "name": "panLast4", "label": "PARTY_PAN_ON_FILE", "type": "text", "access": "read", "prefix": "PAN_MASK_PREFIX", "defaults": { "copy": "clear" } },
+    { "name": "creditLimitInr", "label": "PARTY_CREDIT_LIMIT", "type": "number", "precision": 14, "scale": 2, "min": 0, "prefix": "UNIT_INR", "align": "end", "defaults": { "add": 0 } },
+    { "name": "metalLimitGrams", "label": "PARTY_METAL_LIMIT", "type": "number", "precision": 12, "scale": 3, "min": 0, "suffix": "UNIT_G", "align": "end", "defaults": { "add": 0 } },
+    { "name": "isActive", "label": "PARTY_IS_ACTIVE", "type": "checkbox", "defaults": { "add": true, "copy": { "value": true } } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}

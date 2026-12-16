@@ -18,4 +18,10 @@ const devRoutes: Routes = [
   },
 ];
 
-export const routes: Routes = [...(isDevMode() ? devRoutes : [])];
+export const routes: Routes = [
+  {
+    path: 's',
+    loadChildren: () => import('./features/masters/screens.routes').then((m) => m.SCREEN_ROUTES),
+  },
+  ...(isDevMode() ? devRoutes : []),
+];

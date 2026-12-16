@@ -1,9 +1,9 @@
-<div class="cf-confirm" role="alertdialog" aria-labelledby="cf-confirm-title" aria-describedby="cf-confirm-message">
-  <h2 id="cf-confirm-title" class="cf-confirm__title">{{ data.title | cfText }}</h2>
+<div class="cf-confirm-dialog">
+  <h2 id="cf-confirm-title" class="cf-confirm-dialog__title">{{ data.title | cfText }}</h2>
   @if (data.message) {
-    <p id="cf-confirm-message" class="cf-confirm__message">{{ data.message | cfText }}</p>
+    <p id="cf-confirm-message" class="cf-confirm-dialog__message">{{ data.message | cfText }}</p>
   }
-  <div class="cf-confirm__actions">
+  <div class="cf-confirm-dialog__actions">
     <button type="button" class="cf-btn cf-btn--secondary" [mat-dialog-close]="false" data-cf-action="confirmCancel" cdkFocusInitial>
       {{ data.cancel | cfText }}
     </button>

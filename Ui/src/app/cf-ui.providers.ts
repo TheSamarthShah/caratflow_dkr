@@ -1,9 +1,12 @@
 import { EnvironmentProviders, Provider, inject, makeEnvironmentProviders } from '@angular/core';
-import { CF_ERROR_LOGGER, CF_TEXT_RESOLVER, provideCfEditors, provideCfValidators } from '@cf/ui/core';
+import { CF_ERROR_LOGGER, CF_TEXT_RESOLVER, provideCfEditors, provideCfLookupSource, provideCfValidators } from '@cf/ui/core';
 import { provideCfBuiltIns } from '@cf/ui/editors';
 import { ClientLogService } from './core/services/client-log.service';
 import { MessageService } from './core/services/message.service';
+import { AppLookupSource } from './core/data/app-lookup.source';
+import { provideMasterScreens } from './features/masters/masters.providers';
 import { huidValidator } from './shared/editors/huid-editor/huid.validator';
+import { gstinValidator, panValidator } from './shared/validators/gst.validators';
 
 /**
  * The single place where CaratFlow plugs into the @cf/ui library.
@@ -39,6 +42,10 @@ export function provideCfUi(): EnvironmentProviders {
     // Jewellery-specific field types. The loader is a dynamic import(): the editor's code is only
     // downloaded the first time a form shows a 'huid' field (lazy chunk).
     provideCfEditors({ huid: () => import('./shared/editors/huid-editor/huid-editor').then((m) => m.HuidEditor) }),
-    provideCfValidators({ huid: huidValidator }),
+    provideCfValidators({ huid: huidValidator, gstin: gstinValidator, pan: panValidator }),
+    // Every lookup field searches through POST /api/lookup/{id} (a route may provide its own, e.g. the playground's fake).
+    provideCfLookupSource(AppLookupSource),
+    // JSON master and report screens (/s/:screenId).
+    provideMasterScreens(),
   ]);
 }

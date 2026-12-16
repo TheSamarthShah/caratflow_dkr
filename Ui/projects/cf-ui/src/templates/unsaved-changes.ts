@@ -23,6 +23,9 @@ export class CfConfirm {
       const ref = this.dialog.open<CfConfirmDialog, CfConfirmData, boolean>(CfConfirmDialog, {
         data,
         role: 'alertdialog',
+        // The container carries the dialog role; point its label and description at our ids.
+        ariaLabelledBy: 'cf-confirm-title',
+        ariaDescribedBy: data.message ? 'cf-confirm-message' : null,
         restoreFocus: true,
       });
       // firstValueFrom: turns the one-shot afterClosed() Observable into a Promise (no RxJS state kept).

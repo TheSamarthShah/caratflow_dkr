@@ -2,6 +2,7 @@
 // Templates are CONTAINERS (they load, save and own mode); cf-form / cf-grid stay presenters.
 export * from './registry';
 export * from './validate-screen-config';
+export * from './resolve-screen';
 export * from './draft-store';
 export * from './unsaved-changes';
 export * from './confirm-dialog/cf-confirm-dialog';

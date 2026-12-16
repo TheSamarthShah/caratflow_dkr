@@ -101,6 +101,11 @@ export class CfTemplateRegistry {
   /** Entities are shared by screens: load each once. */
   private readonly entityCache = new Map<string, Promise<EntityDef | undefined>>();
 
+  /** Every registered screen id (a spec validates them all). */
+  screenIds(): string[] {
+    return Object.keys(this.screenLoaders);
+  }
+
   /** The raw config (unknown until validateScreenConfig checks it), or undefined for an unknown id. */
   async screen(id: string): Promise<unknown> {
     const loader = this.screenLoaders[id];

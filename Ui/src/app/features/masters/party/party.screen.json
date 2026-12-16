@@ -1,0 +1,32 @@
+{
+  "$schema": "../../../../../projects/cf-ui/screen-config.schema.json",
+  "kind": "master",
+  "id": "party",
+  "title": "PARTY_TITLE",
+  "entity": "party",
+  "dataSource": "party",
+  "list": {
+    "columns": [
+      { "field": "partyCode", "width": 110, "sortable": true, "filterable": true },
+      { "field": "name", "width": 220, "sortable": true, "filterable": true },
+      { "field": "phone", "width": 120, "filterable": true },
+      { "field": "city", "width": 120, "sortable": true, "filterable": true },
+      { "field": "isActive", "width": 80, "filterable": true }
+    ],
+    "pageSizes": [25, 50, 100],
+    "defaultSort": [{ "field": "name", "dir": "asc" }],
+    "defaultFilters": { "isActive": { "op": "eq", "value": true } }
+  },
+  "form": {
+    "sections": [
+      {
+        "title": "PARTY_SECTION_MAIN",
+        "columns": 3,
+        "fields": ["partyCode", "name", "tradeName", "phone", "altPhone", "email", { "name": "address", "span": 2 }, "city"]
+      },
+      { "title": "PARTY_SECTION_ROLES", "columns": 4, "fields": ["isCustomer", "isSupplier", "isLabour", "isHallmarkCenter"] },
+      { "title": "PARTY_SECTION_TAX", "columns": 2, "fields": ["gstin", "stateCode", "pan", "panLast4"] },
+      { "title": "PARTY_SECTION_LIMITS", "columns": 3, "fields": ["creditLimitInr", "metalLimitGrams", "isActive"] }
+    ]
+  }
+}
