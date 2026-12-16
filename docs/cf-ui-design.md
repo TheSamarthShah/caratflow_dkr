@@ -36,7 +36,8 @@ projects/cf-ui/src/
   editors/              built-in editors (text, number, date, datetime, select, …)
   form/                 cf-form
   grid/                 cf-grid
-  templates/            cf-master-screen (later: cf-report-screen). No document template: see section 6.
+  templates/            cf-screen-host, cf-master-screen, cf-report-screen, screen-config validator,
+                        draft store, unsaved-changes guard. No document template: see section 6.
 ```
 
 The app keeps `src/app/cf-ui.providers.ts` (wires tokens to MessageService/ClientLogService and registers domain editors) and `src/app/features/**`.
@@ -239,7 +240,8 @@ provideCfFormatters({ weight: (v, def) => formatNumber(v, def.scale ?? 3) });
 provideCfValidators({ gstin: v => GSTIN_RE.test(String(v)) ? null : { code: 'GSTIN_INVALID' } });
 provideCfOptionSources({ purities: (params) => api.purities() });
 provideCfLookupSource(AppLookupSource);   // the app's common lookup endpoint (section 6b)
-// No data-source registry: loading and saving are written in screen templates, not components.
+// cf-form / cf-grid see no data source: loading and saving are written in screen templates.
+// The JSON templates (section 6, Templates) look theirs up by name in @cf/ui/templates registries.
 ```
 
 **Editor contract.** Built-in editors are registered the same way, so custom ones get no special treatment.
@@ -346,9 +348,36 @@ Inputs, outputs and content slots only; they never call services. Domain things 
 
 ### Templates (built from real screens, not in advance)
 Templates are the **containers**: they own mode, data loading, saving, actions and everything that spans parts. Components are the **presenters**.
-JSON-configured templates cover masters, lists and reports only:
-- `cf-master-screen`: list grid + filter + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Delete, Cancel. Build it with the first real master (Party).
-- `cf-report-screen`: filter + grid + export. Build it when the first report is needed.
+JSON-configured templates cover masters, lists and reports only (D12). They live in `@cf/ui/templates`:
+- `cf-master-screen`: list grid (server mode) + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Cancel. There is no Delete: masters are deactivated through their `isActive` field. `addOnly` configs (daily rates) open saved rows in Detail and offer only New/Save/Save & New/Cancel.
+- `cf-report-screen`: filter form + read-only grid + server totals. Run = Ctrl+Enter. Export comes later.
+- `cf-screen-host`: the route component (`/s/:screenId`). Loads the config by id, validates it, renders the right template.
+
+**Screen configs** (`@cf/ui/core` models, plain JSON, no functions; see `screen-config.ts`):
+```ts
+interface MasterScreenConfig {
+  kind: 'master'; id: string; title: string;
+  entity: string;                 // name in provideCfEntities
+  dataSource: string;             // name in provideCfDataSources (a CfDataSource)
+  list: { columns: GridColumnDef[]; pageSizes?: number[]; defaultSort?: GridQuery['sort']; defaultFilters?: GridQuery['filters'] };
+  form: FormLayout;
+  actions?: MasterActionId[];     // default: all that apply
+  addOnly?: boolean;
+  draft?: boolean;                // browser draft of unsaved edits (default true)
+}
+interface ReportScreenConfig {
+  kind: 'report'; id: string; title: string;
+  filterEntity: string; filters: FormLayout;
+  entity: string; columns: GridColumnDef[];
+  dataSource: string;             // name in provideCfReportSources (a CfReportSource)
+  pageSizes?: number[]; autoRun?: boolean;
+}
+```
+Registries (`@cf/ui/templates`): `provideCfEntities`, `provideCfScreens` (id → lazy loader of the JSON), `provideCfDataSources`, `provideCfReportSources`. A data source is the app's class around its API; the template calls it, components never see it.
+`validateScreenConfig(config, registries)` checks that the entity, data source and every referenced field exist and the action ids are known; the host runs it on load (the configs will come from the DB) and a spec runs it over every config file. `screen-config.schema.json` gives editors autocomplete via `"$schema"`.
+
+**Unsaved changes.** The template exposes `dirty`; `cfUnsavedChangesGuard` (a functional `canDeactivate`) asks before leaving, and so does choosing another list row. While dirty, `beforeunload` warns too.
+**Browser draft (masters).** `DraftStore` keeps unsaved edits in localStorage (every call in try/catch: storage may be full, blocked or hold junk). The key is `cf.draft.{scope}.{screenId}.{key|new}`, where `scope` comes from the app's `CF_DRAFT_SCOPE` token (client + user), so two cashiers sharing a counter PC never see each other's drafts. Secret fields are never stored. An Edit draft keeps the loaded `rowVersion`, so a stale draft fails with a conflict instead of overwriting newer data.
 
 There is **no document template**. The billing counter (sales bill, purchase, issue/receipt) is a hand-built screen in the app that composes cf-form, cf-grid and `CfScreenParts` as section 6a describes. Its layout follows `docs/design-system/components/DocumentTemplate`, which stays as a layout reference only. Posted documents are append-only: the screen offers no Edit or Delete for them, only an owner-only Void with a reason; corrections are credit notes.
 
