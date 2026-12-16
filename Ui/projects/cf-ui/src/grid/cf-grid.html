@@ -80,7 +80,7 @@
           [class.is-editing]="!!r.state[c.field]?.session"
           [class.is-active]="focused && !session && current.row === r.index && current.col === c.index"
           [matTooltip]="r.state[c.field]?.error ?? ''"
-          [attr.data-cf-row]="r.key" (dblclick)="edit(r.key, c.fieldDef)"
+          [attr.data-cf-row]="r.key" (dblclick)="cellDblclick(r.key, r.row, c.fieldDef)"
           [tabIndex]="!session && current.row === r.index && current.col === c.index ? 0 : -1">
           @if (r.state[c.field]?.session; as cellSession) {
             <div class="cell-editor">

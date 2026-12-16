@@ -18,6 +18,7 @@
     "./grid": "./src/grid/index.ts",
     "./form": "./src/form/index.ts",
     "./shell": "./src/shell/index.ts",
-    "./feedback": "./src/feedback/index.ts"
+    "./feedback": "./src/feedback/index.ts",
+    "./templates": "./src/templates/index.ts"
   }
 }

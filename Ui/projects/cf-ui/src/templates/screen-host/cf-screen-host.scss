@@ -1,0 +1,9 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+
+.cf-screen-host__error { display: block; margin: var(--cf-space-4); }
+.cf-screen-host__errors { margin: 0; padding-left: var(--cf-space-4); font-family: var(--font-mono, monospace); }
+.cf-screen-host__loading { margin: var(--cf-space-4); color: var(--cf-ink-muted); }

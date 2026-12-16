@@ -1,0 +1,21 @@
+@let s = state();
+@switch (s.kind) {
+  @case ('master') {
+    <cf-master-screen [config]="s.config" [entity]="s.entity" />
+  }
+  @case ('report') {
+    <cf-report-screen [config]="s.config" [filterEntity]="s.filterEntity" [entity]="s.entity" />
+  }
+  @case ('invalid') {
+    <cf-banner class="cf-screen-host__error" kind="error" [heading]="'CF_SCREEN_INVALID' | cfText">
+      <ul class="cf-screen-host__errors">
+        @for (e of s.errors; track $index) {
+          <li>{{ e }}</li>
+        }
+      </ul>
+    </cf-banner>
+  }
+  @default {
+    <p class="cf-screen-host__loading" role="status">{{ 'CF_LOADING' | cfText }}</p>
+  }
+}

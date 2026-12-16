@@ -1,0 +1,64 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ config().title | cfText }}</h2>
+  @if (recordKey() !== null) {
+    <span class="cf-screenbar__doc" data-cf-field="recordKey">#{{ recordKey() }}</span>
+  }
+  <span class="cf-badge" [class]="badgeClass()" data-cf-field="mode">{{ 'CF_MODE_' + mode().toUpperCase() | cfText }}</span>
+  <div class="cf-screenbar__actions">
+    @for (a of toolbar(); track a.id) {
+      @if (a.id === 'save') {
+        <button #saveButton type="button" class="cf-btn cf-btn--primary" [attr.data-cf-action]="a.id"
+          [disabled]="!a.enabled()" (click)="registry.run(a.id)">
+          <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">save</mat-icon>{{ a.label | cfText }}
+          <kbd class="cf-kbd">{{ shortcutOf(a) }}</kbd>
+        </button>
+      } @else {
+        <button type="button" class="cf-btn cf-btn--secondary" [attr.data-cf-action]="a.id"
+          [disabled]="!a.enabled()" (click)="registry.run(a.id)">
+          {{ a.label | cfText }}<kbd class="cf-kbd">{{ shortcutOf(a) }}</kbd>
+        </button>
+      }
+    }
+  </div>
+</div>
+
+@if (draftOffer(); as draft) {
+  <cf-banner class="cf-master__banner" kind="info" icon="history" [heading]="'CF_DRAFT_FOUND' | cfText">
+    {{ 'CF_DRAFT_SAVED_AT' | cfText: { time: draftTime(draft) } }}
+    <ng-container cfBannerActions>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="restoreDraft" (click)="restoreDraft()">
+        {{ 'CF_DRAFT_RESTORE' | cfText }}
+      </button>
+      <button type="button" class="cf-btn cf-btn--ghost" data-cf-action="discardDraft" (click)="discardDraft()">
+        {{ 'CF_DRAFT_DISCARD' | cfText }}
+      </button>
+    </ng-container>
+  </cf-banner>
+}
+
+<div class="cf-master__work">
+  <section class="cf-panel cf-master__list" data-cf-part="list" [class.cf-panel--focused]="current() === 'list'"
+    (focusin)="current.set('list')">
+    <header class="cf-panel__head">
+      <h3 class="cf-panel__title">{{ 'CF_LIST' | cfText }}</h3><kbd class="cf-kbd">{{ keymap.parts[0] }}</kbd>
+    </header>
+    <cf-grid #list class="cf-master__grid" [def]="gridDef()" mode="Detail" [rows]="rows()" [total]="total()"
+      [loading]="listLoading()" [(query)]="query" (rowActivated)="openRow($event)" (exitEnd)="parts.focusPart(1)" />
+  </section>
+
+  <section class="cf-panel cf-master__form" data-cf-part="form" [class.cf-panel--focused]="current() === 'form'"
+    (focusin)="current.set('form')">
+    <header class="cf-panel__head">
+      <h3 class="cf-panel__title">{{ 'CF_RECORD' | cfText }}</h3><kbd class="cf-kbd">{{ keymap.parts[1] }}</kbd>
+    </header>
+    <div class="cf-panel__body">
+      @if (summaryErrors().length || screenMessages().length) {
+        <cf-error-summary [errors]="summaryErrors()" [messages]="screenMessages()" (jump)="goToError($event)" />
+      }
+      <cf-form #form [entity]="entity()" [layout]="config().form" [mode]="mode()" [initial]="initial()"
+        [(value)]="value" [messages]="formMessages()" (exitEnd)="formDone()" (exitStart)="parts.focusPart(0)" />
+    </div>
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

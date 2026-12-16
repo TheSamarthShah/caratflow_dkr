@@ -22,7 +22,6 @@ import {
   CfScreenError,
   CfScreenParts,
   CfScreenTemplate,
-  EntityDef,
   FieldMessage,
   Mode,
   toDateOnly,
@@ -30,11 +29,13 @@ import {
 import { CfForm } from '@cf/ui/form';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
-import { DraftStore, ScreenDraft } from './draft-store';
+import { CfDraft, DraftStore, withoutSecrets } from '@cf/ui/templates';
 import { TAG_DETAILS_ENTITY, TAG_DETAILS_LAYOUT, TAG_HEADER_ENTITY, TAG_HEADER_LAYOUT } from './tag.entity';
 
 type Row = Record<string, unknown>;
 type PartName = 'header' | 'details';
+/** Draft shape of this two-part screen: one record per part. */
+type ScreenDraft = CfDraft<Record<string, Row>>;
 
 /** The simulated server rejects heavier tags, to exercise INLINE server errors. */
 const MAX_GROSS_WT = 1000;
@@ -114,7 +115,7 @@ export class FormPlayground implements CfScreenTemplate {
   protected readonly viewReady = signal(false);
 
   // ---------------------------------------------------------------- draft
-  private readonly drafts = new DraftStore('cf.dev.formPlayground.draft');
+  private readonly drafts = new DraftStore<Record<string, Row>>('cf.dev.formPlayground.draft');
   /** A draft found at startup, offered to the user (never restored silently). */
   protected readonly draftOffer = signal<ScreenDraft | null>(this.drafts.load());
   private draftTimer: ReturnType<typeof setTimeout> | undefined;
@@ -379,9 +380,4 @@ export class FormPlayground implements CfScreenTemplate {
       },
     };
   }
-}
-
-function withoutSecrets(entity: EntityDef, value: Row): Row {
-  const secret = new Set(entity.fields.filter((f) => f.secret).map((f) => f.name));
-  return Object.fromEntries(Object.entries(value).filter(([k]) => !secret.has(k)));
 }

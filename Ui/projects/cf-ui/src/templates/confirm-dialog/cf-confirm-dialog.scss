@@ -1,0 +1,4 @@
+.cf-confirm { padding: var(--cf-space-4); max-width: 420px; }
+.cf-confirm__title { font: 600 16px/22px var(--font-sans); margin: 0 0 var(--cf-space-2); }
+.cf-confirm__message { margin: 0 0 var(--cf-space-4); color: var(--cf-ink-muted); }
+.cf-confirm__actions { display: flex; justify-content: flex-end; gap: var(--cf-space-2); }

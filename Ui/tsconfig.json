@@ -13,7 +13,8 @@
       "@cf/ui/grid": ["./projects/cf-ui/src/grid/index.ts"],
       "@cf/ui/form": ["./projects/cf-ui/src/form/index.ts"],
       "@cf/ui/shell": ["./projects/cf-ui/src/shell/index.ts"],
-      "@cf/ui/feedback": ["./projects/cf-ui/src/feedback/index.ts"]
+      "@cf/ui/feedback": ["./projects/cf-ui/src/feedback/index.ts"],
+      "@cf/ui/templates": ["./projects/cf-ui/src/templates/index.ts"]
     },
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,

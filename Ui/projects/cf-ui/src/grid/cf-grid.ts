@@ -338,6 +338,12 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     }
   }
 
+  /** Editable grid: edit the cell. Read-only grid (no tracker): activate the row, like Enter (a master list opens it). */
+  protected cellDblclick(key: RowKey, row: T, def: FieldDef) {
+    if (this.editing.tracker()) this.edit(key, def);
+    else this.rowActivated.emit(row);
+  }
+
   protected edit(key: RowKey, def: FieldDef, typed = '', lookup = false) {
     if (this.editing.session() || !this.editing.tracker()?.stateOf(key, def.name)?.editable) return;
     const loader = this.registry.editorFor(def);

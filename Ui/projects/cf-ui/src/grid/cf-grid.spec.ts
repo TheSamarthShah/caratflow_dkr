@@ -102,6 +102,14 @@ describe('CfGrid', () => {
     expect(format).toHaveBeenCalledTimes(2);
   });
 
+  it('activates a row on double-click when the grid is read-only (a master list opens it)', () => {
+    const { grid, root } = setup({ paging: false });
+    const activate = vi.fn();
+    grid.rowActivated.subscribe(activate);
+    root.querySelector('tbody tr:first-child td[data-cf-field="name"]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(activate).toHaveBeenCalledWith(rows[0]);
+  });
+
   it('roves through body and header, cycles sort, activates, selects by key and exits', () => {
     const { grid, root, key } = setup({ selection: 'multiple', paging: false });
     const activate = vi.fn(), start = vi.fn(), end = vi.fn();

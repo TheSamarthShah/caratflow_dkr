@@ -1,0 +1,33 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ config().title | cfText }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="run" [disabled]="loading()" (click)="registry.run('run')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">play_arrow</mat-icon>{{ 'CF_ACTION_RUN' | cfText }}
+      <kbd class="cf-kbd">{{ keymap.run[0] }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="cf-report__work">
+  <section class="cf-panel" data-cf-part="filters">
+    <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'CF_FILTERS' | cfText }}</h3></header>
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity()" [layout]="config().filters" mode="Add" [initial]="filterInitial()"
+        [(value)]="filterValue" (exitEnd)="filtersDone()" />
+    </div>
+  </section>
+
+  <section class="cf-panel cf-report__results" data-cf-part="results">
+    @if (messages().length) {
+      <cf-error-summary [messages]="messages()" />
+    }
+    @if (hasRun()) {
+      <cf-grid #grid class="cf-report__grid" [def]="gridDef()" mode="Detail" [rows]="rows()" [total]="total()"
+        [totals]="totals()" [loading]="loading()" [(query)]="query" (exitStart)="filters.focusLast()" />
+    } @else {
+      <p class="cf-report__hint">{{ 'CF_REPORT_HINT' | cfText: { key: keymap.run[0] } }}</p>
+    }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

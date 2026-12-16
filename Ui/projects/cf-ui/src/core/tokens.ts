@@ -42,6 +42,13 @@ export interface CfKeymap {
   prevPart: readonly string[];
   /** Jump to part n: index 0 = first part. */
   parts: readonly string[];
+  /** Master templates: new record, edit (from Detail), copy, save and start a new one. */
+  newRecord: readonly string[];
+  editRecord: readonly string[];
+  copyRecord: readonly string[];
+  saveAndNew: readonly string[];
+  /** Report templates: run with the current filters. */
+  run: readonly string[];
 }
 
 export const DEFAULT_KEYMAP: CfKeymap = {
@@ -56,6 +63,11 @@ export const DEFAULT_KEYMAP: CfKeymap = {
   nextPart: ['F6'],
   prevPart: ['Shift+F6'],
   parts: ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5', 'Alt+6', 'Alt+7', 'Alt+8', 'Alt+9'],
+  newRecord: ['Alt+N'],
+  editRecord: ['Alt+E'],
+  copyRecord: ['Alt+C'],
+  saveAndNew: ['Ctrl+Shift+S'],
+  run: ['Ctrl+Enter', 'F9'],
 };
 
 export const CF_KEYMAP = new InjectionToken<CfKeymap>('CF_KEYMAP', {
