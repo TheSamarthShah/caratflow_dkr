@@ -95,6 +95,9 @@ try
     // 5b. PAN keys (D7): from user-secrets (Development) or Pan__* env vars, never from appsettings.
     //     ValidateOnStart = check when the host starts, not at the first PAN request, so a server with a
     //     missing key fails its deploy instead of failing a customer's bill. CLI commands don't reach here.
+    // D13: one client per capsule. Client:Code set = single-client mode (see ClientModeOptions).
+    builder.Services.AddOptions<ClientModeOptions>().Bind(builder.Configuration.GetSection(ClientModeOptions.Section));
+
     builder.Services.AddOptions<PanOptions>()
         .Bind(builder.Configuration.GetSection(PanOptions.Section))
         .ValidateOnStart();

@@ -1,5 +1,8 @@
 import { isDevMode } from '@angular/core';
 import { Routes } from '@angular/router';
+import { signedInGuard } from './core/auth/signed-in.guard';
+import { Home } from './features/home/home';
+import { AppLayout } from './layout/app-layout';
 
 /** Developer-only screens. isDevMode() is false in production builds, so these routes don't exist there. */
 const devRoutes: Routes = [
@@ -20,8 +23,19 @@ const devRoutes: Routes = [
 
 export const routes: Routes = [
   {
-    path: 's',
-    loadChildren: () => import('./features/masters/screens.routes').then((m) => m.SCREEN_ROUTES),
+    // The app frame (top bar + menu) around home and every business screen.
+    path: '',
+    component: AppLayout,
+    children: [
+      { path: '', pathMatch: 'full', component: Home },
+      {
+        path: 's',
+        canActivate: [signedInGuard],
+        loadChildren: () => import('./features/masters/screens.routes').then((m) => m.SCREEN_ROUTES),
+      },
+    ],
   },
+  // Playgrounds bring their own cf-app-shell, so they stay outside the frame.
   ...(isDevMode() ? devRoutes : []),
+  { path: '**', redirectTo: '' },
 ];

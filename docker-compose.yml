@@ -29,6 +29,7 @@ services:
       - ConnectionStrings__Control=Host=db;Database=caratflow_control;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       - ConnectionStrings__ClientTemplate=Host=db;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       - Jwt__SigningKey=${JWT_SIGNING_KEY}
+      - Client__Code=${CLIENT_CODE:-}
       - Pan__ActiveKeyId=${PAN_ACTIVE_KEY_ID:-1}
       - Pan__Keys__1=${PAN_KEY_1}
       - Pan__HmacKey=${PAN_HMAC_KEY}

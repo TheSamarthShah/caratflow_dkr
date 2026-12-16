@@ -2,8 +2,9 @@ namespace CaratFlow.Api.Core.Auth;
 
 /// <param name="BranchId">Optional. Omitted: the user's home branch (<c>core.users.branch_id</c>).
 /// Any active branch of the client may be chosen.</param>
+/// <param name="ClientCode">Not needed in single-client mode (D13): the capsule knows its client.</param>
 public sealed record LoginRequest(
-    string ClientCode,
+    string? ClientCode,
     string LoginName,
     string Password,
     long? BranchId = null);
@@ -24,3 +25,7 @@ public sealed record SessionInfo(
     string UserId,
     long BranchId,
     string DatabaseName);
+
+/// <summary>What the sign-in form needs before anyone is signed in.</summary>
+/// <param name="ClientCodeRequired">False in single-client mode: the form asks only for login and password.</param>
+public sealed record SignInOptions(bool ClientCodeRequired);

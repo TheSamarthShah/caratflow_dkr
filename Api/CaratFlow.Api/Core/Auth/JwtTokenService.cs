@@ -45,7 +45,9 @@ public sealed class JwtTokenService(JwtOptions options, TimeProvider time)
     private readonly JsonWebTokenHandler _handler = new();
     private readonly SigningCredentials _credentials = new(options.GetSigningKey(), SecurityAlgorithms.HmacSha256);
 
-    public (string Token, DateTimeOffset ExpiresAt) Issue(long clientId, string userId, long branchId)
+    /// <param name="clientCode">Carried next to the id: ids are only unique within one control DB, and each
+    /// capsule has its own (D13). The API checks both, so a token can't open another capsule's client 1.</param>
+    public (string Token, DateTimeOffset ExpiresAt) Issue(long clientId, string clientCode, string userId, long branchId)
     {
         var now = time.GetUtcNow();
         var expires = now.AddMinutes(options.AccessTokenMinutes);
@@ -61,6 +63,7 @@ public sealed class JwtTokenService(JwtOptions options, TimeProvider time)
             Claims = new Dictionary<string, object>
             {
                 [ClientClaims.ClientId] = clientId.ToString(CultureInfo.InvariantCulture),
+                [ClientClaims.ClientCode] = clientCode,
                 [ClientClaims.UserId] = userId,
                 [ClientClaims.BranchId] = branchId.ToString(CultureInfo.InvariantCulture),
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N"),

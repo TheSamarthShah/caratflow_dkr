@@ -3,6 +3,7 @@ using System.Security.Claims;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
+using Microsoft.Extensions.Options;
 
 namespace CaratFlow.Api.Common.Clients;
 
@@ -12,6 +13,8 @@ public static class ClientClaims
     public const string ClientId = "cid";
     public const string UserId = "uid";
     public const string BranchId = "bid";
+    /// <summary>The client's code, checked against the stored record (ids alone repeat across capsules, D13).</summary>
+    public const string ClientCode = "ccd";
 }
 
 /// <summary>Who is acting, for which client, at which branch: the current request's identity.</summary>
@@ -34,7 +37,10 @@ public interface IClientContext
 /// Anything reading a client id from elsewhere would let a user of client A ask for client B.
 /// </summary>
 [Scoped]
-public sealed class ClientContext(IHttpContextAccessor httpContextAccessor, ClientDirectory directory) : IClientContext
+public sealed class ClientContext(
+    IHttpContextAccessor httpContextAccessor,
+    ClientDirectory directory,
+    IOptions<ClientModeOptions> clientMode) : IClientContext
 {
     private (long ClientId, string UserId, long BranchId)? _claims;
     private ClientRecord? _client;
@@ -49,6 +55,12 @@ public sealed class ClientContext(IHttpContextAccessor httpContextAccessor, Clie
 
         var client = await directory.GetAsync(ClientId, ct);
         if (client is null) AppErrors.Unauthorized(MessageCodes.Unauthorized);
+        // The token must name this exact client: same id AND same code. In single-client mode it must also be
+        // the capsule's own client. A token from another capsule (or an older token without the code) is a 401.
+        var tokenCode = httpContextAccessor.HttpContext?.User.FindFirstValue(ClientClaims.ClientCode);
+        if (!string.Equals(tokenCode, client.Code, StringComparison.Ordinal)) AppErrors.Unauthorized(MessageCodes.Unauthorized);
+        var single = clientMode.Value.SingleClientCode;
+        if (single is not null && !string.Equals(client.Code, single, StringComparison.Ordinal)) AppErrors.Unauthorized(MessageCodes.Unauthorized);
         if (!client.IsActive) AppErrors.Forbidden(MessageCodes.ClientSuspended);
 
         return _client = client;

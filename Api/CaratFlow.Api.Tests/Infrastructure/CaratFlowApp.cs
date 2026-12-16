@@ -8,7 +8,8 @@ namespace CaratFlow.Api.Tests.Infrastructure;
 /// The real API in memory (TestServer), pointed at the test container.
 /// Environment "Testing": appsettings.Development.json and the DEV client seeder stay out.
 /// </summary>
-public sealed class CaratFlowApp(string controlConnectionString, string clientTemplate)
+/// <param name="singleClientCode">Set: the app runs in single-client mode (D13) for that client.</param>
+public sealed class CaratFlowApp(string controlConnectionString, string clientTemplate, string? singleClientCode = null)
     : WebApplicationFactory<Program>
 {
     public const string SigningKey = "test-signing-key-0123456789-abcdefghijklmnop";
@@ -29,5 +30,6 @@ public sealed class CaratFlowApp(string controlConnectionString, string clientTe
         builder.UseSetting("Pan:ActiveKeyId", "1");
         builder.UseSetting("Pan:Keys:1", PanKey1);
         builder.UseSetting("Pan:HmacKey", PanHmacKey);
+        if (singleClientCode is not null) builder.UseSetting("Client:Code", singleClientCode);
     }
 }

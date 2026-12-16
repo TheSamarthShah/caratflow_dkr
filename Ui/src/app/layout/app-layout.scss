@@ -1,0 +1,62 @@
+// Exactly the window: the top bar, then the screen. Nothing here scrolls; screens scroll inside
+// their own panels (100dvh: the visible height, also right when a mobile browser bar shows).
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-topbar { flex: none; }
+
+.app-brand {
+  color: inherit;
+  text-decoration: none;
+  margin-right: var(--cf-space-3);
+}
+
+.app-topbar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cf-space-1);
+  height: 30px;
+  padding: 0 var(--cf-space-2);
+  border: 0;
+  border-radius: var(--cf-radius-sm);
+  background: transparent;
+  color: var(--cf-on-shell);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: var(--cf-shell-raised); }
+}
+
+.app-topbar__kbd { opacity: 0.8; }
+
+.app-topbar__user {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cf-space-1);
+  color: var(--cf-on-shell-muted);
+}
+
+.app-topbar__sep { margin: 0 var(--cf-space-1); }
+
+// flex: 1 + min-height: 0 gives the routed screen a definite height, so its `height: 100%` works.
+.app-main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+// Menu group headings (the menu panel renders in an overlay, but these elements come from our
+// template, so the component's emulated styles still reach them).
+.app-menu__group {
+  padding: var(--cf-space-2) var(--cf-space-4) var(--cf-space-1);
+  font: 600 11px/16px var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cf-ink-muted);
+}
+
+.app-menu__item--on { box-shadow: inset 3px 0 0 var(--cf-primary); }

@@ -4,6 +4,7 @@ using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using Dapper;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace CaratFlow.Api.Core.Auth;
 
@@ -21,7 +22,8 @@ public sealed class LoginService(
     ControlDb controlDb,
     IDbConnectionFactory connectionFactory,
     JwtTokenService tokens,
-    TimeProvider time)
+    TimeProvider time,
+    IOptions<ClientModeOptions> clientMode)
 {
     private static readonly PasswordHasher<ClientLoginUser> Hasher = new();
     private static readonly ClientLoginUser Marker = new();
@@ -40,7 +42,10 @@ public sealed class LoginService(
 
     public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct)
     {
-        var clientCode = request.ClientCode?.Trim().ToUpperInvariant();
+        // Single-client mode (D13): the capsule's own client; a different code typed by the user is refused.
+        var requested = request.ClientCode?.Trim().ToUpperInvariant();
+        var single = clientMode.Value.SingleClientCode;
+        var clientCode = single is null || string.IsNullOrEmpty(requested) || requested == single ? single ?? requested : null;
         var loginName = request.LoginName?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(clientCode) || string.IsNullOrEmpty(loginName) || string.IsNullOrEmpty(request.Password))
         {
@@ -115,7 +120,7 @@ public sealed class LoginService(
                 new { Now = time.GetUtcNow(), NewHash = newHash, row.LoginId }, cancellationToken: ct));
         }
 
-        var (token, expiresAt) = tokens.Issue(row.ClientId, user.Id, branch.Id);
+        var (token, expiresAt) = tokens.Issue(row.ClientId, row.ClientCode, user.Id, branch.Id);
         return new LoginResponse(token, expiresAt, row.ClientCode, user.Id, user.FullName, branch.Id, branch.Name);
     }
 

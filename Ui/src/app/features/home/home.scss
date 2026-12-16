@@ -1,0 +1,54 @@
+// The home page scrolls inside the app frame (the frame itself never scrolls).
+:host {
+  display: block;
+  height: 100%;
+  overflow: auto;
+  background: var(--cf-surface-page);
+}
+
+.home { max-width: 1100px; margin: 0 auto; padding: var(--cf-space-5) var(--cf-space-4); }
+.home__title { margin: 0; font: 600 20px/28px var(--font-sans); }
+.home__sub { margin: var(--cf-space-1) 0 var(--cf-space-5); color: var(--cf-ink-muted); }
+.home__group { margin-bottom: var(--cf-space-5); }
+.home__group-title {
+  margin: 0 0 var(--cf-space-2);
+  font: 600 12px/16px var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cf-ink-muted);
+}
+.home__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--cf-space-3); }
+.home__card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--cf-space-3);
+  align-items: center;
+  padding: var(--cf-space-3) var(--cf-space-4);
+  border: 1px solid var(--cf-line);
+  border-radius: var(--cf-radius-md);
+  background: var(--cf-surface);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover { border-color: var(--cf-primary); }
+  &:focus-visible { outline: 2px solid var(--cf-primary); outline-offset: 1px; }
+}
+.home__icon { grid-row: span 2; color: var(--cf-primary); }
+.home__card-title { font-weight: 600; }
+.home__card-hint { color: var(--cf-ink-muted); font-size: 12px; }
+.home__keys { color: var(--cf-ink-muted); font-size: 12px; }
+
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-3);
+  width: min(360px, calc(100% - 32px));
+  margin: 10vh auto 0;
+  padding: var(--cf-space-5);
+  border: 1px solid var(--cf-line);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+}
+.signin__title { margin: 0; font: 600 18px/24px var(--font-sans); }
+.signin__error { margin: 0; padding: var(--cf-space-2) var(--cf-space-3); border-radius: var(--cf-radius-sm); background: var(--cf-error-soft); color: var(--cf-error); }
+.signin__submit { align-self: flex-end; }

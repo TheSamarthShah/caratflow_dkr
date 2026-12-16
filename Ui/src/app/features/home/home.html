@@ -1,0 +1,50 @@
+@if (session.session(); as s) {
+  <div class="home">
+    <h1 class="home__title">{{ 'HOME_WELCOME' | msg: { name: s.fullName } }}</h1>
+    <p class="home__sub">{{ 'HOME_SUBTITLE' | msg: { branch: s.branchName } }}</p>
+
+    @for (group of menu; track group.label) {
+      <section class="home__group">
+        <h2 class="home__group-title">{{ group.label | msg }}</h2>
+        <div class="home__cards">
+          @for (item of group.items; track item.link) {
+            <a class="home__card" [routerLink]="item.link" [attr.data-cf-action]="'open:' + item.link">
+              <mat-icon fontSet="material-symbols-outlined" class="home__icon">{{ item.icon }}</mat-icon>
+              <span class="home__card-title">{{ item.label | msg }}</span>
+              <span class="home__card-hint">{{ item.hint | msg }}</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+    <p class="home__keys">{{ 'HOME_KEYS' | msg }}</p>
+  </div>
+} @else {
+  <form class="signin" (submit)="signIn($event)" data-cf-part="signIn">
+    <h1 class="signin__title">{{ 'SIGNIN_TITLE' | msg }}</h1>
+    <!-- Single-client mode (one capsule per client): the API knows its client, so no code is asked. -->
+    @if (session.clientCodeRequired()) {
+      <label class="cf-field">
+        <span class="cf-field__label">{{ 'SIGNIN_CLIENT' | msg }}</span>
+        <input #clientInput class="cf-input" data-cf-field="clientCode" autocomplete="organization" [value]="clientCode()"
+          (input)="clientCode.set(text($event))" />
+      </label>
+    }
+    <label class="cf-field">
+      <span class="cf-field__label">{{ 'SIGNIN_LOGIN' | msg }}</span>
+      <input #loginInput class="cf-input" data-cf-field="loginName" autocomplete="username" [value]="loginName()"
+        (input)="loginName.set(text($event))" />
+    </label>
+    <label class="cf-field">
+      <span class="cf-field__label">{{ 'SIGNIN_PASSWORD' | msg }}</span>
+      <input #passwordInput class="cf-input" data-cf-field="password" type="password" autocomplete="current-password"
+        [value]="password()" (input)="password.set(text($event))" />
+    </label>
+    @if (error(); as e) {
+      <p class="signin__error" role="alert">{{ e }}</p>
+    }
+    <button type="submit" class="cf-btn cf-btn--primary signin__submit" data-cf-action="signIn" [disabled]="busy()">
+      {{ 'SIGNIN_SUBMIT' | msg }}
+    </button>
+  </form>
+}

@@ -3,13 +3,20 @@ using CaratFlow.Api.Common.Models;
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace CaratFlow.Api.Core.Auth;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(LoginService loginService) : ControllerBase
+public sealed class AuthController(LoginService loginService, IOptions<ClientModeOptions> clientMode) : ControllerBase
 {
+    /// <summary>Anonymous: tells the sign-in form whether to ask for a client code. Reveals no client names.</summary>
+    [HttpGet("options")]
+    [AllowAnonymous]
+    public ActionResult<ApiResponse<SignInOptions>> Options() =>
+        Ok(ApiResponse<SignInOptions>.Ok(new SignInOptions(clientMode.Value.SingleClientCode is null), HttpContext.TraceIdentifier));
+
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<ApiResponse<LoginResponse>>> Login(

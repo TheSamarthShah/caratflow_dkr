@@ -1,0 +1,40 @@
+<header class="cf-topbar app-topbar">
+  <a class="cf-brand app-brand" routerLink="/" data-cf-action="home">
+    <span class="cf-brand__mark" aria-hidden="true"></span>{{ 'APP_NAME' | msg }}
+  </a>
+
+  @if (session.signedIn()) {
+    <button type="button" class="app-topbar__btn" data-cf-action="appMenu" [matMenuTriggerFor]="screens">
+      <mat-icon fontSet="material-symbols-outlined">apps</mat-icon>{{ 'MENU_OPEN' | msg }}
+      <kbd class="cf-kbd app-topbar__kbd">Alt+M</kbd>
+    </button>
+  }
+
+  <div class="cf-topbar__end">
+    @if (session.session(); as s) {
+      <span class="app-topbar__user" data-cf-field="user">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">person</mat-icon>{{ s.fullName }}
+        <span class="app-topbar__sep" aria-hidden="true">·</span>
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">storefront</mat-icon>{{ s.branchName }}
+      </span>
+      <button type="button" class="app-topbar__btn" data-cf-action="signOut" (click)="signOut()">
+        <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>{{ 'MENU_SIGN_OUT' | msg }}
+      </button>
+    }
+  </div>
+</header>
+
+<mat-menu #screens="matMenu" class="app-menu">
+  @for (group of menu; track group.label) {
+    <div class="app-menu__group" role="presentation">{{ group.label | msg }}</div>
+    @for (item of group.items; track item.link) {
+      <a mat-menu-item [routerLink]="item.link" routerLinkActive="app-menu__item--on" [attr.data-cf-action]="'open:' + item.link">
+        <mat-icon fontSet="material-symbols-outlined">{{ item.icon }}</mat-icon>{{ item.label | msg }}
+      </a>
+    }
+  }
+</mat-menu>
+
+<main class="app-main">
+  <router-outlet />
+</main>

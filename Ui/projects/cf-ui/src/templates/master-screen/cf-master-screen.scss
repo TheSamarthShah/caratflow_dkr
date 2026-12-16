@@ -15,6 +15,9 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  // minmax(0, 1fr): the row is the space left on screen, not the content's height. A long form then
+  // scrolls inside its panel and the page itself never gets a scrollbar.
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--cf-space-4);
   padding: var(--cf-space-4);
 }
@@ -31,10 +34,18 @@
 }
 
 .cf-master__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+// Only the body scrolls: the panel title (and its Alt+2 hint) stays in view.
+.cf-master__form > .cf-panel__body {
+  flex: 1;
   min-height: 0;
   overflow: auto;
 }
 
 @media (max-width: 1100px) {
-  .cf-master__work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 40%) auto; }
+  .cf-master__work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, 40%) minmax(0, 1fr); }
 }
