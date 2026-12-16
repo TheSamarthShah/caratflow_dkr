@@ -181,6 +181,25 @@ describe('editable CfGrid', () => {
     expect(grid.rows()[0]['qty']).toBe(1);
   });
 
+  it('rebuilds exactly one row view model per cell write (promoting the blank row adds one)', async () => {
+    const { grid, f, render } = await setup();
+    const many = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, code: `C${i}`, qty: 1, total: 5, note: '' }));
+    f.componentRef.setInput('rows', many);
+    await render();
+    const builds = () => (grid as unknown as { viewBuilds: number }).viewBuilds;
+    const before = builds();
+    grid.setCell(10, 'qty', 4);
+    await render();
+    expect(builds() - before).toBe(1);
+
+    const blank = grid['editing'].trailing()!;
+    const beforePromote = builds();
+    grid.setCell(blank, 'code', 'NEW');
+    await render();
+    // The promoted row itself + the new trailing blank row.
+    expect(builds() - beforePromote).toBe(2);
+  });
+
   it('routes by payload index even after sorting', async () => {
     const { grid, f, render, root } = await setup();
     const parts = new CfScreenParts({ lines: () => grid });

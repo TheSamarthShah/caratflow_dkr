@@ -16,10 +16,10 @@
         [tabIndex]="!current.row && !current.col ? 0 : -1">
         {{ 'CF_GRID_NO' | cfText }}
       </th>
-      <td mat-cell *matCellDef="let r" aria-colindex="1" class="cf-col--rownum"
-        [class.is-active]="focused && current.row === r.index && !current.col"
-        [tabIndex]="current.row === r.index && !current.col ? 0 : -1">
-        {{ offset() + r.index }}
+      <td mat-cell *matCellDef="let r; let i = index" aria-colindex="1" class="cf-col--rownum"
+        [class.is-active]="focused && current.row === (i + 1) && !current.col"
+        [tabIndex]="current.row === (i + 1) && !current.col ? 0 : -1">
+        {{ offset() + i + 1 }}
       </td>
       <td mat-footer-cell *matFooterCellDef></td>
     </ng-container>
@@ -29,9 +29,9 @@
         [tabIndex]="!current.row && current.col === (def().showRowNumbers ? 1 : 0) ? 0 : -1">
         {{ 'CF_GRID_SELECT' | cfText }}
       </th>
-      <td mat-cell *matCellDef="let r" [attr.aria-colindex]="def().showRowNumbers ? 2 : 1"
-        [class.is-active]="focused && current.row === r.index && current.col === (def().showRowNumbers ? 1 : 0)"
-        [tabIndex]="current.row === r.index && current.col === (def().showRowNumbers ? 1 : 0) ? 0 : -1">
+      <td mat-cell *matCellDef="let r; let i = index" [attr.aria-colindex]="def().showRowNumbers ? 2 : 1"
+        [class.is-active]="focused && current.row === (i + 1) && current.col === (def().showRowNumbers ? 1 : 0)"
+        [tabIndex]="current.row === (i + 1) && current.col === (def().showRowNumbers ? 1 : 0) ? 0 : -1">
         <mat-checkbox [tabIndex]="-1" [disabled]="r.draft" [checked]="r.selected" (change)="toggle(r.key)"
           [aria-label]="'CF_GRID_SELECT' | cfText" data-cf-action="select" />
       </td>
@@ -70,7 +70,7 @@
             }
           </span>
         </th>
-        <td mat-cell *matCellDef="let r" [class.cf-num]="c.numeric" [style.text-align]="c.numeric ? null : c.fieldDef.align"
+        <td mat-cell *matCellDef="let r; let i = index" [class.cf-num]="c.numeric" [style.text-align]="c.numeric ? null : c.fieldDef.align"
           [attr.aria-colindex]="c.index + 1" [attr.data-cf-field]="c.field"
           [attr.aria-readonly]="!r.state[c.field]?.editable" [attr.aria-invalid]="!!r.state[c.field]?.error"
           [class.cf-col--calc]="r.state[c.field]?.editable === false"
@@ -78,10 +78,10 @@
           [class.is-machine]="r.state[c.field]?.marked"
           [class.is-error]="!!r.state[c.field]?.error"
           [class.is-editing]="!!r.state[c.field]?.session"
-          [class.is-active]="focused && !session && current.row === r.index && current.col === c.index"
+          [class.is-active]="focused && !session && current.row === (i + 1) && current.col === c.index"
           [matTooltip]="r.state[c.field]?.error ?? ''"
           [attr.data-cf-row]="r.key" (dblclick)="cellDblclick(r.key, r.row, c.fieldDef)"
-          [tabIndex]="!session && current.row === r.index && current.col === c.index ? 0 : -1">
+          [tabIndex]="!session && current.row === (i + 1) && current.col === c.index ? 0 : -1">
           @if (r.state[c.field]?.session; as cellSession) {
             <div class="cell-editor">
               <ng-container *ngComponentOutlet="editing.editor(); inputs: cellSession.inputs" />
@@ -98,9 +98,9 @@
       <th mat-header-cell *matHeaderCellDef [attr.aria-colindex]="names().length"
         [class.is-active]="focused && !current.row && current.col === names().length - 1"
         [tabIndex]="!current.row && current.col === names().length - 1 ? 0 : -1">{{ 'CF_GRID_ACTIONS' | cfText }}</th>
-      <td mat-cell *matCellDef="let r" [attr.aria-colindex]="names().length"
-        [class.is-active]="focused && current.row === r.index && current.col === names().length - 1"
-        [tabIndex]="current.row === r.index && current.col === names().length - 1 ? 0 : -1">
+      <td mat-cell *matCellDef="let r; let i = index" [attr.aria-colindex]="names().length"
+        [class.is-active]="focused && current.row === (i + 1) && current.col === names().length - 1"
+        [tabIndex]="current.row === (i + 1) && current.col === names().length - 1 ? 0 : -1">
         <div class="cf-row-actions">
           @for (action of r.draft ? [] : actions(); track action) {
             <button type="button" class="cf-btn cf-btn--icon" tabindex="-1" [attr.data-cf-action]="action"
@@ -113,8 +113,8 @@
       <td mat-footer-cell *matFooterCellDef></td>
     </ng-container>
     <tr mat-header-row *matHeaderRowDef="names(); sticky: true" aria-rowindex="1"></tr>
-    <tr mat-row *matRowDef="let r; columns: names()" [attr.aria-selected]="selection() ? r.selected : null"
-      [class.cf-row--selected]="r.selected" [class.cf-row--draft]="r.draft" [attr.aria-rowindex]="offset() + r.index + 1"></tr>
+    <tr mat-row *matRowDef="let r; let i = index; columns: names()" [attr.aria-selected]="selection() ? r.selected : null"
+      [class.cf-row--selected]="r.selected" [class.cf-row--draft]="r.draft" [attr.aria-rowindex]="offset() + i + 2"></tr>
     <tr mat-footer-row *matFooterRowDef="names(); sticky: true" [hidden]="!summaries()"
       [attr.aria-rowindex]="rowCount()"></tr>
   </table>

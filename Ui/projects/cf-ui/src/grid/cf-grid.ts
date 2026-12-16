@@ -23,6 +23,30 @@ import { filterRows, GridRow, gridTotals, GridTotals, gridValue, pageRows, resol
 
 type Column = ReturnType<typeof resolveColumns>[number];
 interface Position { row: number; col: number }
+function sameShallow(a: object, b: object) {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length &&
+    keys.every(k => Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+interface CellView {
+  editable?: boolean;
+  dirty?: boolean;
+  marked: boolean;
+  error?: string;
+  session: EditSession | null;
+  /** Kept to tell whether the cell changed; the template doesn't read it. */
+  source?: InputSource;
+}
+/** One body row as the template sees it. The row's position comes from MatTable (`let i = index`), not from here. */
+interface RowView<T> {
+  row: T;
+  key: RowKey;
+  selected: boolean;
+  draft?: boolean;
+  cells: Record<string, string>;
+  /** Empty for a read-only grid with no errors. */
+  state: Record<string, CellView>;
+}
 
 @Component({
   selector: 'cf-grid',
@@ -94,10 +118,13 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     return this.def().totals ? gridTotals(this.filtered(), this.def(), this.mode()) : undefined;
   });
 
+  // Re-evaluated on every write (a rule may show a column), but `equal` keeps the same array while the
+  // shown columns are the same, so formatters, the view cache and the column list stay put.
   private readonly fields = computed(() => resolveColumns(this.def()).filter(c =>
     resolveGridCellState(c.fieldDef, c, this.def(), this.mode(), false, {}).visible ||
     this.visible().some(row => this.editing.tracker()?.stateOf(this.keyOf(row), c.field)?.visible ??
-      resolveGridCellState(c.fieldDef, c, this.def(), this.mode(), false, row).visible)));
+      resolveGridCellState(c.fieldDef, c, this.def(), this.mode(), false, row).visible)),
+  { equal: (a, b) => a.length === b.length && a.every((c, i) => sameShallow(c, b[i])) });
   protected readonly names = computed(() => [
     ...(this.def().showRowNumbers ? ['__number'] : []),
     ...(this.selection() ? ['__select'] : []),
@@ -140,26 +167,64 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
       return cells;
     };
   });
-  protected readonly view = computed(() => {
+  /** Row view models built so far. Specs read it to prove one write rebuilds one row. */
+  private viewBuilds = 0;
+  /**
+   * Per-row view-model cache keyed by row key. A row is rebuilt only when one of ITS inputs changed: the row
+   * object (the tracker replaces only the written row), selection, draft flag, or a cell's source, error or
+   * editor. Editability and dirtiness follow from the row object, so they need no separate check.
+   * Anything that affects every row (tracker, columns, formatters) starts a new cache.
+   */
+  private viewCache: { tracker: unknown; fields: unknown; format: unknown; rows: Map<RowKey, RowView<T>> } =
+    { tracker: null, fields: null, format: null, rows: new Map() };
+  protected readonly view = computed<readonly RowView<T>[]>(() => {
     const selected = new Set(this.selected());
     const tracker = this.editing.tracker();
     const editing = this.editing.session();
     const errors = this.cellErrors();
-    return this.visible().map((row, index) => {
+    const fields = this.fields();
+    const format = this.format();
+    let cache = this.viewCache;
+    if (cache.tracker !== tracker || cache.fields !== fields || cache.format !== format) {
+      cache = this.viewCache = { tracker, fields, format, rows: new Map() };
+    }
+    const stateful = !!tracker || errors.size > 0;
+    const next = new Map<RowKey, RowView<T>>();
+    const result = this.visible().map(row => {
       const key = this.keyOf(row);
-      const cells = this.format()(row);
-      const state = tracker || errors.size ? Object.fromEntries(this.fields().map(({ field }) => {
+      const isSelected = selected.has(key);
+      const draft = tracker?.isDraft(key);
+      const session = editing?.key === key ? editing : null;
+      const error = (field: string) => errors.size ? errors.get(cellKey(key, field)) : undefined;
+      const previous = cache.rows.get(key);
+      const reusable = previous && previous.row === row && previous.selected === isSelected && previous.draft === draft &&
+        (stateful ? fields.every(({ field }) => {
+          const cell = previous.state[field];
+          return cell && cell.source === tracker?.sourceOf(key, field) && cell.error === error(field) &&
+            cell.session === (session?.field === field ? session : null);
+        }) : !Object.keys(previous.state).length);
+      if (reusable) {
+        next.set(key, previous);
+        return previous;
+      }
+      this.viewBuilds++;
+      const state: Record<string, CellView> = stateful ? Object.fromEntries(fields.map(({ field }) => {
         const source = tracker?.sourceOf(key, field);
         return [field, {
           editable: tracker?.stateOf(key, field)?.editable,
           dirty: tracker?.isCellDirty(key, field) || (tracker?.isNew(key) && !!source),
           marked: source === 'ai' || source === 'scale' || source === 'barcode',
-          error: errors.get(cellKey(key, field)),
-          session: editing?.key === key && editing.field === field ? editing : null,
+          error: error(field), source,
+          session: session?.field === field ? session : null,
         }];
       })) : {};
-      return { row, index: index + 1, key, selected: selected.has(key), cells, state, draft: tracker?.isDraft(key) };
+      const view: RowView<T> = { row, key, selected: isSelected, cells: format(row), state, draft };
+      next.set(key, view);
+      return view;
     });
+    // Rows that left the visible set are dropped, so the cache never outgrows one page.
+    cache.rows = next;
+    return result;
   });
   protected readonly trackRow = (_: number, item: { key: RowKey }) => item.key;
 
