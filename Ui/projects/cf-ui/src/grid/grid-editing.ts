@@ -2,7 +2,7 @@ import { computed, effect, inject, signal, Signal, Type, untracked } from '@angu
 import {
   cellKey, CF_ERROR_LOGGER, CF_TEXT_RESOLVER, CfFieldContext, CfPartError, CfRegistry,
   createEmptySaveObj, FieldDef, FieldMessage, GridChangeTracker, GridDef, InputSource, Mode,
-  RowKey, ValidationError, WriteResult,
+  RowKey, ValidationError, valuesEqual, WriteResult,
 } from '@cf/ui/core';
 import { GridRow } from './grid-query';
 
@@ -56,18 +56,40 @@ export class GridEditing<T extends GridRow> {
     });
     return [...rows, ...drafts];
   });
+  /**
+   * The value each server-rejected cell had when the errors arrived. A server error describes THAT value,
+   * so it shows only while the cell still holds it: any edit clears it, and typing it back brings it back.
+   * Recomputed only when the serverErrors input changes (the rows are read untracked).
+   */
+  private readonly rejectedValues = computed(() => {
+    const errors = this.options.serverErrors();
+    const values = new Map<string, unknown>();
+    if (!errors.size) return values;
+    untracked(() => {
+      for (const row of this.errorRows()) {
+        const key = this.keyOf(row);
+        for (const { field } of this.options.def().columns) {
+          const id = cellKey(key, field);
+          if (errors.has(id)) values.set(id, row[field]);
+        }
+      }
+    });
+    return values;
+  });
   readonly cellErrors = computed(() => {
     const result = new Map<string, string>();
     const tracker = this.tracker();
     const errors = new Map<string, string | ValidationError | FieldMessage>(tracker?.cellErrors());
     for (const [key, error] of this.editorErrors()) errors.set(key, error);
-    for (const [key, error] of this.options.serverErrors()) errors.set(key, error);
-    if (!errors.size) return result;
+    const server = this.options.serverErrors();
+    const rejected = this.rejectedValues();
+    if (!errors.size && !server.size) return result;
     for (const row of this.errorRows()) {
       const key = this.keyOf(row);
       for (const { field } of this.options.def().columns) {
         const id = cellKey(key, field);
-        const error = errors.get(id);
+        const stale = rejected.has(id) && valuesEqual(rejected.get(id), row[field]) ? server.get(id) : undefined;
+        const error = stale ?? errors.get(id);
         if (error) result.set(id, typeof error === 'string' ? error :
           'text' in error ? error.text : this.text(error.code, error.params));
       }

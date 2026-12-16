@@ -5,7 +5,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
 import {
-  cellKey, CF_KEYMAP, CfScreenError, CfScreenParts, CfScreenTemplate, Decimal, FieldMessage, formatNumber, RowKey,
+  CF_KEYMAP, CfScreenError, CfScreenParts, CfScreenTemplate, Decimal, FieldMessage, formatNumber, RowKey,
 } from '@cf/ui/core';
 import { lookupPatch } from '@cf/ui/editors';
 import { CfErrorItem, CfErrorSummary } from '@cf/ui/feedback';
@@ -71,19 +71,8 @@ export class SalePlayground implements CfScreenTemplate {
   readonly screenErrors = signal<readonly FieldMessage[]>([]);
   /** The error summary shows only after a save attempt (or a simulated server answer). */
   private readonly attempted = signal(false);
-  private readonly rejected = signal(new Map<string, { value: unknown; text: string }>());
-  readonly serverErrors = computed(() => {
-    const result = new Map<string, string>();
-    if (!this.rejected().size) return result;
-    for (const row of this.lines().rows()) {
-      for (const field of ['grossWt', 'makingCharge']) {
-        const id = cellKey(this.lines().keyOf(row), field);
-        const error = this.rejected().get(id);
-        if (error && Object.is(row[field], error.value)) result.set(id, error.text);
-      }
-    }
-    return result;
-  });
+  /** Server messages for the lines, keyed by cellKey. cf-grid hides each one once its cell value changes. */
+  readonly serverErrors = signal<ReadonlyMap<string, FieldMessage>>(new Map());
 
   /** Header totals = the sum of the ROUNDED line values (round each line first, then sum: never the reverse). */
   private readonly sums = computed(() => {
@@ -194,15 +183,7 @@ export class SalePlayground implements CfScreenTemplate {
       inline('lines.add[1].grossWt', 'SALE_GROSS_ERROR'),
       inline('lines.update[0].makingCharge', 'SALE_MAKING_ERROR'),
     ]);
-    const rejected = new Map<string, { value: unknown; text: string }>();
-    for (const row of this.lines().rows()) {
-      for (const field of ['grossWt', 'makingCharge']) {
-        const id = cellKey(this.lines().keyOf(row), field);
-        const message = routed.parts['lines'].find(m => m.field === id);
-        if (message) rejected.set(id, { value: row[field], text: message.text });
-      }
-    }
-    this.rejected.set(rejected);
+    this.serverErrors.set(new Map(routed.parts['lines'].map((m) => [m.field!, m])));
     this.screenErrors.set(routed.screen);
     this.attempted.set(true);
   }

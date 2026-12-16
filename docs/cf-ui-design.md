@@ -309,7 +309,7 @@ In read-only navigation Enter activates the row. In a column header Enter cycles
 
 Client summaries use the filtered set. The optional server `totals` input is a field-to-value record of decimal strings, numbers or nulls. A zero denominator displays a blank. Numeric summaries default to two places when the field has no scale. Counts are whole numbers.
 
-- **In:** `def`, `mode`, `rows`, `loading`, `total` (server mode), `serverErrors` (keyed by cellKey, already mapped by the parent), `context` (values from other parts that formulas read as `ctx_*`).
+- **In:** `def`, `mode`, `rows`, `loading`, `total` (server mode), `serverErrors` (keyed by cellKey, already mapped by the parent; the grid shows each one only while its cell still holds the value it had when the errors arrived, so editing the cell clears it), `context` (values from other parts that formulas read as `ctx_*`).
 - **Out:** `query = model<GridQuery>()`, `selected = model()`, `rowActivated`, `rowAction({ action, row })`, `exitEnd` / `exitStart`.
 - **Editable grids:** the grid owns a `GridChangeTracker` internally, loaded from `rows`. Public surface: `saveObj()`, `valid`, `dirty`, `cellErrors`, `rows` (current), `acceptSaved(freshRows)`, `setCell(key, field, value, source)`, `focusFirst()`, `describe()`.
 - The grid never loads data. In server mode it only changes `query`; the parent fetches and passes new `rows` + `total`.

@@ -213,6 +213,23 @@ describe('editable CfGrid', () => {
     expect(parts.submitAll()).toBe(false);
   });
 
+  it('clears a server error once that cell value changes, and only that one', async () => {
+    const { grid, f, render } = await setup();
+    f.componentRef.setInput('serverErrors', new Map([[cellKey(7, 'qty'), 'Too much'], [cellKey(2, 'note'), 'Bad note']]));
+    await render();
+    expect(grid.cellErrors().size).toBe(2);
+    grid.setCell(2, 'qty', 5); // another cell of a row with an error
+    await render();
+    expect(grid.cellErrors().size).toBe(2);
+    grid.setCell(7, 'qty', 3);
+    await render();
+    expect(grid.cellErrors().has(cellKey(7, 'qty'))).toBe(false);
+    expect(grid.cellErrors().get(cellKey(2, 'note'))).toBe('Bad note');
+    grid.setCell(7, 'qty', 1); // back to the rejected value: the server said no to it
+    await render();
+    expect(grid.cellErrors().get(cellKey(7, 'qty'))).toBe('Too much');
+  });
+
   it('never mounts an editor or trailing row in Detail', async () => {
     const { grid, press, input, body } = await setup('Detail');
     await press('Enter');
