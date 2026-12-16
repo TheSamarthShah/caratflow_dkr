@@ -109,3 +109,62 @@ describe('cf-grid: editors opened by a key', () => {
     expect(grid.rows()[0]['kind']).toBe('b');
   });
 });
+
+describe('cf-grid: every built-in editor starts from ctx.start', () => {
+  const editorsDef: GridDef = {
+    entity: { name: 'misc', rowKey: 'id', fields: [
+      { name: 'note', type: 'text', label: 'NOTE' },
+      { name: 'memo', type: 'textarea', label: 'MEMO' },
+      { name: 'day', type: 'date', label: 'DAY' },
+      { name: 'at', type: 'datetime', label: 'AT' },
+      { name: 'side', type: 'radio', label: 'SIDE', options: [{ code: 'a', label: 'ALPHA' }, { code: 'b', label: 'BETA' }] },
+    ] },
+    columns: ['note', 'memo', 'day', 'at', 'side'].map(field => ({ field, editable: true })),
+    editable: true, paging: false, allowAdd: false,
+  };
+
+  async function open(field: string, keys: string[]) {
+    TestBed.configureTestingModule({ providers: [provideCfBuiltIns()] });
+    const f = TestBed.createComponent(CfGrid);
+    document.body.appendChild(f.nativeElement);
+    f.componentRef.setInput('mode', 'Edit');
+    f.componentRef.setInput('rows', [{ id: 1, note: 'old', memo: 'old', day: '2025-01-01', at: null, side: 'a' }]);
+    f.componentRef.setInput('def', editorsDef);
+    f.detectChanges();
+    await f.whenStable();
+    f.componentInstance.focusCell(1, field);
+    for (const key of keys) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+    f.detectChanges();
+    await f.whenStable();
+    return { grid: f.componentInstance, input: (f.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.cell-editor [data-cf-input]') };
+  }
+
+  it('text: the burst replaces the value and Enter commits it', async () => {
+    const { grid } = await open('note', ['A', 'B', 'C', 'Enter']);
+    expect(grid.rows()[0]['note']).toBe('ABC');
+    expect(grid.dirty()).toBe(true);
+  });
+
+  it('textarea: the burst replaces the value', async () => {
+    const { grid } = await open('memo', ['x', 'y']);
+    expect(grid.rows()[0]['memo']).toBe('xy');
+  });
+
+  it('date: typed dd/MM/yyyy becomes the business date as soon as it parses', async () => {
+    const { grid, input } = await open('day', [...'01/02/2026']);
+    expect(input?.value).toBe('01/02/2026');
+    expect(grid.rows()[0]['day']).toBe('2026-02-01');
+  });
+
+  it('datetime: the typed text lands in the date input (committed on blur)', async () => {
+    const { input } = await open('at', [...'01/02/2026']);
+    expect(input?.value).toBe('01/02/2026');
+  });
+
+  it('radio: the first option whose label starts with the key', async () => {
+    const { grid } = await open('side', ['B']);
+    expect(grid.rows()[0]['side']).toBe('b');
+  });
+});
