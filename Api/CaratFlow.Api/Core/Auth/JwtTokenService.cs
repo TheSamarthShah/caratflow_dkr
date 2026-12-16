@@ -13,8 +13,24 @@ public sealed class JwtOptions
     public string Audience { get; init; } = "caratflow-ui";
     public string SigningKey { get; init; } = "";
 
-    /// <summary>Short-lived on purpose. TODO: refresh tokens (rotating, stored hashed in the control DB).</summary>
+    /// <summary>Short-lived on purpose; the rotating refresh token (Core/Auth/Sessions) renews it.</summary>
     public int AccessTokenMinutes { get; init; } = 30;
+
+    /// <summary>
+    /// Called in Program.cs before anything else uses the key, so a server without a usable key fails its
+    /// deploy with a message naming the setting (never its value) instead of failing the first sign-in.
+    /// </summary>
+    public void EnsureValid()
+    {
+        const string how = " Set JWT_SIGNING_KEY in .env (env var Jwt__SigningKey; user-secrets \"Jwt:SigningKey\" in development)." +
+                           " Generate one with: openssl rand -base64 48";
+        if (string.IsNullOrWhiteSpace(SigningKey))
+            throw new InvalidOperationException("Jwt:SigningKey is missing." + how);
+        if (SigningKey.StartsWith("replace_with", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Jwt:SigningKey is still the .env.example placeholder." + how);
+        if (Encoding.UTF8.GetByteCount(SigningKey) < 32)
+            throw new InvalidOperationException("Jwt:SigningKey must be at least 32 bytes." + how);
+    }
 
     public SymmetricSecurityKey GetSigningKey()
     {

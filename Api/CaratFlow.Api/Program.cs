@@ -63,6 +63,7 @@ try
     // 5. Authentication: short-lived JWT carrying cid / uid / bid (see Core/Auth).
     var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
         ?? throw new InvalidOperationException("Jwt section is missing.");
+    jwtOptions.EnsureValid(); // stops startup with a clear message when JWT_SIGNING_KEY is missing or weak
     builder.Services.AddSingleton(jwtOptions);
     builder.Services.AddSingleton<JwtTokenService>();
 
