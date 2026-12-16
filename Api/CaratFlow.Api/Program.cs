@@ -7,6 +7,7 @@ using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Services;
 using CaratFlow.Api.Core.Auth;
+using CaratFlow.Api.Core.Auth.Access;
 using CaratFlow.Api.Core.Clients;
 using CaratFlow.Api.Core.Clients.Cli;
 using Dapper;
@@ -92,6 +93,10 @@ try
     // Every endpoint requires a valid token unless it says [AllowAnonymous].
     builder.Services.AddAuthorizationBuilder()
         .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    // D14: [RequirePermission(...)] → PermissionHandler (role read from the DB, cached 30 s); a refusal is
+    // answered 403 PERMISSION_DENIED in the ApiResponse envelope.
+    builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
+    builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, PermissionResultHandler>();
 
     // 5b. PAN keys (D7): from user-secrets (Development) or Pan__* env vars, never from appsettings.
     //     ValidateOnStart = check when the host starts, not at the first PAN request, so a server with a
@@ -184,6 +189,7 @@ try
     app.UseExceptionHandler();
     app.UseAuthentication();
     app.UseMiddleware<ClientStatusMiddleware>(); // suspended client → 403 on every authenticated request
+    app.UseMiddleware<UserAccessMiddleware>();   // disabled user/login → 401; loads role for [RequirePermission]
     app.UseAuthorization();
     app.MapControllers();
 

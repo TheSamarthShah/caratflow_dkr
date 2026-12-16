@@ -7,6 +7,7 @@ using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Validation;
+using CaratFlow.Api.Core.Auth.Access;
 using Npgsql;
 
 namespace CaratFlow.Api.Core.Parties;
@@ -22,7 +23,8 @@ public sealed partial class PartyService(
     PartyRepository repository,
     TransactionRunner transactions,
     IClientContext context,
-    IPanProtector pans)
+    IPanProtector pans,
+    IUserAccess access)
 {
     public Task<PagedResult<PartyListItem>> ListAsync(GridQueryRequest query, CancellationToken ct) =>
         repository.ListAsync(query, context.BranchId, ct);
@@ -60,6 +62,7 @@ public sealed partial class PartyService(
                     if (await repository.CodeExistsAsync(party.PartyCode, scope, token))
                         AppErrors.Validation(MessageCodes.PartyCodeExists, field: "partyCode", new { code = party.PartyCode });
                     party.BranchId = null; // D12: new parties are shared by every branch
+                    await RequireFieldPermissionsAsync(party, existing: null, token);
                     ApplyPan(party, item, clientCode, existing: null);
                 }
                 else
@@ -69,6 +72,7 @@ public sealed partial class PartyService(
                     party.Id = existing.Id;
                     party.PartyCode = existing.PartyCode; // locked after create, whatever the client sent
                     party.IsActive = item.IsActive ?? existing.IsActive;
+                    await RequireFieldPermissionsAsync(party, existing, token);
                     ApplyPan(party, item, clientCode, existing);
                 }
 
@@ -87,6 +91,21 @@ public sealed partial class PartyService(
             AppErrors.Validation(MessageCodes.PartyCodeExists, field: "partyCode", new { code = party.PartyCode });
             throw; // unreachable: AppErrors throws
         }
+    }
+
+    /// <summary>
+    /// D14: parties.edit (on the endpoint) lets a cashier add a party or fix a phone number. Limits and
+    /// deactivation need more, but only when they CHANGE: the form sends the stored limits back unchanged,
+    /// so an ordinary edit by a cashier passes. A new party may carry zero limits and must be active.
+    /// </summary>
+    private async Task RequireFieldPermissionsAsync(Party party, Party? existing, CancellationToken ct)
+    {
+        if (party.CreditLimitInr != (existing?.CreditLimitInr ?? 0m))
+            await access.RequireAsync(Permissions.PartiesLimits, "creditLimitInr", ct);
+        if (party.MetalLimitGrams != (existing?.MetalLimitGrams ?? 0m))
+            await access.RequireAsync(Permissions.PartiesLimits, "metalLimitGrams", ct);
+        if (party.IsActive != (existing?.IsActive ?? true))
+            await access.RequireAsync(Permissions.PartiesDeactivate, "isActive", ct);
     }
 
     /// <summary>

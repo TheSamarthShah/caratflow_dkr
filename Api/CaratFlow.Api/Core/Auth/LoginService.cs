@@ -2,6 +2,7 @@ using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
+using CaratFlow.Api.Core.Auth.Access;
 using Dapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -36,7 +37,7 @@ public sealed class LoginService(
         long ClientId, string ClientCode, string DbName, string ClientStatus,
         long LoginId, string UserId, string PasswordHash, bool LoginActive);
 
-    private sealed record UserRow(string Id, string FullName, long BranchId, bool IsActive);
+    private sealed record UserRow(string Id, string FullName, long BranchId, bool IsActive, string? Role);
 
     private sealed record BranchRow(long Id, string Name);
 
@@ -86,7 +87,7 @@ public sealed class LoginService(
         await using (var conn = await connectionFactory.DataSourceFor(row.DbName).OpenConnectionAsync(ct))
         {
             user = await conn.QuerySingleOrDefaultAsync<UserRow>(new CommandDefinition(
-                "SELECT id, full_name, branch_id, is_active FROM core.users WHERE id = @Id",
+                "SELECT id, full_name, branch_id, is_active, role FROM core.users WHERE id = @Id",
                 new { Id = row.UserId }, cancellationToken: ct));
 
             if (user is null || !user.IsActive)
@@ -121,7 +122,8 @@ public sealed class LoginService(
         }
 
         var (token, expiresAt) = tokens.Issue(row.ClientId, row.ClientCode, user.Id, branch.Id);
-        return new LoginResponse(token, expiresAt, row.ClientCode, user.Id, user.FullName, branch.Id, branch.Name);
+        return new LoginResponse(token, expiresAt, row.ClientCode, user.Id, user.FullName, branch.Id, branch.Name,
+            user.Role ?? "", [.. RolePermissions.For(user.Role).Order(StringComparer.Ordinal)]);
     }
 
     /// <summary>Hash for a new or changed password (used by provisioning, the dev seeder and tests).</summary>

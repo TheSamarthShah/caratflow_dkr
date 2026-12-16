@@ -20,6 +20,14 @@ public static class ApiCalls
         return (await response.ReadAsync<LoginResponse>()).Data!;
     }
 
+    /// <summary>Sign in to <paramref name="client"/> as another of its logins (see <see cref="RoleLogins"/>).</summary>
+    public static async Task<LoginResponse> LoginAsAsync(this HttpClient http, TestClient client, string loginName)
+    {
+        var response = await http.PostLoginAsync(client.Code, loginName, client.Password);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadAsync<LoginResponse>()).Data!;
+    }
+
     public static Task<HttpResponseMessage> GetMeAsync(this HttpClient http, string? token, string? extraQuery = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/session/me" + extraQuery);

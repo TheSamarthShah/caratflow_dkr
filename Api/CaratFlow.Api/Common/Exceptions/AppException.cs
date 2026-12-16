@@ -62,8 +62,8 @@ public static class AppErrors
         throw new AppException(code, StatusCodes.Status401Unauthorized);
 
     [DoesNotReturn]
-    public static void Forbidden(string code = "FORBIDDEN", object? parameters = null) =>
-        throw new AppException(code, StatusCodes.Status403Forbidden, ToDict(parameters));
+    public static void Forbidden(string code = "FORBIDDEN", object? parameters = null, string? field = null) =>
+        throw new AppException(code, StatusCodes.Status403Forbidden, ToDict(parameters), field);
 
     public static AppErrorDetail Detail(string code, string? field = null, object? parameters = null) =>
         new(code, ToDict(parameters), field);

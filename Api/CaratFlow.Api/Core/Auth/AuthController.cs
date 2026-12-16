@@ -1,5 +1,6 @@
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Core.Auth.Access;
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -31,7 +32,7 @@ public sealed class AuthController(LoginService loginService, IOptions<ClientMod
 /// <summary>The current session as the server sees it. Also proves which database a token opens.</summary>
 [ApiController]
 [Route("api/session")]
-public sealed class SessionController(IClientContext clientContext, IClientDb db) : ControllerBase
+public sealed class SessionController(IClientContext clientContext, IClientDb db, IUserAccess access) : ControllerBase
 {
     [HttpGet("me")]
     public async Task<ActionResult<ApiResponse<SessionInfo>>> Me(CancellationToken ct)
@@ -42,7 +43,9 @@ public sealed class SessionController(IClientContext clientContext, IClientDb db
         var dbName = await conn.ExecuteScalarAsync<string>(
             new CommandDefinition("SELECT current_database()", cancellationToken: ct));
 
-        var info = new SessionInfo(client.Id, client.Code, clientContext.UserId, clientContext.BranchId, dbName!);
+        var me = await access.GetAsync(ct);
+        var info = new SessionInfo(client.Id, client.Code, clientContext.UserId, clientContext.BranchId, dbName!,
+            me.Role, [.. me.Permissions.Order(StringComparer.Ordinal)]);
         return Ok(ApiResponse<SessionInfo>.Ok(info, HttpContext.TraceIdentifier));
     }
 }

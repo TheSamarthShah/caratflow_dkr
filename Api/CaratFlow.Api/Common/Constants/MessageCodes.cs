@@ -37,6 +37,14 @@ public static class MessageCodes
     public const string ClientSuspended = "CLIENT_SUSPENDED";
     public const string BranchNotAvailable = "BRANCH_NOT_AVAILABLE";
 
+    // Roles and sessions (D14)
+    /// <summary>The user's role does not allow this action (HTTP 403; <c>field</c> set for a field inside a save).</summary>
+    public const string PermissionDenied = "PERMISSION_DENIED";
+    /// <summary>Change password: the current password is wrong (HTTP 422, field <c>currentPassword</c>).</summary>
+    public const string PasswordIncorrect = "PASSWORD_INCORRECT";
+    /// <summary>Change password: the new password is too short (HTTP 422, field <c>newPassword</c>).</summary>
+    public const string PasswordTooShort = "PASSWORD_TOO_SHORT";
+
     // Grid captions
     public const string CfGridDeleted = "CF_GRID_DELETED";
     public const string SaleRate = "SALE_RATE";

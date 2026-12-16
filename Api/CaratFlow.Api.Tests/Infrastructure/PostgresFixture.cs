@@ -78,12 +78,38 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public NpgsqlConnection OpenControl() => new(ControlConnectionString);
 
+    /// <summary>Users + logins for admin, auditor and staff; a login for the existing manager user.</summary>
+    private async Task AddRoleLoginsAsync(long clientId, string connectionString, long homeBranch, string code, string managerUserId)
+    {
+        var prefix = code.ToLowerInvariant();
+        (string Login, string Role)[] extra = [(RoleLogins.Admin, "ADMIN"), (RoleLogins.Auditor, "AUDITOR"), (RoleLogins.Staff, "STAFF")];
+        await using (var conn = new NpgsqlConnection(connectionString))
+        {
+            foreach (var (login, role) in extra)
+            {
+                await conn.ExecuteAsync("""
+                    INSERT INTO core.users (id, branch_id, username, full_name, role) VALUES (@Id, @B, @Id, @Name, @Role)
+                    """, new { Id = $"{prefix}-{login}", B = homeBranch, Name = $"Test {role}", Role = role });
+            }
+        }
+
+        var hash = LoginService.HashPassword(Password);
+        await using var control = OpenControl();
+        foreach (var (login, userId) in extra.Select(e => (Login: e.Login, UserId: $"{prefix}-{e.Login}")).Append((Login: RoleLogins.Manager, UserId: managerUserId)))
+        {
+            await control.ExecuteAsync("""
+                INSERT INTO control.client_login (client_id, login_name, user_id, password_hash) VALUES (@C, @L, @U, @H)
+                """, new { C = clientId, L = login, U = userId, H = hash });
+        }
+    }
+
     public NpgsqlConnection OpenClient(TestClient client) =>
         new(new DbConnectionFactory(ClientTemplate).ConnectionStringFor(client.DbName));
 
     /// <summary>
     /// Real provisioning (<see cref="ClientProvisioner"/>, as <c>client create</c> runs it), then test extras:
-    /// a second branch, a cashier and a manager, and a <c>cashier</c> login.
+    /// a second branch, a cashier and a manager, and a <c>cashier</c> login. Plus one login per role for the
+    /// D14 tests, named after the role in lower case (<see cref="RoleLogins"/>), all with <see cref="Password"/>.
     /// </summary>
     private async Task<TestClient> ProvisionClientAsync(string code)
     {
@@ -124,8 +150,22 @@ public sealed class PostgresFixture : IAsyncLifetime
                 """, new { ClientId = clientId, UserId = userId, Hash = LoginService.HashPassword(Password) });
         }
 
+        await AddRoleLoginsAsync(clientId, connectionString, homeBranch, code, secondUserId);
+
         return new TestClient(clientId, code, dbName, "cashier", Password, userId, secondUserId, homeBranch, otherBranch);
     }
+}
+
+/// <summary>Logins the fixture adds to every client: login name → role. "owner" and "cashier" exist already.</summary>
+public static class RoleLogins
+{
+    public const string Owner = "owner";
+    public const string Admin = "admin";
+    public const string Manager = "manager";
+    public const string Cashier = "cashier";
+    public const string Auditor = "auditor";
+    /// <summary>Role 'STAFF': the column default, unknown to the permission table → read-only.</summary>
+    public const string Staff = "staff";
 }
 
 [CollectionDefinition(Name)]
