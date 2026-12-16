@@ -1,7 +1,7 @@
 import { computed, effect, inject, signal, Signal, Type, untracked } from '@angular/core';
 import {
   cellKey, CF_ERROR_LOGGER, CF_TEXT_RESOLVER, CfFieldContext, CfPartError, CfRegistry,
-  createEmptySaveObj, FieldDef, FieldMessage, GridChangeTracker, GridDef, InputSource, Mode,
+  createEditorHooks, createEmptySaveObj, FieldDef, FieldMessage, GridChangeTracker, GridDef, InputSource, Mode,
   RowKey, ValidationError, valuesEqual, WriteResult,
 } from '@cf/ui/core';
 import { GridRow } from './grid-query';
@@ -14,8 +14,13 @@ export interface EditSession {
   order: RowKey[];
   inputs: { ctx: CfFieldContext };
   restore(): void;
+  /** The key that opened the editor ('5', 'F2'), or null (Enter, double-click, Ctrl+Insert). */
+  opener: string | null;
+  /** Printable keys from the opener until the editor has focus: the editor starts with them (ctx.start). */
   typed: string;
+  /** The editor has focus: from now on keys go to it directly. */
   ready: boolean;
+  /** Enter arrived before the editor was ready (end of a scan burst): commit as soon as it is. */
   enter: boolean;
 }
 
@@ -223,7 +228,7 @@ export class GridEditing<T extends GridRow> {
     return result;
   }
 
-  begin(key: RowKey, def: FieldDef, order: RowKey[], typed: string) {
+  begin(key: RowKey, def: FieldDef, order: RowKey[], opener: string | null, typed: string) {
     const tracker = this.tracker()!;
     const field = def.name;
     const id = cellKey(key, field);
@@ -255,9 +260,12 @@ export class GridEditing<T extends GridRow> {
       touch: () => undefined, // The grid already displays live validation on modified rows.
       next: (direction = 1) => { if (this.session() === session) this.options.move(direction); },
       cancel: () => { if (this.session() === session) this.options.cancel(); },
+      // A getter: the editor reads it when it first renders, after a lazy chunk may have let more scan keys in.
+      get start() { return session.opener === null ? undefined : { key: session.opener, text: session.typed }; },
+      ...createEditorHooks(),
     };
     const session: EditSession = {
-      key, field, order, inputs: { ctx }, typed, ready: false, enter: false,
+      key, field, order, inputs: { ctx }, opener, typed, ready: false, enter: false,
       restore: () => { checkpoint(written); setError(previousError ?? null); },
     };
     this.session.set(session);

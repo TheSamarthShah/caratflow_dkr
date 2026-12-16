@@ -1,5 +1,5 @@
-import { computed, inject, resource, Signal } from '@angular/core';
-import { CF_ERROR_LOGGER, CfFieldContext, CfRegistry, Option } from '@cf/ui/core';
+import { computed, effect, inject, resource, Signal, untracked } from '@angular/core';
+import { CF_ERROR_LOGGER, CF_TEXT_RESOLVER, CfFieldContext, CfRegistry, Option, storageOf } from '@cf/ui/core';
 
 /**
  * Options for select / multiselect / radio: the static list, or a named async source
@@ -34,5 +34,29 @@ export function injectOptions(ctx: Signal<Pick<CfFieldContext, 'def'>>): Signal<
     const options = ctx().def.options;
     if (Array.isArray(options)) return options;
     return loaded.hasValue() ? loaded.value() : [];
+  });
+}
+
+/**
+ * A cell editor opened by typing (ctx.start) picks the first option whose label starts with the typed
+ * text, like a native select's type-ahead. Waits for async options, then runs once. Call in a constructor.
+ * A multiselect ignores it: one typed key can't say which of several values to add.
+ */
+export function startWithOption(ctx: Signal<CfFieldContext>, options: Signal<readonly Option[]>): void {
+  const resolve = inject(CF_TEXT_RESOLVER);
+  let done = false;
+  effect(() => {
+    const c = ctx();
+    const list = options();
+    if (done) return;
+    const typed = c.start?.text.trim().toLocaleLowerCase();
+    if (!typed || storageOf(c.def) === 'array') {
+      done = true;
+      return;
+    }
+    if (!list.length) return; // async options still loading
+    done = true;
+    const match = list.find((o) => resolve(o.label).toLocaleLowerCase().startsWith(typed));
+    if (match) untracked(() => c.set(match.code));
   });
 }

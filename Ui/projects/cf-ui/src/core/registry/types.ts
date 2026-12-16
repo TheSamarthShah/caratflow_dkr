@@ -43,6 +43,29 @@ export interface CfFieldContext {
   marker?: Signal<MachineSource | null>;
   /** A person accepts the machine-filled value (removes the marker). */
   confirm?(): void;
+  /**
+   * Cell only: how the editor was opened by the keyboard. `text` holds the printable key that opened it plus
+   * every key typed before it was ready (a barcode scan is a fast burst), so the editor STARTS with that text
+   * instead of the stored value (Excel). `key` is the opening key ('5', 'F2'): cf-lookup opens its dialog on
+   * the lookup shortcut. Read it when the editor first renders (computed / linkedSignal / ngOnInit), not later.
+   */
+  readonly start?: CfEditStart;
+  /** Uncommitted text the editor reported through claim() ('' = none). Hosts block Save and leave Enter to it. */
+  pending: Signal<string>;
+  /** Commit the pending text now (Tab, an Enter queued during a scan), without moving. True once the value is final. */
+  flush(): Promise<boolean>;
+  /** An editor with text that is not a value yet (cf-lookup) hands its pending text and its commit here, once. */
+  claim(hooks: CfEditorHooks): void;
+}
+
+export interface CfEditStart {
+  key: string;
+  text: string;
+}
+
+export interface CfEditorHooks {
+  pending?: Signal<string>;
+  flush?: () => boolean | Promise<boolean>;
 }
 
 /** Sources whose values stay marked until a person confirms them. */

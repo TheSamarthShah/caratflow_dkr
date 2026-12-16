@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { CfFieldContext, valuesEqual } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
-import { injectOptions } from '../options';
+import { injectOptions, startWithOption } from '../options';
 
 let nextId = 0;
 
@@ -19,6 +19,10 @@ export class CfRadioEditor {
   protected readonly options = injectOptions(this.ctx);
   /** One radio group per editor instance (native radios group by name). */
   protected readonly name = `cf-radio-${nextId++}`;
+
+  constructor() {
+    startWithOption(this.ctx, this.options); // opened by typing in a grid cell
+  }
 
   protected isOn(code: unknown): boolean {
     return valuesEqual(this.ctx().value(), code);

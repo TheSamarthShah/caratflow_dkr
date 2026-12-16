@@ -20,7 +20,6 @@
     [attr.aria-expanded]="open()"
     [attr.aria-activedescendant]="open() && active() >= 0 ? listId + '-' + active() : null"
     [attr.aria-busy]="searching()"
-    [attr.data-cf-own-enter]="ownsEnter() ? '' : null"
     [value]="text()"
     [readonly]="!c.state().editable"
     [required]="c.state().required"

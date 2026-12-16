@@ -250,14 +250,11 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
   submit() {
     const session = this.editing.session();
     // A pending scan has no stored id yet. Keep the editor alive until the lookup resolves.
-    if (session && (!session.ready || this.pendingLookup())) return false;
+    if (session && (!session.ready || session.inputs.ctx.pending())) return false;
     this.editing.finish();
     return this.valid();
   }
 
-  private pendingLookup() {
-    return this.table().nativeElement.querySelector<HTMLInputElement>('.cell-editor [data-cf-own-enter]');
-  }
   acceptSaved(rows: readonly T[]) { this.editing.load(rows); }
   /** Screen-supplied rows (e.g. a batch lookup) enter through the same write path as an editor. */
   addRow(patch: Partial<T>, source: InputSource = 'user') {
@@ -409,17 +406,18 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     else this.rowActivated.emit(row);
   }
 
-  protected edit(key: RowKey, def: FieldDef, typed = '', lookup = false) {
+  /** `opener` = the key that started the edit ('5', 'F2'); a printable opener is also the first typed text. */
+  protected edit(key: RowKey, def: FieldDef, opener: string | null = null, typed = '') {
     if (this.editing.session() || !this.editing.tracker()?.stateOf(key, def.name)?.editable) return;
     const loader = this.registry.editorFor(def);
     if (!loader) return;
     const order = this.view().map(r => r.key);
     this.position.set({ row: order.indexOf(key) + 1, col: this.names().indexOf(def.name) });
-    const session = this.editing.begin(key, def, order, typed);
+    const session = this.editing.begin(key, def, order, opener, typed);
     const display = (type: Type<unknown>) => {
       if (this.editing.session() !== session) return;
       this.editing.editor.set(type);
-      afterNextRender(() => this.focusEditor(session, lookup), { injector: this.injector });
+      afterNextRender(() => this.focusEditor(session), { injector: this.injector });
     };
     const fail = (error: unknown) => {
       if (this.editing.session() === session) this.cancel();
@@ -432,24 +430,37 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     } catch (error) { fail(error); }
   }
 
-  private focusEditor(session: EditSession, lookup: boolean) {
+  /**
+   * Focus the editor's control. The editor already started with the buffered keys (ctx.start), so no key is
+   * replayed: only the caret goes after the started text, so the rest of a scan appends instead of replacing.
+   */
+  private focusEditor(session: EditSession) {
     if (session !== this.editing.session()) return;
     const host = this.table().nativeElement.querySelector('.cell-editor');
-    const control = host?.querySelector<HTMLElement>('input:checked,input:not([type=radio]),textarea,mat-select') ??
-      host?.querySelector<HTMLElement>('input,button,[contenteditable=true]') ??
+    const control = host?.querySelector<HTMLElement>('[data-cf-input]:checked,[data-cf-input]:not([type=radio])') ??
       host?.querySelector<HTMLElement>('[data-cf-input]');
     if (!control) return;
     control.focus();
-    session.ready = true;
-    if (lookup) host?.querySelector<HTMLButtonElement>('[data-cf-action="lookup"]')?.click();
-    // Replay the first key and any scan burst through the editor's own normalization/lookup path.
-    if (session.typed && control.matches('mat-select')) {
-      for (const key of session.typed) control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-    } else if (session.typed && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) {
-      control.value = session.typed;
-      control.dispatchEvent(new Event('input', { bubbles: true }));
+    if (session.typed && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) {
+      const end = control.value.length;
+      control.setSelectionRange(end, end);
     }
-    if (session.enter) control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    session.ready = true;
+    if (session.enter) void this.flushThenMove(session, 1);
+  }
+
+  /** Commit the editor's pending text (a lookup resolving a scanned code), then move like Enter / Tab. */
+  private async flushThenMove(session: EditSession, direction: 1 | -1) {
+    if (!session.inputs.ctx.pending()) {
+      this.commit(direction); // nothing to resolve: move now, like a real Enter
+      return;
+    }
+    // PendingTasks: the app (and whenStable in specs) counts the lookup round-trip as work in flight.
+    const release = this.pending.add();
+    try {
+      const done = await session.inputs.ctx.flush();
+      if (done && this.editing.session() === session) this.commit(direction);
+    } finally { release(); }
   }
 
   protected leave(event: FocusEvent) {
@@ -496,9 +507,7 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
       if (event.key === 'Escape') session.inputs.ctx.cancel();
       else if (!session.ready && printable) session.typed += event.key;
       else if (!session.ready && event.key === 'Enter') session.enter = true;
-      else if (event.key === 'Tab' && this.pendingLookup()) {
-        this.pendingLookup()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-      }
+      else if (event.key === 'Tab' && session.inputs.ctx.pending()) void this.flushThenMove(session, event.shiftKey ? -1 : 1);
       else if (event.key === 'Enter' || event.key === 'Tab') session.inputs.ctx.next(event.shiftKey ? -1 : 1);
       else return; // Native caret movement and undo belong to the editor.
       event.preventDefault();
@@ -525,7 +534,8 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
         event.preventDefault();
         if (event.key === 'Enter' && item.key === this.editing.trailing() &&
             this.nextEditable(row, -1, 1)?.col === col) this.exitEnd.emit();
-        else this.edit(item.key, column.fieldDef, printable ? event.key : '', lookup);
+        else if (lookup || printable) this.edit(item.key, column.fieldDef, event.key, printable ? event.key : '');
+        else this.edit(item.key, column.fieldDef);
         return;
       }
     }

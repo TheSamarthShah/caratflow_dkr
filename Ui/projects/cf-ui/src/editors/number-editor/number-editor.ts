@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { CfFieldContext, parseNumberInput, valuesEqual } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
@@ -30,7 +30,7 @@ function textMeans(text: string, value: unknown): boolean {
   styleUrl: './number-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CfNumberEditor {
+export class CfNumberEditor implements OnInit {
   readonly ctx = input.required<CfFieldContext>();
 
   protected readonly focused = signal(false);
@@ -48,6 +48,14 @@ export class CfNumberEditor {
   protected readonly display = computed(() =>
     this.focused() ? this.draft() : formatNumberValue(this.ctx().value(), this.ctx().def.scale),
   );
+
+  /** Opened by typing in a grid cell: the typed text replaces the value (the engine normalizes it). */
+  ngOnInit(): void {
+    const text = this.ctx().start?.text;
+    if (!text) return;
+    this.draft.set(text);
+    this.ctx().set(text);
+  }
 
   protected onFocus(event: FocusEvent): void {
     const el = event.target as HTMLInputElement;

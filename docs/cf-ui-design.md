@@ -262,7 +262,16 @@ export interface CfFieldContext {
   ids?: { input: string; label: string; message: string };   // form only: put `input` on the main control, aria-describedby → `message`
   marker?: Signal<'ai' | 'scale' | 'barcode' | null>;      // machine-filled value no person has confirmed yet
   confirm?(): void;               // a person accepts it (the cf-confirm-chip calls this)
+  start?: { key: string; text: string }; // cell only: the key that opened the editor + every printable key typed
+                                  // before it was ready (a scan burst). Start with `text` instead of the value.
+  pending: Signal<string>;        // uncommitted text the editor reported through claim() ('' = none)
+  flush(): Promise<boolean>;      // host: commit the pending text now, without moving (Tab, Enter queued by a scan)
+  claim(hooks: { pending?: Signal<string>; flush?: () => boolean | Promise<boolean> }): void; // editor, once
 }
+// Hosts build pending/flush/claim with createEditorHooks().
+// No host ever replays keys into an editor (no synthetic KeyboardEvents) and none reads editor state from the DOM:
+// the opening key arrives as `start`, unresolved text as `pending`. While pending is non-empty, cf-form leaves
+// Enter to the editor and cf-grid's submit() returns false; cf-grid's Tab (and a queued Enter) flush first.
 // an editor component has exactly one input: ctx = input.required<CfFieldContext>()
 ```
 
@@ -328,7 +337,7 @@ Client summaries use the filtered set. The optional server `totals` input is a f
 |---|---|---|
 | Arrows | move active cell | move caret inside the editor |
 | Enter | start editing | commit, then move right to the next editable cell; after the last one in a row, go to the next row's first editable cell |
-| Typing a character | start editing, replacing the content (Excel) | n/a |
+| Typing a character | start editing, replacing the content (Excel): the key and any keys typed before the editor is ready (a barcode scan) reach it as `ctx.start`; an Enter in that burst commits once it is ready (a lookup resolves first) | n/a |
 | F2 | open lookup (lookup cells) / start editing (other cells) | lookup: open dialog |
 | Esc | n/a | cancel and restore the original value |
 | Tab / Shift+Tab | leave the grid (exitEnd / exitStart) | commit, move to next / previous editable cell |

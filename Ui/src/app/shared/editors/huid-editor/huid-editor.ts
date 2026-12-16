@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, OnInit } from '@angular/core';
 import { CfFieldContext } from '@cf/ui/core';
 import { CfConfirmChip } from '@cf/ui/editors';
 import { MsgPipe } from '../../pipes/msg.pipe';
@@ -15,7 +15,7 @@ import { cleanHuid, HUID_LENGTH } from './huid.validator';
   styleUrl: './huid-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HuidEditor {
+export class HuidEditor implements OnInit {
   readonly ctx = input.required<CfFieldContext>();
 
   protected readonly maxLength = HUID_LENGTH;
@@ -23,6 +23,14 @@ export class HuidEditor {
     const v = this.ctx().value();
     return v === null || v === undefined ? '' : String(v);
   });
+
+  /** Opened by typing in a grid cell (or a scanned HUID): start with that text, cleaned like typing. */
+  ngOnInit(): void {
+    const text = this.ctx().start?.text;
+    if (!text) return;
+    const clean = cleanHuid(text);
+    this.ctx().set(clean === '' ? null : clean);
+  }
 
   protected onInput(event: Event): void {
     const el = event.target as HTMLInputElement;

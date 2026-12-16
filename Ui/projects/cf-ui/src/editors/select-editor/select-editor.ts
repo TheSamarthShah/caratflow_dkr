@@ -4,7 +4,7 @@ import { MatSelect, MatSelectChange } from '@angular/material/select';
 import { CfFieldContext, storageOf } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
 import { CfConfirmChip } from '../confirm-chip/confirm-chip';
-import { injectOptions } from '../options';
+import { injectOptions, startWithOption } from '../options';
 
 let nextId = 0;
 
@@ -40,6 +40,7 @@ export class CfSelectEditor {
   private readonly select = viewChild.required(MatSelect);
 
   constructor() {
+    startWithOption(this.ctx, this.options); // opened by typing in a grid cell (single select only)
     effect(() => {
       const ctx = this.ctx();
       ctx.error(); // dependency: re-evaluate errorState when the error appears or clears

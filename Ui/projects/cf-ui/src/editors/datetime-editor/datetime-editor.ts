@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, viewChild } from '@angular/core';
 import { DateAdapter } from '@angular/material/core';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerInputEvent } from '@angular/material/datepicker';
 import { MatIcon } from '@angular/material/icon';
@@ -32,8 +32,20 @@ function splitInstant(value: unknown): { date: string | null; time: string } {
 export class CfDatetimeEditor {
   readonly ctx = input.required<CfFieldContext>();
   private readonly adapter = inject<DateAdapter<string>>(DateAdapter);
+  private readonly dateInput = viewChild.required<ElementRef<HTMLInputElement>>('dateInput');
 
   protected readonly parts = computed(() => splitInstant(this.ctx().value()));
+
+  constructor() {
+    // Opened by typing in a grid cell: the typed text replaces the shown date. A datepicker input can't
+    // bind half a date, so it goes into our own input once, after the first render.
+    afterNextRender(() => {
+      const text = this.ctx().start?.text;
+      if (!text) return;
+      this.dateInput().nativeElement.value = text;
+      // Committed on blur, like typed text (onDateBlur).
+    });
+  }
 
   protected onDatePicked(event: MatDatepickerInputEvent<string>): void {
     if (event.value && this.adapter.isValid(event.value)) this.write(event.value, this.parts().time);

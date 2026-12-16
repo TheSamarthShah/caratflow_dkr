@@ -8,6 +8,7 @@ import {
   FieldDef,
   FieldState,
   provideCfLookupSource,
+  createEditorHooks,
   ValidationError,
   WriteResult,
 } from '@cf/ui/core';
@@ -70,6 +71,7 @@ function makeCtx(def: FieldDef, row: WritableSignal<Row>) {
     labelOf: (field: string) => field.toUpperCase(),
     touch: () => touched.set(true),
     next: vi.fn(),
+    ...createEditorHooks(),
   } satisfies CfFieldContext;
   return ctx;
 }
@@ -126,7 +128,7 @@ describe('cf-lookup', () => {
     input().value = 'P003';
     input().dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges(); // render, but don't wait for the debounce (a real keypress comes after a render too)
-    expect(input().hasAttribute('data-cf-own-enter')).toBe(true); // cf-form leaves this Enter to us
+    expect(host.ctx().pending()).not.toBe(''); // hosts leave this Enter to us
     await press('Enter'); // before the type-ahead debounce fires
 
     expect(host.ctx().setMany).toHaveBeenCalledTimes(1);
@@ -135,7 +137,7 @@ describe('cf-lookup', () => {
     expect(calls).toEqual([expect.objectContaining({ text: 'P003', exact: true })]); // the debounced search was cancelled
     expect(options()).toHaveLength(0);
     expect(input().value).toBe('Mahalaxmi Gold House');
-    expect(input().hasAttribute('data-cf-own-enter')).toBe(false); // resolved: Enter belongs to the form again
+    expect(host.ctx().pending()).toBe(''); // resolved: Enter belongs to the host again
   });
 
   it('type-ahead: debounced search, ↓ + Enter picks, one setMany', async () => {

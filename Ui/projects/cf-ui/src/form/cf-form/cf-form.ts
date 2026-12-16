@@ -27,6 +27,7 @@ import {
   CfFormApi,
   CfPartError,
   CfRegistry,
+  createEditorHooks,
   EntityDef,
   FieldChange,
   FieldDef,
@@ -319,6 +320,7 @@ export class CfForm implements CfFormApi {
       },
       touch: () => engine.markTouched(name),
       next: (direction = 1) => this.moveFrom(name, direction),
+      ...createEditorHooks(),
     };
   }
 
@@ -355,7 +357,7 @@ export class CfForm implements CfFormApi {
     const keys = this.keys();
 
     if (keys.next.has(combo) || keys.prev.has(combo)) {
-      if (!this.mayLeave(target)) return;
+      if (!this.mayLeave(target, name)) return;
       e.preventDefault();
       e.stopPropagation(); // e.g. a closed mat-select would open on Enter
       this.move(fieldEl, name, target, keys.next.has(combo) ? 1 : -1);
@@ -364,11 +366,12 @@ export class CfForm implements CfFormApi {
 
   /**
    * Enter keeps its own meaning in a textarea (new line), on a button, in an open list, and in an
-   * editor that claims it with `data-cf-own-enter` (cf-lookup resolving typed text before moving on).
+   * editor with pending text (cf-lookup resolving typed text before moving on, see ctx.claim()).
    */
-  private mayLeave(target: HTMLElement): boolean {
+  private mayLeave(target: HTMLElement, name: string): boolean {
     if (target instanceof HTMLTextAreaElement || target instanceof HTMLButtonElement) return false;
-    return target.closest('[aria-expanded="true"], [data-cf-own-enter]') === null;
+    if (this.contexts().get(name)?.pending()) return false;
+    return target.closest('[aria-expanded="true"]') === null;
   }
 
   /** Next/previous input inside the same field (date → time), else the next field in Enter order. */

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, linkedSignal, signal, viewChild,
+} from '@angular/core';
 import { DateAdapter } from '@angular/material/core';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerInputEvent } from '@angular/material/datepicker';
 import { MatIcon } from '@angular/material/icon';
@@ -33,6 +35,7 @@ export class CfDateEditor {
   readonly ctx = input.required<CfFieldContext>();
   private readonly adapter = inject<DateAdapter<string>>(DateAdapter);
   protected readonly focused = signal(false);
+  private readonly dateInput = viewChild.required<ElementRef<HTMLInputElement>>('dateInput');
 
   /**
    * What the datepicker shows. Frozen while focused (re-binding would re-format the text under
@@ -48,8 +51,23 @@ export class CfDateEditor {
     },
   });
 
+  constructor() {
+    // Opened by typing in a grid cell: the typed text replaces the shown date. A datepicker input can't
+    // bind half a date, so it goes into our own input once, after the first render.
+    afterNextRender(() => {
+      const text = this.ctx().start?.text;
+      if (!text) return;
+      this.dateInput().nativeElement.value = text;
+      this.applyTyped(text);
+    });
+  }
+
   protected onInput(event: Event): void {
-    const value = readTypedDate(this.adapter, (event.target as HTMLInputElement).value);
+    this.applyTyped((event.target as HTMLInputElement).value);
+  }
+
+  private applyTyped(text: string): void {
+    const value = readTypedDate(this.adapter, text);
     if (value === null || isValidDateOnly(value)) this.ctx().set(value); // invalid text waits for blur
   }
 

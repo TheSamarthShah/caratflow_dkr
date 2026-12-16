@@ -3,6 +3,7 @@
 <!-- Material keeps only the calendar popup; the input is ours. Alt+↓ opens the popup (MatDatepickerInput). -->
 <div [class]="cell ? 'cf-cell-editor' : 'cf-input'">
   <input
+    #dateInput
     data-cf-input
     [class.cf-cell-input]="cell"
     [id]="c.ids?.input ?? null"

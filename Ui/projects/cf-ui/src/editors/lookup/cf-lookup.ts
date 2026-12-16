@@ -1,5 +1,6 @@
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -7,8 +8,10 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
+  OnInit,
   PendingTasks,
   signal,
   untracked,
@@ -83,7 +86,7 @@ export function highlightParts(text: string, query: string): { text: string; mat
   styleUrl: './cf-lookup.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CfLookup {
+export class CfLookup implements OnInit {
   readonly ctx = input.required<CfFieldContext>();
 
   private readonly source = inject(CF_LOOKUP_SOURCE, { optional: true });
@@ -91,6 +94,7 @@ export class CfLookup {
   private readonly t = inject(CF_TEXT_RESOLVER);
   private readonly logError = inject(CF_ERROR_LOGGER);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly injector = inject(Injector);
   private readonly lookupKeys = new Set(inject(CF_KEYMAP).lookup.map(normalizeShortcut));
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
 
@@ -137,7 +141,7 @@ export class CfLookup {
     const ctx = this.ctx();
     return this.t('CF_LOOKUP_NEEDS', { fields: missing.map((f) => ctx.labelOf(f)).join(', ') });
   });
-  /** Tells cf-form to leave Enter to us: typed text must be resolved before moving on. */
+  /** Typed text must be resolved before moving on: hosts leave Enter to us (reported through ctx.claim). */
   protected readonly ownsEnter = computed(() => this.pending() && this.text().trim() !== '');
 
   private seq = 0;
@@ -158,15 +162,35 @@ export class CfLookup {
     inject(DestroyRef).onDestroy(() => this.cancelDebounce());
   }
 
+  ngOnInit(): void {
+    const ctx = this.ctx();
+    // The host learns about unresolved text (blocks Save, leaves Enter to us) and can resolve it on Tab or
+    // on an Enter that ended a scan burst. flush() resolves WITHOUT moving: the host moves itself.
+    ctx.claim({
+      pending: computed(() => (this.ownsEnter() ? this.text() : '')),
+      flush: () => this.resolveTyped(false),
+    });
+    // Opened from a grid cell: by the lookup shortcut → the dialog (once the input exists, so a cancel can
+    // refocus it); by typing (or a scanned code) → that text, searched like typing.
+    const start = ctx.start;
+    if (start && this.lookupKeys.has(normalizeShortcut(start.key))) {
+      afterNextRender(() => this.openDialog(), { injector: this.injector });
+    } else if (start?.text) this.typeText(start.text);
+  }
+
   // ---------------------------------------------------------------- events
 
   protected onInput(event: Event): void {
+    this.typeText((event.target as HTMLInputElement).value);
+  }
+
+  private typeText(text: string): void {
     const ctx = this.ctx();
     const lookup = this.lookup();
     if (!lookup) return;
     // Editing after a pick: forget the pick everywhere first (value + mapped fields), then keep the typing.
     if (!isEmptyValue(ctx.value())) ctx.setMany(lookupClearPatch(ctx.def.name, lookup), 'lookup');
-    this.text.set((event.target as HTMLInputElement).value);
+    this.text.set(text);
     ctx.setError(null);
     this.scheduleSearch();
   }
@@ -212,7 +236,7 @@ export class CfLookup {
           this.select(row, true);
         } else if (this.ownsEnter()) {
           e.preventDefault();
-          void this.resolveTyped();
+          void this.resolveTyped(true);
         }
         return;
       }
@@ -336,19 +360,24 @@ export class CfLookup {
   /**
    * Enter on typed text: exact code first (one row → pick and move on, no list),
    * then a normal search (one row → pick; several → list; none → LOOKUP_NOT_FOUND).
+   * True when the field holds a final value afterwards (nothing was pending, or exactly one row matched).
    */
-  private async resolveTyped(): Promise<void> {
+  private async resolveTyped(moveOn: boolean): Promise<boolean> {
+    if (!this.ownsEnter()) return true;
     const lookup = this.lookup();
     const text = this.text().trim();
-    if (!lookup || !text || this.missing().length) return;
+    if (!lookup || this.missing().length) return false;
     this.cancelDebounce();
-    await this.pendingTasks.run(async () => {
+    // add()/release, not run(): run() does not hand back the promise, and the caller needs the outcome.
+    const release = this.pendingTasks.add();
+    try {
       const exact = lookup.codeField ? await this.search(text, true, 2) : null;
-      if (exact === undefined) return; // superseded by newer typing
+      if (exact === undefined) return false; // superseded by newer typing
       const rows = exact?.rows.length ? exact.rows : (await this.search(text, false, LOOKUP_TYPEAHEAD_SIZE))?.rows;
-      if (!rows || this.text().trim() !== text) return;
+      if (!rows || this.text().trim() !== text) return false;
       if (rows.length === 1) {
-        this.select(rows[0], true);
+        this.select(rows[0], moveOn);
+        return true;
       } else if (rows.length > 1) {
         this.results.set(rows.slice(0, LOOKUP_TYPEAHEAD_SIZE));
         this.active.set(0);
@@ -357,7 +386,10 @@ export class CfLookup {
         this.ctx().setError({ code: ValidationCodes.lookupNotFound, params: { text } });
         this.ctx().touch();
       }
-    });
+    } finally {
+      release();
+    }
+    return false;
   }
 
   /** undefined = superseded by a newer search or failed (logged); stale answers are dropped. */
