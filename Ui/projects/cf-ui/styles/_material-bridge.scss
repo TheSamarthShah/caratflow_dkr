@@ -1,0 +1,68 @@
+// Theme bridge: Angular Material keeps the overlays and complex widgets (select panel, datepicker,
+// menu, dialog, tooltip, snackbar, paginator), but reads OUR tokens through its system variables.
+// Material components only read --mat-sys-* custom properties at runtime, so re-pointing them at
+// --cf-* restyles every Material widget without importing Material here (cf-ui stays plain SCSS).
+//
+// Use it right after mat.theme() in the SAME selector, so these declarations win:
+//   html { @include mat.theme(…); @include cf.material-bridge; }
+@mixin material-bridge {
+  // Colour roles.
+  --mat-sys-primary: var(--cf-primary);
+  --mat-sys-on-primary: var(--cf-on-primary);
+  --mat-sys-primary-container: var(--cf-primary-soft);
+  --mat-sys-on-primary-container: var(--cf-ink);
+  --mat-sys-inverse-primary: var(--cf-gold-soft);
+  // Secondary is what M3 uses for selected options and active list rows: same as our selection.
+  --mat-sys-secondary: var(--cf-primary);
+  --mat-sys-on-secondary: var(--cf-on-primary);
+  --mat-sys-secondary-container: var(--cf-primary-soft);
+  --mat-sys-on-secondary-container: var(--cf-ink);
+  --mat-sys-tertiary: var(--cf-gold);
+  --mat-sys-on-tertiary: var(--cf-on-primary);
+  --mat-sys-tertiary-container: var(--cf-gold-soft);
+  --mat-sys-on-tertiary-container: var(--cf-gold);
+  --mat-sys-error: var(--cf-error);
+  --mat-sys-on-error: var(--cf-on-primary);
+  --mat-sys-error-container: var(--cf-error-soft);
+  --mat-sys-on-error-container: var(--cf-error);
+
+  // Grounds. Popovers (menu, select panel, datepicker, dialog) sit on the plain surface.
+  --mat-sys-background: var(--cf-surface-page);
+  --mat-sys-on-background: var(--cf-ink);
+  --mat-sys-surface: var(--cf-surface);
+  --mat-sys-surface-bright: var(--cf-surface);
+  --mat-sys-surface-dim: var(--cf-surface-sunken);
+  --mat-sys-surface-variant: var(--cf-surface-sunken);
+  --mat-sys-surface-container-lowest: var(--cf-surface);
+  --mat-sys-surface-container-low: var(--cf-surface);
+  --mat-sys-surface-container: var(--cf-surface);
+  --mat-sys-surface-container-high: var(--cf-surface);
+  --mat-sys-surface-container-highest: var(--cf-surface-sunken);
+  --mat-sys-surface-tint: transparent; // no M3 elevation tint on our flat surfaces
+  --mat-sys-on-surface: var(--cf-ink);
+  --mat-sys-on-surface-variant: var(--cf-ink-muted);
+  --mat-sys-outline: var(--cf-line-strong);
+  --mat-sys-outline-variant: var(--cf-line);
+  // Snackbar and tooltip use the inverse pair: the dark shell colour, like cf-toast.
+  --mat-sys-inverse-surface: var(--cf-shell);
+  --mat-sys-inverse-on-surface: var(--cf-on-shell);
+
+  // Shapes: controls and menus small, dialogs large (M3 defaults go up to 28px).
+  --mat-sys-corner-extra-small: var(--cf-radius-sm);
+  --mat-sys-corner-extra-small-top: var(--cf-radius-sm) var(--cf-radius-sm) 0 0;
+  --mat-sys-corner-small: var(--cf-radius-sm);
+  --mat-sys-corner-medium: var(--cf-radius-md);
+  --mat-sys-corner-large: var(--cf-radius-lg);
+  --mat-sys-corner-large-top: var(--cf-radius-lg) var(--cf-radius-lg) 0 0;
+  --mat-sys-corner-large-start: var(--cf-radius-lg) 0 0 var(--cf-radius-lg);
+  --mat-sys-corner-large-end: 0 var(--cf-radius-lg) var(--cf-radius-lg) 0;
+  --mat-sys-corner-extra-large: var(--cf-radius-lg);
+  --mat-sys-corner-extra-large-top: var(--cf-radius-lg) var(--cf-radius-lg) 0 0;
+
+  // Elevation: panels barely lift; everything that floats gets the one popover shadow.
+  --mat-sys-level1: var(--cf-shadow-panel);
+  --mat-sys-level2: var(--cf-shadow-popover);
+  --mat-sys-level3: var(--cf-shadow-popover);
+  --mat-sys-level4: var(--cf-shadow-popover);
+  --mat-sys-level5: var(--cf-shadow-popover);
+}

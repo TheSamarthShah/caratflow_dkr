@@ -1,0 +1,16 @@
+<!-- @dsCard group="Inputs" height=300 subtitle="Code or phone + Enter resolves directly; typing lists matches; F2 opens full search" -->
+<div class="cf-root" style="padding:16px;background:var(--cf-surface);display:grid;grid-template-columns:360px 1fr;gap:24px;align-items:start">
+  <div>
+    <label class="cf-field "><span class="cf-field__label">Customer<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><input value="Meen" aria-label="Customer"><button class="cf-btn cf-btn--icon" aria-label="Full search (F2)"><span class="cf-icon ">search</span></button></span></label>
+    <div class="cf-menu" role="listbox" style="margin-top:2px">
+      <div class="cf-menu__item cf-menu__item--active"><span class="cf-subtle cf-num" style="text-align:start">C-00418</span><span><mark>Meen</mark>a Patel</span><span class="cf-subtle">98250 41763</span></div>
+      <div class="cf-menu__item"><span class="cf-subtle">C-01127</span><span><mark>Meen</mark>akshi Shah</span><span class="cf-subtle">99090 22814</span></div>
+      <div class="cf-menu__item"><span class="cf-subtle">C-02266</span><span><mark>Meen</mark>a Jewellers (B2B)</span><span class="cf-subtle">79900 51120</span></div>
+      <div class="cf-menu__foot"><span>↑↓ choose · Enter pick</span><span>F2 full search</span></div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <label class="cf-field "><span class="cf-field__label">Customer (resolved)</span><span class="cf-input"><span class="cf-input__value">Meena Patel<span class="cf-lookup__code">C-00418</span></span><button class="cf-btn cf-btn--icon" aria-label="Full search (F2)"><span class="cf-icon ">search</span></button></span></label>
+    <label class="cf-field cf-field--error"><span class="cf-field__label">Tag</span><span class="cf-input"><input value="TG-99999" aria-label="Tag"><button class="cf-btn cf-btn--icon" aria-label="Full search (F2)"><span class="cf-icon ">search</span></button></span><span class="cf-field__msg"><span class="cf-icon cf-icon--sm">error</span>No tag TG-99999 in this branch</span></label>
+  </div>
+</div>

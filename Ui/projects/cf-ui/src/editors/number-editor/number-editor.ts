@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
-import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatIcon } from '@angular/material/icon';
 import { CfFieldContext, parseNumberInput, valuesEqual } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
-import { CfFieldErrorState } from '../field-error-state.directive';
+import { CfConfirmChip } from '../confirm-chip/confirm-chip';
 import { formatNumberValue, rawNumberText } from './number-format';
 
 // Re-exported for existing imports; the helpers live apart so formatters don't pull this component in.
@@ -22,10 +21,11 @@ function textMeans(text: string, value: unknown): boolean {
  * number spinner, no wheel-scroll changes, and Indian grouping can be typed or pasted.
  * While focused the user sees and edits the RAW text; on blur it shows formatted (12,34,567.890).
  * Focus selects everything, so typing replaces the old value (fast re-entry at the counter).
+ * Units (`prefix` ₹, `suffix` g / %) are affixes in forms only, never part of the value.
  */
 @Component({
   selector: 'cf-number-editor',
-  imports: [MatFormField, MatLabel, MatHint, MatError, MatInput, CfTextPipe, CfFieldErrorState],
+  imports: [MatIcon, CfTextPipe, CfConfirmChip],
   templateUrl: './number-editor.html',
   styleUrl: './number-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

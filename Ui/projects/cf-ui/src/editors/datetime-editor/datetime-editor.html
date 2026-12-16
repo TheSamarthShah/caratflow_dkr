@@ -1,14 +1,17 @@
 @let c = ctx();
+@let cell = c.variant === 'cell';
+<!-- Two boxes side by side: date (with the calendar popup) and time. Enter moves date → time → next field. -->
 <div class="cf-datetime">
-  <mat-form-field class="cf-datetime__date">
-    @if (c.variant === 'form') { <mat-label>{{ c.def.label | cfText }}</mat-label> }
+  <div class="cf-datetime__date" [class]="cell ? 'cf-cell-editor' : 'cf-input'">
     <input
-      matInput
       data-cf-input
-      [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
+      [class.cf-cell-input]="cell"
+      [id]="c.ids?.input ?? null"
+      [attr.aria-label]="cell ? (c.def.label | cfText) : null"
+      [attr.aria-describedby]="c.ids?.message ?? null"
+      [attr.aria-invalid]="!!c.error()"
       autocomplete="off"
       [matDatepicker]="picker"
-      [cfFieldErrorState]="c"
       [value]="parts().date"
       [readonly]="!c.state().editable"
       [required]="c.state().required"
@@ -16,25 +19,34 @@
       (dateChange)="onDatePicked($event)"
       (blur)="onDateBlur($event)"
     />
-    <mat-datepicker-toggle matSuffix [for]="picker" [disabled]="!c.state().editable" />
     <mat-datepicker #picker />
-    @if (c.variant === 'form' && c.def.hint) {
-      <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
+    @if (!cell) {
+      <cf-confirm-chip [ctx]="c" />
+      @if (c.state().editable) {
+        <button
+          type="button"
+          class="cf-btn cf-btn--icon"
+          tabindex="-1"
+          data-cf-action="calendar"
+          [attr.aria-label]="'CF_OPEN_CALENDAR' | cfText"
+          [title]="'CF_OPEN_CALENDAR' | cfText"
+          (click)="picker.open()"
+        >
+          <mat-icon fontSet="material-symbols-outlined">calendar_month</mat-icon>
+        </button>
+      }
     }
-    @if (c.variant === 'form' && c.error(); as error) {
-      <mat-error>{{ error }}</mat-error>
-    }
-  </mat-form-field>
-  <mat-form-field class="cf-datetime__time">
+  </div>
+  <div class="cf-datetime__time" [class]="cell ? 'cf-cell-editor' : 'cf-input'">
     <input
-      matInput
       data-cf-input
       type="time"
+      [class.cf-cell-input]="cell"
       [attr.aria-label]="'CF_TIME' | cfText"
       [value]="parts().time"
       [readonly]="!c.state().editable"
       (change)="onTimeChange($event)"
       (blur)="c.touch()"
     />
-  </mat-form-field>
+  </div>
 </div>

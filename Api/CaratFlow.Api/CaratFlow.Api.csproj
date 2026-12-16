@@ -4,19 +4,31 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>9e1f7e18-2216-4c6a-ace8-9212029fe6c1</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="dbup-postgresql" Version="7.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <!-- Pinned: JwtBearer's IdentityModel pulls 10.0.2 transitively (GHSA-jhxf-6qff-p2jg). Drop once it no longer does. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="NLog.Web.AspNetCore" Version="6.3.0" />
     <PackageReference Include="Npgsql" Version="11.0.0" />
   </ItemGroup>
 
     <ItemGroup>
-	    <EmbeddedResource Include="Database\Scripts\*.sql" />
-	    <EmbeddedResource Include="Database\Seed\*.sql" />
+	    <!--
+	      Client scripts live in Database\Client\ but keep the resource names they had in Database\Scripts\
+	      and Database\Seed\. DbUp journals a script under its resource name, so a new name would make every
+	      existing client database run its applied scripts again. %(Filename)%(Extension) is MSBuild item
+	      metadata: the file's own name, e.g. 001_CreateSchemas.sql. Never change these LogicalNames.
+	    -->
+	    <EmbeddedResource Include="Database\Client\Scripts\*.sql" LogicalName="CaratFlow.Api.Database.Scripts.%(Filename)%(Extension)" />
+	    <EmbeddedResource Include="Database\Client\Seed\*.sql" LogicalName="CaratFlow.Api.Database.Seed.%(Filename)%(Extension)" />
+	    <EmbeddedResource Include="Database\Control\Scripts\*.sql" />
+	    <EmbeddedResource Include="Database\Control\Seed\*.sql" />
     </ItemGroup>
 
     <ItemGroup>

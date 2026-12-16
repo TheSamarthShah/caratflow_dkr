@@ -1,28 +1,86 @@
-<h1>{{ 'SALE_DEMO' | msg }}</h1>
-<section data-cf-part="header" (focusin)="current.set('header')">
-  <cf-form #header [entity]="headerDef" [layout]="layout" mode="Edit" [initial]="initial"
-    [(value)]="values" (exitEnd)="lines.focusFirst()" />
-</section>
-<section data-cf-part="lines" (focusin)="current.set('lines')">
-  <h2>{{ 'SALE_LINES' | msg }}</h2>
-  <p>{{ 'SALE_SCAN_HINT' | msg }}</p>
-  <cf-grid #lines [def]="lineDef" mode="Edit" [rows]="initialLines" [context]="context()"
-    [serverErrors]="serverErrors()" (exitStart)="header.focusLast()" (exitEnd)="save.focus()" />
-</section>
-@if (ready()) {
-  <div role="alert">
-    @for (error of parts.errors(); track error.part + error.rowKey + error.field) {
-      <button mat-button (click)="error.rowKey !== undefined ? lines.focusCell(error.rowKey, error.field) : header.focusField(error.field)">
-        {{ error.label }} · {{ error.text }}
-      </button>
-    }
-    @for (message of screenErrors(); track $index) { <p>{{ message.text }}</p> }
-  </div>
-}
-<footer>
-  <button #save mat-flat-button data-cf-action="save" (click)="registry.run('save')">{{ 'ACTION_SAVE' | msg }}</button>
-  <button mat-button data-cf-action="simulateErrors" (click)="registry.run('simulateErrors')">
-    {{ 'DEV_SIMULATE_SERVER_ERRORS' | msg }}
+<cf-app-shell brand="APP_NAME" [railItems]="modules" activeItem="sales">
+  <button type="button" class="cf-topbar__ctx" cfShellContext data-cf-action="branch">
+    <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">storefront</mat-icon>{{ 'SALE_DEMO_BRANCH' | msg }}
   </button>
-</footer>
-@if (payload()) { <pre>{{ payload() | json }}</pre> }
+  <span class="cf-topbar__ctx" cfShellContext><small>{{ 'SALE_FY' | msg }}</small>2026-27</span>
+  <!-- The day's rate is a domain chip, so it lives in the app (cf-ui only offers the slot). -->
+  <div class="cf-rate" cfShellEnd data-cf-field="dayRate">
+    <small>{{ 'SALE_RATE' | msg }}</small>{{ 'UNIT_INR' | msg }}{{ rateText() }}<small>{{ 'UNIT_PER_G' | msg }}</small>
+  </div>
+
+  <div class="cf-screenbar">
+    <h2 class="cf-screenbar__title">{{ 'SALE_DEMO' | msg }}</h2>
+    <span class="cf-screenbar__doc">{{ 'SALE_BILL_NO' | msg: { id: values()['id'] } }}</span>
+    <span class="cf-badge cf-badge--edit">{{ 'MODE_EDIT' | msg }}</span>
+    <div class="cf-screenbar__actions">
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="simulateErrors"
+        (click)="registry.run('simulateErrors')">{{ 'DEV_SIMULATE_SERVER_ERRORS' | msg }}</button>
+      <button #save type="button" class="cf-btn cf-btn--primary" data-cf-action="save" (click)="registry.run('save')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">save</mat-icon>{{ 'ACTION_SAVE' | msg }}
+        <kbd class="cf-kbd">{{ keys.save[0] }}</kbd>
+      </button>
+    </div>
+  </div>
+
+  <div class="cf-screen__work cf-layout--document">
+    <section class="cf-panel cf-strip" data-cf-part="header" [class.cf-panel--focused]="current() === 'header'"
+      (focusin)="current.set('header')">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'SALE_HEADER' | msg }}</h3><kbd class="cf-kbd">{{ keys.parts[0] }}</kbd>
+      </header>
+      <div class="cf-panel__body">
+        <cf-form #header [entity]="headerDef" [layout]="layout" mode="Edit" [initial]="initial"
+          [(value)]="values" (exitEnd)="lines.focusFirst()" />
+      </div>
+    </section>
+
+    <section class="cf-panel sale-lines" data-cf-part="lines" [class.cf-panel--focused]="current() === 'lines'"
+      (focusin)="current.set('lines')">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'SALE_LINES' | msg }}</h3>
+        <span class="sale-lines__hint">{{ 'SALE_SCAN_HINT' | msg }}</span>
+        <kbd class="cf-kbd">{{ keys.parts[1] }}</kbd>
+      </header>
+      <div class="sale-lines__body">
+        @if (summaryErrors().length || summaryMessages().length) {
+          <cf-error-summary [errors]="summaryErrors()" [messages]="summaryMessages()" (jump)="jump($event)" />
+        }
+        <cf-grid #lines [def]="lineDef" mode="Edit" [rows]="initialLines" [context]="context()"
+          [serverErrors]="serverErrors()" (exitStart)="header.focusLast()" (exitEnd)="save.focus()" />
+        @if (payload()) {
+          <details class="sale-payload">
+            <summary>{{ 'DEV_DEBUG' | msg }}</summary>
+            <pre>{{ payload() | json }}</pre>
+          </details>
+        }
+      </div>
+    </section>
+
+    <aside class="sale-rail">
+      <section class="cf-panel">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'SALE_TOTALS' | msg }}</h3></header>
+        @let t = totals();
+        <div class="cf-panel__body cf-totals" data-cf-part="totals">
+          <div class="cf-totals__metal">
+            <div class="cf-stat">
+              <div class="cf-stat__label">{{ 'SALE_NET_WT' | msg }}</div>
+              <div class="cf-stat__value">{{ t.netWt }} {{ 'UNIT_G' | msg }}</div>
+            </div>
+            <div class="cf-stat">
+              <div class="cf-stat__label">{{ 'SALE_FINE_WT' | msg }}</div>
+              <div class="cf-stat__value">{{ t.fineWt }} {{ 'UNIT_G' | msg }}</div>
+            </div>
+          </div>
+          <div class="cf-totals__row"><span>{{ 'SALE_LINE_COUNT' | msg }}</span><span>{{ t.lines }}</span></div>
+          <div class="cf-totals__row"><span>{{ 'SALE_MAKING' | msg }}</span><span>{{ t.making }}</span></div>
+          <div class="cf-totals__sep"></div>
+          <div class="cf-totals__grand">
+            <span>{{ 'SALE_AMOUNT' | msg }}</span><span>{{ 'UNIT_INR' | msg }} {{ t.amount }}</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <cf-status-bar cfShellStatus [keys]="statusKeys()" [status]="statusText()" />
+</cf-app-shell>

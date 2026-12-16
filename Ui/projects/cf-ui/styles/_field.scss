@@ -1,0 +1,123 @@
+// Field: label above, one 32px control, then an optional hint or error line.
+// cf-form renders .cf-field + label + hint/message; each editor renders its .cf-input box.
+.cf-form-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: var(--cf-space-2) var(--cf-space-3);
+  align-items: start;
+}
+.cf-span-2 { grid-column: span 2; }
+.cf-span-3 { grid-column: span 3; }
+.cf-span-all { grid-column: 1 / -1; }
+
+.cf-field { display: flex; flex-direction: column; gap: var(--cf-space-1); min-width: 0; position: relative; }
+.cf-field__label {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--cf-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cf-req { color: var(--cf-error); font-weight: 600; }
+.cf-field__hint { font: 400 11px/14px var(--font-sans); color: var(--cf-ink-subtle); }
+.cf-field__msg { display: flex; align-items: center; gap: 4px; font: 500 11px/14px var(--font-sans); color: var(--cf-error); }
+
+.cf-input {
+  display: flex;
+  align-items: center;
+  height: var(--cf-control-height);
+  border: 1px solid var(--cf-line-strong);
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface);
+  overflow: hidden;
+}
+.cf-input:focus-within { border-color: var(--cf-primary); box-shadow: 0 0 0 1px var(--cf-primary); }
+.cf-input input,
+.cf-input select,
+.cf-input .cf-input__value {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--cf-cell-pad-x);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--cf-ink);
+  font: 400 14px/20px var(--font-sans);
+  display: flex;
+  align-items: center;
+}
+.cf-input input::placeholder { color: var(--cf-ink-subtle); }
+.cf-input--num input,
+.cf-input--num .cf-input__value { text-align: end; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.cf-affix { padding: 0 var(--cf-space-2); color: var(--cf-ink-subtle); font: 400 13px/18px var(--font-sans); white-space: nowrap; }
+.cf-affix--pre { padding-right: 0; }
+.cf-input .cf-btn--icon { height: 100%; border-radius: 0; }
+
+// Read-only: no border, sunken ground; looks like a value, not a box to type in.
+// The editor keeps a readonly <input> (selectable, announced), so it gets the figure weight too.
+.cf-field--readonly .cf-input { border-color: transparent; background: var(--cf-surface-sunken); }
+.cf-field--readonly .cf-input:focus-within { border-color: var(--cf-primary); }
+.cf-field--readonly .cf-input__value,
+.cf-field--readonly .cf-input input { font-weight: 600; }
+// Calculated: read-only plus a small function mark.
+.cf-calc-mark { color: var(--cf-ink-subtle); margin-right: var(--cf-space-2); }
+// Modified since load (Edit mode).
+.cf-field--dirty .cf-input { background: var(--cf-dirty-bg); }
+// Invalid.
+.cf-field--error .cf-input { border-color: var(--cf-error); box-shadow: 0 0 0 1px var(--cf-error); }
+// Machine-filled (AI / scale / barcode), awaiting a person.
+.cf-field--machine .cf-input { box-shadow: inset 3px 0 0 var(--cf-ai-marker); }
+.cf-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  margin-right: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-ai-soft);
+  color: var(--cf-ai-marker);
+  font: 600 11px/14px var(--font-sans);
+  cursor: pointer;
+  flex: none;
+}
+
+// Segmented choice (2–4 options, one key press).
+.cf-seg { display: inline-flex; height: var(--cf-control-height); border: 1px solid var(--cf-line-strong); border-radius: var(--cf-radius-sm); overflow: hidden; }
+.cf-seg__opt { position: relative; display: flex; align-items: center; padding: 0 var(--cf-space-3); font: 500 13px/18px var(--font-sans); color: var(--cf-ink-muted); background: var(--cf-surface); border-right: 1px solid var(--cf-line); cursor: pointer; }
+.cf-seg__opt:last-child { border-right: 0; }
+.cf-seg__opt--on { background: var(--cf-primary); color: var(--cf-on-primary); }
+
+.cf-check { position: relative; display: inline-flex; align-items: center; gap: var(--cf-space-2); height: var(--cf-control-height); font: 400 14px/20px var(--font-sans); }
+.cf-check__box { width: 16px; height: 16px; border: 1.5px solid var(--cf-line-strong); border-radius: 3px; display: grid; place-items: center; background: var(--cf-surface); }
+.cf-check__box--on { background: var(--cf-primary); border-color: var(--cf-primary); color: var(--cf-on-primary); }
+
+// Additions for the Angular editors (not in bundle.css): multi-line box, mat-select in a box,
+// and the grid-cell wrapper every editor uses in variant 'cell'.
+.cf-input--multi { height: auto; min-height: var(--cf-control-height); align-items: stretch; }
+.cf-input textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 6px var(--cf-cell-pad-x);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--cf-ink);
+  font: 400 14px/20px var(--font-sans);
+  resize: vertical;
+}
+.cf-input .mat-mdc-select {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--cf-cell-pad-x);
+  font: 400 14px/20px var(--font-sans);
+  color: var(--cf-ink);
+}
+.cf-field--readonly .cf-input .mat-mdc-select { font-weight: 600; }
+.cf-cell-editor { display: flex; align-items: center; width: 100%; height: 100%; }
+.cf-cell-editor .mat-mdc-select { flex: 1; min-width: 0; padding: 0 var(--cf-cell-pad-x); font: 400 13px/18px var(--font-sans); }

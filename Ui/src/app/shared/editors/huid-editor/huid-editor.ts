@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { CfFieldContext } from '@cf/ui/core';
-import { CfFieldErrorState } from '@cf/ui/editors';
+import { CfConfirmChip } from '@cf/ui/editors';
 import { MsgPipe } from '../../pipes/msg.pipe';
 import { cleanHuid, HUID_LENGTH } from './huid.validator';
 
@@ -12,7 +10,7 @@ import { cleanHuid, HUID_LENGTH } from './huid.validator';
  */
 @Component({
   selector: 'app-huid-editor',
-  imports: [MatFormField, MatLabel, MatHint, MatError, MatInput, MsgPipe, CfFieldErrorState],
+  imports: [MsgPipe, CfConfirmChip],
   templateUrl: './huid-editor.html',
   styleUrl: './huid-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

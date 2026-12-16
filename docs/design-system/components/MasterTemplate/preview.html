@@ -1,0 +1,53 @@
+<!-- @dsCard group="Templates" height=760 width=1440 page subtitle="Search + list grid + detail form drawer. Parties, items, purities, users, tax rules" -->
+<div class="cf-root" style="height:760px">
+<div class="cf-screen">
+  <div class="cf-topbar">
+    <div class="cf-brand"><span class="cf-brand__mark"></span>CaratFlow</div>
+    <div class="cf-topbar__ctx"><span class="cf-icon cf-icon--sm">storefront</span>Main Showroom, Rajkot <span class="cf-icon cf-icon--sm">expand_more</span></div>
+    <div class="cf-topbar__ctx"><small>FY</small> 2026-27</div>
+    <div class="cf-rates">
+      <div class="cf-rate"><small>22K</small>₹71,250<small>/10g</small></div>
+      <div class="cf-rate"><small>18K</small>₹58,300<small>/10g</small></div>
+      <div class="cf-rate"><small>Silver</small>₹96,500<small>/kg</small></div>
+    </div>
+    <div class="cf-topbar__user"><span class="cf-avatar">RK</span><span style="font:500 13px/18px var(--font-sans)">Ravi K.<br><small style="color:var(--cf-on-shell-muted);font-size:11px">Counter 2 · Cashier</small></span></div>
+  </div>
+  <nav class="cf-rail" aria-label="Modules">
+    <div class="cf-rail__item cf-rail__item--on" title="Sales"><span class="cf-icon ">point_of_sale</span></div>
+    <div class="cf-rail__item" title="Purchase"><span class="cf-icon ">shopping_bag</span></div>
+    <div class="cf-rail__item" title="Stock"><span class="cf-icon ">inventory_2</span></div>
+    <div class="cf-rail__item" title="Karigar"><span class="cf-icon ">handyman</span></div>
+    <div class="cf-rail__item" title="Ledger"><span class="cf-icon ">account_balance</span></div>
+    <div class="cf-rail__item" title="Reports"><span class="cf-icon ">bar_chart</span></div>
+  </nav>
+  <div class="cf-screen__main">
+    <div class="cf-screenbar"><h2 class="cf-screenbar__title">Parties</h2><span class="cf-screenbar__doc">1,248 records</span><span class="cf-region-tag">title</span>
+      <div class="cf-screenbar__actions"><span class="cf-region-tag">actions[]</span><button class="cf-btn cf-btn--secondary"><span class="cf-icon cf-icon--sm">download</span>Export</button><button class="cf-btn cf-btn--primary"><span class="cf-icon cf-icon--sm">add</span>New party <span class="cf-kbd">Ctrl+N</span></button></div></div>
+    <div class="cf-screen__work cf-layout--master">
+      <div style="display:flex;gap:8px;align-items:center;grid-column:1/-1">
+        <span class="cf-input" style="width:320px"><span class="cf-affix cf-affix--pre"><span class="cf-icon cf-icon--sm">search</span></span><input placeholder="Search code, name, mobile…  ( / )" aria-label="Search"></span>
+        <div class="cf-seg"><span class="cf-seg__opt cf-seg__opt--on">All</span><span class="cf-seg__opt">Customers</span><span class="cf-seg__opt">Suppliers</span><span class="cf-seg__opt">Karigars</span></div>
+        <span class="cf-region-tag">filter: FormLayout</span>
+      </div>
+      <section class="cf-panel" style="display:flex;flex-direction:column;min-height:0">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">All parties</h3><span class="cf-region-tag">list: GridDef</span></header>
+        <div style="padding:12px;flex:1;min-height:0"><div class="cf-grid"><table class="cf-table"><thead><tr><th class="cf-col--rownum"></th><th class=""><span class="cf-th">Code <span class="cf-icon cf-icon--sm cf-th__sort">arrow_upward</span><span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class=""><span class="cf-th">Name<span class="cf-icon cf-icon--sm cf-th__filter cf-th__filter--on">filter_alt</span></span></th><th class=""><span class="cf-th">Mobile<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class=""><span class="cf-th">City<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class=""><span class="cf-th">Type<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Gold bal (g)<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Cash bal ₹<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th>Actions</th></tr></thead><tbody><tr><td class="cf-col--rownum">1</td><td>C-00418</td><td>Meena Patel</td><td>98250 41763</td><td>Rajkot</td><td>Customer</td><td class="cf-num">0.000</td><td class="cf-num">0.00</td><td><span class="cf-row-actions"><button class="cf-btn cf-btn--icon" aria-label="Edit"><span class="cf-icon cf-icon--sm">edit</span></button><button class="cf-btn cf-btn--icon" aria-label="Copy"><span class="cf-icon cf-icon--sm">content_copy</span></button></span></td></tr><tr><td class="cf-col--rownum">2</td><td>S-00012</td><td>Shree Bullion</td><td>99251 00871</td><td>Ahmedabad</td><td>Supplier</td><td class="cf-num">-152.380</td><td class="cf-num">-4,82,500.00</td><td><span class="cf-row-actions"><button class="cf-btn cf-btn--icon" aria-label="Edit"><span class="cf-icon cf-icon--sm">edit</span></button><button class="cf-btn cf-btn--icon" aria-label="Copy"><span class="cf-icon cf-icon--sm">content_copy</span></button></span></td></tr><tr class="cf-row--selected"><td class="cf-col--rownum">3</td><td>K-00031</td><td>Mahesh Soni</td><td>98795 33012</td><td>Rajkot</td><td>Karigar</td><td class="cf-num">18.452</td><td class="cf-num">12,400.00</td><td><span class="cf-row-actions"><button class="cf-btn cf-btn--icon" aria-label="Edit"><span class="cf-icon cf-icon--sm">edit</span></button><button class="cf-btn cf-btn--icon" aria-label="Copy"><span class="cf-icon cf-icon--sm">content_copy</span></button></span></td></tr><tr><td class="cf-col--rownum">4</td><td>C-01127</td><td>Meenakshi Shah</td><td>99090 22814</td><td>Morbi</td><td>Customer</td><td class="cf-num">0.000</td><td class="cf-num">-3,500.00</td><td><span class="cf-row-actions"><button class="cf-btn cf-btn--icon" aria-label="Edit"><span class="cf-icon cf-icon--sm">edit</span></button><button class="cf-btn cf-btn--icon" aria-label="Copy"><span class="cf-icon cf-icon--sm">content_copy</span></button></span></td></tr><tr><td class="cf-col--rownum">5</td><td>C-02266</td><td>Meena Jewellers</td><td>79900 51120</td><td>Jamnagar</td><td>B2B</td><td class="cf-num">4.210</td><td class="cf-num">25,000.00</td><td><span class="cf-row-actions"><button class="cf-btn cf-btn--icon" aria-label="Edit"><span class="cf-icon cf-icon--sm">edit</span></button><button class="cf-btn cf-btn--icon" aria-label="Copy"><span class="cf-icon cf-icon--sm">content_copy</span></button></span></td></tr><tr><td class="cf-col--rownum">6</td><td>K-00044</td><td>Imran Sheikh</td><td>90990 77412</td><td>Rajkot</td><td>Karigar</td><td class="cf-num">6.008</td><td class="cf-num">3,150.00</td><td><span class="cf-row-actions"><button class="cf-btn cf-btn--icon" aria-label="Edit"><span class="cf-icon cf-icon--sm">edit</span></button><button class="cf-btn cf-btn--icon" aria-label="Copy"><span class="cf-icon cf-icon--sm">content_copy</span></button></span></td></tr></tbody></table></div></div>
+      </section>
+      <section class="cf-panel" style="display:flex;flex-direction:column;min-height:0">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">Mahesh Soni</h3><span class="cf-badge cf-badge--edit">Edit</span><span class="cf-region-tag">form: FormLayout</span></header>
+        <div class="cf-panel__body" style="flex:1"><div class="cf-form-grid" style="--cols:2">
+          <label class="cf-field cf-field--readonly"><span class="cf-field__label">Code</span><span class="cf-input"><span class="cf-input__value">K-00031</span></span></label>
+          <label class="cf-field cf-field--readonly"><span class="cf-field__label">Type</span><span class="cf-input"><span class="cf-input__value">Karigar</span></span></label>
+          <div class="cf-span-2"><label class="cf-field "><span class="cf-field__label">Name<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><input value="Mahesh Soni" aria-label="Name"></span></label></div>
+          <label class="cf-field cf-field--dirty"><span class="cf-field__label">Mobile</span><span class="cf-input"><input value="98795 33012" aria-label="Mobile"></span><span class="cf-field__hint">Changed from 98795 33021</span></label>
+          <label class="cf-field "><span class="cf-field__label">City</span><span class="cf-input"><input value="Rajkot" aria-label="City"></span></label>
+          <label class="cf-field "><span class="cf-field__label">Metal limit</span><span class="cf-input cf-input--num"><input value="50.000" aria-label="Metal limit"><span class="cf-affix">g</span></span></label>
+          <label class="cf-field "><span class="cf-field__label">Wastage %</span><span class="cf-input cf-input--num"><input value="2.50" aria-label="Wastage %"><span class="cf-affix">%</span></span></label>
+          <div class="cf-span-2"><label class="cf-field "><span class="cf-field__label">Address</span><span class="cf-input"><input value="Soni Bazar, near Sardar Chowk" aria-label="Address"></span></label></div>
+        </div></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px;border-top:1px solid var(--cf-line)"><button class="cf-btn cf-btn--secondary">Cancel <span class="cf-kbd">Esc</span></button><button class="cf-btn cf-btn--primary">Save <span class="cf-kbd">F10</span></button></div>
+      </section>
+    </div>
+  </div>
+  <div class="cf-statusbar"><span><span class="cf-kbd">/</span>Search</span><span><span class="cf-kbd">Enter</span>Open</span><span><span class="cf-kbd">Ctrl+N</span>New</span><span><span class="cf-kbd">Ctrl+D</span>Copy</span><span><span class="cf-kbd">F10</span>Save</span><div class="cf-statusbar__right"><span>1 unsaved change</span></div></div>
+</div></div>

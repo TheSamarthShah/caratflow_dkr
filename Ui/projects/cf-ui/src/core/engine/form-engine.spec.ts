@@ -8,7 +8,7 @@ import { FormEngine, FormEngineConfig } from './form-engine';
 const entity: EntityDef = {
   name: 'item',
   rowKey: 'id',
-  rowVersion: 'updatedAt',
+  rowVersion: 'rowVersion',
   fields: [
     { name: 'id', label: 'ID', type: 'number', key: 'auto' }, // shown read-only; the server assigns it
     { name: 'tagNo', label: 'TAG_NO', type: 'text', key: 'primary', required: true },
@@ -25,7 +25,7 @@ const entity: EntityDef = {
       options: [{ code: 'AU916', label: '22K' }, { code: 'AU750', label: '18K' }],
     },
     { name: 'remarks', label: 'REMARKS', type: 'textarea', defaults: { copy: 'clear' } },
-    { name: 'updatedAt', label: 'UPDATED_AT', type: 'datetime', access: 'hidden' },
+    { name: 'rowVersion', label: 'VER', type: 'number', access: 'hidden' },
   ],
 };
 
@@ -159,13 +159,13 @@ describe('FormEngine', () => {
   describe('Copy', () => {
     const original = {
       id: 9, tagNo: 'T-100', partyId: 3, partyName: 'Acme', grossWt: 7, stoneWt: 1, netWt: 6,
-      purity: 'AU916', remarks: 'rush order', updatedAt: '2026-12-14T19:49:51.470183+00:00', extra: 'not a field',
+      purity: 'AU916', remarks: 'rush order', rowVersion: 4, extra: 'not a field',
     };
 
     it('clears keys of both kinds and the row key, and drops the row version', () => {
       const c = setup('Copy', original);
       expect(c.value()).toMatchObject({ id: null, tagNo: null, partyId: 3, grossWt: 7, netWt: 6 });
-      expect(c.value()).not.toHaveProperty('updatedAt'); // row version must not leak into a new record
+      expect(c.value()).not.toHaveProperty('rowVersion'); // row version must not leak into a new record
       expect(c.value()).not.toHaveProperty('extra'); // only entity fields are copied
     });
 

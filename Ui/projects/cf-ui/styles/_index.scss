@@ -1,0 +1,20 @@
+// @cf/ui styles: the design tokens, one partial per component (same class names as
+// docs/design-system/components/bundle.css), and the Material theme bridge mixin.
+// The app loads this once from its global stylesheet:
+//   @use '../projects/cf-ui/styles' as cf;
+// Load order (docs/design-system/README.md): tokens → component styles → Material.
+@use 'tokens';
+@use 'base';
+@use 'icon';
+@use 'button';
+@use 'badge';
+@use 'field';
+@use 'lookup';
+@use 'panel';
+@use 'grid';
+@use 'totals';
+@use 'shell';
+@use 'statusbar';
+@use 'feedback';
+@use 'screen';
+@forward 'material-bridge';

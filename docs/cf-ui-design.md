@@ -36,7 +36,7 @@ projects/cf-ui/src/
   editors/              built-in editors (text, number, date, datetime, select, …)
   form/                 cf-form
   grid/                 cf-grid
-  templates/            cf-master-screen (later: cf-document-screen, cf-report-screen)
+  templates/            cf-master-screen (later: cf-report-screen). No document template: see section 6.
 ```
 
 The app keeps `src/app/cf-ui.providers.ts` (wires tokens to MessageService/ClientLogService and registers domain editors) and `src/app/features/**`.
@@ -84,6 +84,8 @@ export interface FieldDef {
   defaults?: { add?: unknown; copy?: 'keep' | 'clear' | { value: unknown } };   // copy default: 'keep'
   secret?: boolean;              // password-style with reveal toggle
   align?: 'start' | 'center' | 'end';
+  prefix?: string;               // text key shown before the value in a form ('₹'); never stored, grids put units in the header
+  suffix?: string;               // text key shown after the value in a form ('g', '%')
   placeholder?: string;
   hint?: string;
   serverName?: string;           // server field name, for mapping INLINE messages (e.g. 'gross_wt')
@@ -119,7 +121,8 @@ export interface EntityDef {
   name: string;                  // 'party', 'saleLine'
   fields: FieldDef[];
   rowKey: string;                // 'id'
-  rowVersion?: string;           // 'updatedAt': sent back unchanged for concurrency
+  rowVersion?: string;           // name of the row-version field, e.g. 'rowVersion' (an integer the
+                                 // server's audit trigger increments); sent back unchanged for concurrency
 }
 ```
 
@@ -254,9 +257,17 @@ export interface CfFieldContext {
   next(direction?: 1 | -1): void; // Enter / Shift+Enter (past the last field the host emits exitEnd)
   variant: 'form' | 'cell';       // 'cell' = compact, no label/hint, Enter commits instead of moving focus
   cancel(): void;                 // cell only: Esc restores the value from when editing started
+  ids?: { input: string; label: string; message: string };   // form only: put `input` on the main control, aria-describedby → `message`
+  marker?: Signal<'ai' | 'scale' | 'barcode' | null>;      // machine-filled value no person has confirmed yet
+  confirm?(): void;               // a person accepts it (the cf-confirm-chip calls this)
 }
 // an editor component has exactly one input: ctx = input.required<CfFieldContext>()
 ```
+
+**Editor markup (docs/design-system Field, NumberField, Lookup).** No `mat-form-field`. The host draws the frame, the editor only its control:
+- `variant: 'form'`: a `.cf-input` box (`cf-input--num` for numbers) holding a plain `<input>`, affixes from `prefix`/`suffix`, `<cf-confirm-chip [ctx]>` and any suffix `cf-btn--icon` (search, calendar, reveal). cf-form draws the label above, the state classes and the hint/error line.
+- `variant: 'cell'`: a `.cf-cell-editor` wrapper holding a bare `cf-cell-input` (no affixes, no buttons), so the editor fits its row height exactly. A lookup's list still opens below the cell; a date opens its popup with Alt+↓.
+- Material stays only for the popups: `mat-select` sits bare in the box (its option panel), `matDatepicker` on the plain input (its calendar). Radio is a `cf-seg` and checkbox a `cf-check`, both over visually hidden native inputs.
 
 **Optional template-side contract.** Components never see it. A template *may* take one as an input so the same master template works for every entity:
 
@@ -270,7 +281,7 @@ export interface SaveOutcome {
   ok: boolean;
   messages: FieldMessage[];       // the template passes these down as `messages` / `serverErrors`
   insertedKeys?: unknown[];
-  rowVersions?: Record<string, string>;   // key → new rowVersion (string, never a Date)
+  rowVersions?: Record<string, number>;   // key → new integer rowVersion
 }
 ```
 
@@ -283,7 +294,9 @@ export interface SaveOutcome {
 - **Out:** `value = model()` (two-way data), `changed({ field, value, source })`, `exitEnd` / `exitStart` (Enter pressed past the last field, Shift+Enter before the first).
 - **Public surface (read via `viewChild`):** signals `valid`, `dirty`, `errors`, `modified`; methods `set(patch, source)`, `submit()` (reveals errors, returns valid), `focusFirst()`, `focusLast()`, `focusField(name)`, `describe()`.
 - cf-form knows nothing about lookups: `'lookup'` is just another registered editor (section 6b).
-- Renders sections → fields through the editor registry (`NgComponentOutlet` with `ngComponentOutletInputs`). In Detail mode it renders formatted text through the formatter registry.
+- Renders sections → fields through the editor registry (`NgComponentOutlet` with `ngComponentOutletInputs`). In Detail mode it renders formatted text through the formatter registry, in the read-only look.
+- Draws each field's frame: `cf-field` with the label above (`cf-req` asterisk when required, `for` = the editor's input), the editor, then ONE line: the error (`cf-field__msg`, only after touch or submit), else "Changed from …" (Edit mode, old value through the formatter), else the hint. State classes on `cf-field`: `--readonly` (not editable, including Detail), `--dirty`, `--error`, `--machine`.
+- Enter on a machine-filled field confirms the value (`engine.confirm`) before moving on; clicking the `cf-confirm` chip does the same.
 
 ### cf-grid
 `@cf/ui/grid` implements `CfGridApi`. Selection is an array of row keys. Replace changed row objects to invalidate cached display text. A lookup uses `textField` or the existing `map` target fed by `displayField`.
@@ -301,6 +314,8 @@ Client summaries use the filtered set. The optional server `totals` input is a f
 - Read cells = formatter text only (formatted once per row object, cached in a WeakMap, so a re-render doesn't re-format 500 rows). **One active cell editor at a time**, built from the same editor registry with `variant: 'cell'`.
 - `rows` input: a NEW array reference reloads the grid (discarding edits). After a save, templates call `acceptSaved(fresh)` instead. A template must never feed `grid.rows()` back into the `rows` input.
 - Sticky header, row numbers, selection (by row key), `frozen` columns, row-action column, sticky totals footer.
+- Looks (docs/design-system DataGrid): the table carries `.cf-table` inside a `.cf-grid` frame; mat-table's `--mat-table-*` tokens are pointed at ours (32px rows, our fonts and lines). Cell classes: `cf-num` (numeric), `cf-col--calc` (a cell of an editable grid you can't type into: sunken, semibold), `cf-col--rownum`, and the states `is-dirty`, `is-machine`, `is-error` (ring + corner flag, reason in the tooltip), `is-active` (the current cell, only while focus is in the grid) and `is-editing`. Rows: `cf-row--selected`, `cf-row--draft`. Sort shows `arrow_upward`/`arrow_downward` (plus a rank with several keys); the filter icon shows on hover and stays primary while a filter is active.
+- The cell editor is the registry editor with `variant: 'cell'` (a bare `cf-cell-input`, `width: 0; min-width: 100%`), in a cell with no padding: starting an edit never changes the row height or a column width.
 - Client mode: sort/filter/page computed locally from `query`. Server mode: emits `query` changes only.
 - Totals use `Decimal` over the **filtered** rows (not just the current page), rounded to each column's scale. `weightedAvg` = Σ(v × w) / Σw.
 - Mode `Detail` or `editable: false` → no editors at all.
@@ -322,11 +337,20 @@ Client summaries use the filtered set. The optional server `totals` input is a f
 
 **Document line entry:** when `allowAdd` is on, there's always one trailing blank row. Committing anything in it makes it a real row and adds a new blank row below. Enter on the first cell of a still-blank trailing row emits `exitEnd` (header → lines → totals/payment). Blank rows are never part of `saveObj()`.
 
+### Shell and feedback (presentational, `@cf/ui/shell`, `@cf/ui/feedback`)
+Inputs, outputs and content slots only; they never call services. Domain things (branch, fiscal year, rates, user) are projected by the app.
+- `cf-app-shell`: `brand` (text key), `railItems: CfRailItem[]` (`{ id, icon, label }`, icon-only buttons with tooltip and aria-label), `activeItem = model()`. Slots: `[cfShellContext]` (after the brand), `[cfShellEnd]` (right of the top bar), default content (the screen area, which scrolls), `[cfShellStatus]` (the status bar row).
+- `cf-status-bar`: `keys: CfKeyHint[]` (built with `keyHints(registry.actions(), ids)` from `@cf/ui/actions`, never by hand; at most `max` = 6), `status: string[]` (resolved texts on the right).
+- `cf-banner`: `kind` ('error' → role alert, 'info' → role status), `icon`, `heading` (resolved text); body by content, buttons in `[cfBannerActions]`.
+- `cf-error-summary`: `errors: { label, text, context? }[]` (CfPartError / CfScreenError fit), `messages: string[]` (screen-level), `heading` (text key, gets `{ count }`); each item is a button and emits `jump(item)`: the template moves focus. Renders nothing when there is nothing to show; the template decides when (after a save attempt).
+
 ### Templates (built from real screens, not in advance)
 Templates are the **containers**: they own mode, data loading, saving, actions and everything that spans parts. Components are the **presenters**.
+JSON-configured templates cover masters, lists and reports only:
 - `cf-master-screen`: list grid + filter + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Delete, Cancel. Build it with the first real master (Party).
-- `cf-document-screen`: header form + lines grid + totals (bills, issue/receipt). Build it with the first real transaction (Sales bill).
 - `cf-report-screen`: filter + grid + export. Build it when the first report is needed.
+
+There is **no document template**. The billing counter (sales bill, purchase, issue/receipt) is a hand-built screen in the app that composes cf-form, cf-grid and `CfScreenParts` as section 6a describes. Its layout follows `docs/design-system/components/DocumentTemplate`, which stays as a layout reference only. Posted documents are append-only: the screen offers no Edit or Delete for them, only an owner-only Void with a reason; corrections are credit notes.
 
 **Mode transitions.** A screen changes `mode` and `initial` together. Save & New → Add with defaults. Save & Stay → Edit with the saved row, including the new key and rowVersion from `SaveOutcome`.
 
@@ -334,6 +358,7 @@ Templates are the **containers**: they own mode, data loading, saving, actions a
 
 ## 6a. Screen composition (several forms + grids on one screen)
 
+This applies equally to a hand-built screen such as the billing counter ("template" below means whichever screen hosts the parts).
 Components stay independent and never know about each other. **The template that hosts them does all the coordination**, reading each part through `viewChild` and its public surface (section 6).
 
 To avoid writing the same coordination in every template, the library ships an optional plain helper class, `CfScreenParts`. It works like `FormEngine`: the **template** creates it and hands it its parts. Components never inject it.
@@ -400,6 +425,13 @@ export interface LookupColumn { field: string; label: string; type?: FieldType; 
 
 ---
 
+## 6c. Text and translations
+
+The library resolves every label and message key through `CF_TEXT_RESOLVER` (the `cfText` pipe) and knows nothing about where texts come from.
+CaratFlow's resolver reads static JSON per language (`en`, `hi`, `gu`), generated at build time from the DB message seed, so no request is needed to show a screen. The DB keeps only texts the owner may edit and print templates.
+
+---
+
 ## 7. Default keymap (override with CF_KEYMAP)
 
 | Key | Action |
@@ -417,4 +449,12 @@ export interface LookupColumn { field: string; label: string; type?: FieldType; 
 
 ## 8. Theming
 
-CSS custom properties only: `--cf-dirty-bg`, `--cf-ai-marker`, `--cf-error`, `--cf-row-height`, `--cf-cell-padding`. Another ERP themes the kit without touching it.
+The look is defined by `docs/design-system/` (tokens, component classes, previews). The library ships it as plain SCSS in `projects/cf-ui/styles/`, which the app loads once from its global stylesheet (`@use '../projects/cf-ui/styles' as cf;`):
+
+- `_tokens.scss`: every `--cf-*` custom property from `docs/design-system/tokens.css` (surfaces, lines, ink, primary, gold, state colours `--cf-dirty-bg` / `--cf-ai-marker` / `--cf-error`, shell, shadows, spacing, radii, `--cf-control-height` = `--cf-row-height`, `--cf-cell-pad-x/y`, `--font-sans`) plus the type classes. Keep it in step with `tokens.css`.
+- One partial per design-system component, with the same class names as `components/bundle.css` (`cf-field`, `cf-input`, `cf-btn`, `cf-table`, `cf-banner`, …). The classes are global, so form editors and grid cell editors share one set of rules.
+- `cf.material-bridge` (mixin): re-points Material's `--mat-sys-*` colour, shape and elevation roles at our tokens. Include it right after `mat.theme()` in the same selector. Material stays only for overlays and complex widgets (select panel, datepicker, menu, dialog, tooltip, snackbar, paginator).
+- Icons: Material Symbols Outlined, self-hosted (`material-symbols` npm package, loaded by the app). Render them as `<mat-icon fontSet="material-symbols-outlined">name</mat-icon>`; inside the library always write the `fontSet` so it doesn't depend on app setup. Size modifiers `cf-icon--sm` (16px) and `cf-icon--fill`. No hand-drawn SVG paths.
+- No motion: the app turns Material ripples (`MAT_RIPPLE_GLOBAL_OPTIONS`) and animations (`MATERIAL_ANIMATIONS`) off globally.
+
+Another ERP themes the kit by overriding the `--cf-*` variables, without touching the library.

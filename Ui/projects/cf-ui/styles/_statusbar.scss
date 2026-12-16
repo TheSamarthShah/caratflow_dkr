@@ -1,0 +1,16 @@
+// Status bar: keys for the focused part on the left, quiet save state on the right.
+.cf-statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-4);
+  height: var(--cf-statusbar-height);
+  padding: 0 var(--cf-space-3);
+  background: var(--cf-surface);
+  border-top: 1px solid var(--cf-line);
+  font: 400 11px/14px var(--font-sans);
+  color: var(--cf-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cf-statusbar .cf-kbd { margin-right: 4px; }
+.cf-statusbar__right { margin-left: auto; display: flex; gap: var(--cf-space-4); }

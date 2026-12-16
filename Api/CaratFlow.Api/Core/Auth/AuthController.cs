@@ -1,0 +1,41 @@
+using CaratFlow.Api.Common.Clients;
+using CaratFlow.Api.Common.Models;
+using Dapper;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CaratFlow.Api.Core.Auth;
+
+[ApiController]
+[Route("api/auth")]
+public sealed class AuthController(LoginService loginService) : ControllerBase
+{
+    [HttpPost("login")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<LoginResponse>>> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken ct)
+    {
+        var result = await loginService.LoginAsync(request, ct);
+        return Ok(ApiResponse<LoginResponse>.Ok(result, HttpContext.TraceIdentifier));
+    }
+}
+
+/// <summary>The current session as the server sees it. Also proves which database a token opens.</summary>
+[ApiController]
+[Route("api/session")]
+public sealed class SessionController(IClientContext clientContext, IClientDb db) : ControllerBase
+{
+    [HttpGet("me")]
+    public async Task<ActionResult<ApiResponse<SessionInfo>>> Me(CancellationToken ct)
+    {
+        var client = await clientContext.GetClientAsync(ct);
+
+        await using var conn = await db.OpenAsync(ct);
+        var dbName = await conn.ExecuteScalarAsync<string>(
+            new CommandDefinition("SELECT current_database()", cancellationToken: ct));
+
+        var info = new SessionInfo(client.Id, client.Code, clientContext.UserId, clientContext.BranchId, dbName!);
+        return Ok(ApiResponse<SessionInfo>.Ok(info, HttpContext.TraceIdentifier));
+    }
+}

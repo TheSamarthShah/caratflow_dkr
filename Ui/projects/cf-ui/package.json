@@ -16,6 +16,8 @@
     "./actions": "./src/actions/index.ts",
     "./editors": "./src/editors/index.ts",
     "./grid": "./src/grid/index.ts",
-    "./form": "./src/form/index.ts"
+    "./form": "./src/form/index.ts",
+    "./shell": "./src/shell/index.ts",
+    "./feedback": "./src/feedback/index.ts"
   }
 }

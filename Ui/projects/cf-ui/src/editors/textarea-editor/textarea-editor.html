@@ -1,12 +1,14 @@
 @let c = ctx();
-<mat-form-field class="cf-editor">
-  @if (c.variant === 'form') { <mat-label>{{ c.def.label | cfText }}</mat-label> }
+@let cell = c.variant === 'cell';
+<div [class]="cell ? 'cf-cell-editor' : 'cf-input cf-input--multi'">
   <textarea
-    matInput
     data-cf-input
-    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
-    rows="2"
-    [cfFieldErrorState]="c"
+    [class.cf-cell-input]="cell"
+    [id]="c.ids?.input ?? null"
+    [attr.aria-label]="cell ? (c.def.label | cfText) : null"
+    [attr.aria-describedby]="c.ids?.message ?? null"
+    [attr.aria-invalid]="!!c.error()"
+    [rows]="cell ? 1 : 2"
     [value]="text()"
     [readonly]="!c.state().editable"
     [required]="c.state().required"
@@ -14,10 +16,5 @@
     (input)="onInput($event)"
     (blur)="c.touch()"
   ></textarea>
-  @if (c.variant === 'form' && c.def.hint) {
-    <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
-  }
-  @if (c.variant === 'form' && c.error(); as error) {
-    <mat-error>{{ error }}</mat-error>
-  }
-</mat-form-field>
+  @if (!cell) { <cf-confirm-chip [ctx]="c" /> }
+</div>

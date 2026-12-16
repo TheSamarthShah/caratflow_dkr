@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { DateAdapter } from '@angular/material/core';
-import { MatDatepicker, MatDatepickerInput, MatDatepickerInputEvent, MatDatepickerToggle } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatDatepicker, MatDatepickerInput, MatDatepickerInputEvent } from '@angular/material/datepicker';
+import { MatIcon } from '@angular/material/icon';
 import { CfFieldContext, isValidDateOnly } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
-import { CfFieldErrorState } from '../field-error-state.directive';
+import { CfConfirmChip } from '../confirm-chip/confirm-chip';
 
 /**
  * Reads typed text through the DateOnlyAdapter: 'YYYY-MM-DD' when valid, null when empty,
@@ -21,13 +20,11 @@ export function readTypedDate(adapter: DateAdapter<string>, text: string): strin
 /**
  * 'date': mat-datepicker over business-date STRINGS (needs provideDateOnlyAdapter, included in provideCfBuiltIns).
  * Typing dd/MM/yyyy commits as soon as it parses, so a save shortcut pressed inside the field sees it.
+ * Material keeps only the calendar popup: the input is a plain .cf-input, opened by the calendar button or Alt+↓.
  */
 @Component({
   selector: 'cf-date-editor',
-  imports: [
-    MatFormField, MatLabel, MatHint, MatError, MatSuffix, MatInput,
-    MatDatepicker, MatDatepickerInput, MatDatepickerToggle, CfTextPipe, CfFieldErrorState,
-  ],
+  imports: [MatDatepicker, MatDatepickerInput, MatIcon, CfTextPipe, CfConfirmChip],
   templateUrl: './date-editor.html',
   styleUrl: './date-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

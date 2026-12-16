@@ -1,0 +1,45 @@
+<!-- @dsCard group="Templates" height=640 width=1440 page subtitle="Filters + server-side grid with grouping and totals + export" -->
+<div class="cf-root" style="height:640px">
+<div class="cf-screen">
+  <div class="cf-topbar">
+    <div class="cf-brand"><span class="cf-brand__mark"></span>CaratFlow</div>
+    <div class="cf-topbar__ctx"><span class="cf-icon cf-icon--sm">storefront</span>Main Showroom, Rajkot <span class="cf-icon cf-icon--sm">expand_more</span></div>
+    <div class="cf-topbar__ctx"><small>FY</small> 2026-27</div>
+    <div class="cf-rates">
+      <div class="cf-rate"><small>22K</small>₹71,250<small>/10g</small></div>
+      <div class="cf-rate"><small>18K</small>₹58,300<small>/10g</small></div>
+      <div class="cf-rate"><small>Silver</small>₹96,500<small>/kg</small></div>
+    </div>
+    <div class="cf-topbar__user"><span class="cf-avatar">RK</span><span style="font:500 13px/18px var(--font-sans)">Ravi K.<br><small style="color:var(--cf-on-shell-muted);font-size:11px">Counter 2 · Cashier</small></span></div>
+  </div>
+  <nav class="cf-rail" aria-label="Modules">
+    <div class="cf-rail__item cf-rail__item--on" title="Sales"><span class="cf-icon ">point_of_sale</span></div>
+    <div class="cf-rail__item" title="Purchase"><span class="cf-icon ">shopping_bag</span></div>
+    <div class="cf-rail__item" title="Stock"><span class="cf-icon ">inventory_2</span></div>
+    <div class="cf-rail__item" title="Karigar"><span class="cf-icon ">handyman</span></div>
+    <div class="cf-rail__item" title="Ledger"><span class="cf-icon ">account_balance</span></div>
+    <div class="cf-rail__item" title="Reports"><span class="cf-icon ">bar_chart</span></div>
+  </nav>
+  <div class="cf-screen__main">
+    <div class="cf-screenbar"><h2 class="cf-screenbar__title">Stock summary</h2><span class="cf-screenbar__doc">as on 16/12/2026 · Main Showroom</span><span class="cf-region-tag">title</span>
+      <div class="cf-screenbar__actions"><span class="cf-region-tag">export[]</span><button class="cf-btn cf-btn--secondary"><span class="cf-icon cf-icon--sm">table_view</span>Excel</button><button class="cf-btn cf-btn--secondary"><span class="cf-icon cf-icon--sm">picture_as_pdf</span>PDF</button></div></div>
+    <div class="cf-screen__work cf-layout--report">
+      <section class="cf-panel">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">Filters</h3><span class="cf-region-tag">filter: FormLayout</span><button class="cf-btn cf-btn--primary" style="margin-left:auto">Run <span class="cf-kbd">Ctrl+Enter</span></button></header>
+        <div class="cf-panel__body"><div class="cf-form-grid" style="--cols:5">
+          <label class="cf-field "><span class="cf-field__label">As on date<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><input value="16/12/2026" aria-label="As on date"></span></label>
+          <label class="cf-field "><span class="cf-field__label">Branch</span><span class="cf-input"><input value="Main Showroom" aria-label="Branch"></span></label>
+          <label class="cf-field "><span class="cf-field__label">Metal</span><span class="cf-input"><input value="Gold" aria-label="Metal"></span></label>
+          <label class="cf-field "><span class="cf-field__label">Purity</span><span class="cf-input"><input value="All" aria-label="Purity"></span></label>
+          <label class="cf-field "><span class="cf-field__label">Group by</span><span class="cf-input"><input value="Item group" aria-label="Group by"></span></label>
+        </div></div>
+      </section>
+      <section class="cf-panel" style="display:flex;flex-direction:column;min-height:0">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">6 groups · 541 pieces</h3><span class="cf-region-tag">grid: GridDef (server)</span></header>
+        <div style="padding:12px"><div class="cf-grid"><table class="cf-table"><thead><tr><th class=""><span class="cf-th">Item group<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class=""><span class="cf-th">Purity<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Pieces<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Gross wt (g) <span class="cf-icon cf-icon--sm cf-th__sort">arrow_downward</span><span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Net wt (g)<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Fine wt (g)<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Avg age (days)<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th></tr></thead><tbody><tr><td class="">Bangles</td><td class="">22K</td><td class="cf-num">42</td><td class="cf-num">1,018.240</td><td class="cf-num">1,004.110</td><td class="cf-num">919.765</td><td class="cf-num">61</td></tr><tr><td class="">Chains</td><td class="">22K</td><td class="cf-num">67</td><td class="cf-num">842.505</td><td class="cf-num">842.505</td><td class="cf-num">771.735</td><td class="cf-num">38</td></tr><tr><td class="">Rings</td><td class="">22K</td><td class="cf-num">188</td><td class="cf-num">702.118</td><td class="cf-num">655.430</td><td class="cf-num">600.374</td><td class="cf-num">94</td></tr><tr><td class="">Earrings</td><td class="">18K</td><td class="cf-num">143</td><td class="cf-num">448.902</td><td class="cf-num">401.760</td><td class="cf-num">301.320</td><td class="cf-num">122</td></tr><tr><td class="">Necklace sets</td><td class="">22K</td><td class="cf-num">11</td><td class="cf-num">412.660</td><td class="cf-num">368.900</td><td class="cf-num">337.912</td><td class="cf-num">45</td></tr><tr><td class="">Coins</td><td class="">24K</td><td class="cf-num">90</td><td class="cf-num">180.000</td><td class="cf-num">180.000</td><td class="cf-num">179.820</td><td class="cf-num">12</td></tr></tbody>
+        <tfoot><tr><td colspan="2">Total</td><td class="cf-num">541</td><td class="cf-num">3,604.425</td><td class="cf-num">3,452.705</td><td class="cf-num">3,110.926</td><td class="cf-num">77</td></tr></tfoot></table></div></div>
+      </section>
+    </div>
+  </div>
+  <div class="cf-statusbar"><span><span class="cf-kbd">Ctrl+Enter</span>Run</span><span><span class="cf-kbd">Enter</span>Drill down</span><span><span class="cf-kbd">Ctrl+E</span>Excel</span><div class="cf-statusbar__right"><span>Ran in 0.4 s</span></div></div>
+</div></div>

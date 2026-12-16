@@ -1,11 +1,4 @@
+// Right alignment and tabular figures come from the global cf-input--num / cf-cell-input.cf-num classes.
 :host {
   display: block;
-}
-
-.cf-editor {
-  width: 100%;
-}
-
-input {
-  font-variant-numeric: tabular-nums; // digits line up in columns of weights
 }

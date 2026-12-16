@@ -1,0 +1,43 @@
+// Lookup: the resolved code chip and the type-ahead list (also used for any small listbox menu).
+.cf-lookup__code {
+  margin-left: var(--cf-space-1);
+  padding: 0 6px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface-sunken);
+  color: var(--cf-ink-muted);
+  font: 600 11px/14px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.cf-menu {
+  background: var(--cf-surface);
+  border: 1px solid var(--cf-line);
+  border-radius: var(--cf-radius-md);
+  box-shadow: var(--cf-shadow-popover);
+  padding: 4px 0;
+  min-width: 280px;
+}
+.cf-menu__item {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: var(--cf-space-3);
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--cf-space-3);
+  font: 400 13px/18px var(--font-sans);
+  cursor: pointer;
+}
+.cf-menu__item--active { background: var(--cf-primary-soft); }
+.cf-menu__item mark { background: none; color: inherit; font-weight: 700; }
+.cf-menu__foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding: 6px var(--cf-space-3) 2px;
+  border-top: 1px solid var(--cf-line);
+  font: 400 11px/14px var(--font-sans);
+  color: var(--cf-ink-subtle);
+}

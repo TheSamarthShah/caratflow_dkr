@@ -1,0 +1,65 @@
+// Design tokens: a copy of docs/design-system/tokens.css (generated from tokens.json).
+// Keep the values in step with that file. Another app restyles @cf/ui by overriding these variables.
+:root,
+[data-theme='light'] {
+  --cf-surface-page: #f6f5f2;
+  --cf-surface: #ffffff;
+  --cf-surface-sunken: #efede8;
+  --cf-surface-zebra: #fafaf8;
+  --cf-line: #e3e0d9;
+  --cf-line-strong: #8a8478;
+  --cf-ink: #1c1a17;
+  --cf-ink-muted: #5a554d;
+  --cf-ink-subtle: #6b665d;
+  --cf-primary: #0b6e69;
+  --cf-primary-hover: #085a56;
+  --cf-primary-soft: #e0f0ee;
+  --cf-on-primary: #ffffff;
+  --cf-gold: #835c00;
+  --cf-gold-soft: #fbf1d6;
+  --cf-gold-fill: #c9a227;
+  --cf-error: #b42318;
+  --cf-error-soft: #fdecea;
+  --cf-warning: #7d4c00;
+  --cf-dirty-bg: #fff4d6;
+  --cf-success: #1b6a3e;
+  --cf-success-soft: #e4f3ea;
+  --cf-ai-marker: #6a44d4;
+  --cf-ai-soft: #f0ebfc;
+  --cf-shell: #13302e;
+  --cf-shell-raised: #1d413e;
+  --cf-on-shell: #ffffff;
+  --cf-on-shell-muted: #b7cbc8;
+  --cf-shadow-panel: 0 1px 2px rgba(28, 26, 23, 0.06);
+  --cf-shadow-popover: 0 6px 20px rgba(28, 26, 23, 0.18);
+}
+
+:root {
+  --cf-space-1: 4px;
+  --cf-space-2: 8px;
+  --cf-space-3: 12px;
+  --cf-space-4: 16px;
+  --cf-space-5: 24px;
+  --cf-radius-sm: 4px;
+  --cf-radius-md: 6px;
+  --cf-radius-lg: 10px;
+  --cf-control-height: 32px;
+  --cf-row-height: 32px;
+  --cf-cell-pad-x: 8px;
+  --cf-cell-pad-y: 4px;
+  --cf-topbar-height: 44px;
+  --cf-statusbar-height: 26px;
+  --cf-rail-width: 320px;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Nirmala UI', 'Noto Sans', 'Noto Sans Gujarati',
+    'Noto Sans Devanagari', sans-serif;
+}
+
+.cf-amount-xl { font-family: var(--font-sans); font-size: 28px; line-height: 32px; font-weight: 700; }
+.cf-title-lg { font-family: var(--font-sans); font-size: 18px; line-height: 24px; font-weight: 600; }
+.cf-title-md { font-family: var(--font-sans); font-size: 15px; line-height: 20px; font-weight: 600; }
+.cf-title-sm { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 600; }
+.cf-body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.cf-figure { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; }
+.cf-cell { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.cf-label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; }
+.cf-caption { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 400; }

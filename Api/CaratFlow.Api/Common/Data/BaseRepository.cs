@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
@@ -10,19 +11,24 @@ namespace CaratFlow.Api.Common.Data;
 /// <param name="AffectedRows">Total rows deleted + updated + inserted.</param>
 /// <param name="InsertedKeys">Keys of inserted rows, in the order of <c>SaveObj.Add</c>.</param>
 /// <param name="RowVersions">
-/// New <c>updated_at</c> per key for every updated and inserted row. Send these back to the client
+/// New <c>row_version</c> per key for every updated and inserted row. Send these back to the client
 /// so a form that stays open can save again without conflicting with its own previous save.
 /// </param>
 public sealed record SaveResult<TKey>(
     int AffectedRows,
     IReadOnlyList<TKey> InsertedKeys,
-    IReadOnlyDictionary<TKey, DateTimeOffset>? RowVersions = null) where TKey : notnull;
+    IReadOnlyDictionary<TKey, int>? RowVersions = null) where TKey : notnull;
 
-public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
+/// <summary>
+/// Base for client-database repositories. Reads open a connection through <see cref="IClientDb"/>;
+/// writes always run inside a <see cref="ClientWriteScope"/>, whose first statement set the acting
+/// user and branch for the audit trigger (D3).
+/// </summary>
+public abstract class BaseRepository<TEntity, TKey>(IClientDb db)
     where TEntity : class
     where TKey : notnull
 {
-    protected NpgsqlDataSource DataSource { get; } = dataSource;
+    protected IClientDb Db { get; } = db;
 
     protected abstract string TableName { get; }
     protected abstract string KeyColumn { get; }
@@ -35,15 +41,25 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
     protected abstract object MapToParameters(TEntity entity);
 
     /// <summary>
-    /// Column used for optimistic concurrency. Default <c>updated_at</c> (maintained by the audit trigger).
-    /// Return <c>null</c> ONLY for tables without the trigger (e.g. core.system_settings), where
-    /// updated_at never changes on UPDATE and the check would protect nothing.
+    /// Column used for optimistic concurrency (D4). Default <c>row_version</c>, an integer the audit trigger
+    /// increments on every UPDATE. Return <c>null</c> ONLY for tables without the trigger
+    /// (e.g. core.system_settings), where nothing would move the version and the check would protect nothing.
     /// </summary>
-    protected virtual string? RowVersionColumn => "updated_at";
+    protected virtual string? RowVersionColumn => "row_version";
+
+    /// <summary>
+    /// True when <typeparamref name="TEntity"/> is an <see cref="IPostedDocument"/>: rows whose stored status
+    /// is POSTED or VOID are then refused for update and delete (D6). A static field of a generic class
+    /// exists once per closed type (BaseRepository&lt;Invoice, long&gt;), so this is computed once per entity.
+    /// </summary>
+    private static readonly bool IsPostedDocument = typeof(IPostedDocument).IsAssignableFrom(typeof(TEntity));
+
+    /// <summary>Status column of a document table (<see cref="IPostedDocument"/> only).</summary>
+    protected virtual string DocumentStatusColumn => "status";
 
     /// <summary>Reads the token the client loaded. Default: <see cref="IHasRowVersion"/>.</summary>
-    protected virtual DateTimeOffset? GetRowVersion(TEntity entity) =>
-        entity is IHasRowVersion versioned ? versioned.UpdatedAt : null;
+    protected virtual int? GetRowVersion(TEntity entity) =>
+        entity is IHasRowVersion versioned ? versioned.RowVersion : null;
 
     /// <summary>Columns allowed in <c>orderBy</c>. Anything else is rejected (no SQL injection via sorting).</summary>
     protected virtual IReadOnlySet<string> SortableColumns =>
@@ -55,7 +71,7 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
     {
         var sql = $"SELECT * FROM {TableName} ORDER BY {BuildOrderClause(orderBy)}";
 
-        await using var conn = await DataSource.OpenConnectionAsync(ct);
+        await using var conn = await Db.OpenAsync(ct);
         var rows = await conn.QueryAsync<TEntity>(new CommandDefinition(sql, cancellationToken: ct));
         return rows.AsList();
     }
@@ -64,20 +80,21 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
     {
         var sql = $"SELECT * FROM {TableName} WHERE {KeyColumn} = @Id";
 
-        await using var conn = await DataSource.OpenConnectionAsync(ct);
+        await using var conn = await Db.OpenAsync(ct);
         return await conn.QuerySingleOrDefaultAsync<TEntity>(
             new CommandDefinition(sql, new { Id = id }, cancellationToken: ct));
     }
 
     /// <summary>
-    /// Saves Add/Update/Delete lists. Pass an existing <paramref name="tx"/> to participate
-    /// in a multi-table transaction, or omit it to run as a standalone atomic transaction.
+    /// Saves Add/Update/Delete lists. Pass an existing <paramref name="scope"/> (from
+    /// <see cref="TransactionRunner"/> or <see cref="IClientDb.BeginWriteAsync"/>) to take part in a
+    /// multi-table transaction, or omit it to run as a standalone atomic transaction.
     /// Throws 409 <c>CONCURRENCY_CONFLICT</c> if any updated/deleted row changed since the client loaded it;
     /// the whole transaction then rolls back.
     /// </summary>
     public virtual async Task<SaveResult<TKey>> SaveAsync(
         SaveObj<TEntity> changes,
-        NpgsqlTransaction? tx = null,
+        ClientWriteScope? scope = null,
         CancellationToken ct = default)
     {
         if (!changes.HasChanges)
@@ -85,18 +102,26 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
             return new SaveResult<TKey>(0, []);
         }
 
-        if (tx is not null)
+        try
         {
-            return await ExecuteSaveAsync(changes, tx, ct);
+            if (scope is not null)
+            {
+                return await ExecuteSaveAsync(changes, scope.Transaction, ct);
+            }
+
+            await using var localScope = await Db.BeginWriteAsync(ct);
+
+            var result = await ExecuteSaveAsync(changes, localScope.Transaction, ct);
+            await localScope.CommitAsync(ct);
+
+            return result;
         }
-
-        await using var conn = await DataSource.OpenConnectionAsync(ct);
-        await using var localTx = await conn.BeginTransactionAsync(ct);
-
-        var result = await ExecuteSaveAsync(changes, localTx, ct);
-        await localTx.CommitAsync(ct);
-
-        return result;
+        // An exception filter (`when`) is evaluated before the stack unwinds, so other database errors pass
+        // through untouched. Our own trigger errors (D6 guard) become the AppException the pre-check throws.
+        catch (PostgresException pg) when (PostgresErrorMap.ToAppException(pg) is { } mapped)
+        {
+            throw mapped;
+        }
     }
 
     private async Task<SaveResult<TKey>> ExecuteSaveAsync(
@@ -110,13 +135,14 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
         var versionColumn = RowVersionColumn;
         var affected = 0;
         var insertedKeys = new List<TKey>(changes.Add.Count);
-        var rowVersions = new Dictionary<TKey, DateTimeOffset>();
+        var rowVersions = new Dictionary<TKey, int>();
 
         // 1. DELETE first to prevent unique-constraint collisions when re-adding same natural keys
         if (changes.Delete.Count > 0)
         {
             var toDelete = changes.Delete.DistinctBy(GetKey).ToList();
             var ids = toDelete.Select(GetKey).ToArray();
+            await GuardPostedAsync(tx, ids, ct);
 
             if (versionColumn is null)
             {
@@ -148,6 +174,8 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
         // 2. UPDATE modified rows
         if (changes.Update.Count > 0)
         {
+            await GuardPostedAsync(tx, changes.Update.Select(GetKey).Distinct().ToArray(), ct);
+
             var setClause = string.Join(", ", UpdateColumns.Select(c => $"{c} = @{c}"));
 
             if (versionColumn is null)
@@ -161,8 +189,8 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
             }
             else
             {
-                // WHERE ... AND updated_at = <what the user loaded>. If another user saved in between,
-                // the trigger already moved updated_at, so 0 rows match → conflict.
+                // WHERE ... AND row_version = <what the user loaded>. If another user saved in between,
+                // the trigger already incremented row_version, so 0 rows match → conflict.
                 // Under READ COMMITTED a concurrent UPDATE waits for the row lock, then re-checks
                 // this WHERE against the committed row, so the race is closed with no explicit locking.
                 var updateSql = $"""
@@ -213,9 +241,35 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
         return new SaveResult<TKey>(affected, insertedKeys, rowVersions);
     }
 
-    private DateTimeOffset RequireRowVersion(TEntity entity) =>
-        // Npgsql only writes UTC DateTimeOffsets to timestamptz; normalize defensively.
-        GetRowVersion(entity)?.ToUniversalTime()
+    /// <summary>
+    /// D6: refuses the whole save if any target row is POSTED or VOID in the database. Reads the STORED
+    /// status (never the client's copy) with FOR UPDATE, so no one can post a row between this check and
+    /// our write; ORDER BY takes the locks in a fixed order, so two saves can't deadlock each other.
+    /// The database trigger (script 103) enforces the same rule; this check gives the UI a clean 409 first.
+    /// </summary>
+    private async Task GuardPostedAsync(NpgsqlTransaction tx, TKey[] ids, CancellationToken ct)
+    {
+        if (!IsPostedDocument || ids.Length == 0) return;
+
+        var sql = $"""
+            SELECT {KeyColumn} AS "Key", {DocumentStatusColumn} AS "Status"
+            FROM {TableName}
+            WHERE {KeyColumn} = ANY(@Ids)
+            ORDER BY {KeyColumn}
+            FOR UPDATE
+            """;
+        var rows = await tx.Connection!.QueryAsync<KeyStatus>(
+            new CommandDefinition(sql, new { Ids = ids }, transaction: tx, cancellationToken: ct));
+
+        var locked = rows.FirstOrDefault(r => r.Status is DocumentStatus.Posted or DocumentStatus.Void);
+        if (locked is not null)
+        {
+            AppErrors.Conflict(MessageCodes.DocumentPosted, new { locked.Key, locked.Status });
+        }
+    }
+
+    private int RequireRowVersion(TEntity entity) =>
+        GetRowVersion(entity)
         ?? throw new InvalidOperationException(
             $"{TableName}: row '{GetKey(entity)}' was sent for update/delete without its row version " +
             $"({RowVersionColumn}). The client must send back the value it loaded, unchanged.");
@@ -239,11 +293,17 @@ public abstract class BaseRepository<TEntity, TKey>(NpgsqlDataSource dataSource)
         return string.Join(", ", parts);
     }
 
-    /// <summary>Shape of the RETURNING clause. A class (not a tuple) so Dapper applies the DateTimeOffset type handler.</summary>
+    /// <summary>Shape of the RETURNING clause (Dapper maps the "Key" / "Version" aliases by name).</summary>
     private sealed class KeyVersion
     {
         public TKey Key { get; set; } = default!;
-        public DateTimeOffset Version { get; set; }
+        public int Version { get; set; }
+    }
+
+    private sealed class KeyStatus
+    {
+        public TKey Key { get; set; } = default!;
+        public string Status { get; set; } = "";
     }
 }
 

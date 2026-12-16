@@ -1,0 +1,16 @@
+@if (count()) {
+  <cf-banner kind="error" [heading]="heading() | cfText: { count: count() }">
+    <ul class="cf-error-summary__list">
+      @for (e of errors(); track $index) {
+        <li>
+          <button type="button" class="cf-banner__link" data-cf-action="jumpToError" (click)="jump.emit(e)">
+            @if (e.context) { {{ e.context }} · }{{ e.label }}: {{ e.text }}
+          </button>
+        </li>
+      }
+      @for (m of messages(); track $index) {
+        <li class="cf-error-summary__message">{{ m }}</li>
+      }
+    </ul>
+  </cf-banner>
+}

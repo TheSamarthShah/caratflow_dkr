@@ -1,47 +1,49 @@
+// Box, button and list looks are the global cf-input / cf-btn / cf-menu classes. The panel lives in
+// the CDK overlay container, but it is still this component's template, so these styles apply to it.
 :host {
   display: block;
 }
 
-.cf-editor {
-  width: 100%;
-}
-
 .cf-lookup__blocked {
-  color: var(--cf-error, var(--mat-sys-error));
+  display: block;
+  margin-top: var(--cf-space-1);
+  color: var(--cf-error);
 }
 
-// The panel lives in the CDK overlay container, but it is still this component's template,
-// so these (emulated-encapsulation) styles apply to it.
 .cf-lookup__panel {
-  margin: 2px 0 0;
-  padding: 4px 0;
+  margin-top: 2px;
+}
+
+.cf-lookup__list {
+  margin: 0;
+  padding: 0;
   list-style: none;
   max-height: 320px;
   overflow: auto;
-  border-radius: 4px;
-  background: var(--mat-sys-surface-container, #fff);
-  color: var(--mat-sys-on-surface, inherit);
-  box-shadow: var(--mat-sys-level2, 0 2px 6px rgb(0 0 0 / 20%));
 }
 
-.cf-lookup__option {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 6px 12px;
-  cursor: pointer;
+.cf-lookup__code-cell {
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.cf-lookup__option--active {
-  background: var(--mat-sys-secondary-container, #e8def8);
-  color: var(--mat-sys-on-secondary-container, inherit);
+// Without a code column the name takes the whole row.
+.cf-lookup__item--no-code {
+  grid-template-columns: 1fr;
 }
 
-.cf-lookup__code,
-.cf-lookup__empty {
-  color: var(--mat-sys-on-surface-variant, #666);
+.cf-lookup__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cf-lookup__empty {
-  padding: 6px 12px;
+  padding: 6px var(--cf-space-3);
+  color: var(--cf-ink-subtle);
+}
+
+.cf-lookup__match {
+  font-weight: 700;
 }

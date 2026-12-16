@@ -1,0 +1,10 @@
+<div class="cf-banner" [class.cf-banner--error]="kind() === 'error'" [class.cf-banner--info]="kind() === 'info'">
+  <mat-icon fontSet="material-symbols-outlined">{{ iconName() }}</mat-icon>
+  <div class="cf-banner__body">
+    @if (heading(); as h) { <span class="cf-banner__title">{{ h }}</span> }
+    <ng-content />
+  </div>
+  <div class="cf-banner__actions">
+    <ng-content select="[cfBannerActions]" />
+  </div>
+</div>

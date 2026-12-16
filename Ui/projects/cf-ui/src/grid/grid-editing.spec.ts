@@ -44,6 +44,28 @@ async function setup(mode: Mode = 'Edit') {
 }
 
 describe('editable CfGrid', () => {
+  it('marks cells like the design DataGrid: is-active, is-editing with a bare cell input, calculated columns', async () => {
+    const { press, root, input, render } = await setup();
+    await render();
+    const cell = (row: number, field: string) => root.querySelector<HTMLElement>(`[data-cf-row="${row}"][data-cf-field="${field}"]`)!;
+    // focusFirst() put focus on the first editable cell: the active ring, no editor yet.
+    expect(cell(7, 'qty').classList).toContain('is-active');
+    expect(root.querySelectorAll('td.is-active')).toHaveLength(1);
+    // Cells you can't type into sit on the sunken ground; editable ones don't.
+    expect(cell(7, 'total').classList).toContain('cf-col--calc');
+    expect(cell(7, 'qty').classList).not.toContain('cf-col--calc');
+    expect(cell(7, 'qty').classList).toContain('cf-num');
+
+    await press('Enter');
+    expect(cell(7, 'qty').classList).toContain('is-editing');
+    expect(cell(7, 'qty').classList).not.toContain('is-active'); // the editing ring replaces it
+    expect(input().classList).toContain('cf-cell-input'); // bare input, never a mat-form-field
+    expect(cell(7, 'qty').querySelector('mat-form-field, .cf-input')).toBeNull();
+
+    await press('Escape');
+    expect(cell(7, 'qty').classList).not.toContain('is-editing');
+  });
+
   it('edits live, cancels the typed replacement and restores the source', async () => {
     const { grid, input, press, write, root } = await setup();
     grid.setCell(7, 'qty', 3, 'scale');
@@ -52,11 +74,11 @@ describe('editable CfGrid', () => {
     expect(grid.rows()[0]['total']).toBe(20);
     await write('6.125');
     expect(grid.valid()).toBe(false);
-    expect(root.querySelector('.invalid')).toBeTruthy();
+    expect(root.querySelector('.is-error')).toBeTruthy();
     await press('Escape');
     expect(input()).toBeNull();
     expect(grid.rows()[0]).toMatchObject({ qty: 3, total: 15 });
-    expect(root.querySelector('.marked.dirty')).toBeTruthy();
+    expect(root.querySelector('.is-machine.is-dirty')).toBeTruthy();
     expect(grid.valid()).toBe(true);
     expect(grid.setCell(7, 'code', 'x').ok).toBe(false);
   });
@@ -147,7 +169,7 @@ describe('editable CfGrid', () => {
     f.componentRef.setInput('serverErrors', new Map(messages.parts['lines'].map(m => [m.field!, m])));
     await render();
     expect(grid.cellErrors().get(cellKey(7, 'qty'))).toBe('Rejected');
-    expect(root.querySelector('tbody tr:nth-child(2) .invalid')?.getAttribute('data-cf-row')).toBe('7');
+    expect(root.querySelector('tbody tr:nth-child(2) .is-error')?.getAttribute('data-cf-row')).toBe('7');
     expect(parts.submitAll()).toBe(false);
   });
 

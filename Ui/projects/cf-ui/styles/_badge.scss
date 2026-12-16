@@ -1,0 +1,17 @@
+// Mode badges (NEW / EDIT / VIEW) and quiet status chips.
+.cf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--cf-radius-sm);
+  font: 600 11px/14px var(--font-sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.cf-badge--add { background: var(--cf-primary-soft); color: var(--cf-ink); }
+.cf-badge--edit { background: var(--cf-gold-soft); color: var(--cf-gold); }
+.cf-badge--detail { background: var(--cf-surface-sunken); color: var(--cf-ink-muted); }
+.cf-badge--saved { background: var(--cf-success-soft); color: var(--cf-success); }
+.cf-badge--machine { background: var(--cf-ai-soft); color: var(--cf-ai-marker); }

@@ -1,12 +1,13 @@
+// Look: the global .cf-check classes. Here only the focus ring (the real checkbox is visually hidden).
 :host {
   display: block;
 }
 
-.cf-choice {
-  padding: 8px 0;
+.cf-check:has(input:focus-visible) .cf-check__box {
+  outline: 2px solid var(--cf-primary);
+  outline-offset: 1px;
 }
 
-.cf-choice__error {
-  font: var(--mat-sys-body-small);
-  color: var(--cf-error, var(--mat-sys-error));
+.cf-check--disabled .cf-check__box {
+  opacity: 0.6;
 }

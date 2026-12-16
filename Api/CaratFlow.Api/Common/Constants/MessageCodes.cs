@@ -15,6 +15,28 @@ public static class MessageCodes
     /// <summary>Row changed or was deleted by someone else since it was loaded (HTTP 409).</summary>
     public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
 
+    // Posted documents (D6)
+    /// <summary>A posted or void document cannot be edited or deleted (HTTP 409).</summary>
+    public const string DocumentPosted = "DOCUMENT_POSTED";
+    /// <summary>A void needs a non-blank reason (HTTP 422, field <c>reason</c>).</summary>
+    public const string VoidReasonRequired = "VOID_REASON_REQUIRED";
+    /// <summary>Only the client's owner may void a posted document (HTTP 403).</summary>
+    public const string VoidOwnerOnly = "VOID_OWNER_ONLY";
+    /// <summary>Only a posted document can be voided; a draft is edited or deleted (HTTP 409).</summary>
+    public const string DocumentNotPosted = "DOCUMENT_NOT_POSTED";
+
+    // Personal data (D7)
+    /// <summary>Not a valid PAN (AAAAA9999A) (HTTP 422, field <c>pan</c>).</summary>
+    public const string PanInvalid = "PAN_INVALID";
+    /// <summary>A stored PAN could not be decrypted: wrong/missing key or tampered data (HTTP 500).</summary>
+    public const string PanDecryptFailed = "PAN_DECRYPT_FAILED";
+
+    // Login and client access
+    /// <summary>Unknown client, login or wrong password. One code for all, so it reveals nothing.</summary>
+    public const string LoginFailed = "LOGIN_FAILED";
+    public const string ClientSuspended = "CLIENT_SUSPENDED";
+    public const string BranchNotAvailable = "BRANCH_NOT_AVAILABLE";
+
     // Grid captions
     public const string CfGridDeleted = "CF_GRID_DELETED";
     public const string SaleRate = "SALE_RATE";
@@ -50,6 +72,7 @@ public static class MessageCodes
     public const string DevGridServer = "DEV_GRID_SERVER";
     public const string DevGridTags = "DEV_GRID_TAGS";
     public const string TagItem = "TAG_ITEM";
+    public const string TagRowVersion = "TAG_ROW_VERSION";
     public const string View = "view";
 
     // Core module

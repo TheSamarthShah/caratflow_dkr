@@ -1,23 +1,20 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { MatCheckbox, MatCheckboxChange } from '@angular/material/checkbox';
+import { MatIcon } from '@angular/material/icon';
 import { CfFieldContext } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
 
-let nextId = 0;
-
-/** 'checkbox'. Space toggles; Enter moves to the next field. */
+/** 'checkbox'. Space toggles; Enter moves to the next field. The label sits above (cf-form). */
 @Component({
   selector: 'cf-checkbox-editor',
-  imports: [MatCheckbox, CfTextPipe],
+  imports: [MatIcon, CfTextPipe],
   templateUrl: './checkbox-editor.html',
   styleUrl: './checkbox-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CfCheckboxEditor {
   readonly ctx = input.required<CfFieldContext>();
-  protected readonly id = `cf-checkbox-${nextId++}`;
 
-  protected onChange(event: MatCheckboxChange): void {
-    this.ctx().set(event.checked);
+  protected onChange(event: Event): void {
+    this.ctx().set((event.target as HTMLInputElement).checked);
   }
 }

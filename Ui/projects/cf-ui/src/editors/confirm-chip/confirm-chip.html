@@ -1,0 +1,14 @@
+@if (source(); as s) {
+  <button
+    type="button"
+    class="cf-confirm"
+    tabindex="-1"
+    data-cf-action="confirm"
+    [title]="title[s] | cfText"
+    [attr.aria-label]="title[s] | cfText"
+    (mousedown)="$event.preventDefault()"
+    (click)="ctx().confirm?.()"
+  >
+    <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">{{ icon[s] }}</mat-icon>{{ label[s] | cfText }} ✓
+  </button>
+}

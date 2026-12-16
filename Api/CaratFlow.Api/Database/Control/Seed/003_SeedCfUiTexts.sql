@@ -69,7 +69,7 @@ VALUES
     ('TAG_COST_CODE',        'INVENTORY', 'INFO',  'INLINE', 'Cost code'),
     ('TAG_RECEIVED_AT',      'INVENTORY', 'INFO',  'INLINE', 'Received at'),
     ('TAG_REMARKS',          'INVENTORY', 'INFO',  'INLINE', 'Remarks'),
-    ('TAG_UPDATED_AT',       'INVENTORY', 'INFO',  'INLINE', 'Last changed'),
+    ('TAG_ROW_VERSION',      'INVENTORY', 'INFO',  'INLINE', 'Version'),
     ('HUID_INVALID',         'INVENTORY', 'ERROR', 'INLINE', 'HUID must be 6 letters or digits (A-Z, 0-9).'),
 
     -- Dev form playground (/dev/form-playground, dev builds only)

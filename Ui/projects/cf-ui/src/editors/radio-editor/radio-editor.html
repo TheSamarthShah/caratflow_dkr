@@ -1,24 +1,31 @@
 @let c = ctx();
-<div class="cf-choice">
-  <span class="cf-choice__label" [class.cdk-visually-hidden]="c.variant === 'cell'" [id]="id + '-label'">
-    {{ c.def.label | cfText }}@if (c.state().required) {<span aria-hidden="true"> *</span>}
-  </span>
-  <mat-radio-group
-    data-cf-input
-    [value]="c.value()"
-    [disabled]="!c.state().editable"
-    [required]="c.state().required"
-    [attr.aria-labelledby]="id + '-label'"
-    [attr.aria-invalid]="!!c.error()"
-    [attr.aria-describedby]="c.error() ? id + '-error' : null"
-    (change)="onChange($event)"
-    (focusout)="c.touch()"
-  >
-    @for (option of options(); track option.code) {
-      <mat-radio-button [value]="option.code">{{ option.label | cfText }}</mat-radio-button>
-    }
-  </mat-radio-group>
-  @if (c.error(); as error) {
-    <div class="cf-choice__error" role="alert" [id]="id + '-error'">{{ error }}</div>
+<!--
+  cf-seg: every option visible, one key press. Native radios underneath (visually hidden), so the
+  browser gives the radio keyboard for free: Tab lands on the checked option, arrows pick another.
+-->
+<div
+  class="cf-seg"
+  role="radiogroup"
+  data-cf-input
+  [id]="c.ids?.input ?? null"
+  [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
+  [attr.aria-labelledby]="c.ids?.label ?? null"
+  [attr.aria-describedby]="c.ids?.message ?? null"
+  [attr.aria-invalid]="!!c.error()"
+  [attr.aria-required]="c.state().required"
+  [class.cf-seg--disabled]="!c.state().editable"
+  (focusout)="c.touch()"
+>
+  @for (option of options(); track option.code) {
+    <label class="cf-seg__opt" [class.cf-seg__opt--on]="isOn(option.code)">
+      <input
+        type="radio"
+        class="cf-visually-hidden"
+        [name]="name"
+        [checked]="isOn(option.code)"
+        [disabled]="!c.state().editable"
+        (change)="c.set(option.code)"
+      />{{ option.label | cfText }}
+    </label>
   }
 </div>

@@ -34,7 +34,19 @@ export interface CfFieldContext {
   labelOf(field: string): string;
   touch(): void;
   next(direction?: 1 | -1): void; // Enter / Shift+Enter (past the last field the host emits exitEnd)
+  /**
+   * Form variant: ids of the elements cf-form renders around the editor. The editor puts `input` on its
+   * main control and points `aria-describedby` at `message` (the hint or error line). Absent in grid cells.
+   */
+  ids?: { input: string; label: string; message: string };
+  /** The machine source (AI, scale, barcode) of a value no person has confirmed yet, else null. */
+  marker?: Signal<MachineSource | null>;
+  /** A person accepts the machine-filled value (removes the marker). */
+  confirm?(): void;
 }
+
+/** Sources whose values stay marked until a person confirms them. */
+export type MachineSource = Extract<InputSource, 'ai' | 'scale' | 'barcode'>;
 
 /** Loads an editor component. Lazy: `() => import('./weight-editor').then(m => m.WeightEditor)`; eager: `() => TextEditor`. */
 export type CfEditorLoader = () => Type<unknown> | Promise<Type<unknown>>;
@@ -59,5 +71,5 @@ export interface SaveOutcome {
   ok: boolean;
   messages: FieldMessage[];       // the template routes these to its parts (CfScreenParts.routeMessages)
   insertedKeys?: unknown[];
-  rowVersions?: Record<string, string>;   // key → new rowVersion (string, never a Date)
+  rowVersions?: Record<string, number>;   // key → new integer rowVersion (server's row_version, D4)
 }

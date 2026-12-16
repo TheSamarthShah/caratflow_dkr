@@ -1,0 +1,25 @@
+// Buttons trigger ScreenActions; each shows its shortcut in a cf-kbd.
+.cf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  height: var(--cf-control-height);
+  padding: 0 var(--cf-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--cf-radius-sm);
+  font: 600 13px/18px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-btn .cf-kbd { margin-left: var(--cf-space-1); }
+.cf-btn--primary { background: var(--cf-primary); color: var(--cf-on-primary); }
+.cf-btn--primary:hover { background: var(--cf-primary-hover); }
+.cf-btn--primary .cf-kbd { background: transparent; border-color: rgba(255, 255, 255, 0.45); color: var(--cf-on-primary); }
+.cf-btn--secondary { background: var(--cf-surface); color: var(--cf-ink); border-color: var(--cf-line-strong); }
+.cf-btn--secondary:hover { background: var(--cf-surface-sunken); }
+.cf-btn--ghost { background: transparent; color: var(--cf-primary); }
+.cf-btn--ghost:hover { background: var(--cf-primary-soft); }
+.cf-btn--danger { background: var(--cf-error); color: var(--cf-on-primary); }
+.cf-btn--icon { width: var(--cf-control-height); padding: 0; justify-content: center; color: var(--cf-ink-muted); background: transparent; }
+.cf-btn--icon:hover { background: var(--cf-surface-sunken); color: var(--cf-ink); }
+.cf-btn[disabled] { opacity: 0.45; cursor: not-allowed; }

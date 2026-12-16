@@ -1,19 +1,76 @@
-:host { display: block; min-width: 0; }
-.viewport { overflow: auto; max-height: var(--cf-grid-height, 55vh); scroll-padding-block: 48px; }
-table { white-space: nowrap; }
-tr { height: var(--cf-row-height, 32px); }
-tr[hidden] { display: none; }
-th, td { padding: var(--cf-cell-padding, 4px 8px); }
-th { cursor: pointer; }
-.heading { display: flex; align-items: center; justify-content: space-between; }
-.numeric { font-variant-numeric: tabular-nums; text-align: end; }
-td:focus, th:focus { outline: 2px solid var(--mat-sys-primary, currentColor); outline-offset: -2px; }
-tr[aria-selected="true"] { background: var(--mat-sys-secondary-container); }
-button[mat-icon-button] { height: 28px; width: 28px; padding: 5px; }
-svg { display: block; width: 18px; fill: currentColor; }
-.filtered { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
-.mat-mdc-footer-cell { font-weight: 600; }
-.cell-editor { min-width: 9rem; white-space: normal; }
-td.dirty { background-color: var(--cf-dirty-bg); }
-td.marked { box-shadow: inset 4px 0 var(--cf-ai-marker); }
-td.invalid { outline: 2px solid var(--cf-error); outline-offset: -2px; }
+// Cell looks (borders, zebra, calculated columns, cell states, the cell editor) are the global
+// .cf-grid / .cf-table classes (projects/cf-ui/styles/_grid.scss). Here: the scroll viewport, and
+// mat-table's own tokens pointed at ours so its row heights and fonts don't fight the design.
+:host {
+  display: block;
+  min-width: 0;
+  --mat-table-background-color: var(--cf-surface);
+  --mat-table-row-item-container-height: var(--cf-row-height);
+  --mat-table-header-container-height: var(--cf-row-height);
+  --mat-table-footer-container-height: var(--cf-row-height);
+  --mat-table-row-item-outline-color: var(--cf-line);
+  --mat-table-row-item-outline-width: 1px;
+  --mat-table-row-item-label-text-color: var(--cf-ink);
+  --mat-table-row-item-label-text-font: var(--font-sans);
+  --mat-table-row-item-label-text-size: 13px;
+  --mat-table-row-item-label-text-line-height: 18px;
+  --mat-table-row-item-label-text-weight: 400;
+  --mat-table-row-item-label-text-tracking: normal;
+  --mat-table-header-headline-color: var(--cf-ink-muted);
+  --mat-table-header-headline-font: var(--font-sans);
+  --mat-table-header-headline-size: 12px;
+  --mat-table-header-headline-line-height: 16px;
+  --mat-table-header-headline-weight: 500;
+  --mat-table-header-headline-tracking: normal;
+  --mat-table-footer-supporting-text-font: var(--font-sans);
+  --mat-table-footer-supporting-text-size: 13px;
+  --mat-table-footer-supporting-text-line-height: 18px;
+  --mat-table-footer-supporting-text-weight: 600;
+  --mat-table-footer-supporting-text-tracking: normal;
+}
+
+.viewport {
+  max-height: var(--cf-grid-height, 55vh);
+  scroll-padding-block: calc(var(--cf-row-height) * 1.5);
+}
+
+.cf-table {
+  white-space: nowrap;
+}
+
+tr[hidden] {
+  display: none;
+}
+
+th {
+  cursor: pointer;
+}
+
+// The active-cell ring (is-active / is-editing) is the focus indicator inside the grid:
+// no second outline on top of it.
+th:focus,
+td:focus {
+  outline: none;
+}
+
+// The cell editor fills the cell (td.is-editing has no padding) and never changes the row height.
+.cell-editor {
+  height: calc(var(--cf-row-height) - 1px);
+  white-space: normal;
+}
+
+// The filter icon as a bare button: no box, just the icon from the design (cf-th__filter).
+.cf-th__filter-btn {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cf-th__rank {
+  font-size: 10px;
+  color: var(--cf-primary);
+}

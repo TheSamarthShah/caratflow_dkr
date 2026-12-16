@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { DateAdapter } from '@angular/material/core';
-import { MatDatepicker, MatDatepickerInput, MatDatepickerInputEvent, MatDatepickerToggle } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatDatepicker, MatDatepickerInput, MatDatepickerInputEvent } from '@angular/material/datepicker';
+import { MatIcon } from '@angular/material/icon';
 import { CfFieldContext, fromDateOnly, isValidDateOnly, isValidDateTimeOffset, toDateOnly } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
-import { CfFieldErrorState } from '../field-error-state.directive';
+import { CfConfirmChip } from '../confirm-chip/confirm-chip';
 import { readTypedDate } from '../date-editor/date-editor';
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -25,10 +24,7 @@ function splitInstant(value: unknown): { date: string | null; time: string } {
  */
 @Component({
   selector: 'cf-datetime-editor',
-  imports: [
-    MatFormField, MatLabel, MatHint, MatError, MatSuffix, MatInput,
-    MatDatepicker, MatDatepickerInput, MatDatepickerToggle, CfTextPipe, CfFieldErrorState,
-  ],
+  imports: [MatDatepicker, MatDatepickerInput, MatIcon, CfTextPipe, CfConfirmChip],
   templateUrl: './datetime-editor.html',
   styleUrl: './datetime-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

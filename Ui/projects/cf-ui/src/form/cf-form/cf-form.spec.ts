@@ -10,7 +10,7 @@ import { CfForm } from './cf-form';
 const entity: EntityDef = {
   name: 'item',
   rowKey: 'id',
-  rowVersion: 'updatedAt',
+  rowVersion: 'rowVersion',
   fields: [
     { name: 'id', label: 'ID', type: 'number', key: 'auto', access: 'hidden' },
     { name: 'tagNo', label: 'TAG_NO', type: 'text', key: 'primary', required: true },
@@ -25,7 +25,7 @@ const entity: EntityDef = {
     { name: 'netWt', label: 'NET_WT', type: 'number', scale: 3, access: 'read', formula: 'grossWt - stoneWt' },
     { name: 'purity', label: 'PURITY', type: 'select', options: [{ code: 91.6, label: '22K' }, { code: 75, label: '18K' }] },
     { name: 'remarks', label: 'REMARKS', type: 'textarea' },
-    { name: 'updatedAt', label: 'VER', type: 'datetime', access: 'hidden' },
+    { name: 'rowVersion', label: 'VER', type: 'number', access: 'hidden' },
   ],
 };
 
@@ -38,7 +38,7 @@ const layout: FormLayout = {
 
 const record = {
   id: 9, tagNo: 'T-100', partyId: 3, partyName: 'Acme', grossWt: 10.255, stoneWt: 0.25, netWt: 10.005,
-  purity: 91.6, remarks: 'rush', updatedAt: '2026-12-14T10:00:00.123456+00:00',
+  purity: 91.6, remarks: 'rush', rowVersion: 2,
 };
 
 @Component({
@@ -73,7 +73,7 @@ describe('cf-form', () => {
   const field = (name: string) => el().querySelector<HTMLElement>(`[data-cf-field="${name}"]`);
   const input = (name: string) => field(name)!.querySelector<HTMLInputElement>('[data-cf-input]')!;
   const activeField = () => document.activeElement?.closest('[data-cf-field]')?.getAttribute('data-cf-field');
-  const errorText = (name: string) => field(name)?.querySelector('mat-error')?.textContent?.trim() ?? null;
+  const errorText = (name: string) => field(name)?.querySelector('.cf-field__msg-text')?.textContent?.trim() ?? null;
   const settle = () => fixture.whenStable();
 
   async function press(key: string, init: KeyboardEventInit = {}): Promise<KeyboardEvent> {
@@ -141,15 +141,17 @@ describe('cf-form', () => {
   });
 
   it('shows client errors only after the field is touched or a submit was attempted', async () => {
-    expect(el().querySelectorAll('mat-error').length).toBe(0);
+    expect(el().querySelectorAll('.cf-field__msg').length).toBe(0);
 
     input('grossWt').focus();
     input('grossWt').blur();
     await settle();
     expect(errorText('grossWt')).toBe('FIELD_REQUIRED'); // default CF_TEXT_RESOLVER returns the code
     expect(errorText('tagNo')).toBeNull();
-    // Material leaves aria-invalid off an EMPTY required input (aria-required already says it)
-    expect(input('grossWt').getAttribute('aria-required')).toBe('true');
+    // A native required input: `required` already means aria-required; the shown error sets aria-invalid.
+    expect(input('grossWt').required).toBe(true);
+    expect(input('grossWt').getAttribute('aria-invalid')).toBe('true');
+    expect(input('tagNo').getAttribute('aria-invalid')).toBe('false');
 
     expect(host.form().submit()).toBe(false);
     await settle();
@@ -174,7 +176,8 @@ describe('cf-form', () => {
   it('Detail mode renders formatted text, not editors', async () => {
     await start('Detail', record);
     expect(el().querySelectorAll('input, textarea, mat-select').length).toBe(0);
-    const text = (name: string) => field(name)!.querySelector('.cf-detail__value')!.textContent!.trim();
+    const text = (name: string) => field(name)!.querySelector('.cf-input__value')!.textContent!.trim();
+    expect(field('grossWt')!.classList).toContain('cf-field--readonly'); // a value, not a box to type in
     expect(text('grossWt')).toBe('10.255');
     expect(text('purity')).toBe('22K');
     expect(text('partyId')).toBe('Acme'); // the lookup shows its display field, not the id 3
@@ -186,7 +189,7 @@ describe('cf-form', () => {
     expect(input('tagNo').value).toBe('');
     expect(input('grossWt').value).toBe('10.255');
     expect(host.value()).toMatchObject({ id: null, tagNo: null, partyName: 'Acme' });
-    expect(host.value()).not.toHaveProperty('updatedAt');
+    expect(host.value()).not.toHaveProperty('rowVersion');
   });
 
   it('knows nothing about lookups: F2 on a plain field is left alone', async () => {
@@ -304,8 +307,51 @@ describe('cf-form', () => {
   it('highlights modified fields in Edit mode', async () => {
     await start('Edit', record);
     await type('stoneWt', '1');
-    expect(field('stoneWt')!.classList).toContain('cf-field--modified');
-    expect(field('netWt')!.classList).toContain('cf-field--modified');
-    expect(field('grossWt')!.classList).not.toContain('cf-field--modified');
+    expect(field('stoneWt')!.classList).toContain('cf-field--dirty');
+    expect(field('netWt')!.classList).toContain('cf-field--dirty');
+    expect(field('grossWt')!.classList).not.toContain('cf-field--dirty');
+    // The hint shows the old value, through the formatter (CF_CHANGED_FROM with { value }).
+    expect(field('stoneWt')!.querySelector('.cf-field__hint')!.id).toBe(input('stoneWt').getAttribute('aria-describedby'));
+  });
+
+  describe('field frame (docs/design-system Field)', () => {
+    it('puts the label above the box, linked to the input, with an asterisk when required', async () => {
+      await start('Add');
+      const label = field('grossWt')!.querySelector<HTMLLabelElement>('label.cf-field__label')!;
+      expect(label.htmlFor).toBe(input('grossWt').id);
+      expect(label.querySelector('.cf-req')).not.toBeNull();
+      expect(field('stoneWt')!.querySelector('.cf-req')).toBeNull();
+      expect(field('grossWt')!.querySelector('mat-form-field')).toBeNull();
+      expect(input('grossWt').closest('.cf-input')!.classList).toContain('cf-input--num');
+    });
+
+    it('styles fields you cannot type in as read-only, and marks calculated ones', async () => {
+      await start('Add');
+      expect(field('netWt')!.classList).toContain('cf-field--readonly');
+      expect(field('grossWt')!.classList).not.toContain('cf-field--readonly');
+      expect(field('netWt')!.querySelector('.cf-calc-mark')?.textContent?.trim()).toBe('function');
+      expect(field('grossWt')!.querySelector('.cf-calc-mark')).toBeNull();
+    });
+
+    it('shows the error line with the error class, never on a fresh form', async () => {
+      await start('Add');
+      expect(field('grossWt')!.classList).not.toContain('cf-field--error');
+      host.form().submit();
+      await settle();
+      expect(field('grossWt')!.classList).toContain('cf-field--error');
+      expect(field('grossWt')!.querySelector('.cf-field__msg')!.id).toBe(input('grossWt').getAttribute('aria-describedby'));
+    });
+
+    it('Enter on a machine-filled value confirms it, then moves on', async () => {
+      await start('Add');
+      host.form().set({ grossWt: 5 }, 'scale');
+      await settle();
+      expect(field('grossWt')!.querySelector('.cf-confirm')?.textContent).toContain('CF_SOURCE_SCALE');
+      host.form().focusField('grossWt');
+      await press('Enter');
+      expect(field('grossWt')!.classList).not.toContain('cf-field--machine');
+      expect(field('grossWt')!.querySelector('.cf-confirm')).toBeNull();
+      expect(activeField()).toBe('stoneWt');
+    });
   });
 });

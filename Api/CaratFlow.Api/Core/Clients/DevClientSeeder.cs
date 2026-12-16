@@ -1,0 +1,73 @@
+using CaratFlow.Api.Common.Clients;
+using CaratFlow.Api.Core.Auth;
+using Dapper;
+using DbUp;
+
+namespace CaratFlow.Api.Core.Clients;
+
+/// <summary>Bound from the <c>DevClient</c> config section (appsettings.Development.json only).</summary>
+public sealed class DevClientOptions
+{
+    public string Code { get; init; } = "DEV";
+    public string Name { get; init; } = "Development";
+    public string DbName { get; init; } = "caratflow";
+    public string LoginName { get; init; } = "admin";
+    public string Password { get; init; } = "";
+}
+
+/// <summary>
+/// DEVELOPMENT ONLY. Registers the local client database as client <c>DEV</c> and gives it one
+/// admin login, so the app can be used locally before real client provisioning exists.
+/// Every insert is <c>ON CONFLICT DO NOTHING</c>: it never changes an existing password or client.
+/// </summary>
+public static class DevClientSeeder
+{
+    /// <summary>Step 1, before client migrations: the client row, and the database if missing.</summary>
+    public static async Task RegisterAsync(ControlDb controlDb, IDbConnectionFactory factory, DevClientOptions options)
+    {
+        await using var conn = await controlDb.OpenAsync();
+        await conn.ExecuteAsync("""
+            INSERT INTO control.client (code, name, db_name)
+            VALUES (@Code, @Name, @DbName)
+            ON CONFLICT DO NOTHING
+            """, new { Code = options.Code.ToUpperInvariant(), options.Name, options.DbName });
+
+        EnsureDatabase.For.PostgresqlDatabase(factory.ConnectionStringFor(options.DbName));
+    }
+
+    /// <summary>Step 2, after client migrations: the OWNER user in the client DB and its login.</summary>
+    public static async Task EnsureAdminAsync(ControlDb controlDb, IDbConnectionFactory factory, DevClientOptions options)
+    {
+        if (string.IsNullOrWhiteSpace(options.Password)) return;
+
+        const string userId = "admin";
+        await using (var clientConn = await factory.DataSourceFor(options.DbName).OpenConnectionAsync())
+        {
+            await clientConn.ExecuteAsync("""
+                INSERT INTO core.users (id, branch_id, username, full_name, role)
+                SELECT @UserId, b.id, @UserId, 'Administrator', 'OWNER'
+                FROM core.branches b
+                WHERE b.is_default
+                ORDER BY b.id
+                LIMIT 1
+                ON CONFLICT DO NOTHING
+                """, new { UserId = userId });
+        }
+
+        await using var conn = await controlDb.OpenAsync();
+        await conn.ExecuteAsync("""
+            INSERT INTO control.client_login (client_id, login_name, user_id, password_hash)
+            SELECT c.id, @LoginName, @UserId, @Hash
+            FROM control.client c
+            WHERE c.code = @Code
+            ON CONFLICT DO NOTHING
+            """,
+            new
+            {
+                Code = options.Code.ToUpperInvariant(),
+                LoginName = options.LoginName.ToLowerInvariant(),
+                UserId = userId,
+                Hash = LoginService.HashPassword(options.Password),
+            });
+    }
+}

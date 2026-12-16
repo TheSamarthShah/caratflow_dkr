@@ -6,8 +6,8 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { normalizeShortcut, shortcutFromEvent } from '@cf/ui/actions';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -26,7 +26,7 @@ interface Position { row: number; col: number }
 
 @Component({
   selector: 'cf-grid',
-  imports: [NgComponentOutlet, MatTooltipModule, MatTableModule, MatCheckboxModule, MatButtonModule, MatMenuModule, MatPaginatorModule,
+  imports: [NgComponentOutlet, MatTooltipModule, MatTableModule, MatCheckboxModule, MatIcon, MatMenuModule, MatPaginatorModule,
     MatProgressBarModule, GridFilter, CfTextPipe],
   templateUrl: './cf-grid.html',
   styleUrl: './cf-grid.scss',
@@ -111,8 +111,9 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     return {
       ...c, index: this.names().indexOf(c.field),
       sort: dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none',
-      arrow: (dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : '') +
-        (priority >= 0 && this.sortKeys().length > 1 ? priority + 1 : ''),
+      sortIcon: dir === 'asc' ? 'arrow_upward' : dir === 'desc' ? 'arrow_downward' : null,
+      // With several sort keys, a small number says which one applies first.
+      sortRank: priority >= 0 && this.sortKeys().length > 1 ? priority + 1 : null,
       filtered: Object.hasOwn(this.query().filters, c.field),
       summaryText: value == null ? '' : formatNumber(value, c.summary === 'count' ? 0 : c.fieldDef.scale ?? 2),
     };
@@ -176,6 +177,11 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
   }
 
   keyOf(row: T) { return this.editing.keyOf(row); }
+  /** Material Symbols name for a row action; unknown actions get a neutral arrow. */
+  protected actionIcon(action: string) {
+    return ({ delete: 'delete', edit: 'edit', copy: 'content_copy', open: 'open_in_new' } as Record<string, string>)[action]
+      ?? 'arrow_forward';
+  }
   submit() {
     const session = this.editing.session();
     // A pending scan has no stored id yet. Keep the editor alive until the lookup resolves.
@@ -247,12 +253,15 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
   }
 
   private readonly position = signal<Position>({ row: 1, col: 0 });
+  /** The active-cell ring only shows while focus is inside the grid (another part may hold it). */
+  protected readonly hasFocus = signal(false);
   protected readonly active = computed(() => this.clamp(this.position()));
   private clamp({ row, col }: Position) {
     return { row: Math.max(0, Math.min(row, this.visible().length)),
       col: Math.max(0, Math.min(col, this.names().length - 1)) };
   }
   protected activate(event: Event) {
+    if (event.type === 'focusin') this.hasFocus.set(true);
     if ((event.target as Element).closest('.cell-editor')) return;
     const cell = (event.target as Element).closest<HTMLTableCellElement>('th,td');
     if (!cell || cell.parentElement?.closest('tfoot')) return;
@@ -374,6 +383,9 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
 
   protected leave(event: FocusEvent) {
     const target = event.relatedTarget;
+    // Focus into an overlay (filter menu, lookup list, datepicker) still belongs to the grid.
+    if (!(target instanceof Element) || (!this.table().nativeElement.contains(target) &&
+        !target.closest('.cdk-overlay-container'))) this.hasFocus.set(false);
     if (!this.editing.session()?.ready) return;
     if (!(target instanceof Element) || target.closest('.cdk-overlay-container') ||
         this.table().nativeElement.contains(target)) return;

@@ -83,3 +83,23 @@ it('buffers a fast scan on the blank row and commits the exact tag and mapped fi
   await sale.registry.run('nextPart');
   expect(document.activeElement?.closest('[data-cf-part]')?.getAttribute('data-cf-part')).toBe('header');
 });
+
+it('shows the error summary only after a save attempt, names the line and jumps to the cell', async () => {
+  const f = setup();
+  await f.whenStable();
+  const sale = f.componentInstance;
+  const root = f.nativeElement as HTMLElement;
+  expect(root.querySelector('cf-error-summary')).toBeNull();
+  expect(root.querySelector('cf-status-bar')?.textContent).toContain('SALE_STATUS_UNSAVED');
+  const second = sale.lines().keyOf(sale.lines().saveObj().add[1])!;
+  sale.lines().setCell(second, 'grossWt', null);
+  await sale.registry.run('save');
+  await f.whenStable();
+  const items = [...root.querySelectorAll<HTMLButtonElement>('cf-error-summary button')];
+  expect(items.map(b => b.textContent)).toEqual([expect.stringContaining('SALE_LINE_NO')]);
+  expect(sale.summaryErrors()[0]).toMatchObject({ part: 'lines', rowKey: second, field: 'grossWt' });
+  sale.header().focusField('rate');
+  items[0].click();
+  await f.whenStable();
+  expect(document.activeElement?.getAttribute('data-cf-field')).toBe('grossWt');
+});

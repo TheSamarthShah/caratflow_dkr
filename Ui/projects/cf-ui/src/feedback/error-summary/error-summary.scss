@@ -1,0 +1,8 @@
+// Look: the global cf-banner classes (_feedback.scss).
+:host {
+  display: block;
+}
+
+.cf-error-summary__message {
+  color: var(--cf-error);
+}

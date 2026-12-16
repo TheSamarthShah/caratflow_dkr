@@ -1,10 +1,13 @@
 @let c = ctx();
-<mat-form-field class="cf-editor">
-  @if (c.variant === 'form') { <mat-label>{{ c.def.label | cfText }}</mat-label> }
+@let cell = c.variant === 'cell';
+<!-- mat-select sits bare in our box: Material keeps only the trigger behaviour and the option panel. -->
+<div [class]="cell ? 'cf-cell-editor cf-cell-editor--select' : 'cf-input cf-input--select'">
   <mat-select
     data-cf-input
-    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
-    [cfFieldErrorState]="c"
+    [id]="c.ids?.input ?? selectId"
+    [aria-label]="cell ? (c.def.label | cfText) : ''"
+    [aria-labelledby]="c.ids?.label ?? ''"
+    [errorStateMatcher]="errorMatcher"
     [multiple]="multiple()"
     [value]="selected()"
     [disabled]="!c.state().editable"
@@ -20,10 +23,5 @@
       <mat-option [value]="option.code">{{ option.label | cfText }}</mat-option>
     }
   </mat-select>
-  @if (c.variant === 'form' && c.def.hint) {
-    <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
-  }
-  @if (c.variant === 'form' && c.error(); as error) {
-    <mat-error>{{ error }}</mat-error>
-  }
-</mat-form-field>
+  @if (!cell) { <cf-confirm-chip [ctx]="c" /> }
+</div>

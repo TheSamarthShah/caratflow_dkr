@@ -49,8 +49,8 @@ const SAMPLE_HEADER: Row = {
   partyPhone: '9825000002',
   stateCode: '27',
   category: 'GOLD',
-  // Sent back exactly as received: never parsed into a Date (microseconds would be lost).
-  updatedAt: '2026-12-01T06:30:12.123456+00:00',
+  // Sent back exactly as received; the server's audit trigger increments it on every save (D4).
+  rowVersion: 1,
 };
 const SAMPLE_DETAILS: Row = {
   tagId: 101, grossWt: 12.345, stoneWt: 0.45, netWt: 11.895, purity: 91.6, fineWt: 10.896,
@@ -374,7 +374,7 @@ export class FormPlayground implements CfScreenTemplate {
     return {
       ok: true,
       saved: {
-        header: { ...header, id, updatedAt: new Date().toISOString() }, // audit timestamp, not a business date
+        header: { ...header, id, rowVersion: (Number(header['rowVersion']) || 0) + 1 }, // like the audit trigger
         details: { ...details, tagId: id },
       },
     };

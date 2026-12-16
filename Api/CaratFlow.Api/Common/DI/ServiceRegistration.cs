@@ -59,6 +59,12 @@ public static class ServiceRegistration
                 if (isSingleton) services.AddSingleton(iface, sp => sp.GetRequiredService(type));
                 else services.AddScoped(iface, sp => sp.GetRequiredService(type));
             }
+
+            // Multi-implementation: every [Scoped] document repository joins IEnumerable<IVoidableDocument>.
+            if (isScoped && typeof(Data.IVoidableDocument).IsAssignableFrom(type))
+            {
+                services.AddScoped(typeof(Data.IVoidableDocument), sp => sp.GetRequiredService(type));
+            }
         }
 
         return services;

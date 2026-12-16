@@ -1,0 +1,14 @@
+// Totals rail: stat tiles, value build-up rows, deductions, and the one large figure.
+.cf-totals { display: flex; flex-direction: column; }
+.cf-totals__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cf-space-3); padding: 3px 0; font: 400 13px/18px var(--font-sans); }
+.cf-totals__row > :first-child { color: var(--cf-ink-muted); }
+.cf-totals__row > :last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cf-totals__row--less > :last-child { color: var(--cf-success); }
+.cf-totals__sep { border-top: 1px solid var(--cf-line); margin: var(--cf-space-2) 0; }
+.cf-totals__grand { display: flex; justify-content: space-between; align-items: baseline; padding-top: var(--cf-space-2); }
+.cf-totals__grand > :first-child { font: 600 13px/18px var(--font-sans); color: var(--cf-ink-muted); }
+.cf-totals__grand > :last-child { font: 700 28px/32px var(--font-sans); font-variant-numeric: tabular-nums; }
+.cf-totals__metal { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cf-space-2); margin-bottom: var(--cf-space-3); }
+.cf-stat { padding: var(--cf-space-2); border-radius: var(--cf-radius-sm); background: var(--cf-surface-sunken); }
+.cf-stat__label { font: 500 11px/14px var(--font-sans); color: var(--cf-ink-muted); }
+.cf-stat__value { font: 600 15px/20px var(--font-sans); font-variant-numeric: tabular-nums; }

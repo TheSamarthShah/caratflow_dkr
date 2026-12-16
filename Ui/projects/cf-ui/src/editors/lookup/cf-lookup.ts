@@ -14,10 +14,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatIcon } from '@angular/material/icon';
 import { normalizeShortcut, shortcutFromEvent } from '@cf/ui/actions';
 import {
   CF_ERROR_LOGGER,
@@ -30,7 +28,7 @@ import {
   valuesEqual,
 } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
-import { CfFieldErrorState } from '../field-error-state.directive';
+import { CfConfirmChip } from '../confirm-chip/confirm-chip';
 import { CfLookupDialog, CfLookupDialogData } from './lookup-dialog/cf-lookup-dialog';
 import {
   isEmptyValue,
@@ -50,6 +48,22 @@ export const LOOKUP_TYPEAHEAD_SIZE = 10;
 
 let nextId = 0;
 
+/** Splits `text` around every case-insensitive occurrence of `query` (no regex, so typed symbols are safe). */
+export function highlightParts(text: string, query: string): { text: string; match: boolean }[] {
+  if (!query) return [{ text, match: false }];
+  const parts: { text: string; match: boolean }[] = [];
+  const lower = text.toLocaleLowerCase();
+  const q = query.toLocaleLowerCase();
+  let from = 0;
+  for (let at = lower.indexOf(q); at >= 0 && q.length > 0; at = lower.indexOf(q, from)) {
+    if (at > from) parts.push({ text: text.slice(from, at), match: false });
+    parts.push({ text: text.slice(at, at + q.length), match: true });
+    from = at + q.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), match: false });
+  return parts;
+}
+
 /**
  * Search-as-you-type lookup (docs/cf-ui-design.md §6b). Registered as the 'lookup' editor, and usable on
  * its own with any CfFieldContext. Fastest path first:
@@ -64,19 +78,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'cf-lookup',
-  imports: [
-    MatFormField,
-    MatLabel,
-    MatHint,
-    MatError,
-    MatSuffix,
-    MatInput,
-    MatIconButton,
-    CdkOverlayOrigin,
-    CdkConnectedOverlay,
-    CfTextPipe,
-    CfFieldErrorState,
-  ],
+  imports: [MatIcon, CdkOverlayOrigin, CdkConnectedOverlay, CfTextPipe, CfConfirmChip],
   templateUrl: './cf-lookup.html',
   styleUrl: './cf-lookup.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -242,6 +244,11 @@ export class CfLookup {
     return isEmptyValue(v) ? '' : String(v);
   }
 
+  /** The display text split around the typed text, so the list can show the match in bold. */
+  protected highlight(text: string): { text: string; match: boolean }[] {
+    return highlightParts(text, this.text().trim());
+  }
+
   // ---------------------------------------------------------------- actions
 
   /** The pick: value + every mapped field in ONE write, then (keyboard) move on. */
@@ -399,7 +406,8 @@ export class CfLookup {
   // ---------------------------------------------------------------- helpers
 
   private show(): void {
-    const field = this.input().nativeElement.closest('mat-form-field') ?? this.input().nativeElement;
+    // The list is at least as wide as the box (form) or the cell (grid).
+    const field = this.input().nativeElement.closest('.cf-input, .cf-cell-editor') ?? this.input().nativeElement;
     this.panelWidth.set(field.getBoundingClientRect().width);
     this.open.set(true);
   }

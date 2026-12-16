@@ -1,9 +1,9 @@
 ﻿using CaratFlow.Api.Common.DI;
+using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Utils;
 using Dapper;
 using Microsoft.Extensions.Caching.Memory;
-using Npgsql;
 
 namespace CaratFlow.Api.Common.Services;
 
@@ -17,9 +17,10 @@ public sealed record ClientMessageBundle(
     string Lang,
     DateTimeOffset Version,
     IReadOnlyDictionary<string, ClientMessageItem> Messages);
+/// <summary>System-wide messages, read from the control database (shared by all clients).</summary>
 [Singleton]
 public sealed class MessageService(
-    NpgsqlDataSource dataSource,
+    ControlDb controlDb,
     IMemoryCache cache)
 {
     private const string CacheKey = "caratflow:app_messages_cache";
@@ -113,7 +114,7 @@ public sealed class MessageService(
               AND l.is_active = TRUE;
             """;
 
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using var conn = await controlDb.OpenAsync(ct);
         var rows = (await conn.QueryAsync<CachedMessageRow>(
             new CommandDefinition(sql, cancellationToken: ct))).ToList();
 

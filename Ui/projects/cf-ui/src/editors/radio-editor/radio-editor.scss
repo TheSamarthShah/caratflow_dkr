@@ -1,18 +1,19 @@
+// Look: the global .cf-seg classes. Here only the focus ring (the real radio is visually hidden)
+// and the read-only state.
 :host {
   display: block;
 }
 
-.cf-choice {
-  padding: 4px 0 8px;
+.cf-seg__opt:has(input:focus-visible) {
+  outline: 2px solid var(--cf-primary);
+  outline-offset: -2px;
 }
 
-.cf-choice__label {
-  display: block;
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
-}
+.cf-seg--disabled {
+  border-color: transparent;
+  background: var(--cf-surface-sunken);
 
-.cf-choice__error {
-  font: var(--mat-sys-body-small);
-  color: var(--cf-error, var(--mat-sys-error));
+  .cf-seg__opt {
+    cursor: default;
+  }
 }

@@ -1,15 +1,18 @@
 @let c = ctx();
-<mat-form-field class="cf-editor">
-  @if (c.variant === 'form') { <mat-label>{{ c.def.label | msg }}</mat-label> }
+@let cell = c.variant === 'cell';
+<!-- Same shape as the built-in text editor: a .cf-input box in forms, a bare input in grid cells. -->
+<div [class]="cell ? 'cf-cell-editor' : 'cf-input'">
   <input
-    matInput
     data-cf-input
-    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | msg) : null"
     class="huid"
+    [class.cf-cell-input]="cell"
+    [id]="c.ids?.input ?? null"
+    [attr.aria-label]="cell ? (c.def.label | msg) : null"
+    [attr.aria-describedby]="c.ids?.message ?? null"
+    [attr.aria-invalid]="!!c.error()"
     autocomplete="off"
     autocapitalize="characters"
     spellcheck="false"
-    [cfFieldErrorState]="c"
     [maxLength]="maxLength"
     [value]="text()"
     [readonly]="!c.state().editable"
@@ -17,10 +20,5 @@
     (input)="onInput($event)"
     (blur)="c.touch()"
   />
-  @if (c.variant === 'form' && c.def.hint) {
-    <mat-hint>{{ c.def.hint | msg }}</mat-hint>
-  }
-  @if (c.variant === 'form' && c.error(); as error) {
-    <mat-error>{{ error }}</mat-error>
-  }
-</mat-form-field>
+  @if (!cell) { <cf-confirm-chip [ctx]="c" /> }
+</div>

@@ -5,10 +5,5 @@
 .cf-datetime {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 8px;
-}
-
-.cf-datetime__date,
-.cf-datetime__time {
-  width: 100%;
+  gap: var(--cf-space-2);
 }

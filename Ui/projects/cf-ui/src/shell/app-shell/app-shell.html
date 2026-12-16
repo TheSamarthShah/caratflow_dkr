@@ -1,0 +1,32 @@
+<div class="cf-screen">
+  <header class="cf-topbar">
+    <div class="cf-brand"><span class="cf-brand__mark" aria-hidden="true"></span>{{ brand() | cfText }}</div>
+    <ng-content select="[cfShellContext]" />
+    <div class="cf-topbar__end">
+      <ng-content select="[cfShellEnd]" />
+    </div>
+  </header>
+  <nav class="cf-rail" [attr.aria-label]="railLabel() | cfText">
+    @for (item of railItems(); track item.id) {
+      <button
+        type="button"
+        class="cf-rail__item"
+        [class.cf-rail__item--on]="item.id === activeItem()"
+        [attr.aria-current]="item.id === activeItem() ? 'page' : null"
+        [attr.aria-label]="item.label | cfText"
+        [attr.data-cf-action]="'module:' + item.id"
+        [matTooltip]="item.label | cfText"
+        matTooltipPosition="right"
+        (click)="activeItem.set(item.id)"
+      >
+        <mat-icon fontSet="material-symbols-outlined">{{ item.icon }}</mat-icon>
+      </button>
+    }
+  </nav>
+  <main class="cf-screen__main">
+    <ng-content />
+  </main>
+  <footer class="cf-app-shell__status">
+    <ng-content select="[cfShellStatus]" />
+  </footer>
+</div>

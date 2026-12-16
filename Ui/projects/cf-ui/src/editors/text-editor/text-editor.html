@@ -1,11 +1,14 @@
 @let c = ctx();
-<mat-form-field class="cf-editor">
-  @if (c.variant === 'form') { <mat-label>{{ c.def.label | cfText }}</mat-label> }
+@let cell = c.variant === 'cell';
+<!-- Form: a .cf-input box (cf-form draws the label, hint and error around it). Cell: a bare input that fills the cell. -->
+<div [class]="cell ? 'cf-cell-editor' : 'cf-input'">
   <input
-    matInput
     data-cf-input
-    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
-    [cfFieldErrorState]="c"
+    [class.cf-cell-input]="cell"
+    [id]="c.ids?.input ?? null"
+    [attr.aria-label]="cell ? (c.def.label | cfText) : null"
+    [attr.aria-describedby]="c.ids?.message ?? null"
+    [attr.aria-invalid]="!!c.error()"
     [type]="inputType()"
     [value]="text()"
     [readonly]="!c.state().editable"
@@ -16,28 +19,20 @@
     (input)="onInput($event)"
     (blur)="c.touch()"
   />
-  @if (c.def.secret) {
-    <button
-      matIconButton
-      matSuffix
-      type="button"
-      [attr.aria-label]="(revealed() ? 'CF_HIDE_SECRET' : 'CF_SHOW_SECRET') | cfText"
-      [attr.aria-pressed]="revealed()"
-      (click)="revealed.set(!revealed())"
-    >
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
-        @if (revealed()) {
-          <path d="M2 4.27 3.28 3 21 20.72 19.73 22l-3.08-3.08A11.8 11.8 0 0 1 12 19.5c-5 0-9.27-3.11-11-7.5a11.9 11.9 0 0 1 3.6-4.88zM12 7a5 5 0 0 1 4.9 6l-1.67-1.67A3 3 0 0 0 12.67 9L11 7.1q.5-.1 1-.1m0-2.5c5 0 9.27 3.11 11 7.5a11.8 11.8 0 0 1-3.8 5l-1.42-1.43A9.7 9.7 0 0 0 20.82 12 9.8 9.8 0 0 0 12 6.5c-.98 0-1.94.13-2.85.37L7.6 5.32A11.7 11.7 0 0 1 12 4.5" />
-        } @else {
-          <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10m0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6" />
-        }
-      </svg>
-    </button>
+  @if (!cell) {
+    <cf-confirm-chip [ctx]="c" />
+    @if (c.def.secret) {
+      <button
+        type="button"
+        class="cf-btn cf-btn--icon"
+        tabindex="-1"
+        [attr.aria-label]="(revealed() ? 'CF_HIDE_SECRET' : 'CF_SHOW_SECRET') | cfText"
+        [title]="(revealed() ? 'CF_HIDE_SECRET' : 'CF_SHOW_SECRET') | cfText"
+        [attr.aria-pressed]="revealed()"
+        (click)="revealed.set(!revealed())"
+      >
+        <mat-icon fontSet="material-symbols-outlined">{{ revealed() ? 'visibility_off' : 'visibility' }}</mat-icon>
+      </button>
+    }
   }
-  @if (c.variant === 'form' && c.def.hint) {
-    <mat-hint>{{ c.def.hint | cfText }}</mat-hint>
-  }
-  @if (c.variant === 'form' && c.error(); as error) {
-    <mat-error>{{ error }}</mat-error>
-  }
-</mat-form-field>
+</div>

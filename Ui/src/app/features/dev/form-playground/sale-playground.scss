@@ -1,6 +1,27 @@
-:host { display: block; padding: 16px; max-width: 1280px; margin: auto; }
-h1 { font: var(--mat-sys-title-large); }
-h2 { font: var(--mat-sys-title-medium); }
-footer, [role="alert"] { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
-[role="alert"] button { color: var(--cf-error); }
-pre { overflow: auto; }
+// Layout only: every look comes from the global cf-* classes (docs/design-system DocumentTemplate).
+:host { display: block; height: 100vh; }
+
+// Domain chip in the shell's end slot (rates are CaratFlow-specific, so not in cf-ui).
+.cf-rate {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-gold-soft);
+  color: var(--cf-gold);
+  font: 600 13px/18px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  small { font: 500 11px/14px var(--font-sans); color: var(--cf-ink-muted); }
+}
+
+.cf-screen__work { overflow: auto; }
+
+.sale-lines { grid-row: 2 / 4; display: flex; flex-direction: column; min-height: 0; }
+.sale-lines__hint { margin-left: auto; font: 400 12px/16px var(--font-sans); color: var(--cf-ink-muted); }
+.sale-lines__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+
+.sale-rail { grid-row: 2 / 4; grid-column: 2; display: flex; flex-direction: column; gap: var(--cf-space-2); min-height: 0; }
+
+.sale-payload pre { max-height: 240px; overflow: auto; font-size: 12px; }

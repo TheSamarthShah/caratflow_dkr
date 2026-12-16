@@ -1,0 +1,73 @@
+<!-- @dsCard group="Templates" height=860 width=1440 page subtitle="Header form + lines grid + totals rail. Sales, purchase, estimates, karigar issue/receipt" -->
+<div class="cf-root" style="height:860px">
+<div class="cf-screen">
+  <div class="cf-topbar">
+    <div class="cf-brand"><span class="cf-brand__mark"></span>CaratFlow</div>
+    <div class="cf-topbar__ctx"><span class="cf-icon cf-icon--sm">storefront</span>Main Showroom, Rajkot <span class="cf-icon cf-icon--sm">expand_more</span></div>
+    <div class="cf-topbar__ctx"><small>FY</small> 2026-27</div>
+    <div class="cf-rates">
+      <div class="cf-rate"><small>22K</small>₹71,250<small>/10g</small></div>
+      <div class="cf-rate"><small>18K</small>₹58,300<small>/10g</small></div>
+      <div class="cf-rate"><small>Silver</small>₹96,500<small>/kg</small></div>
+    </div>
+    <div class="cf-topbar__user"><span class="cf-avatar">RK</span><span style="font:500 13px/18px var(--font-sans)">Ravi K.<br><small style="color:var(--cf-on-shell-muted);font-size:11px">Counter 2 · Cashier</small></span></div>
+  </div>
+  <nav class="cf-rail" aria-label="Modules">
+    <div class="cf-rail__item cf-rail__item--on" title="Sales"><span class="cf-icon ">point_of_sale</span></div>
+    <div class="cf-rail__item" title="Purchase"><span class="cf-icon ">shopping_bag</span></div>
+    <div class="cf-rail__item" title="Stock"><span class="cf-icon ">inventory_2</span></div>
+    <div class="cf-rail__item" title="Karigar"><span class="cf-icon ">handyman</span></div>
+    <div class="cf-rail__item" title="Ledger"><span class="cf-icon ">account_balance</span></div>
+    <div class="cf-rail__item" title="Reports"><span class="cf-icon ">bar_chart</span></div>
+  </nav>
+  <div class="cf-screen__main">
+    <div class="cf-screenbar"><h2 class="cf-screenbar__title">Sales bill</h2><span class="cf-screenbar__doc">SB/26-27/01842</span><span class="cf-badge cf-badge--add">New</span><span class="cf-region-tag">title · mode</span>
+      <div class="cf-screenbar__actions"><span class="cf-region-tag">actions[]</span><button class="cf-btn cf-btn--secondary">Hold <span class="cf-kbd">F8</span></button><button class="cf-btn cf-btn--secondary"><span class="cf-icon cf-icon--sm">print</span>Save &amp; print <span class="cf-kbd">Ctrl+P</span></button><button class="cf-btn cf-btn--primary"><span class="cf-icon cf-icon--sm">save</span>Save <span class="cf-kbd">F10</span></button></div></div>
+    <div class="cf-screen__work cf-layout--document">
+      <section class="cf-panel cf-strip">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">Customer</h3><span class="cf-region-tag">header: FormLayout</span><span class="cf-kbd">Alt+1</span></header>
+        <div class="cf-panel__body"><div class="cf-form-grid" style="--cols:6">
+          <div class="cf-span-2"><label class="cf-field "><span class="cf-field__label">Customer<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><span class="cf-input__value">Meena Patel<span class="cf-lookup__code">C-00418</span></span><button class="cf-btn cf-btn--icon" aria-label="Search"><span class="cf-icon ">search</span></button></span></label></div>
+          <label class="cf-field cf-field--readonly"><span class="cf-field__label">Mobile</span><span class="cf-input"><span class="cf-input__value">98250 41763</span></span></label>
+          <label class="cf-field "><span class="cf-field__label">Bill date<span class="cf-req" aria-hidden="true">*</span></span><span class="cf-input"><input value="16/12/2026" aria-label="Bill date"></span></label>
+          <label class="cf-field "><span class="cf-field__label">Salesperson</span><span class="cf-input"><input value="Ravi K." aria-label="Salesperson"></span></label>
+          <label class="cf-field cf-field--error"><span class="cf-field__label">PAN</span><span class="cf-input"><input placeholder="Above ₹2,00,000" aria-label="PAN"></span><span class="cf-field__msg"><span class="cf-icon cf-icon--sm">error</span>Required above ₹2,00,000</span></label>
+        </div></div>
+      </section>
+      <section class="cf-panel cf-panel--focused" style="display:flex;flex-direction:column;min-height:0;grid-row:2 / 4">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">Line items</h3><span class="cf-region-tag">lines: GridDef</span><button class="cf-btn cf-btn--ghost" style="margin-left:auto"><span class="cf-icon cf-icon--sm">scale</span>Read scale <span class="cf-kbd">F4</span></button><span class="cf-kbd">Alt+2</span></header>
+        <div style="padding:12px;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px">
+          <div class="cf-grid" style="flex:1"><table class="cf-table"><thead><tr><th class="cf-col--rownum"></th><th class=""><span class="cf-th">Tag<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class=""><span class="cf-th">Item<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class=""><span class="cf-th">Purity<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Gross wt<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Stone wt<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Net wt<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Fine wt<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Making / g<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Stone ₹<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th><th class="cf-num"><span class="cf-th">Amount ₹<span class="cf-icon cf-icon--sm cf-th__filter">filter_alt</span></span></th></tr></thead><tbody><tr><td class="cf-col--rownum">1</td><td class="">TG-10482</td><td class="">Bangle</td><td class="">22K</td><td class="cf-num">24.560</td><td class="cf-num">0.000</td><td class="cf-col--calc cf-num">24.560</td><td class="cf-col--calc cf-num">22.497</td><td class="cf-num">450.00</td><td class="cf-num">0.00</td><td class="cf-col--calc cf-num">1,86,042.00</td></tr><tr><td class="cf-col--rownum">2</td><td class="">TG-10517</td><td class="">Ring, ruby</td><td class="">22K</td><td class="cf-num">6.210</td><td class="cf-num">0.420</td><td class="cf-col--calc cf-num">5.790</td><td class="cf-col--calc cf-num">5.304</td><td class="cf-num">550.00</td><td class="cf-num">2,500.00</td><td class="cf-col--calc cf-num">46,938.25</td></tr><tr><td class="cf-col--rownum">3</td><td class="">TG-10533</td><td class="">Earrings</td><td class="">18K</td><td class="cf-num">4.880</td><td class="cf-num">0.000</td><td class="cf-col--calc cf-num">4.880</td><td class="cf-col--calc cf-num">3.660</td><td class="cf-num">500.00</td><td class="cf-num">0.00</td><td class="cf-col--calc cf-num">30,890.40</td></tr><tr class="cf-row--draft"><td class="cf-col--rownum">4</td><td colspan="10">Scan tag or type tag no…  (Enter on an empty line moves to payment)</td></tr></tbody><tfoot><tr><td></td><td colspan="3">Total · 3 lines</td><td class="cf-num">35.650</td><td class="cf-num">0.420</td><td class="cf-num">35.230</td><td class="cf-num">31.461</td><td></td><td class="cf-num">2,500.00</td><td class="cf-num">2,63,870.65</td></tr></tfoot></table></div>
+          <div class="cf-panel" style="box-shadow:none">
+            <header class="cf-panel__head" style="min-height:34px"><h3 class="cf-section-title" style="margin:0">Old gold exchange</h3><span class="cf-region-tag">exchange: GridDef</span><span class="cf-muted" style="margin-left:auto;font-size:12px">1 line · 10.250 g · ₹ 70,725.00</span></header>
+          </div>
+        </div>
+      </section>
+      <div style="grid-row:2 / 4;grid-column:2;display:flex;flex-direction:column;gap:8px;min-height:0"><span class="cf-region-tag">totals: TotalsDef</span><section class="cf-panel" style="display:flex;flex-direction:column">
+    <header class="cf-panel__head"><h3 class="cf-panel__title">Totals</h3><span class="cf-kbd">Alt+3</span></header>
+    <div class="cf-panel__body cf-totals">
+      <div class="cf-totals__metal">
+        <div class="cf-stat"><div class="cf-stat__label">Net wt</div><div class="cf-stat__value">35.230 g</div></div>
+        <div class="cf-stat"><div class="cf-stat__label">Fine wt</div><div class="cf-stat__value">31.461 g</div></div>
+      </div>
+      <div class="cf-totals__row"><span>Metal value</span><span>2,44,694.15</span></div>
+      <div class="cf-totals__row"><span>Making</span><span>16,676.50</span></div>
+      <div class="cf-totals__row"><span>Stone</span><span>2,500.00</span></div>
+      <div class="cf-totals__sep"></div>
+      <div class="cf-totals__row"><span>Taxable value</span><span>2,63,870.65</span></div>
+      <div class="cf-totals__row"><span>CGST 1.5%</span><span>3,958.06</span></div>
+      <div class="cf-totals__row"><span>SGST 1.5%</span><span>3,958.06</span></div>
+      <div class="cf-totals__row--less cf-totals__row"><span>Less old gold · 10.250 g</span><span>− 70,725.00</span></div>
+      <div class="cf-totals__row"><span>Round off</span><span>+ 0.23</span></div>
+      <div class="cf-totals__sep"></div>
+      <div class="cf-totals__grand"><span>Net payable</span><span>₹ 2,01,062</span></div>
+      <div class="cf-totals__sep"></div>
+      <div class="cf-totals__row"><span>UPI</span><span>1,50,000.00</span></div>
+      <div class="cf-totals__row"><span>Cash</span><span>51,062.00</span></div>
+      <div class="cf-totals__row"><span>Balance</span><span style="color:var(--cf-success)">0.00 <span class="cf-icon cf-icon--sm cf-icon--fill">check_circle</span></span></div>
+    </div>
+  </section></div>
+    </div>
+  </div>
+  <div class="cf-statusbar"><span><span class="cf-kbd">F2</span>Search tag</span><span><span class="cf-kbd">F4</span>Read scale</span><span><span class="cf-kbd">Ctrl+Ins</span>Add line</span><span><span class="cf-kbd">Ctrl+Del</span>Delete line</span><span><span class="cf-kbd">F6</span>Next part</span><span><span class="cf-kbd">F10</span>Save</span><div class="cf-statusbar__right"><span>Draft saved 10:42</span></div></div>
+</div></div>

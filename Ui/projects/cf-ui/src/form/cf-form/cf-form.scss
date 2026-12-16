@@ -1,4 +1,5 @@
-// Theme hooks (docs/cf-ui-design.md §8): --cf-dirty-bg, --cf-ai-marker, --cf-error.
+// Field looks (label, box, read-only, dirty, error, machine) are the global cf-field classes
+// (projects/cf-ui/styles/_field.scss). This file only lays the fields out.
 // Container queries: the layout follows the width the FORM gets (a dialog, a side panel),
 // not the window, so the same form works everywhere.
 :host {
@@ -8,7 +9,7 @@
 
 .cf-form__sections {
   display: grid;
-  gap: 4px 24px;
+  gap: var(--cf-space-4) var(--cf-space-5);
   grid-template-columns: repeat(var(--cf-form-columns, 1), minmax(0, 1fr));
 }
 
@@ -17,74 +18,19 @@
   container: cf-section / inline-size;
 }
 
-.cf-form__title {
-  margin: 4px 0 8px;
-  font: var(--mat-sys-title-small);
-  color: var(--mat-sys-on-surface-variant);
-}
-
 .cf-form__grid {
   display: grid;
-  gap: 0 12px;
+  gap: var(--cf-space-2) var(--cf-space-3);
   align-items: start;
   grid-template-columns: repeat(var(--cf-section-columns, 3), minmax(0, 1fr));
 }
 
 .cf-field {
-  position: relative;
-  min-width: 0;
   grid-column: span var(--cf-span, 1);
-  border-radius: 4px;
 }
 
 .cf-field--new-row {
   grid-column-start: 1;
-}
-
-.cf-field--modified {
-  background: var(--cf-dirty-bg, #fff4d6);
-}
-
-.cf-field--machine {
-  box-shadow: inset 3px 0 0 var(--cf-ai-marker, #7c4dff);
-}
-
-.cf-field__confirm {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: #fff;
-  background: var(--cf-ai-marker, #7c4dff);
-  cursor: pointer;
-}
-
-.cf-detail {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 8px 10px;
-}
-
-.cf-detail__label {
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.cf-detail__value {
-  min-height: 1.5em;
-  font: var(--mat-sys-body-large);
-  font-variant-numeric: tabular-nums;
-
-  &:empty::after {
-    content: '—';
-    color: var(--mat-sys-outline);
-  }
 }
 
 @container cf-form (max-width: 720px) {

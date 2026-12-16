@@ -1,0 +1,51 @@
+// Base: the page ground, figure alignment, keyboard hints and the focus ring.
+// The app puts class="cf-root" on <body> (or on whatever element hosts the kit).
+.cf-root {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--cf-ink);
+  background: var(--cf-surface-page);
+  -webkit-font-smoothing: antialiased;
+}
+.cf-root *,
+.cf-root *::before,
+.cf-root *::after { box-sizing: border-box; }
+
+.cf-num { font-variant-numeric: tabular-nums; text-align: end; }
+.cf-muted { color: var(--cf-ink-muted); }
+.cf-subtle { color: var(--cf-ink-subtle); }
+
+.cf-kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--cf-line);
+  border-bottom-width: 2px;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface);
+  color: var(--cf-ink-muted);
+  font: 500 11px/16px var(--font-sans);
+  text-align: center;
+}
+
+// :where() adds no specificity, so any component can still restyle its own focus.
+:where(.cf-root) :focus-visible {
+  outline: 2px solid var(--cf-primary);
+  outline-offset: 1px;
+}
+
+// Hidden on screen, still focusable and announced (native radios/checkboxes under cf-seg / cf-check).
+.cf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  outline: 0;
+  appearance: none;
+}

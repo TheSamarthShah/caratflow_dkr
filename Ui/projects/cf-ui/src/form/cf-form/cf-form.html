@@ -3,45 +3,53 @@
     @for (section of sections(); track $index) {
       <section class="cf-form__section" [style.grid-column]="'span ' + section.span">
         @if (section.title) {
-          <h3 class="cf-form__title">{{ section.title | cfText }}</h3>
+          <h3 class="cf-section-title">{{ section.title | cfText }}</h3>
         }
         <div class="cf-form__grid" [style.--cf-section-columns]="section.columns">
           @for (f of section.fields; track f.name) {
             @let c = f.ctx;
             @if (c.state().visible) {
-              @let marker = markerText(c);
+              @let ids = c.ids!;
+              @let error = detail() ? null : c.error();
+              <!--
+                The field frame (docs/design-system Field): label above, the editor's box, then ONE line
+                below: the error, else "Changed from …", else the hint. State classes style the box.
+              -->
               <div
                 class="cf-field"
                 [attr.data-cf-field]="f.name"
                 [attr.data-cf-source]="c.source()"
                 [style.--cf-span]="f.span"
                 [class.cf-field--new-row]="f.newRow"
-                [class.cf-field--modified]="isModified(f.name)"
-                [class.cf-field--machine]="!!marker"
+                [class.cf-field--readonly]="detail() || !c.state().editable"
+                [class.cf-field--dirty]="isModified(f.name)"
+                [class.cf-field--error]="!!error"
+                [class.cf-field--machine]="!detail() && !!c.marker!()"
               >
+                <label class="cf-field__label" [id]="ids.label" [attr.for]="detail() ? null : ids.input">
+                  {{ f.def.label | cfText }}
+                  @if (c.state().required && !detail()) {
+                    <span class="cf-req" aria-hidden="true">*</span>
+                  }
+                </label>
                 @if (detail()) {
-                  <div class="cf-detail" role="group" [attr.aria-labelledby]="uid + '-' + f.name">
-                    <span class="cf-detail__label" [id]="uid + '-' + f.name">{{ f.def.label | cfText }}</span>
-                    <span class="cf-detail__value" [style.text-align]="f.def.align ?? null">{{ displayText(f.def, c.value()) }}</span>
+                  <!-- Detail mode: a value, not a box to type in (read-only look, formatter text). -->
+                  <div class="cf-input" [class.cf-input--num]="isNumeric(f.def)">
+                    <span class="cf-input__value" role="textbox" aria-readonly="true" [attr.aria-labelledby]="ids.label"
+                      [style.justify-content]="alignOf(f.def)">{{ displayText(f.def, c.value()) }}</span>
+                    @if (f.def.suffix) { <span class="cf-affix" aria-hidden="true">{{ f.def.suffix | cfText }}</span> }
                   </div>
-                } @else {
-                  @if (editorType(f.name); as type) {
-                    <ng-container *ngComponentOutlet="type; inputs: f.inputs" />
-                  }
-                  @if (marker) {
-                    <button
-                      type="button"
-                      class="cf-field__confirm"
-                      data-cf-action="confirm"
-                      [attr.aria-label]="marker | cfText"
-                      [title]="marker | cfText"
-                      (click)="engine.confirm(f.name)"
-                    >
-                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
-                        <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-                      </svg>
-                    </button>
-                  }
+                } @else if (editorType(f.name); as type) {
+                  <ng-container *ngComponentOutlet="type; inputs: f.inputs" />
+                }
+                @if (error) {
+                  <span class="cf-field__msg" [id]="ids.message">
+                    <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">error</mat-icon><span class="cf-field__msg-text">{{ error }}</span>
+                  </span>
+                } @else if (!detail() && isModified(f.name)) {
+                  <span class="cf-field__hint" [id]="ids.message">{{ 'CF_CHANGED_FROM' | cfText: { value: initialText(f.def) } }}</span>
+                } @else if (f.def.hint && !detail()) {
+                  <span class="cf-field__hint" [id]="ids.message">{{ f.def.hint | cfText }}</span>
                 }
               </div>
             }

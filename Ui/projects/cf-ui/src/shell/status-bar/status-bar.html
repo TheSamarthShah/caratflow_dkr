@@ -1,0 +1,10 @@
+<div class="cf-statusbar">
+  @for (hint of shown(); track hint.key) {
+    <span class="cf-statusbar__key"><kbd class="cf-kbd">{{ hint.key }}</kbd>{{ hint.label | cfText }}</span>
+  }
+  @if (status().length) {
+    <div class="cf-statusbar__right">
+      @for (text of status(); track $index) { <span>{{ text }}</span> }
+    </div>
+  }
+</div>

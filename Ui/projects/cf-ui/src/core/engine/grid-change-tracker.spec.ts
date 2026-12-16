@@ -11,21 +11,21 @@ interface Line extends Record<string, unknown> {
   stoneWt: number | null;
   netWt: number | null;
   note?: string | null;
-  updatedAt?: string;
+  rowVersion?: number;
 }
 
 // rowKey is 'lineId', not 'id', to prove the tracker reads it from the entity.
 const entity: EntityDef = {
   name: 'line',
   rowKey: 'lineId',
-  rowVersion: 'updatedAt',
+  rowVersion: 'rowVersion',
   fields: [
     { name: 'lineId', label: 'ID', type: 'number', key: 'auto' },
     { name: 'grossWt', label: 'GROSS', type: 'number', required: true, scale: 3 },
     { name: 'stoneWt', label: 'STONE', type: 'number', scale: 3, defaults: { add: 0 } },
     { name: 'netWt', label: 'NET', type: 'number', scale: 3, formula: 'grossWt - stoneWt' },
     { name: 'note', label: 'NOTE', type: 'text', required: true }, // no column: hidden, not validated here
-    { name: 'updatedAt', label: 'VER', type: 'datetime' },
+    { name: 'rowVersion', label: 'VER', type: 'number' },
   ],
 };
 
@@ -40,8 +40,8 @@ const def: GridDef = {
 };
 
 const server: Line[] = [
-  { lineId: 1, grossWt: 10, stoneWt: 0, netWt: 10, updatedAt: '2026-12-14T10:00:00.123456+00:00' },
-  { lineId: 2, grossWt: 5, stoneWt: 1, netWt: 4, updatedAt: '2026-12-14T11:00:00.654321+00:00' },
+  { lineId: 1, grossWt: 10, stoneWt: 0, netWt: 10, rowVersion: 3 },
+  { lineId: 2, grossWt: 5, stoneWt: 1, netWt: 4, rowVersion: 7 },
 ];
 
 const make = (mode: Mode = 'Edit', logError?: (e: unknown, c: string) => void) => {
@@ -104,7 +104,7 @@ describe('GridChangeTracker', () => {
     expect(t.isCellDirty(1, 'stoneWt')).toBe(true);
     expect(t.isCellDirty(1, 'netWt')).toBe(true);
     expect(t.saveObj().update).toHaveLength(1);
-    expect(t.saveObj().update[0].updatedAt).toBe(server[0].updatedAt); // row version passes through untouched
+    expect(t.saveObj().update[0].rowVersion).toBe(server[0].rowVersion); // row version passes through untouched
 
     t.updateRow(1, { grossWt: 10, stoneWt: 0 }); // back to the original values
     expect(t.hasChanges()).toBe(false); // diff-based, so no pointless UPDATE
@@ -208,7 +208,7 @@ describe('GridChangeTracker', () => {
       },
       columns: [...def.columns, { field: 'value' }],
     };
-    const saved: Line[] = [{ lineId: 1, grossWt: 10, stoneWt: 0.5, netWt: 9.5, value: 61750, updatedAt: 'v1' }];
+    const saved: Line[] = [{ lineId: 1, grossWt: 10, stoneWt: 0.5, netWt: 9.5, value: 61750, rowVersion: 1 }];
 
     it('formulas read context values with the ctx_ prefix', () => {
       const t = new GridChangeTracker<Line>({ def: () => valued, mode: () => 'Edit', context: { rate: 6500 } });

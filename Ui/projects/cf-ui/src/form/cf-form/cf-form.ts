@@ -16,6 +16,7 @@ import {
   Type,
   untracked,
 } from '@angular/core';
+import { MatIcon } from '@angular/material/icon';
 import { normalizeShortcut, shortcutFromEvent } from '@cf/ui/actions';
 import {
   CF_ERROR_LOGGER,
@@ -35,7 +36,9 @@ import {
   FormLayout,
   InputSource,
   layoutFieldNames,
+  MachineSource,
   Mode,
+  storageOf,
   WriteResult,
 } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
@@ -52,7 +55,6 @@ interface FieldView {
 
 /** Sources that mark a value as "machine-filled, not yet confirmed by a person". */
 const MACHINE_SOURCES: ReadonlySet<InputSource> = new Set<InputSource>(['ai', 'scale', 'barcode']);
-const MARKER_TEXT: Partial<Record<InputSource, string>> = { ai: 'CF_AI_FILLED', scale: 'CF_SCALE_FILLED', barcode: 'CF_BARCODE_FILLED' };
 const FOCUSABLE = 'input:not([type=hidden]):not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])';
 const EMPTY: Record<string, unknown> = {};
 
@@ -69,7 +71,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'cf-form',
-  imports: [NgComponentOutlet, CfTextPipe],
+  imports: [NgComponentOutlet, MatIcon, CfTextPipe],
   templateUrl: './cf-form.html',
   styleUrl: './cf-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -252,17 +254,32 @@ export class CfForm implements CfFormApi {
     return this.engine.modifiedFields().has(name);
   }
 
-  protected markerText(ctx: CfFieldContext): string | null {
-    const source = ctx.source();
-    return source && MACHINE_SOURCES.has(source) ? (MARKER_TEXT[source] ?? null) : null;
+  protected isNumeric(def: FieldDef): boolean {
+    return storageOf(def) === 'number';
+  }
+
+  /** Detail-mode alignment: the field's own `align`, else numbers right, text left. */
+  protected alignOf(def: FieldDef): string | null {
+    const align = def.align ?? (this.isNumeric(def) ? 'end' : null);
+    return align === 'end' ? 'flex-end' : align === 'center' ? 'center' : null;
+  }
+
+  /** "Changed from …": the value the field had when the form was loaded, as the formatter shows it. */
+  protected initialText(def: FieldDef): string {
+    const text = this.format(def, this.initial()[def.name], this.initial());
+    return text === '' ? '—' : text;
   }
 
   /** Detail mode text through the formatter registry. Secrets are never shown. */
   protected displayText(def: FieldDef, value: unknown): string {
+    return this.format(def, value, this.value());
+  }
+
+  private format(def: FieldDef, value: unknown, row: Readonly<Record<string, unknown>>): string {
     if (def.secret) return value === null || value === undefined || value === '' ? '' : '••••••';
     const format = this.registry.formatterFor(def);
     // The row lets e.g. a lookup show its display field (party name) instead of the stored id.
-    return format ? format(value, def, this.value()) : value === null || value === undefined ? '' : String(value);
+    return format ? format(value, def, row) : value === null || value === undefined ? '' : String(value);
   }
 
   // ---------------------------------------------------------------- internals
@@ -276,14 +293,22 @@ export class CfForm implements CfFormApi {
   private createContext(def: FieldDef): CfFieldContext {
     const engine = this.engine;
     const name = def.name;
+    const base = `${this.uid}-${name}`;
+    const source = computed(() => engine.sources()[name] ?? null);
     return {
       variant: 'form',
+      ids: { input: `${base}-input`, label: `${base}-label`, message: `${base}-msg` },
+      marker: computed(() => {
+        const s = source();
+        return s && MACHINE_SOURCES.has(s) ? (s as MachineSource) : null;
+      }),
+      confirm: () => engine.confirm(name),
       cancel: () => undefined, // Screen actions own form cancellation.
       def,
       value: computed(() => this.value()[name]),
       state: computed(() => engine.fieldStates().get(name)!),
       error: computed(() => this.errorText(name)),
-      source: computed(() => engine.sources()[name] ?? null),
+      source,
       row: this.value.asReadonly(),
       set: (value, source = 'user') => engine.setField(name, value, source),
       setMany: (patch, source = 'user') => engine.setFields(patch, source),
@@ -348,6 +373,8 @@ export class CfForm implements CfFormApi {
 
   /** Next/previous input inside the same field (date → time), else the next field in Enter order. */
   private move(fieldEl: HTMLElement, name: string, target: HTMLElement, direction: 1 | -1): void {
+    // Enter on a machine-filled value (AI, scale, barcode) is the person accepting it: confirm, then move on.
+    if (direction === 1 && this.contexts().get(name)?.marker?.()) this.engine.confirm(name);
     const inputs = [...fieldEl.querySelectorAll<HTMLElement>('[data-cf-input]')];
     const index = inputs.indexOf(target.closest<HTMLElement>('[data-cf-input]')!);
     const sibling = index >= 0 ? inputs[index + direction] : undefined;

@@ -42,6 +42,8 @@ export interface FieldDef {
   defaults?: { add?: unknown; copy?: 'keep' | 'clear' | { value: unknown } };   // copy default: 'keep'
   secret?: boolean;              // password-style with reveal toggle
   align?: 'start' | 'center' | 'end';
+  prefix?: string;               // text key shown before the value in a form, e.g. '₹' (never stored; grids put units in the header)
+  suffix?: string;               // text key shown after the value in a form, e.g. 'g', '%' (never stored)
   placeholder?: string;
   hint?: string;
   serverName?: string;           // server field name, for mapping INLINE messages (e.g. 'gross_wt')
@@ -84,7 +86,8 @@ export interface EntityDef {
   name: string;                  // 'party', 'saleLine'
   fields: FieldDef[];
   rowKey: string;                // 'id'
-  rowVersion?: string;           // 'updatedAt': sent back unchanged for concurrency
+  rowVersion?: string;           // name of the row-version field, e.g. 'rowVersion' (an integer the
+                                 // server's audit trigger increments); sent back unchanged for concurrency
 }
 
 export interface FieldState {

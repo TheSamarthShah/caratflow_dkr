@@ -26,7 +26,12 @@ services:
     container_name: caratflow_api
     restart: unless-stopped
     environment:
-      - ConnectionStrings__DefaultConnection=Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__Control=Host=db;Database=caratflow_control;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__ClientTemplate=Host=db;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - Jwt__SigningKey=${JWT_SIGNING_KEY}
+      - Pan__ActiveKeyId=${PAN_ACTIVE_KEY_ID:-1}
+      - Pan__Keys__1=${PAN_KEY_1}
+      - Pan__HmacKey=${PAN_HMAC_KEY}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
     depends_on:
       db:

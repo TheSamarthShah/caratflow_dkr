@@ -1,5 +1,5 @@
 // @cf/ui/editors: built-in field editors (one input each: ctx = input.required<CfFieldContext>())
-export * from './field-error-state.directive';
+export * from './confirm-chip/confirm-chip';
 export * from './options';
 export * from './formatters';
 export * from './provide-built-ins';

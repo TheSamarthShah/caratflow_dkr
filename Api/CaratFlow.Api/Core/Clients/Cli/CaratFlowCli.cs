@@ -1,0 +1,167 @@
+using System.Security.Cryptography;
+using CaratFlow.Api.Common.Clients;
+using CaratFlow.Api.Common.Data;
+
+namespace CaratFlow.Api.Core.Clients.Cli;
+
+/// <summary>Everything a command needs from outside; tests pass their own.</summary>
+public sealed record CliContext(
+    string ControlConnectionString,
+    string ClientTemplate,
+    TextWriter Out,
+    TextWriter Error,
+    TextReader In,
+    TimeProvider Clock);
+
+/// <summary>
+/// Admin commands run by the same executable as the API (<c>dotnet CaratFlow.Api.dll migrate clients</c>),
+/// so they ship in the same image with the same embedded scripts and configuration. See <see cref="CliArgs.Usage"/>.
+/// <para>
+/// <c>migrate clients</c> and <c>client create</c> migrate the control database first: they write
+/// schema versions there, so it must be current. That is idempotent and cheap.
+/// </para>
+/// </summary>
+public static class CaratFlowCli
+{
+    public const int ExitOk = 0;
+    public const int ExitFailed = 1;
+    public const int ExitUsage = 2;
+
+    /// <summary>Entry point from Program.cs: same configuration sources as the web API.</summary>
+    public static async Task<int> RunAsync(string[] args)
+    {
+        // A bad command line is reported before configuration is even read.
+        if (await TryParseAsync(args, Console.Error) is null) return ExitUsage;
+
+        // A web builder only to read configuration exactly as the API does (appsettings.{Environment}.json,
+        // environment variables, ASPNETCORE_ENVIRONMENT). It is never built or run, so no server starts.
+        // Args = [] keeps "--client X" from also becoming configuration keys.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
+        var control = builder.Configuration.GetConnectionString("Control");
+        var template = builder.Configuration.GetConnectionString("ClientTemplate");
+        if (string.IsNullOrWhiteSpace(control) || string.IsNullOrWhiteSpace(template))
+        {
+            await Console.Error.WriteLineAsync("ConnectionStrings:Control and ConnectionStrings:ClientTemplate are required.");
+            return ExitUsage;
+        }
+
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
+        return await RunAsync(args, new CliContext(control, template, Console.Out, Console.Error, Console.In, TimeProvider.System), cts.Token);
+    }
+
+    public static async Task<int> RunAsync(string[] args, CliContext ctx, CancellationToken ct = default)
+    {
+        if (await TryParseAsync(args, ctx.Error) is not { } command) return ExitUsage;
+
+        await using var controlDb = new ControlDb(ctx.ControlConnectionString);
+        await using var factory = new DbConnectionFactory(ctx.ClientTemplate);
+        var runner = new ClientMigrationRunner(controlDb, factory, ctx.Clock);
+
+        try
+        {
+            return command.Name switch
+            {
+                CliArgs.MigrateControl => MigrateControl(ctx),
+                CliArgs.MigrateClients => await MigrateClientsAsync(command, ctx, runner, ct),
+                CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
+                _ => ExitUsage,
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            await ctx.Error.WriteLineAsync(ex.Message);
+            return ExitUsage;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ctx.Error.WriteLineAsync($"FAILED: {ex.Message}{(ex.InnerException is null ? "" : " " + ex.InnerException.Message)}");
+            return ExitFailed;
+        }
+    }
+
+    private static async Task<CliCommand?> TryParseAsync(string[] args, TextWriter error)
+    {
+        try
+        {
+            return CliArgs.Parse(args);
+        }
+        catch (CliUsageException ex)
+        {
+            await error.WriteLineAsync(ex.Message);
+            await error.WriteLineAsync(CliArgs.Usage);
+            return null;
+        }
+    }
+
+    private static int MigrateControl(CliContext ctx)
+    {
+        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+        ctx.Out.WriteLine("Control database is up to date.");
+        return ExitOk;
+    }
+
+    private static async Task<int> MigrateClientsAsync(
+        CliCommand command, CliContext ctx, ClientMigrationRunner runner, CancellationToken ct)
+    {
+        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+
+        var code = command.Option("--client");
+        var clients = await runner.ListClientsAsync(code, ct);
+        if (code is not null && clients.Count == 0)
+        {
+            await ctx.Error.WriteLineAsync($"Unknown client '{code}'.");
+            return ExitUsage;
+        }
+        if (clients.Count == 0)
+        {
+            await ctx.Out.WriteLineAsync("No clients.");
+            return ExitOk;
+        }
+
+        var results = await runner.MigrateAsync(clients, ct);
+        await ctx.Out.WriteAsync(ResultTable.ForMigrations(results));
+        return results.All(r => r.Ok) ? ExitOk : ExitFailed;
+    }
+
+    private static async Task<int> CreateClientAsync(
+        CliCommand command, CliContext ctx, ControlDb controlDb, IDbConnectionFactory factory,
+        ClientMigrationRunner runner, CancellationToken ct)
+    {
+        // The password never comes from an argument: arguments show up in the process list and shell history.
+        var generated = !command.Has("--owner-password-stdin");
+        var password = generated ? GeneratePassword() : (await ctx.In.ReadLineAsync(ct))?.Trim() ?? "";
+
+        var request = ClientProvisioner.Normalize(new CreateClientRequest(
+            command.Option("--code")!, command.Option("--name")!, command.Option("--owner-login")!, password));
+
+        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+
+        var result = await new ClientProvisioner(controlDb, factory, runner).CreateAsync(request, ct);
+        await ctx.Out.WriteAsync(ResultTable.ForMigrations([result.Migration]));
+
+        if (!result.Migration.Ok)
+        {
+            await ctx.Error.WriteLineAsync($"Client {result.Code} NOT created: migration failed. Fix it and run the same command again.");
+            return ExitFailed;
+        }
+
+        await ctx.Out.WriteLineAsync($"Client {result.Code} (id {result.ClientId}) is ready in database {result.DbName}.");
+        if (!result.LoginCreated)
+            await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}' already existed; its password was not changed.");
+        else if (generated)
+            await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}', password (shown once): {password}");
+        else
+            await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}' created.");
+        return ExitOk;
+    }
+
+    /// <summary>
+    /// RandomNumberGenerator.GetString (.NET 8+) picks each character with a cryptographic RNG and no
+    /// modulo bias. The alphabet leaves out look-alikes (0/O, 1/l/I) because the password is read aloud
+    /// or copied by hand to the shop owner.
+    /// </summary>
+    private static string GeneratePassword() =>
+        RandomNumberGenerator.GetString("abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", 16);
+}

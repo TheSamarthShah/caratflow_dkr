@@ -1,15 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatIcon } from '@angular/material/icon';
 import { CfFieldContext } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
-import { CfFieldErrorState } from '../field-error-state.directive';
+import { CfConfirmChip } from '../confirm-chip/confirm-chip';
 
 /** 'text' (and any custom type stored as text without its own editor). `secret: true` adds a reveal toggle. */
 @Component({
   selector: 'cf-text-editor',
-  imports: [MatFormField, MatLabel, MatHint, MatError, MatSuffix, MatInput, MatIconButton, CfTextPipe, CfFieldErrorState],
+  imports: [MatIcon, CfTextPipe, CfConfirmChip],
   templateUrl: './text-editor.html',
   styleUrl: './text-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -10,7 +10,7 @@ export const HALLMARK_PURITIES = [91.6, 75, 58.5];
 export const TAG_HEADER_ENTITY: EntityDef = {
   name: 'tagHeader',
   rowKey: 'id',
-  rowVersion: 'updatedAt',
+  rowVersion: 'rowVersion',
   fields: [
     { name: 'id', label: 'TAG_ID', type: 'number', key: 'auto', access: 'hidden' },
     { name: 'tagNo', label: 'TAG_NO', type: 'text', key: 'primary', required: true, maxLength: 20 },
@@ -39,7 +39,7 @@ export const TAG_HEADER_ENTITY: EntityDef = {
         { code: 'DIAMOND', label: 'TAG_CATEGORY_DIAMOND' },
       ],
     },
-    { name: 'updatedAt', label: 'TAG_UPDATED_AT', type: 'text', access: 'hidden' },
+    { name: 'rowVersion', label: 'TAG_ROW_VERSION', type: 'number', access: 'hidden' },
   ],
 };
 

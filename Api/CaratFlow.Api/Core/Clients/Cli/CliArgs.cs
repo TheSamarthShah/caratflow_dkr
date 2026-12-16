@@ -1,0 +1,90 @@
+namespace CaratFlow.Api.Core.Clients.Cli;
+
+/// <summary>A parsed command line: the command (e.g. <c>migrate clients</c>), its options and flags.</summary>
+public sealed record CliCommand(
+    string Name,
+    IReadOnlyDictionary<string, string> Options,
+    IReadOnlySet<string> Flags)
+{
+    public string? Option(string name) => Options.GetValueOrDefault(name);
+    public bool Has(string flag) => Flags.Contains(flag);
+}
+
+/// <summary>Bad command line: the message is printed above the usage text, exit code 2.</summary>
+public sealed class CliUsageException(string message) : Exception(message);
+
+/// <summary>
+/// Hand-rolled parser for the few admin commands (no System.CommandLine dependency).
+/// Accepts <c>--name value</c> and <c>--name=value</c>; rejects unknown, duplicate or missing options.
+/// </summary>
+public static class CliArgs
+{
+    public const string MigrateControl = "migrate control";
+    public const string MigrateClients = "migrate clients";
+    public const string ClientCreate = "client create";
+
+    public const string Usage = """
+        Usage:
+          CaratFlow.Api migrate control
+          CaratFlow.Api migrate clients [--client CODE]
+          CaratFlow.Api client create --code CODE --name NAME --owner-login LOGIN [--owner-password-stdin]
+
+        client create reads the owner password from stdin with --owner-password-stdin;
+        without it, a random password is generated and printed once.
+        Exit codes: 0 = all OK, 1 = a migration failed, 2 = bad command line.
+        """;
+
+    private sealed record Spec(string[] Options, string[] Required, string[] Flags);
+
+    private static readonly Dictionary<string, Spec> Commands = new(StringComparer.Ordinal)
+    {
+        [MigrateControl] = new([], [], []),
+        [MigrateClients] = new(["--client"], [], []),
+        [ClientCreate] = new(["--code", "--name", "--owner-login"], ["--code", "--name", "--owner-login"], ["--owner-password-stdin"]),
+    };
+
+    /// <summary>True when the process was started as an admin command instead of the web API.</summary>
+    public static bool IsCliInvocation(string[] args) => args is ["migrate" or "client", ..];
+
+    public static CliCommand Parse(string[] args)
+    {
+        if (args.Length < 2) throw new CliUsageException("Missing command.");
+
+        var name = $"{args[0]} {args[1]}";
+        if (!Commands.TryGetValue(name, out var spec)) throw new CliUsageException($"Unknown command '{name}'.");
+
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        var flags = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 2; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (!arg.StartsWith("--", StringComparison.Ordinal)) throw new CliUsageException($"Unexpected argument '{arg}'.");
+
+            var eq = arg.IndexOf('=');
+            var key = eq < 0 ? arg : arg[..eq];
+
+            if (spec.Flags.Contains(key))
+            {
+                if (eq >= 0) throw new CliUsageException($"{key} takes no value.");
+                if (!flags.Add(key)) throw new CliUsageException($"{key} given twice.");
+                continue;
+            }
+            if (!spec.Options.Contains(key)) throw new CliUsageException($"Unknown option '{key}' for '{name}'.");
+            if (options.ContainsKey(key)) throw new CliUsageException($"{key} given twice.");
+
+            string value;
+            if (eq >= 0) value = arg[(eq + 1)..];
+            else if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)) value = args[++i];
+            else throw new CliUsageException($"{key} needs a value.");
+
+            if (string.IsNullOrWhiteSpace(value)) throw new CliUsageException($"{key} needs a value.");
+            options[key] = value;
+        }
+
+        var missing = spec.Required.Where(r => !options.ContainsKey(r)).ToArray();
+        if (missing.Length > 0) throw new CliUsageException($"Missing {string.Join(", ", missing)}.");
+
+        return new CliCommand(name, options, flags);
+    }
+}

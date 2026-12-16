@@ -1,36 +1,32 @@
-// Global styles: Angular Material M3 theme + the @cf/ui theming variables (docs/cf-ui-design.md §8).
+// Global styles: @cf/ui design tokens + component styles, then the Angular Material M3 theme,
+// re-pointed at our tokens by the theme bridge (docs/design-system/README.md "Consuming in Angular").
+// The icon font (material-symbols/outlined.css) is loaded from angular.json `styles`.
 @use '@angular/material' as mat;
+@use '../projects/cf-ui/styles' as cf;
 
 html {
   color-scheme: light;
 
-  // mat.theme() emits the M3 system tokens (--mat-sys-*) for every Material component.
-  // density -3 = the most compact form fields Material allows: more fields per screen at a billing counter.
+  // mat.theme() emits the M3 system tokens (--mat-sys-*) that every Material component reads.
+  // The palette is only a placeholder: cf.material-bridge (below, same selector, so it wins)
+  // replaces every colour, shape and elevation role with a --cf-* token.
+  // density -3 = the most compact Material controls: select, paginator, datepicker header.
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$orange-palette,
+        primary: mat.$cyan-palette,
       ),
       typography: (
-        plain-family: (system-ui, 'Segoe UI', Roboto, sans-serif),
-        brand-family: (system-ui, 'Segoe UI', Roboto, sans-serif),
+        plain-family: var(--font-sans),
+        brand-family: var(--font-sans),
       ),
       density: -3,
     )
   );
-
-  // @cf/ui theming hooks. The library only reads these (with fallbacks), so another app can restyle it.
-  --cf-dirty-bg: #fff4d6; // modified-but-unsaved field (Edit mode)
-  --cf-ai-marker: #7c4dff; // AI / scale / barcode value awaiting a person's confirmation
-  --cf-error: var(--mat-sys-error);
-  --cf-row-height: 32px;
-  --cf-cell-padding: 4px 8px;
+  @include cf.material-bridge;
 }
 
 body {
   margin: 0;
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
+  // The page ground, font and text colour come from .cf-root (class on <body> in index.html).
 }

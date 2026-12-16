@@ -1,4 +1,5 @@
 ﻿using CaratFlow.Api.Common.Constants;
+using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Services;
@@ -21,6 +22,12 @@ public sealed class GlobalExceptionHandler(
 
         int statusCode;
         var messages = new List<ApiMessage>();
+
+        // Our own trigger errors (D6 guard) reached here without passing through a repository: same response.
+        if (exception is PostgresException pgEx && PostgresErrorMap.ToAppException(pgEx) is { } mappedEx)
+        {
+            exception = mappedEx;
+        }
 
         switch (exception)
         {

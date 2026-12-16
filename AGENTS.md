@@ -7,32 +7,38 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 ## Repo layout
 - `CaratFlow.Api/`: .NET API, vertical slices per business domain
   - `Common/`: shared infrastructure (BaseRepository, TransactionRunner, AppException/AppErrors, MessageService, GlobalExceptionHandler, ApiResponse)
-  - `Database/Scripts/`: DbUp versioned migrations (never edit an applied script; add a new numbered one)
-  - `Database/Seed/`: idempotent seeds (`ON CONFLICT DO NOTHING`), run always
+  - `Database/Client/Scripts/`: DbUp versioned migrations for every client database (never edit an applied script; add a new numbered one). Their resource names stay `CaratFlow.Api.Database.Scripts.*` via `LogicalName` in the csproj because the journal stores them: never change those.
+  - `Database/Client/Seed/`: idempotent client seeds (`ON CONFLICT DO NOTHING`), run always
+  - `Database/Control/Scripts/` + `Database/Control/Seed/`: the same for the control DB `caratflow_control`
+  - `Core/Clients/Cli/`: admin commands run by the API executable (`migrate control`, `migrate clients [--client CODE]`, `client create`)
 - `Ui/projects/cf-ui/`: **general-purpose** library `@cf/ui` (design: `docs/cf-ui-design.md`). It must stay CaratFlow-free: no jewellery or GST terms, no imports from `src/app` (ESLint enforces), no app services. The app plugs in through tokens.
   - `src/core/` → `@cf/ui/core`: `models/` (FieldDef, LookupDef, EntityDef, FormLayout, GridDef, GridQuery, SaveObj, FieldMessage, `screen.ts`: CfPart / CfFormApi / CfGridApi / CfScreenTemplate), `engine/` (FormEngine, GridChangeTracker with `ctx_` context, CfScreenParts, Decimal, formula graph, field-state, validation, date-only; pure TS, no DOM, no templates), `registry/` (provideCfEditors / Formatters / Validators / OptionSources, provideCfLookupSource + CfLookupSource, CfRegistry, CfFieldContext; CfDataSource / SaveOutcome are optional template-side types only), `tokens.ts` (CF_TEXT_RESOLVER, CF_ERROR_LOGGER, CF_KEYMAP)
-  - `src/text/` → `@cf/ui/text`: `cfText` pipe · `src/date/` → `@cf/ui/date`: DateOnlyAdapter · `src/actions/` → `@cf/ui/actions`: ScreenActionRegistry
-  - `src/editors/` → `@cf/ui/editors`: built-in editors (text, textarea, number, date, datetime, select, multiselect, radio, checkbox), `cf-lookup` (also the 'lookup' editor), `cfFieldErrorState`, formatters, `provideCfBuiltIns()` (lazy editor chunks + formatters + date adapter). `src/form/` → `@cf/ui/form`: `cf-form`.
-  - Later: `@cf/ui/grid` (cf-grid). Each entry point is a key in `projects/cf-ui/package.json` `exports` plus a path alias in `Ui/tsconfig.json` (aliases point at source, so the app needs no library build).
+  - `src/text/` → `@cf/ui/text`: `cfText` pipe · `src/date/` → `@cf/ui/date`: DateOnlyAdapter · `src/actions/` → `@cf/ui/actions`: ScreenActionRegistry, `keyHints()`
+  - `src/editors/` → `@cf/ui/editors`: built-in editors (text, textarea, number, date, datetime, select, multiselect, radio, checkbox), `cf-lookup` (also the 'lookup' editor), `cf-confirm-chip`, formatters, `provideCfBuiltIns()` (lazy editor chunks + formatters + date adapter). `src/form/` → `@cf/ui/form`: `cf-form`.
+  - `src/grid/` → `@cf/ui/grid`: `cf-grid`. `src/shell/` → `@cf/ui/shell`: `cf-app-shell`, `cf-status-bar`. `src/feedback/` → `@cf/ui/feedback`: `cf-banner`, `cf-error-summary` (presentational: inputs, outputs and content slots only; domain chips like rates or branch stay in the app).
+  - `styles/`: design tokens, one SCSS partial per design-system component (global `cf-*` classes) and the Material theme bridge; loaded once by `src/styles.scss`.
+  - Each entry point is a key in `projects/cf-ui/package.json` `exports` plus a path alias in `Ui/tsconfig.json` (aliases point at source, so the app needs no library build). The library is never packaged or published (D10).
   - Between entry points, import by alias (`@cf/ui/core`), never by relative path. Within one entry point, use relative paths.
 - `Ui/src/app/`: CaratFlow itself.
   - `cf-ui.providers.ts`: the only place the app wires `@cf/ui`: tokens → MessageService / ClientLogService, `provideCfBuiltIns()`, then domain editors/validators (e.g. `huid`). Register app-wide here, not in route providers (CfRegistry is root-level). The lookup source is a single token, so a route may provide its own (the playground's fake does).
-  - `features/dev/form-playground`: dev-only route `/dev/form-playground` (isDevMode): a mini document template (header + details cf-form, CfScreenParts, F6, draft autosave, fake 50-party lookup).
+  - `features/dev/form-playground`: dev-only route `/dev/form-playground` (isDevMode): a mini document template (header + details cf-form, CfScreenParts, F6, draft autosave, fake 50-party lookup). Its default child is the sale document (`sale.entity.ts`, own entities and fake customer/tag lookups) laid out like DocumentTemplate: cf-app-shell, panels, totals rail, cf-error-summary, cf-status-bar.
   - `core/`: app-wide services (MessageService, ApiService, ClientLogService, LoadingService), interceptors, API models
-  - `features/**`: screens, built as screen TEMPLATES (see "Components vs templates" below).
+  - `features/**`: screens, built as screen TEMPLATES (see "Components vs templates" below). JSON-configured templates only for masters, lists and reports; the billing counter is hand-built, using `docs/design-system/components/DocumentTemplate` as its layout reference (D8).
 - Never read or edit `bin/` or `obj/`.
 
 ## Commands
 - Frontend (run in `Ui/`): `ng test` (Vitest) runs the app and cf-ui specs; `ng test cf-ui` only the library. `ng build` builds the app; also run `ng build cf-ui` after library changes (it proves the library is self-contained). Lint: `ng lint` (both projects).
 - Backend build: `dotnet build CaratFlow.Api`
+- Admin commands (in `Api/CaratFlow.Api`): `dotnet run -- migrate clients [--client CODE]`, `dotnet run -- client create --code X --name Y --owner-login L [--owner-password-stdin]`. Exit 0 = OK, 1 = a migration failed, 2 = bad command line.
 - Run a single spec while iterating; run the full suite before saying a task is done.
 
 ## Frontend rules
 - Signals only: `input()`, `input.required()`, `output()`, `model()`, `signal()`, `computed()`, `linkedSignal()`. No Reactive Forms (FormGroup/FormControl), no `ngModel`, no RxJS for component state (fine inside HttpClient calls).
 - Every component gets separate `.ts`, `.html` and `.scss` files. No inline templates or styles beyond a few lines.
-- Native Angular Material only (mat-form-field, mat-select, mat-table, …). No wrapper libraries. No `@angular/animations`.
-- Global M3 theme with density -3 (`src/styles.scss`, also the `--cf-*` theming variables) and `subscriptSizing: 'dynamic'` (app.config) are already configured: don't re-set them per component.
+- Material for overlays and complex widgets (dialog, menu, autocomplete panel, datepicker, snackbar, tooltip, …); plain inputs styled by `docs/design-system`. No wrapper libraries. No `@angular/animations`.
+- Global styles are already configured: `src/styles.scss` loads the cf-ui tokens and component classes (`projects/cf-ui/styles`, ported from `docs/design-system`), the M3 theme with density -3 and the Material theme bridge; app.config sets `subscriptSizing: 'dynamic'` and turns ripples and Material animations off. Don't re-set any of them per component. Icons: `<mat-icon fontSet="material-symbols-outlined">`.
 - All captions, labels and option texts go through `| msg` in app code and `| cfText` inside `projects/cf-ui`. Validation and other messages come from `MessageService.resolve(code, params)`. No hard-coded UI text, no ngx-translate.
+- UI text ships as static JSON per language (`en`, `hi`, `gu`), generated at build time from the DB message seed. The DB keeps only owner-editable texts and print templates (D9).
 - Use `ng-template` + `ngTemplateOutlet` instead of copy-pasting editor markup across layout branches.
 
 ## Components vs templates (docs/cf-ui-design.md §0.7, §6, §6a, §6b)
@@ -49,10 +55,13 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 - Rules live on the TARGET field (`rules: [{ when, then }]`). Rules decide access; `modes`, Detail and keys only cap it.
 - Grid per-row/per-cell state is keyed by row key via `cellKey(rowKey, field)`, never by row index.
 - Keep the engine framework-light and covered by Vitest specs. New engine behaviour = new spec.
+- Keep our `FormEngine`; do not adopt Angular Signal Forms (D11).
 
 ## Money, gold and numbers
 - Never do arithmetic on money, weights or purity with plain JS numbers. Use `Decimal` (frontend) and `decimal` (C#).
+- Storage: weights `NUMERIC(12,3)` in grams, money `NUMERIC(14,2)`, rates per gram `NUMERIC(12,4)` (D5). `NumericScaleTests` fails on a weight- or money-named column with another scale.
 - Rounding is half away from zero everywhere. In C# always `Math.Round(x, n, MidpointRounding.AwayFromZero)`.
+- Round each line first, then sum the rounded lines. Never round only the document total.
 - User input is never silently rounded: too many decimals is a validation error. Only calculated values are rounded, to the target field's `scale`.
 - Calculated fields use `formula` (safe parser). Never `eval` / `new Function`.
 - The server recomputes and is the source of truth for all totals, fine weight, GST and ledger postings.
@@ -66,13 +75,20 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 - Time of day: `TIME` ↔ `TimeOnly`.
 
 ## Backend rules
+- Database per client (D1): the control DB `caratflow_control` holds the client list, logins and subscriptions; each client has its own database. Client databases have no `tenant_id` / `client_id` column anywhere and no RLS. Say "client", never "tenant", in code and docs.
+- `branch_id` stays on branch-owned rows (D2).
+- The acting user and branch are set per transaction with `set_config('app.current_user_id', x, true)` and `set_config('app.current_branch_id', x, true)` (`true` = transaction-local). Never a session-level `SET`: pooled connections would leak them to the next request (D3).
 - Vertical slice per feature: endpoint/controller, request/response records, repository, and SQL live together in the feature folder.
 - Dapper + Npgsql only (no EF Core). Repositories extend `BaseRepository<TEntity, TKey>`; batch saves use `SaveObj<T>` and run Delete → Update → Add in one transaction.
 - Always use parameterized SQL. Never interpolate user input into SQL. `orderBy` goes through the SortableColumns whitelist.
-- Optimistic concurrency: entities implement `IHasRowVersion`; updates/deletes check `updated_at` and throw 409 `CONCURRENCY_CONFLICT`. The client must send `updatedAt` back exactly as received (never parse it into a JS `Date`: microseconds are lost). Tables without the audit trigger set `RowVersionColumn => null`.
+- Optimistic concurrency (D4): entities implement `IHasRowVersion`; the audit trigger increments an integer `row_version` on every update; updates/deletes check it and throw 409 `CONCURRENCY_CONFLICT`. The client sends `rowVersion` back unchanged. `updated_at` is audit only, never a concurrency token. Tables without the audit trigger set `RowVersionColumn => null`.
+- Posted documents are append-only (D6): no edit or delete. Header entities implement `IPostedDocument` and their repositories extend `DocumentRepository<T>` (BaseRepository refuses changes to rows stored as POSTED/VOID). Every document table also gets the DB guard in its migration: `CALL core.attach_posted_guard('schema.header')` and `CALL core.attach_posted_guard('schema.lines', 'schema.header', 'fk_col')`. Only the `OWNER` role voids, with a reason (`POST api/documents/{docType}/{id}/void`); corrections go through a credit note.
+- PAN (D7): only through `IPanProtector` (AES-GCM, key id byte for rotation, per-client keys via HKDF): `pan_enc` + `pan_hmac` (lookup) + `pan_last4` (display). Never store or log it in plain text. Keys come from user-secrets (dev) or `Pan__*` env vars, never appsettings; the API refuses to start without them. The client code feeds the key derivation: never rename a client code. No `aadhaar_last4`.
 - Errors: throw via `AppErrors.*` with a message code (and `field` for INLINE errors). Every new code needs a constant in `MessageCodes` and a row in a seed script.
 - Responses use the `ApiResponse<T>` envelope with trace ID.
-- New tables get the audit columns (`created_at/by`, `updated_at/by`, plus `is_active`, `discontinued_at/by` for masters) so `core.sync_audit_triggers()` attaches the trigger.
+- Client migrations must be backward compatible for one release: the previous API version must still run on the migrated schema, because a client database can be migrated (by `migrate clients` or a new instance starting) while the previous API version is still serving it, and a rollback leaves the new schema in place. Add columns nullable or with a default; drop or rename a column/table only in a later release, once no deployed version uses it. Never rewrite an applied script.
+- Each client's schema version (last client script, `migrated_at`, status, error) is recorded in `control.client` by every migration run.
+- New tables get the audit columns (`created_at/by`, `updated_at/by`, `row_version`, plus `is_active`, `discontinued_at/by` for masters) so `core.sync_audit_triggers()` attaches the trigger.
 - Respect branch and fiscal-year isolation in every query that reads transactional data.
 
 ## Keyboard-first UX

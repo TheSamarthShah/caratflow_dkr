@@ -1,18 +1,23 @@
 @let c = ctx();
-<div class="cf-choice">
-  <mat-checkbox
+<!-- cf-check: our box over a visually hidden native checkbox (Space toggles, the label click toggles). -->
+<label class="cf-check" [class.cf-check--disabled]="!c.state().editable">
+  <input
+    type="checkbox"
+    class="cf-visually-hidden"
     data-cf-input
-    [aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : ''"
+    [id]="c.ids?.input ?? null"
+    [attr.aria-label]="c.variant === 'cell' ? (c.def.label | cfText) : null"
+    [attr.aria-describedby]="c.ids?.message ?? null"
+    [attr.aria-invalid]="!!c.error()"
     [checked]="c.value() === true"
     [disabled]="!c.state().editable"
     [required]="c.state().required"
-    [aria-describedby]="c.error() ? id + '-error' : ''"
     (change)="onChange($event)"
-    (focusout)="c.touch()"
-  >
-    @if (c.variant === 'form') { {{ c.def.label | cfText }} }
-  </mat-checkbox>
-  @if (c.error(); as error) {
-    <div class="cf-choice__error" role="alert" [id]="id + '-error'">{{ error }}</div>
-  }
-</div>
+    (blur)="c.touch()"
+  />
+  <span class="cf-check__box" [class.cf-check__box--on]="c.value() === true" aria-hidden="true">
+    @if (c.value() === true) {
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">check</mat-icon>
+    }
+  </span>
+</label>

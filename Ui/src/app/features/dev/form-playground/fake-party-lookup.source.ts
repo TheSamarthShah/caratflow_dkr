@@ -29,6 +29,18 @@ const COLUMNS: LookupColumn[] = [
   { field: 'stateCode', label: 'PARTY_STATE', width: 80 },
 ];
 
+const GIVEN = ['Meena', 'Ravi', 'Hetal', 'Kiran', 'Nisha', 'Amit', 'Pooja', 'Suresh', 'Bhavna', 'Jignesh'];
+const FAMILY = ['Patel', 'Shah', 'Mehta', 'Desai', 'Joshi'];
+
+/** 50 deterministic counter customers for the sale playground: C001 … C050, phones 99090 00001 … */
+export const FAKE_CUSTOMERS: readonly FakeParty[] = Array.from({ length: 50 }, (_, i) => ({
+  id: i + 1,
+  code: `C${String(i + 1).padStart(3, '0')}`,
+  name: `${GIVEN[i % GIVEN.length]} ${FAMILY[Math.floor(i / GIVEN.length) % FAMILY.length]}`,
+  phone: `99090${String(i + 1).padStart(5, '0')}`,
+  stateCode: '24',
+}));
+
 /** Simulated network latency, so the debounce, stale-response and "searching…" paths get exercised. */
 export const FAKE_LATENCY_MS = 200;
 
@@ -55,11 +67,12 @@ export class FakePartyLookupSource implements CfLookupSource {
         columns: [{ field: 'tagNo', label: 'TAG_NO' }, { field: 'grossWt', label: 'TAG_GROSS_WT' }],
       };
     }
-    if (id !== 'party.supplier') return { rows: [], total: 0, columns: COLUMNS };
+    const parties = id === 'party.supplier' ? FAKE_PARTIES : id === 'party.customer' ? FAKE_CUSTOMERS : null;
+    if (!parties) return { rows: [], total: 0, columns: COLUMNS };
     const text = query.text.trim().toLowerCase();
     const rows = query.exact
-      ? FAKE_PARTIES.filter((p) => p.code.toLowerCase() === text || p.phone === text)
-      : FAKE_PARTIES.filter((p) => !text || p.name.toLowerCase().includes(text) || p.code.toLowerCase().includes(text));
+      ? parties.filter((p) => p.code.toLowerCase() === text || p.phone === text)
+      : parties.filter((p) => !text || p.name.toLowerCase().includes(text) || p.code.toLowerCase().includes(text));
     const { index, size } = query.page;
     return { rows: rows.slice(index * size, index * size + size), total: rows.length, columns: COLUMNS };
   }
@@ -67,6 +80,7 @@ export class FakePartyLookupSource implements CfLookupSource {
   async resolve(_id: string, values: unknown[]): Promise<Record<string, unknown>[]> {
     await delay();
     if (_id === 'item.tag') return SALE_TAGS.filter(t => values.includes(t.id));
+    if (_id === 'party.customer') return FAKE_CUSTOMERS.filter((p) => values.includes(p.id));
     return FAKE_PARTIES.filter((p) => values.includes(p.id));
   }
 }

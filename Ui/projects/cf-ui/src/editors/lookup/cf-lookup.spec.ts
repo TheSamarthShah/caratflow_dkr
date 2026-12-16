@@ -12,7 +12,7 @@ import {
   WriteResult,
 } from '@cf/ui/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CfLookup } from './cf-lookup';
+import { CfLookup, highlightParts } from './cf-lookup';
 
 type Row = Record<string, unknown>;
 
@@ -88,7 +88,7 @@ describe('cf-lookup', () => {
   let host: Host;
 
   const input = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input')!;
-  const options = () => [...document.querySelectorAll<HTMLElement>('.cf-lookup__option')];
+  const options = () => [...document.querySelectorAll<HTMLElement>('.cf-lookup__list [role=option].cf-menu__item')];
   const settle = () => fixture.whenStable(); // also waits for the debounce + search (PendingTasks)
 
   async function type(text: string): Promise<void> {
@@ -182,7 +182,8 @@ describe('cf-lookup', () => {
     input().blur();
     await settle();
     expect(host.ctx().setError).toHaveBeenLastCalledWith({ code: 'LOOKUP_NOT_FOUND', params: { text: 'zzz' } });
-    expect((fixture.nativeElement as HTMLElement).querySelector('mat-error')?.textContent?.trim()).toBe('LOOKUP_NOT_FOUND');
+    // Standalone, the error LINE is the host's job (cf-form draws it); the input still reports it.
+    expect(input().getAttribute('aria-invalid')).toBe('true');
 
     await type('Maha');
     expect(host.ctx().setError).toHaveBeenLastCalledWith(null);
@@ -233,5 +234,25 @@ describe('cf-lookup', () => {
     await settle();
     expect(source.resolve).toHaveBeenCalledTimes(1);
     expect(input().value).toBe('Mahalaxmi Gold House');
+  });
+});
+
+describe('highlightParts', () => {
+  it('splits around every case-insensitive match, keeping the original case', () => {
+    expect(highlightParts('Shree Ambica Shree', 'shree')).toEqual([
+      { text: 'Shree', match: true },
+      { text: ' Ambica ', match: false },
+      { text: 'Shree', match: true },
+    ]);
+  });
+
+  it('treats typed symbols literally and handles no query or no match', () => {
+    expect(highlightParts('A (B) C', '(b)')).toEqual([
+      { text: 'A ', match: false },
+      { text: '(B)', match: true },
+      { text: ' C', match: false },
+    ]);
+    expect(highlightParts('Gold', '')).toEqual([{ text: 'Gold', match: false }]);
+    expect(highlightParts('Gold', 'x')).toEqual([{ text: 'Gold', match: false }]);
   });
 });

@@ -1,0 +1,16 @@
+// Frame and bar looks: the global cf-screen / cf-topbar / cf-rail classes (_shell.scss, _screen.scss).
+:host {
+  display: block;
+  height: 100%;
+}
+
+// The screen area scrolls; the top bar, rail and status bar never do.
+.cf-screen__main {
+  overflow: auto;
+}
+
+// The status bar row spans both columns (under the rail too).
+.cf-app-shell__status {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

@@ -1,0 +1,33 @@
+// Panel: one titled part of a screen. Screen bar: title, mode badge, document no, actions.
+.cf-panel {
+  background: var(--cf-surface);
+  border: 1px solid var(--cf-line);
+  border-radius: var(--cf-radius-md);
+  box-shadow: var(--cf-shadow-panel);
+  min-width: 0;
+}
+.cf-panel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  min-height: 40px;
+  padding: 0 var(--cf-space-3);
+  border-bottom: 1px solid var(--cf-line);
+}
+.cf-panel__title { font: 600 15px/20px var(--font-sans); margin: 0; }
+.cf-panel__head .cf-kbd { margin-left: auto; }
+.cf-panel__body { padding: var(--cf-space-3) var(--cf-space-4) var(--cf-space-4); }
+.cf-panel--focused { border-color: var(--cf-primary); box-shadow: 0 0 0 1px var(--cf-primary); }
+.cf-section-title { font: 600 13px/18px var(--font-sans); color: var(--cf-ink); margin: 0 0 var(--cf-space-2); }
+
+.cf-screenbar {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-3);
+  padding: var(--cf-space-2) var(--cf-space-4);
+  background: var(--cf-surface);
+  border-bottom: 1px solid var(--cf-line);
+}
+.cf-screenbar__title { font: 600 18px/24px var(--font-sans); margin: 0; }
+.cf-screenbar__doc { font: 500 13px/18px var(--font-sans); color: var(--cf-ink-muted); font-variant-numeric: tabular-nums; }
+.cf-screenbar__actions { margin-left: auto; display: flex; gap: var(--cf-space-2); }

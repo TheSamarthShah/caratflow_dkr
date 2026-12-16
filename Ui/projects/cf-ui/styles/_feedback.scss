@@ -1,0 +1,35 @@
+// Feedback: the error summary and draft banners, and the undo toast.
+.cf-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cf-space-2);
+  padding: var(--cf-space-2) var(--cf-space-3);
+  border-radius: var(--cf-radius-md);
+  border: 1px solid var(--cf-line);
+  font: 400 13px/18px var(--font-sans);
+}
+.cf-banner--error { background: var(--cf-error-soft); border-color: var(--cf-error); }
+.cf-banner--error > .mat-icon { color: var(--cf-error); }
+.cf-banner--info { background: var(--cf-gold-soft); border-color: var(--cf-gold-fill); }
+.cf-banner__body { flex: 1; }
+.cf-banner__title { font-weight: 600; }
+.cf-banner ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cf-banner a { color: var(--cf-error); font-weight: 500; text-decoration: underline; cursor: pointer; }
+// The summary's items are buttons (Enter jumps), dressed as the design's links.
+.cf-banner__link { padding: 0; border: 0; background: none; color: var(--cf-error); font: 500 13px/18px var(--font-sans); text-align: start; text-decoration: underline; cursor: pointer; }
+.cf-banner__actions { display: flex; gap: var(--cf-space-2); }
+.cf-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cf-space-3);
+  min-height: 40px;
+  padding: 0 var(--cf-space-2) 0 var(--cf-space-3);
+  border-radius: var(--cf-radius-md);
+  background: var(--cf-shell);
+  color: var(--cf-on-shell);
+  box-shadow: var(--cf-shadow-popover);
+  font: 400 13px/18px var(--font-sans);
+}
+.cf-toast .cf-btn--ghost { color: var(--cf-gold-soft); }
+.cf-toast .cf-btn--ghost:hover { background: var(--cf-shell-raised); }
+.cf-toast .cf-kbd { background: transparent; color: var(--cf-on-shell-muted); border-color: var(--cf-shell-raised); }
