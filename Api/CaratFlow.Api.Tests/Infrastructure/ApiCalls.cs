@@ -27,6 +27,16 @@ public static class ApiCalls
         return http.SendAsync(request);
     }
 
+    /// <summary>Authenticated JSON call (POST by default) with the web (camelCase) serializer the UI uses.</summary>
+    public static Task<HttpResponseMessage> SendJsonAsync(
+        this HttpClient http, string path, object? body, string token, HttpMethod? method = null)
+    {
+        var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
+        if (body is not null) request.Content = JsonContent.Create(body, options: JsonSerializerOptions.Web);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return http.SendAsync(request);
+    }
+
     public static async Task<ApiResponse<T>> ReadAsync<T>(this HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ApiResponse<T>>(JsonSerializerOptions.Web))!;
 }

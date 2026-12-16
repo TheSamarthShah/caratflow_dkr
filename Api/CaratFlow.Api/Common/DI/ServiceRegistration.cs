@@ -65,6 +65,12 @@ public static class ServiceRegistration
             {
                 services.AddScoped(typeof(Data.IVoidableDocument), sp => sp.GetRequiredService(type));
             }
+
+            // Multi-implementation: every [Singleton] lookup provider joins IEnumerable<ILookupProvider>.
+            if (isSingleton && typeof(Core.Lookup.ILookupProvider).IsAssignableFrom(type))
+            {
+                services.AddSingleton(typeof(Core.Lookup.ILookupProvider), sp => sp.GetRequiredService(type));
+            }
         }
 
         return services;

@@ -75,6 +75,12 @@ public static class MessageCodes
     public const string TagRowVersion = "TAG_ROW_VERSION";
     public const string View = "view";
 
+    // Lookups (POST /api/lookup/{id})
+    /// <summary>No lookup with that id is registered on the server (HTTP 404).</summary>
+    public const string LookupNotRegistered = "LOOKUP_NOT_REGISTERED";
+    /// <summary>A required lookup param (e.g. metal type) was empty (HTTP 422, field <c>params.x</c>).</summary>
+    public const string LookupParamRequired = "LOOKUP_PARAM_REQUIRED";
+
     // Core module
     public const string PartyCreated = "PARTY_CREATED";
     public const string PartyNotFound = "PARTY_NOT_FOUND";
