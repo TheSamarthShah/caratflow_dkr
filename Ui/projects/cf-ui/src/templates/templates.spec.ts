@@ -1,11 +1,14 @@
 import { Component, Injectable, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScreenActionRegistry } from '@cf/ui/actions';
-import { CfDataSource, EntityDef, GridQuery, SaveObj, SaveOutcome } from '@cf/ui/core';
+import { CfDataSource, EntityDef, GridQuery, resolveFieldState, SaveObj, SaveOutcome } from '@cf/ui/core';
 import { provideCfBuiltIns } from '@cf/ui/editors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CF_DRAFT_SCOPE,
+  CF_SCREEN_ACCESS,
+  CfScreenAccess,
+  capEntityAccess,
   CfConfirm,
   CfReportRejected,
   CfReportResult,
@@ -106,7 +109,7 @@ let fixture: ComponentFixture<Host>;
 let confirmAnswer = true;
 const confirm = { discardChanges: vi.fn(async () => confirmAnswer) };
 
-function setup(screen: string, scope: string | null = 'ACME:u1') {
+function setup(screen: string, scope: string | null = 'ACME:u1', access?: (id: string) => CfScreenAccess) {
   TestBed.configureTestingModule({
     providers: [
       provideCfBuiltIns(),
@@ -119,6 +122,7 @@ function setup(screen: string, scope: string | null = 'ACME:u1') {
       provideCfReportSources({ history: FakeHistory }),
       { provide: CF_DRAFT_SCOPE, useValue: () => scope },
       { provide: CfConfirm, useValue: confirm },
+      ...(access ? [{ provide: CF_SCREEN_ACCESS, useValue: access }] : []),
     ],
   });
   fixture = TestBed.createComponent(Host);
@@ -275,6 +279,53 @@ describe('cf-master-screen (through cf-screen-host)', () => {
     await settle();
     expect(mode()).toBe('CF_MODE_DETAIL');
     expect(await TestBed.inject(ScreenActionRegistry).run('edit')).toEqual({ ok: false, reason: 'disabled' });
+  });
+});
+
+// ------------------------------------------------------------------ app access policy (CF_SCREEN_ACCESS)
+
+describe('cf-master-screen with CF_SCREEN_ACCESS', () => {
+  const readonly = (field: string) =>
+    el().querySelector(`cf-form [data-cf-field="${field}"]`)!.classList.contains('cf-field--readonly');
+
+  it('narrows the actions (toolbar AND shortcuts) and caps a field at read', async () => {
+    setup('item', 'ACME:u1', (id) => (id === 'item' ? { actions: ['new', 'save', 'cancel'], fields: { name: 'read' } } : {}));
+    await settle();
+
+    expect(el().querySelector('[data-cf-action="copy"]')).toBeNull();
+    expect(el().querySelector('[data-cf-action="save"]')).not.toBeNull();
+    expect(await TestBed.inject(ScreenActionRegistry).run('copy')).toEqual({ ok: false, reason: 'disabled' });
+    expect(readonly('name')).toBe(true);
+    expect(readonly('code')).toBe(false);
+  });
+
+  it('without save, every field is read-only', async () => {
+    setup('item', 'ACME:u1', () => ({ actions: [] }));
+    await settle();
+
+    expect(el().querySelector('[data-cf-action="save"]')).toBeNull();
+    expect(el().querySelector('[data-cf-action="new"]')).toBeNull();
+    expect(['code', 'name', 'secretNote'].map(readonly)).toEqual([true, true, true]);
+  });
+});
+
+describe('capEntityAccess', () => {
+  it('folds caps into mode caps, so a rule cannot lift them, and leaves other fields alone', () => {
+    const entity: EntityDef = {
+      name: 't', rowKey: 'id',
+      fields: [
+        { name: 'id', label: 'ID', type: 'number', key: 'auto' },
+        { name: 'limit', label: 'L', type: 'number', modes: { Edit: 'hidden' },
+          rules: [{ when: { field: 'id', in: [5] }, then: { access: 'edit' } }] },
+      ],
+    };
+
+    const capped = capEntityAccess(entity, { limit: 'read' }, false);
+    expect(capped.fields[0]).toBe(entity.fields[0]);
+    expect(capped.fields[1].modes).toEqual({ Add: 'read', Edit: 'hidden', Copy: 'read', Detail: 'read' });
+    expect(resolveFieldState(capped.fields[1], 'Add', { id: 5 }).access).toBe('read'); // the rule says edit
+    expect(capEntityAccess(entity, undefined, false)).toBe(entity);
+    expect(capEntityAccess(entity, undefined, true).fields.every((f) => f.modes?.Add === 'read')).toBe(true);
   });
 });
 

@@ -22,7 +22,8 @@ public sealed partial class PartyService(
     PartyRepository repository,
     TransactionRunner transactions,
     IClientContext context,
-    IPanProtector pans)
+    IPanProtector pans,
+    IUserAccessService access)
 {
     public Task<PagedResult<PartyListItem>> ListAsync(GridQueryRequest query, CancellationToken ct) =>
         repository.ListAsync(query, context.BranchId, ct);
@@ -60,6 +61,7 @@ public sealed partial class PartyService(
                     if (await repository.CodeExistsAsync(party.PartyCode, scope, token))
                         AppErrors.Validation(MessageCodes.PartyCodeExists, field: "partyCode", new { code = party.PartyCode });
                     party.BranchId = null; // D12: new parties are shared by every branch
+                    await RequireFieldRightsAsync(party, existing: null, token);
                     ApplyPan(party, item, clientCode, existing: null);
                 }
                 else
@@ -69,6 +71,7 @@ public sealed partial class PartyService(
                     party.Id = existing.Id;
                     party.PartyCode = existing.PartyCode; // locked after create, whatever the client sent
                     party.IsActive = item.IsActive ?? existing.IsActive;
+                    await RequireFieldRightsAsync(party, existing, token);
                     ApplyPan(party, item, clientCode, existing);
                 }
 
@@ -87,6 +90,21 @@ public sealed partial class PartyService(
             AppErrors.Validation(MessageCodes.PartyCodeExists, field: "partyCode", new { code = party.PartyCode });
             throw; // unreachable: AppErrors throws
         }
+    }
+
+    /// <summary>
+    /// Field-level rights on top of "parties.edit" (checked by the endpoint). Compared with the STORED row, so
+    /// a cashier may save a party whose limits a manager set, as long as the limits come back unchanged; on add,
+    /// any non-zero limit counts as setting one. Refused with 403 naming the field, never silently kept.
+    /// </summary>
+    private async Task RequireFieldRightsAsync(Party party, Party? existing, CancellationToken ct)
+    {
+        if (party.CreditLimitInr != (existing?.CreditLimitInr ?? 0m))
+            await access.RequireAsync(Permissions.PartiesEditLimits, field: "creditLimitInr", ct);
+        if (party.MetalLimitGrams != (existing?.MetalLimitGrams ?? 0m))
+            await access.RequireAsync(Permissions.PartiesEditLimits, field: "metalLimitGrams", ct);
+        if (party.IsActive != (existing?.IsActive ?? true))
+            await access.RequireAsync(Permissions.PartiesDeactivate, field: "isActive", ct);
     }
 
     /// <summary>

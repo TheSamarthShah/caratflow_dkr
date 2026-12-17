@@ -1,12 +1,15 @@
-import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import { EnvironmentProviders, inject, makeEnvironmentProviders } from '@angular/core';
 import {
   CF_DRAFT_SCOPE,
+  CF_SCREEN_ACCESS,
   provideCfDataSources,
   provideCfEntities,
   provideCfReportSources,
   provideCfScreens,
 } from '@cf/ui/templates';
-import { currentDraftScope } from '../core/data/draft-scope';
+import { screenAccess } from '../core/auth/screen-access';
+import { SessionService } from '../core/auth/session.service';
+import { draftScopeFromToken } from '../core/data/draft-scope';
 import { PartyDataSource } from './masters/party/party.data-source';
 import { RateDataSource } from './masters/rate/rate.data-source';
 import { RateHistoryReportSource } from './reports/rate-history/rate-history.report-source';
@@ -37,6 +40,20 @@ export function provideJsonScreens(): EnvironmentProviders {
       rateHistory: RateHistoryReportSource,
     }),
     // Drafts belong to one user of one client (two cashiers on one PC never see each other's work).
-    { provide: CF_DRAFT_SCOPE, useValue: currentDraftScope },
+    {
+      provide: CF_DRAFT_SCOPE,
+      useFactory: () => {
+        const session = inject(SessionService);
+        return () => draftScopeFromToken(session.accessToken());
+      },
+    },
+    // Role-based UI: hide actions and lock fields the user may not use (the API refuses them anyway).
+    {
+      provide: CF_SCREEN_ACCESS,
+      useFactory: () => {
+        const session = inject(SessionService);
+        return (screenId: string) => screenAccess(screenId, (p) => session.can(p));
+      },
+    },
   ]);
 }

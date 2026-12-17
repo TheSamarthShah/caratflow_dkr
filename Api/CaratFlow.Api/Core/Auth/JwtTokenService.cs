@@ -13,7 +13,7 @@ public sealed class JwtOptions
     public string Audience { get; init; } = "caratflow-ui";
     public string SigningKey { get; init; } = "";
 
-    /// <summary>Short-lived on purpose. TODO: refresh tokens (rotating, stored hashed in the control DB).</summary>
+    /// <summary>Short-lived on purpose; the UI renews it through the refresh cookie (RefreshTokenService).</summary>
     public int AccessTokenMinutes { get; init; } = 30;
 
     public SymmetricSecurityKey GetSigningKey()

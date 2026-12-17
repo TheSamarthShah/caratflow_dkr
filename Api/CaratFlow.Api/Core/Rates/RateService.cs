@@ -4,6 +4,7 @@ using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Validation;
 
 namespace CaratFlow.Api.Core.Rates;
@@ -14,7 +15,8 @@ namespace CaratFlow.Api.Core.Rates;
 /// "all branches" (branch_id NULL).
 /// </summary>
 [Scoped]
-public sealed class RateService(RateRepository repository, TransactionRunner transactions, IClientContext context, TimeProvider clock)
+public sealed class RateService(
+    RateRepository repository, TransactionRunner transactions, IClientContext context, TimeProvider clock, IUserAccessService access)
 {
     /// <summary>Clock skew allowed between "now" on the counter and on the server for effectiveFrom.</summary>
     private static readonly TimeSpan BackdateTolerance = TimeSpan.FromMinutes(5);
@@ -45,6 +47,8 @@ public sealed class RateService(RateRepository repository, TransactionRunner tra
         var item = changes.Add[0];
         var now = clock.GetUtcNow();
         Validate(item, now);
+        // "rates.add" was checked by the endpoint; a rate for every branch needs more (OWNER / ADMIN).
+        if (item.AllBranches) await access.RequireAsync(Permissions.RatesAddAllBranches, field: "allBranches", ct);
 
         var rate = new DailyRate
         {

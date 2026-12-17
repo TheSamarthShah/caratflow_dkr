@@ -24,7 +24,8 @@ public sealed class RateTests(PostgresFixture db) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _token = (await _http.LoginAsync(Client)).AccessToken;
+        // Rates are added by OWNER / ADMIN / MANAGER, "all branches" only by OWNER / ADMIN (role tests: RoleAccessTests).
+        _token = (await _http.LoginAsAsync(Client, RoleLogins.Owner)).AccessToken;
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         await using var conn = db.OpenClient(Client);
         _purity = await conn.ExecuteScalarAsync<long>("""
@@ -75,7 +76,7 @@ public sealed class RateTests(PostgresFixture db) : IAsyncLifetime
             "SELECT id, branch_id, created_by FROM core.daily_rates WHERE id = ANY(@Ids) ORDER BY id", new { Ids = new[] { own, shared } })).ToList();
         Assert.NotNull(rows[0].BranchId);                  // the login's branch
         Assert.Null(rows[1].BranchId);                     // D12: "all branches"
-        Assert.All(rows, r => Assert.Equal(Client.UserId, r.CreatedBy)); // audit trigger fills it
+        Assert.All(rows, r => Assert.Equal(RoleLogins.Owner, r.CreatedBy)); // audit trigger fills it (owner user id = login)
 
         var dto = (await (await _http.SendJsonAsync($"/api/rates/{own}", null, _token, HttpMethod.Get)).ReadAsync<RateDto>()).Data!;
         Assert.Equal((6500.1234m, 6400m, false), (dto.SellRatePerGram, dto.BuyRatePerGram, dto.AllBranches));

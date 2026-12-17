@@ -36,6 +36,8 @@ public static class MessageCodes
     public const string LoginFailed = "LOGIN_FAILED";
     public const string ClientSuspended = "CLIENT_SUSPENDED";
     public const string BranchNotAvailable = "BRANCH_NOT_AVAILABLE";
+    /// <summary>The user's role does not allow this action (HTTP 403; <c>field</c> set for a field-level right).</summary>
+    public const string PermissionDenied = "PERMISSION_DENIED";
 
     // Grid captions
     public const string CfGridDeleted = "CF_GRID_DELETED";

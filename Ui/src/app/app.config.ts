@@ -4,6 +4,7 @@ import { routes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { apiInterceptor } from './core/interceptors/api.interceptor';
 import { MessageService } from './core/services/message.service';
+import { SessionService } from './core/auth/session.service';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_RIPPLE_GLOBAL_OPTIONS, MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideCfUi } from './cf-ui.providers';
@@ -13,6 +14,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([apiInterceptor])),
     provideAppInitializer(() => inject(MessageService).init()),
+    // A reload keeps the user signed in: a fresh access token from the HttpOnly refresh cookie.
+    provideAppInitializer(() => inject(SessionService).restore()),
     {
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
       useValue: {

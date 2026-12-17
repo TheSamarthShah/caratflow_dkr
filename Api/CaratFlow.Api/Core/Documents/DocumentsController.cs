@@ -2,6 +2,7 @@ using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CaratFlow.Api.Core.Documents;
@@ -22,6 +23,7 @@ public sealed record VoidDocumentResponse(long Id, int RowVersion);
 public sealed class DocumentsController(IEnumerable<IVoidableDocument> documents) : ControllerBase
 {
     [HttpPost("{docType}/{id:long}/void")]
+    [RequirePermission(Permissions.DocumentsVoid)] // and the OWNER check inside the void transaction (D6)
     public async Task<ActionResult<ApiResponse<VoidDocumentResponse>>> Void(
         string docType,
         long id,

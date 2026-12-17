@@ -33,6 +33,8 @@ services:
       - Pan__ActiveKeyId=${PAN_ACTIVE_KEY_ID:-1}
       - Pan__Keys__1=${PAN_KEY_1}
       - Pan__HmacKey=${PAN_HMAC_KEY}
+      # Only NGINX may name the real client IP (sign-in lockout); must match the ui ipv4_address below.
+      - ReverseProxy__TrustedProxies=${UI_PROXY_IP:-172.30.0.10}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
     depends_on:
       db:
@@ -50,10 +52,16 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    environment:
+      - UI_HTTPS_PORT=${UI_HTTPS_PORT:-8443} # used by the HTTP → HTTPS redirect
+    volumes:
+      - ./certs:/etc/nginx/certs:ro # cert.pem + key.pem, see .env.example
     networks:
-      - internal_network
+      internal_network:
+        ipv4_address: ${UI_PROXY_IP:-172.30.0.10}
     ports:
       - "${UI_PORT:-8080}:80"
+      - "${UI_HTTPS_PORT:-8443}:443"
 
 volumes:
   pgdata:
@@ -61,3 +69,6 @@ volumes:
 networks:
   internal_network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:-172.30.0.0/24}

@@ -9,6 +9,8 @@ public sealed record LoginRequest(
     string Password,
     long? BranchId = null);
 
+/// <summary>Answer of sign-in and refresh. The refresh token is NOT here: it travels only in the HttpOnly cookie.</summary>
+/// <param name="Permissions">What the UI may offer (see <c>Permissions</c>). The server re-checks on every call.</param>
 public sealed record LoginResponse(
     string AccessToken,
     DateTimeOffset ExpiresAt,
@@ -16,15 +18,20 @@ public sealed record LoginResponse(
     string UserId,
     string FullName,
     long BranchId,
-    string BranchName);
+    string BranchName,
+    string Role,
+    IReadOnlyList<string> Permissions);
 
-/// <summary>What the server sees for the current token. <c>DatabaseName</c> is <c>current_database()</c>.</summary>
+/// <summary>What the server sees for the current token. <c>DatabaseName</c> is <c>current_database()</c>.
+/// Role and permissions are read now (30 s cache), so the UI can catch up after a demotion.</summary>
 public sealed record SessionInfo(
     long ClientId,
     string ClientCode,
     string UserId,
     long BranchId,
-    string DatabaseName);
+    string DatabaseName,
+    string Role,
+    IReadOnlyList<string> Permissions);
 
 /// <summary>What the sign-in form needs before anyone is signed in.</summary>
 /// <param name="ClientCodeRequired">False in single-client mode: the form asks only for login and password.</param>

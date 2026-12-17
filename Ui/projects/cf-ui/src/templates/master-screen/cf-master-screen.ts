@@ -42,6 +42,7 @@ import { CfStatusBar } from '@cf/ui/shell';
 import { CfTextPipe } from '@cf/ui/text';
 import { CfDraft, draftKey, DraftStore, withoutSecrets } from '../draft-store';
 import { CF_DRAFT_SCOPE, CfTemplateRegistry } from '../registry';
+import { CF_SCREEN_ACCESS, capEntityAccess } from '../screen-access';
 import { CfConfirm, CfDirtyAware } from '../unsaved-changes';
 
 type Row = Record<string, unknown>;
@@ -84,7 +85,16 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   private readonly text = inject(CF_TEXT_RESOLVER);
   private readonly logError = inject(CF_ERROR_LOGGER);
   private readonly draftScope = inject(CF_DRAFT_SCOPE);
+  private readonly screenAccess = inject(CF_SCREEN_ACCESS);
   private readonly injector = inject(Injector);
+
+  /** The app's access policy for this screen (re-evaluated when the user's permissions change). */
+  private readonly access = computed(() => this.screenAccess(this.config().id));
+  /** No save action → nothing the user types could be kept, so every field is read-only. */
+  private readonly readOnly = computed(() => !this.allowedActions().has('save') && !this.allowedActions().has('saveNew'));
+  /** The entity cf-form gets: permission caps folded into each field's mode caps (see capEntityAccess). */
+  protected readonly formEntity = computed<EntityDef>(() =>
+    capEntityAccess(this.entity(), this.access().fields, this.readOnly()));
 
   // ---------------------------------------------------------------- list
   private readonly dataSource = computed<CfDataSource<Row>>(() => this.templates.dataSource(this.config().dataSource));
@@ -150,7 +160,9 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   // ---------------------------------------------------------------- actions
   private readonly allowedActions = computed<ReadonlySet<MasterActionId>>(() => {
     const cfg = this.config();
-    return new Set(cfg.actions ?? (cfg.addOnly ? ADD_ONLY_ACTION_IDS : MASTER_ACTION_IDS));
+    const configured = cfg.actions ?? (cfg.addOnly ? ADD_ONLY_ACTION_IDS : MASTER_ACTION_IDS);
+    const permitted = this.access().actions;
+    return new Set(permitted ? configured.filter((id) => permitted.includes(id)) : configured);
   });
   private readonly busy = computed(() => this.saving() || this.loadingRecord());
 

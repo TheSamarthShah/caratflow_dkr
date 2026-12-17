@@ -19,11 +19,3 @@ export function draftScopeFromToken(token: string | null): string | null {
     return null;
   }
 }
-
-export function currentDraftScope(): string | null {
-  try {
-    return draftScopeFromToken(localStorage.getItem('cf_token'));
-  } catch {
-    return null; // storage blocked: no drafts either
-  }
-}

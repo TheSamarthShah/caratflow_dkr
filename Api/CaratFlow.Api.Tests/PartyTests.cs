@@ -22,7 +22,8 @@ public sealed class PartyTests(PostgresFixture db) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _token = (await _http.LoginAsync(Client)).AccessToken;
+        // Limits and deactivation need MANAGER or above (role tests: RoleAccessTests).
+        _token = (await _http.LoginAsAsync(Client, RoleLogins.Owner)).AccessToken;
         await using var conn = db.OpenClient(Client);
         _otherBranchParty = await conn.ExecuteScalarAsync<long>("""
             INSERT INTO core.parties (party_code, name, is_customer, branch_id) VALUES ('PT-OTHER', 'Pt Other Branch', TRUE, @B)

@@ -1,0 +1,172 @@
+using System.Collections.Concurrent;
+using System.Net;
+using CaratFlow.Api.Common.Constants;
+using CaratFlow.Api.Tests.Infrastructure;
+using Dapper;
+
+namespace CaratFlow.Api.Tests;
+
+/// <summary>
+/// Every role against every action, over HTTP. <see cref="Allowed"/> is the approved role × action table: a role
+/// gets exactly those actions and 403 PERMISSION_DENIED for every other one. Change the table here and in
+/// <c>RolePermissions</c> together.
+/// </summary>
+[Collection(DatabaseCollection.Name)]
+public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
+{
+    public enum Act
+    {
+        SessionMe, Lookup,
+        RatesList, RatesGet, RatesHistory, RatesAdd, RatesAddAllBranches,
+        PartiesList, PartiesGet, PartiesAdd, PartiesAddWithLimits, PartiesEdit, PartiesEditLimits, PartiesDeactivate,
+        Void,
+    }
+
+    private static readonly Act[] ReadOnly =
+        [Act.SessionMe, Act.Lookup, Act.RatesList, Act.RatesGet, Act.RatesHistory, Act.PartiesList, Act.PartiesGet];
+
+    private static readonly Act[] ManagerWrites =
+        [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate];
+
+    /// <summary>The approved table.</summary>
+    private static readonly Dictionary<string, Act[]> Allowed = new()
+    {
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites],
+        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit],
+        [RoleLogins.Auditor] = ReadOnly,
+        [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
+    };
+
+    public static TheoryData<string, Act> Cases()
+    {
+        var data = new TheoryData<string, Act>();
+        foreach (var login in Allowed.Keys)
+            foreach (var act in Enum.GetValues<Act>())
+                data.Add(login, act);
+        return data;
+    }
+
+    // xUnit makes a new instance per row: tokens are kept per login for the whole run (30 min is plenty).
+    private static readonly ConcurrentDictionary<string, string> Tokens = new();
+
+    private readonly HttpClient _http = db.App.CreateClient();
+    private TestClient Client => db.ClientA;
+    private long _purity, _rate, _party;
+    private int _partyVersion;
+
+    public async Task InitializeAsync()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        await using var conn = db.OpenClient(Client);
+        _purity = await conn.ExecuteScalarAsync<long>("""
+            INSERT INTO core.metal_purities (code, name, metal_type, touch_percent) VALUES (@C, 'Role 22K', 'GOLD', 91.6) RETURNING id
+            """, new { C = $"R{suffix}" });
+        _rate = await conn.ExecuteScalarAsync<long>("""
+            INSERT INTO core.daily_rates (branch_id, purity_id, effective_from, sell_rate_per_gram, buy_rate_per_gram)
+            VALUES (NULL, @P, NOW() - INTERVAL '1 day', 100, 90) RETURNING id
+            """, new { P = _purity });
+        (_party, _partyVersion) = await conn.QuerySingleAsync<(long, int)>("""
+            INSERT INTO core.parties (party_code, name, is_customer, credit_limit_inr, metal_limit_grams)
+            VALUES (@C, 'Role party', TRUE, 5000, 10) RETURNING id, row_version
+            """, new { C = $"RP-{suffix}" });
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task Each_role_gets_exactly_the_approved_actions(string login, Act act)
+    {
+        var response = await PerformAsync(act, await TokenAsync(login));
+
+        if (Allowed[login].Contains(act))
+        {
+            // The void endpoint is a stub until billing registers document types: the owner passes the
+            // permission check and then gets 404 for the unknown type.
+            var expected = act == Act.Void ? HttpStatusCode.NotFound : HttpStatusCode.OK;
+            Assert.True(response.StatusCode == expected, $"{login} {act}: expected {expected}, got {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        }
+        else
+        {
+            Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{login} {act}: expected 403, got {(int)response.StatusCode}");
+            Assert.Equal(MessageCodes.PermissionDenied, (await response.ReadAsync<object>()).Messages.Single().Code);
+        }
+    }
+
+    [Theory]
+    [InlineData(RoleLogins.Manager, Act.RatesAddAllBranches, "allBranches")]
+    [InlineData(RoleLogins.Cashier, Act.PartiesAddWithLimits, "creditLimitInr")]
+    [InlineData(RoleLogins.Cashier, Act.PartiesEditLimits, "creditLimitInr")]
+    [InlineData(RoleLogins.Cashier, Act.PartiesDeactivate, "isActive")]
+    public async Task A_field_level_refusal_names_the_field_and_changes_nothing(string login, Act act, string field)
+    {
+        var response = await PerformAsync(act, await TokenAsync(login));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var message = (await response.ReadAsync<object>()).Messages.Single();
+        Assert.Equal((MessageCodes.PermissionDenied, field), (message.Code, message.Field));
+
+        await using var conn = db.OpenClient(Client);
+        var party = await conn.QuerySingleAsync<(decimal Credit, bool Active, int Version)>(
+            "SELECT credit_limit_inr, is_active, row_version FROM core.parties WHERE id = @Id", new { Id = _party });
+        Assert.Equal((5000m, true, _partyVersion), party);
+    }
+
+    [Fact]
+    public async Task Sign_in_and_session_tell_the_ui_what_the_role_may_do()
+    {
+        var login = await _http.LoginAsAsync(Client, RoleLogins.Manager);
+        Assert.Equal("MANAGER", login.Role);
+        Assert.Contains("rates.add", login.Permissions);
+        Assert.DoesNotContain("rates.addAllBranches", login.Permissions);
+
+        var me = (await (await _http.GetMeAsync(login.AccessToken)).ReadAsync<Core.Auth.SessionInfo>()).Data!;
+        Assert.Equal(login.Permissions, me.Permissions);
+
+        var staff = await _http.LoginAsAsync(Client, RoleLogins.Staff);
+        Assert.Equal(["parties.view", "rates.view"], staff.Permissions);
+    }
+
+    private async Task<string> TokenAsync(string login)
+    {
+        if (Tokens.TryGetValue(login, out var token)) return token;
+        token = (await _http.LoginAsAsync(Client, login)).AccessToken;
+        return Tokens[login] = token;
+    }
+
+    private Task<HttpResponseMessage> PerformAsync(Act act, string token)
+    {
+        var code = $"RA-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+        object NewParty(decimal credit) => new { partyCode = code, name = "Role new", isCustomer = true, isActive = true, creditLimitInr = credit, metalLimitGrams = 0m };
+        object EditParty(decimal credit, bool active) => new
+        {
+            id = _party, name = "Role party", isCustomer = true, isActive = active,
+            creditLimitInr = credit, metalLimitGrams = 10m, rowVersion = _partyVersion, panChanged = false,
+        };
+        object Add(object item) => new { add = new[] { item }, update = Array.Empty<object>(), delete = Array.Empty<object>() };
+        object Update(object item) => new { add = Array.Empty<object>(), update = new[] { item }, delete = Array.Empty<object>() };
+
+        return act switch
+        {
+            Act.SessionMe => _http.GetMeAsync(token),
+            Act.Lookup => _http.SendJsonAsync("/api/lookup/party.any", new { text = "Role" }, token),
+            Act.RatesList => _http.SendJsonAsync("/api/rates/list", new { }, token),
+            Act.RatesGet => _http.SendJsonAsync($"/api/rates/{_rate}", null, token, HttpMethod.Get),
+            Act.RatesHistory => _http.SendJsonAsync("/api/rates/history", new { purityId = _purity }, token),
+            Act.RatesAdd => _http.SendJsonAsync("/api/rates/save", Add(new { purityId = _purity, sellRatePerGram = 101m, buyRatePerGram = 91m }), token),
+            Act.RatesAddAllBranches => _http.SendJsonAsync("/api/rates/save",
+                Add(new { purityId = _purity, sellRatePerGram = 102m, buyRatePerGram = 92m, allBranches = true }), token),
+            Act.PartiesList => _http.SendJsonAsync("/api/parties/list", new { }, token),
+            Act.PartiesGet => _http.SendJsonAsync($"/api/parties/{_party}", null, token, HttpMethod.Get),
+            Act.PartiesAdd => _http.SendJsonAsync("/api/parties/save", Add(NewParty(0m)), token),
+            Act.PartiesAddWithLimits => _http.SendJsonAsync("/api/parties/save", Add(NewParty(1000m)), token),
+            Act.PartiesEdit => _http.SendJsonAsync("/api/parties/save", Update(EditParty(5000m, true)), token),
+            Act.PartiesEditLimits => _http.SendJsonAsync("/api/parties/save", Update(EditParty(6000m, true)), token),
+            Act.PartiesDeactivate => _http.SendJsonAsync("/api/parties/save", Update(EditParty(5000m, false)), token),
+            Act.Void => _http.SendJsonAsync("/api/documents/sale.invoice/1/void", new { reason = "test", rowVersion = 1 }, token),
+            _ => throw new ArgumentOutOfRangeException(nameof(act)),
+        };
+    }
+}

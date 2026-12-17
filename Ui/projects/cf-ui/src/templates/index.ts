@@ -4,6 +4,7 @@ export * from './registry';
 export * from './validate-screen-config';
 export * from './resolve-screen';
 export * from './draft-store';
+export * from './screen-access';
 export * from './unsaved-changes';
 export * from './confirm-dialog/cf-confirm-dialog';
 export * from './master-screen/cf-master-screen';

@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { SKIP_GLOBAL_ERROR } from '../interceptors/api.interceptor';
+import { SKIP_GLOBAL_ERROR } from '../interceptors/skip-global-error';
 import { ApiResponse } from '../models/api.model';
 import { MessageService } from './message.service';
 
