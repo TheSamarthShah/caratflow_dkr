@@ -1,0 +1,22 @@
+{
+  "name": "changeHistoryFilter",
+  "rowKey": "tableName",
+  "fields": [
+    {
+      "name": "tableName", "label": "AUDIT_TABLE", "type": "select", "hint": "AUDIT_TABLE_HINT",
+      "options": [
+        { "code": "core.parties", "label": "AUDIT_TABLE_PARTIES" },
+        { "code": "core.users", "label": "AUDIT_TABLE_USERS" },
+        { "code": "core.branches", "label": "AUDIT_TABLE_BRANCHES" },
+        { "code": "core.metal_purities", "label": "AUDIT_TABLE_PURITIES" },
+        { "code": "core.units", "label": "AUDIT_TABLE_UNITS" },
+        { "code": "core.tax_rules", "label": "AUDIT_TABLE_TAX_RULES" },
+        { "code": "core.system_settings", "label": "AUDIT_TABLE_SETTINGS" }
+      ]
+    },
+    { "name": "rowKey", "label": "AUDIT_RECORD", "type": "text", "maxLength": 100, "hint": "AUDIT_RECORD_HINT" },
+    { "name": "userId", "label": "AUDIT_USER_ID", "type": "text", "maxLength": 60, "hint": "AUDIT_USER_ID_HINT" },
+    { "name": "fromDate", "label": "AUDIT_FROM_DATE", "type": "date", "hint": "AUDIT_FROM_DATE_HINT" },
+    { "name": "toDate", "label": "AUDIT_TO_DATE", "type": "date", "hint": "AUDIT_TO_DATE_HINT" }
+  ]
+}

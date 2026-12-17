@@ -12,6 +12,7 @@ export const Permission = {
   partiesDeactivate: 'parties.deactivate',
   documentsVoid: 'documents.void',
   usersManage: 'users.manage',
+  auditView: 'audit.view',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

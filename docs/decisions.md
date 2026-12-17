@@ -18,6 +18,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D12 | Masters & reports | Screen configs (master, report) are `.json` files today and move to the DB later: plain data, checked at runtime by `validateScreenConfig` (also run over every file in a spec) and in the editor by a JSON Schema. Masters are never hard-deleted: an `isActive` flag deactivates them. Daily rates are add-only (a correction is a newer entry, so rate history never changes). New parties are shared across branches (`branch_id` NULL); new rates belong to the current branch unless marked "all branches". |
 | D13 | Deployment | One capsule per client: each client gets its own API deployment and databases (control DB with one client row + the client DB). `Client:Code` (`CLIENT_CODE` env) names the capsule's client: sign-in then asks only for login and password, another client code is refused, and a token whose client (id AND code claim `ccd`) is not that client gets 401. The multi-client plumbing of D1 stays (control DB, routing, `client create` / `migrate clients`) and works with one row; leaving `Client:Code` unset re-enables code-based sign-in (tests, a future shared host). Each capsule has its own JWT signing key and PAN keys. Never change a client code once PANs are stored (it feeds the PAN keys). |
 | D14 | Staff, sessions & passwords | See **D14 in detail** below. Roles map to permissions in code (`RolePermissions`); staff are managed on the Users master by OWNER and ADMIN (`users.manage`); masters rule of D12 applies (never hard-deleted). |
+| D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -34,8 +35,9 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Deactivate parties (`parties.deactivate`) | ✓ | ✓ | ✓ | | |
 | Void posted documents (`documents.void`, D6) | ✓ | | | | |
 | Manage staff users, reset passwords (`users.manage`) | ✓ | ✓ | | | |
+| Read the change history (`audit.view`, D15) | ✓ | ✓ | | | ✓ |
 
-An unknown role (column default `STAFF`, a typo) gets the AUDITOR set: failing closed.
+An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
 ### Rules on staff users (checked by the server, inside one client-DB transaction that locks the active OWNER rows)
 - Only an OWNER creates, edits, promotes to or demotes from OWNER, and only an OWNER resets an OWNER's password. An ADMIN does everything else.
@@ -80,3 +82,29 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - **Reset password** by OWNER or ADMIN (ADMIN not for an OWNER) sets a 10-character temporary password, shown once, with `must_change_password`. Sign-in with it answers `PASSWORD_CHANGE_REQUIRED` (403, no tokens); the user sets a new password through `POST api/auth/password/expired` and is signed in.
 - Both revoke the user's sessions through `RevokeAllForLoginAsync`, set `tokens_valid_after` (so open access tokens stop within one cache period, ≤30 s) and clear the role cache.
 - **Owner locked out:** `dotnet run -- user reset-password --client CODE --login NAME` (server shell only) prints a temporary password once, with the same forced change. It warns, but does not reactivate, when the login or user is inactive.
+
+## D15 in detail: change history
+
+### What is recorded (migration 109)
+- `audit.record_row_change()` runs AFTER INSERT, UPDATE and DELETE, for each row, in the same transaction as the change. A rolled-back save leaves no history. It runs after every BEFORE trigger, so it sees the row as stored.
+- **UPDATE**: only the columns whose value changed, as `{"col": {"old": .., "new": ..}}`. An update that changes nothing but skipped columns writes no row. **INSERT**: every non-null column as `new`. **DELETE**: every non-null column as `old`.
+- **Who and where**: `app.current_user_id` and `app.current_branch_id` (D3). Without them (CLI, psql, a background job) the change is still recorded, with no user: the report shows "System". `db_role` keeps the database login, so a raw SQL edit names who ran it. `tx_id` (`pg_current_xact_id()::text::bigint`) groups one save.
+- **Hidden** (stored only as `{"changed": true}`, never the value): `pan_enc`, `pan_hmac`, `password_hash` on every table, any column whose name ends in `_enc`, `_hmac` or `_hash` or contains `password`, `secret` or `token`, plus per-table extras. `pan_last4` is recorded normally (it is shown on screen).
+- **Skipped** (not recorded): `created_at`, `created_by`, `updated_at`, `updated_by`, `row_version`. The history row already says who and when.
+- **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
+
+### Where
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history) and the text tables (`app_messages`, translations, languages).
+- A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
+
+### Append-only and its limit
+- UPDATE, DELETE and TRUNCATE on `audit.row_change` are refused by triggers (`CFH01 HISTORY_APPEND_ONLY`), as for posted documents (script 103).
+- **Limit**: triggers stop ordinary SQL, not the table owner. Today the API connects as the database owner, which can `DISABLE TRIGGER`, drop the table or INSERT invented history rows; a superuser can also skip triggers (`session_replication_role = replica`).
+- **Proposed, not built: role `caratflow_app`** for the API. A login that owns nothing: DML on business tables, only SELECT on `audit.row_change`, no ALTER, so it cannot disable a trigger or write history by hand. The recording function is already `SECURITY DEFINER` (pinned `search_path`), so it keeps writing history for that role without an INSERT grant. Migrations keep running under the owner role through a separate connection string.
+
+### Report
+- `POST api/audit/history`, permission `audit.view` (OWNER, ADMIN, AUDITOR). Filters: table (only the list above), record key, user login, Indian calendar days (at most 366; blank = the last 30 days). Times are shown in IST with seconds.
+- One line per changed column of an UPDATE; an INSERT ("Created") and a DELETE are one line each, their values stay in `audit.row_change`. Hidden columns and password lines have no values.
+- Not limited to the signed-in branch: these tables are client-wide masters and users sign in to any branch. Branch is a column and could become a filter.
+- Column names are shown as stored (`full_name`); mapping them to field captions is a later step.

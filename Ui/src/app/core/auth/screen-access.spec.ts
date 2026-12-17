@@ -8,7 +8,7 @@ const ROLE: Record<string, PermissionName[]> = {
   MANAGER: [Permission.ratesView, Permission.ratesAdd, Permission.partiesView, Permission.partiesEdit,
     Permission.partiesEditLimits, Permission.partiesDeactivate],
   CASHIER: [Permission.ratesView, Permission.partiesView, Permission.partiesEdit],
-  AUDITOR: [Permission.ratesView, Permission.partiesView],
+  AUDITOR: [Permission.ratesView, Permission.partiesView, Permission.auditView],
 };
 const access = (screen: string, role: string) => screenAccess(screen, (p) => ROLE[role].includes(p));
 

@@ -7,6 +7,7 @@ import { MatCell, MatCellDef, MatColumnDef, MatHeaderCell, MatHeaderCellDef, Mat
 import { ScreenActionRegistry } from '@cf/ui/actions';
 import { CF_ERROR_LOGGER, CfLookupSource, LookupColumn, LookupDef } from '@cf/ui/core';
 import { CfTextPipe } from '@cf/ui/text';
+import { provideCfFormFieldDefaults } from '../../form-field-defaults';
 
 type Row = Record<string, unknown>;
 
@@ -53,6 +54,8 @@ let nextId = 0;
     MatRow,
     CfTextPipe,
   ],
+  // Outlined search field with a dynamic hint line (see provideCfFormFieldDefaults).
+  viewProviders: [provideCfFormFieldDefaults()],
   templateUrl: './cf-lookup-dialog.html',
   styleUrl: './cf-lookup-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

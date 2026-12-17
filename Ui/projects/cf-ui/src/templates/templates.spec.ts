@@ -14,6 +14,7 @@ import {
   CfReportResult,
   CfReportSource,
   CfScreenHost,
+  CfTemplateRegistry,
   cfUnsavedChangesGuard,
   CfMasterCommand,
   CfMasterCommandContext,
@@ -105,7 +106,12 @@ class FakeHistory implements CfReportSource {
 /** Stand-in for an app command (e.g. "reset password"): changes the stored record and asks for a reload. */
 @Injectable()
 class FakeRename implements CfMasterCommand {
-  private readonly items = inject(FakeItems);
+  // Lazy classes are not in the root injector, so one can't inject another: ask the registry, when needed
+  // (the data source and the command load in parallel). An app shares state through a root service instead.
+  private readonly templates = inject(CfTemplateRegistry);
+  private get items() {
+    return this.templates.dataSource('items') as FakeItems;
+  }
   readonly calls: CfMasterCommandContext[] = [];
   async run(context: CfMasterCommandContext) {
     this.calls.push(context);
@@ -135,9 +141,9 @@ function setup(screen: string, scope: string | null = 'ACME:u1', access?: (id: s
         item: async () => ({ default: MASTER }), rates: () => RATES, history: () => REPORT, cmd: () => WITH_COMMAND,
         broken: () => ({ ...MASTER, id: 'broken', list: { columns: [{ field: 'nmae' }] } }),
       }),
-      provideCfDataSources({ items: FakeItems }),
-      provideCfReportSources({ history: FakeHistory }),
-      provideCfMasterCommands({ 'item.rename': FakeRename }),
+      provideCfDataSources({ items: async () => FakeItems }),
+      provideCfReportSources({ history: async () => FakeHistory }),
+      provideCfMasterCommands({ 'item.rename': async () => FakeRename }),
       { provide: CF_DRAFT_SCOPE, useValue: () => scope },
       { provide: CfConfirm, useValue: confirm },
       ...(access ? [{ provide: CF_SCREEN_ACCESS, useValue: access }] : []),
@@ -154,7 +160,9 @@ const settle = async () => {
     await new Promise((r) => setTimeout(r));
   }
 };
-const items = () => TestBed.inject(FakeItems);
+// Lazy classes live in the registry (one instance per app), not in the root injector.
+const templates = () => TestBed.inject(CfTemplateRegistry);
+const items = () => templates().dataSource('items') as FakeItems;
 const run = async (id: string) => {
   await TestBed.inject(ScreenActionRegistry).run(id);
   await settle();
@@ -355,7 +363,7 @@ describe('cf-master-screen commands', () => {
     const queriesBefore = items().queries.length;
     await run('rename');
 
-    const command = TestBed.inject(FakeRename);
+    const command = templates().command('item.rename') as FakeRename;
     expect(command.calls).toEqual([{ screenId: 'cmd', recordKey: 1, record: expect.objectContaining({ id: 1, code: 'RING', rowVersion: 1 }) }]);
     expect(input('name').value).toBe('Renamed');
     expect(items().queries.length).toBe(queriesBefore + 1);
@@ -412,7 +420,7 @@ describe('cf-report-screen', () => {
   it('runs with the filter defaults, shows server totals, and pages with the SAME filters', async () => {
     setup('history');
     await settle();
-    const history = TestBed.inject(FakeHistory);
+    const history = templates().reportSource('history') as FakeHistory;
     expect(history.calls).toEqual([]); // no autoRun
 
     await type('text', 'ring');
@@ -429,7 +437,7 @@ describe('cf-report-screen', () => {
   it('a rejected run puts INLINE messages under the filter field and the rest in the summary', async () => {
     setup('history');
     await settle();
-    TestBed.inject(FakeHistory).nextRejection = {
+    (templates().reportSource('history') as FakeHistory).nextRejection = {
       ok: false,
       messages: [
         { code: 'DATE_RANGE_TOO_LONG', text: 'At most 366 days.', field: 'text', displayType: 'INLINE' },

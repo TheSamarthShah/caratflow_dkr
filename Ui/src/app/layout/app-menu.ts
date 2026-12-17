@@ -35,7 +35,10 @@ export const APP_MENU: readonly AppMenuGroup[] = [
   },
   {
     label: 'MENU_GROUP_REPORTS',
-    items: [{ label: 'RATE_HISTORY_TITLE', hint: 'MENU_RATE_HISTORY_HINT', icon: 'query_stats', link: '/s/rate-history' }],
+    items: [
+      { label: 'RATE_HISTORY_TITLE', hint: 'MENU_RATE_HISTORY_HINT', icon: 'query_stats', link: '/s/rate-history' },
+      { label: 'CHANGE_HISTORY_TITLE', hint: 'MENU_CHANGE_HISTORY_HINT', icon: 'history', link: '/s/change-history', permission: Permission.auditView },
+    ],
   },
   ...(isDevMode()
     ? [{

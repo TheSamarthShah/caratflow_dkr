@@ -35,6 +35,8 @@ export async function resolveScreen(registry: CfTemplateRegistry, id: string): P
   if (result.config.id !== id) return { kind: 'invalid', errors: [`id: "${result.config.id}" is registered as "${id}"`] };
 
   const config = result.config;
+  // Download the screen's data source / report source and commands now, before it renders (lazy chunks).
+  await registry.prepare(config);
   return config.kind === 'master'
     ? { kind: 'master', config, entity: entities[config.entity]! }
     : { kind: 'report', config, filterEntity: entities[config.filterEntity]!, entity: entities[config.entity]! };

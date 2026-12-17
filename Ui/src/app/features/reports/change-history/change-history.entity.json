@@ -1,0 +1,40 @@
+{
+  "name": "changeHistory",
+  "rowKey": "lineId",
+  "fields": [
+    { "name": "lineId", "label": "AUDIT_LINE_ID", "type": "text", "access": "hidden" },
+    { "name": "changeId", "label": "AUDIT_CHANGE_ID", "type": "number", "access": "read" },
+    { "name": "changedAt", "label": "AUDIT_CHANGED_AT", "type": "text", "access": "read" },
+    { "name": "userName", "label": "AUDIT_USER_NAME", "type": "text", "access": "read" },
+    { "name": "userId", "label": "AUDIT_USER_ID", "type": "text", "access": "read" },
+    { "name": "branchName", "label": "AUDIT_BRANCH", "type": "text", "access": "read" },
+    {
+      "name": "tableName", "label": "AUDIT_TABLE", "type": "select", "access": "read",
+      "options": [
+        { "code": "core.parties", "label": "AUDIT_TABLE_PARTIES" },
+        { "code": "core.users", "label": "AUDIT_TABLE_USERS" },
+        { "code": "core.branches", "label": "AUDIT_TABLE_BRANCHES" },
+        { "code": "core.metal_purities", "label": "AUDIT_TABLE_PURITIES" },
+        { "code": "core.units", "label": "AUDIT_TABLE_UNITS" },
+        { "code": "core.tax_rules", "label": "AUDIT_TABLE_TAX_RULES" },
+        { "code": "core.system_settings", "label": "AUDIT_TABLE_SETTINGS" }
+      ]
+    },
+    { "name": "rowKey", "label": "AUDIT_RECORD", "type": "text", "access": "read" },
+    {
+      "name": "action", "label": "AUDIT_ACTION", "type": "select", "access": "read",
+      "options": [
+        { "code": "CREATED", "label": "AUDIT_ACTION_CREATED" },
+        { "code": "CHANGED", "label": "AUDIT_ACTION_CHANGED" },
+        { "code": "DELETED", "label": "AUDIT_ACTION_DELETED" },
+        { "code": "HIDDEN", "label": "AUDIT_ACTION_HIDDEN" },
+        { "code": "PASSWORD", "label": "AUDIT_ACTION_PASSWORD" }
+      ]
+    },
+    { "name": "columnName", "label": "AUDIT_COLUMN", "type": "text", "access": "read" },
+    { "name": "oldValue", "label": "AUDIT_OLD_VALUE", "type": "text", "access": "read" },
+    { "name": "newValue", "label": "AUDIT_NEW_VALUE", "type": "text", "access": "read" },
+    { "name": "dbRole", "label": "AUDIT_DB_ROLE", "type": "text", "access": "read" },
+    { "name": "txId", "label": "AUDIT_TX_ID", "type": "number", "access": "read" }
+  ]
+}

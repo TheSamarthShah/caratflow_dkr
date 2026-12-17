@@ -21,6 +21,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         PartiesList, PartiesGet, PartiesAdd, PartiesAddWithLimits, PartiesEdit, PartiesEditLimits, PartiesDeactivate,
         Void,
         UsersList, UsersGet,
+        AuditHistory,
     }
 
     private static readonly Act[] ReadOnly =
@@ -35,11 +36,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     /// <summary>The approved table.</summary>
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
-        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead],
-        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead],
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit],
-        [RoleLogins.Auditor] = ReadOnly,
+        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
 
@@ -159,6 +160,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.RatesList => _http.SendJsonAsync("/api/rates/list", new { }, token),
             Act.RatesGet => _http.SendJsonAsync($"/api/rates/{_rate}", null, token, HttpMethod.Get),
             Act.RatesHistory => _http.SendJsonAsync("/api/rates/history", new { purityId = _purity }, token),
+            Act.AuditHistory => _http.SendJsonAsync("/api/audit/history", new { tableName = "core.parties" }, token),
             Act.RatesAdd => _http.SendJsonAsync("/api/rates/save", Add(new { purityId = _purity, sellRatePerGram = 101m, buyRatePerGram = 91m }), token),
             Act.RatesAddAllBranches => _http.SendJsonAsync("/api/rates/save",
                 Add(new { purityId = _purity, sellRatePerGram = 102m, buyRatePerGram = 92m, allBranches = true }), token),

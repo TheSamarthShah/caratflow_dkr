@@ -11,16 +11,13 @@ import {
 import { screenAccess } from '../core/auth/screen-access';
 import { SessionService } from '../core/auth/session.service';
 import { draftScopeFromToken } from '../core/data/draft-scope';
-import { PartyDataSource } from './masters/party/party.data-source';
-import { RateDataSource } from './masters/rate/rate.data-source';
-import { UserDataSource } from './masters/user/user.data-source';
-import { UserResetPasswordCommand } from './masters/user/user-reset-password.command';
-import { RateHistoryReportSource } from './reports/rate-history/rate-history.report-source';
 
 /**
  * JSON screens (D12): entities, screen configs and data sources by name. Registered app-wide (the
  * template registry is root-level). The JSON files are dynamic imports, so each screen's JSON is its
- * own small lazy chunk; when configs move to the database only these loaders change.
+ * own small lazy chunk; when configs move to the database only these loaders change. Data sources, report
+ * sources and commands are lazy too (dynamic imports of their class): the user master's reset-password
+ * command alone pulls in MatDialog, which has no business in the initial bundle.
  * Open a screen at /s/{screenId}.
  */
 export function provideJsonScreens(): EnvironmentProviders {
@@ -30,23 +27,27 @@ export function provideJsonScreens(): EnvironmentProviders {
       rate: () => import('./masters/rate/rate.entity.json'),
       user: () => import('./masters/user/user.entity.json'),
       rateHistoryFilter: () => import('./reports/rate-history/rate-history-filter.entity.json'),
+      changeHistory: () => import('./reports/change-history/change-history.entity.json'),
+      changeHistoryFilter: () => import('./reports/change-history/change-history-filter.entity.json'),
     }),
     provideCfScreens({
       party: () => import('./masters/party/party.screen.json'),
       rate: () => import('./masters/rate/rate.screen.json'),
       user: () => import('./masters/user/user.screen.json'),
       'rate-history': () => import('./reports/rate-history/rate-history.screen.json'),
+      'change-history': () => import('./reports/change-history/change-history.screen.json'),
     }),
     provideCfDataSources({
-      party: PartyDataSource,
-      rate: RateDataSource,
-      user: UserDataSource,
+      party: () => import('./masters/party/party.data-source').then((m) => m.PartyDataSource),
+      rate: () => import('./masters/rate/rate.data-source').then((m) => m.RateDataSource),
+      user: () => import('./masters/user/user.data-source').then((m) => m.UserDataSource),
     }),
     provideCfMasterCommands({
-      'user.resetPassword': UserResetPasswordCommand,
+      'user.resetPassword': () => import('./masters/user/user-reset-password.command').then((m) => m.UserResetPasswordCommand),
     }),
     provideCfReportSources({
-      rateHistory: RateHistoryReportSource,
+      rateHistory: () => import('./reports/rate-history/rate-history.report-source').then((m) => m.RateHistoryReportSource),
+      changeHistory: () => import('./reports/change-history/change-history.report-source').then((m) => m.ChangeHistoryReportSource),
     }),
     // Drafts belong to one user of one client (two cashiers on one PC never see each other's work).
     {

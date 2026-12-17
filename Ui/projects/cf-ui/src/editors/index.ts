@@ -3,6 +3,7 @@ export * from './confirm-chip/confirm-chip';
 export * from './options';
 export * from './formatters';
 export * from './provide-built-ins';
+export * from './form-field-defaults';
 export * from './text-editor/text-editor';
 export * from './textarea-editor/textarea-editor';
 export * from './number-editor/number-editor';

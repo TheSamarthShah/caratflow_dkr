@@ -31,12 +31,15 @@ public static class Permissions
     /// one's own role or active flag.
     /// </summary>
     public const string UsersManage = "users.manage";
+
+    /// <summary>Read the change history report (D15): who changed which master value, from what to what.</summary>
+    public const string AuditView = "audit.view";
 }
 
 /// <summary>
 /// Role → permissions. Kept in code (not the database) so every change goes through review.
 /// An unknown role (the column default <c>STAFF</c>, a typo) gets <see cref="ReadOnly"/>: failing closed.
-/// AUDITOR is read-only everywhere.
+/// AUDITOR is read-only everywhere and may read the change history.
 /// </summary>
 public static class RolePermissions
 {
@@ -49,13 +52,13 @@ public static class RolePermissions
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            Permissions.DocumentsVoid, Permissions.UsersManage,
+            Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.AuditView,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            Permissions.UsersManage,
+            Permissions.UsersManage, Permissions.AuditView,
         ],
         [Roles.Manager] =
         [
@@ -63,7 +66,7 @@ public static class RolePermissions
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
         ],
         [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit],
-        [Roles.Auditor] = ReadOnly,
+        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> ReadOnlySet = ReadOnly.ToFrozenSet(StringComparer.Ordinal);

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
+using CaratFlow.Api.Core.Audit;
 using CaratFlow.Api.Core.Auth;
 using CaratFlow.Api.Core.Clients.Cli;
 using CaratFlow.Api.Core.Users;
@@ -400,6 +402,78 @@ public sealed class UserAdminTests(PostgresFixture db) : IAsyncLifetime
         // The repairing save created the login, so it hands out the first password.
         var temporary = (await again.ReadAsync<UserSaveResponse>()).Data!.TemporaryPassword!;
         Assert.Equal(HttpStatusCode.OK, (await ChangeExpiredAsync(login, temporary, NewPassword)).StatusCode);
+    }
+
+    // ---- change history of passwords (D15) ---------------------------------------------------------------
+
+    /// <summary>
+    /// The history rows that record a password write for <paramref name="login"/>: tokens_valid_after moved
+    /// (stored only as "changed"). Returns who did it, from where.
+    /// </summary>
+    private async Task<List<(string? UserId, long? BranchId, string Changes)>> PasswordTracesAsync(string login)
+    {
+        await using var conn = db.OpenClient(_client);
+        return (await conn.QueryAsync<(string? UserId, long? BranchId, string Changes)>("""
+            SELECT user_id, branch_id, changes::text FROM audit.row_change
+            WHERE table_name = 'core.users' AND row_key = @L AND changes ? 'tokens_valid_after'
+            ORDER BY id
+            """, new { L = login })).AsList();
+    }
+
+    private static void AssertOnlyChanged(string changes) =>
+        Assert.Equal("""{"changed":true}""",
+            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(changes)!["tokens_valid_after"].GetRawText().Replace(" ", ""));
+
+    [Fact]
+    public async Task Changing_my_password_leaves_a_trace_by_me()
+    {
+        var login = await ReadyUserAsync("CASHIER");
+        var before = (await PasswordTracesAsync(login)).Count;
+
+        var token = (await (await SignInAsync(login, NewPassword)).ReadAsync<LoginResponse>()).Data!.AccessToken;
+        // The test clock stands still: without this the change would write the same tokens_valid_after again,
+        // which is no change and so no history row (a real clock always moves on).
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(HttpStatusCode.OK, (await ChangeOwnAsync(token, NewPassword, "another-pass-77")).StatusCode);
+
+        var traces = await PasswordTracesAsync(login);
+        Assert.Equal(before + 1, traces.Count);
+        Assert.Equal((login, _client.HomeBranchId), (traces[^1].UserId, traces[^1].BranchId));
+        AssertOnlyChanged(traces[^1].Changes);
+    }
+
+    [Fact]
+    public async Task A_reset_by_an_admin_shows_who_reset_whose_password_in_the_report()
+    {
+        var login = await ReadyUserAsync("CASHIER");
+        var admin = await TokenAsync(RoleLogins.Admin);
+        _clock.Advance(TimeSpan.FromSeconds(2)); // a new tokens_valid_after value (see the test above)
+        Assert.Equal(HttpStatusCode.OK, (await ResetAsync(admin, login)).StatusCode);
+
+        var traces = await PasswordTracesAsync(login);
+        var adminId = $"{_client.Code.ToLowerInvariant()}-{RoleLogins.Admin}";
+        Assert.Equal(adminId, traces[^1].UserId);
+        AssertOnlyChanged(traces[^1].Changes);
+
+        // The report labels it as a password line, with no values (none are stored).
+        var report = await _http.SendJsonAsync("/api/audit/history", new { tableName = "core.users", rowKey = login }, admin);
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        var newest = (await report.ReadAsync<List<ChangeHistoryRow>>()).Data!.First();
+        Assert.Equal((ChangeHistoryActions.Password, adminId, null, null), (newest.Action, newest.UserId, newest.OldValue, newest.NewValue));
+    }
+
+    [Fact]
+    public async Task A_cli_reset_is_recorded_as_a_system_change()
+    {
+        var login = await ReadyUserAsync("CASHIER");
+        var exit = await CaratFlowCli.RunAsync(
+            ["user", "reset-password", "--client", _client.Code, "--login", login],
+            new CliContext(db.ControlConnectionString, db.ClientTemplate, new StringWriter(), new StringWriter(), new StringReader(""), TimeProvider.System));
+        Assert.Equal(CaratFlowCli.ExitOk, exit);
+
+        var traces = await PasswordTracesAsync(login);
+        Assert.Equal((null, null), (traces[^1].UserId, traces[^1].BranchId));
+        AssertOnlyChanged(traces[^1].Changes);
     }
 
     // ---- CLI ---------------------------------------------------------------------------------------------

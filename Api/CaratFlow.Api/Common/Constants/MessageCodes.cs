@@ -163,4 +163,12 @@ public static class MessageCodes
     public const string RateBackdated = "RATE_BACKDATED";
     /// <summary>Unknown or inactive purity (field <c>purityId</c>).</summary>
     public const string PurityNotFound = "PURITY_NOT_FOUND";
+
+    // Change history (D15)
+    /// <summary>audit.row_change is never updated, deleted or truncated (DB guard CFH01 → 409).</summary>
+    public const string HistoryAppendOnly = "HISTORY_APPEND_ONLY";
+    /// <summary>A table with change history refuses TRUNCATE (DB guard CFH02 → 409).</summary>
+    public const string HistoryTruncateRefused = "HISTORY_TRUNCATE_REFUSED";
+    /// <summary>The change history report was asked for a table without history (field <c>tableName</c>).</summary>
+    public const string AuditTableInvalid = "AUDIT_TABLE_INVALID";
 }
