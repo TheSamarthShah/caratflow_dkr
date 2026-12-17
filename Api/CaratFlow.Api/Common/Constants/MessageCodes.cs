@@ -171,4 +171,54 @@ public static class MessageCodes
     public const string HistoryTruncateRefused = "HISTORY_TRUNCATE_REFUSED";
     /// <summary>The change history report was asked for a table without history (field <c>tableName</c>).</summary>
     public const string AuditTableInvalid = "AUDIT_TABLE_INVALID";
+
+    // Inventory masters (purities, item categories, stone types)
+    /// <summary>Another row already uses this code (HTTP 422, field <c>code</c>).</summary>
+    public const string MasterCodeExists = "MASTER_CODE_EXISTS";
+    public const string MasterNotFound = "MASTER_NOT_FOUND";
+    /// <summary>A tag uses this purity: touch and metal are locked (field <c>touchPercent</c>; DB guard CFS03 → 409).</summary>
+    public const string PurityInUse = "PURITY_IN_USE";
+    /// <summary>A tag uses this category: its metal is locked (field <c>metalType</c>; DB guard CFS04 → 409).</summary>
+    public const string CategoryInUse = "CATEGORY_IN_USE";
+    /// <summary>Tag prefix must be 1–6 letters A–Z (field <c>tagPrefix</c>).</summary>
+    public const string TagPrefixInvalid = "TAG_PREFIX_INVALID";
+    /// <summary>Making type and value go together: both or neither (field <c>defaultMakingValue</c>).</summary>
+    public const string MakingIncomplete = "MAKING_INCOMPLETE";
+    /// <summary>A percent above 100 (field = the percent field).</summary>
+    public const string PercentTooHigh = "PERCENT_TOO_HIGH";
+
+    // Stock: tags (inventory.tag), movements and the claim
+    public const string TagNotFound = "TAG_NOT_FOUND";
+    /// <summary>The tag is SOLD or REMOVED: it can't be edited, moved or sold (HTTP 409; DB guard CFS01).</summary>
+    public const string TagNotEditable = "TAG_NOT_EDITABLE";
+    /// <summary>A calculated weight sent by the client differs from the server's (field = that weight, param <c>expected</c>).</summary>
+    public const string WeightMismatch = "WEIGHT_MISMATCH";
+    /// <summary>Net weight is 0 or less: the stones weigh as much as the piece (field <c>grossWt</c>).</summary>
+    public const string NetWeightNotPositive = "NET_WEIGHT_NOT_POSITIVE";
+    /// <summary>A stone line's amount is not weight × rate (field <c>stones[i].amount</c>, param <c>expected</c>).</summary>
+    public const string StoneAmountMismatch = "STONE_AMOUNT_MISMATCH";
+    /// <summary>HUID: exactly 6 letters or digits (field <c>huids[i]</c>).</summary>
+    public const string HuidInvalid = "HUID_INVALID";
+    /// <summary>The HUID is on another IN_STOCK tag (field <c>huids[i]</c>, param <c>tagNo</c>).</summary>
+    public const string HuidDuplicate = "HUID_DUPLICATE";
+    /// <summary>Warning only: the tag was saved without a HUID.</summary>
+    public const string HuidMissing = "HUID_MISSING";
+    /// <summary>The purity's metal differs from the category's (field <c>purityId</c>).</summary>
+    public const string PurityMetalMismatch = "PURITY_METAL_MISMATCH";
+    /// <summary>Unknown or inactive category / stone type / supplier (field names the input).</summary>
+    public const string CategoryNotFound = "CATEGORY_NOT_FOUND";
+    public const string StoneTypeNotFound = "STONE_TYPE_NOT_FOUND";
+    public const string SupplierNotFound = "SUPPLIER_NOT_FOUND";
+    /// <summary>Removing a tag needs a reason (field <c>reason</c>).</summary>
+    public const string RemoveReasonRequired = "REMOVE_REASON_REQUIRED";
+    /// <summary>Transfer target is this branch, unknown or inactive (field <c>toBranchId</c>).</summary>
+    public const string TransferBranchInvalid = "TRANSFER_BRANCH_INVALID";
+    /// <summary>Billing: the tag is not IN_STOCK in this branch any more, e.g. another counter sold it (HTTP 409, param <c>tagNo</c>).</summary>
+    public const string TagNotAvailable = "TAG_NOT_AVAILABLE";
+    /// <summary>inventory.stock_movement is never updated, deleted or truncated (DB guard CFS02 → 409).</summary>
+    public const string StockMovementAppendOnly = "STOCK_MOVEMENT_APPEND_ONLY";
+    /// <summary>The tag's stone weight is not the sum of its stone lines (DB guard CFS05 at commit).</summary>
+    public const string TagStoneTotalMismatch = "TAG_STONE_TOTAL_MISMATCH";
+    /// <summary>Saved: the new tag number, for the status line (param <c>tagNo</c>).</summary>
+    public const string TagSaved = "TAG_SAVED";
 }

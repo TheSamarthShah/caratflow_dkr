@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../projects/cf-ui/screen-config.schema.json",
+  "kind": "master",
+  "id": "stone-type",
+  "title": "STONE_TYPE_TITLE",
+  "entity": "stoneType",
+  "dataSource": "stoneType",
+  "list": {
+    "columns": [
+      { "field": "code", "width": 100, "sortable": true, "filterable": true },
+      { "field": "name", "width": 180, "sortable": true, "filterable": true },
+      { "field": "defaultUnit", "width": 80, "filterable": true },
+      { "field": "defaultRate", "width": 110, "sortable": true },
+      { "field": "isActive", "width": 80, "filterable": true }
+    ],
+    "pageSizes": [25, 50, 100],
+    "defaultSort": [{ "field": "name", "dir": "asc" }],
+    "defaultFilters": { "isActive": { "op": "eq", "value": true } }
+  },
+  "form": {
+    "sections": [
+      { "title": "STONE_TYPE_SECTION_MAIN", "columns": 3, "fields": ["code", "name", "defaultUnit", "defaultRate", "isActive"] }
+    ]
+  }
+}

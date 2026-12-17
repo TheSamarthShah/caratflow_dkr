@@ -31,6 +31,16 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       { label: 'PARTY_TITLE', hint: 'MENU_PARTY_HINT', icon: 'groups', link: '/s/party' },
       { label: 'RATE_TITLE', hint: 'MENU_RATE_HINT', icon: 'currency_rupee', link: '/s/rate' },
       { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
+      { label: 'PURITY_TITLE', hint: 'MENU_PURITY_HINT', icon: 'verified', link: '/s/purity' },
+      { label: 'CATEGORY_TITLE', hint: 'MENU_CATEGORY_HINT', icon: 'category', link: '/s/item-category' },
+      { label: 'STONE_TYPE_TITLE', hint: 'MENU_STONE_TYPE_HINT', icon: 'diamond', link: '/s/stone-type' },
+    ],
+  },
+  {
+    label: 'MENU_GROUP_STOCK',
+    items: [
+      { label: 'STOCK_TITLE', hint: 'MENU_STOCK_HINT', icon: 'inventory_2', link: '/stock', permission: Permission.stockView },
+      { label: 'TAG_NEW', hint: 'MENU_TAG_HINT', icon: 'sell', link: '/stock/tag/new', permission: Permission.stockEdit },
     ],
   },
   {

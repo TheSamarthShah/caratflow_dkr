@@ -1,0 +1,164 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { Permission, PermissionName } from '../../../core/auth/permissions';
+import { SessionService } from '../../../core/auth/session.service';
+import { ApiService } from '../../../core/services/api.service';
+import { provideCfUi } from '../../../cf-ui.providers';
+import { TagEntry } from './tag-entry';
+
+type Row = Record<string, unknown>;
+
+const get = vi.fn();
+const post = vi.fn();
+let permissions: Set<PermissionName>;
+
+const MANAGER: PermissionName[] = [Permission.stockView, Permission.stockEdit, Permission.stockMove, Permission.stockViewCost];
+
+beforeEach(() => {
+  get.mockReset();
+  post.mockReset();
+  permissions = new Set(MANAGER);
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(), provideHttpClientTesting(), provideCfUi(), provideRouter([]),
+      { provide: ApiService, useValue: { get, post } },
+      { provide: SessionService, useValue: { can: (p: PermissionName) => permissions.has(p) } },
+    ],
+  });
+});
+
+const ok = (data: unknown) => of({ success: true, data, messages: [], traceId: 't', timestamp: '' });
+
+/** A stored tag as GET api/stock/tags/{id} returns it. */
+function storedTag(over: Row = {}): Row {
+  return {
+    id: 7, tagNo: 'RG00007', status: 'IN_STOCK', rowVersion: 1, categoryId: 1, categoryName: 'Ring', metalType: 'GOLD',
+    purityId: 2, purityCode: '22K', touchPercent: 91.6, grossWt: 5, stoneWt: 0, netWt: 5, fineWt: 4.58,
+    makingType: 'PER_GRAM', makingValue: 350, supplierId: null, supplierName: null, costAmount: 1200,
+    receivedOn: '2026-12-01', remarks: null, stones: [], huids: [], movements: [], ...over,
+  };
+}
+
+async function render(id?: number) {
+  const fixture = TestBed.createComponent(TagEntry);
+  if (id !== undefined) fixture.componentRef.setInput('id', String(id));
+  await fixture.whenStable();
+  return { fixture, tag: fixture.componentInstance };
+}
+
+/** A complete new piece: category, purity (with its touch), weight and making. */
+async function typeNewPiece(tag: TagEntry, fixture: { whenStable(): Promise<unknown> }) {
+  tag.header().set({
+    categoryId: 1, categoryName: 'Ring', metalType: 'GOLD', purityId: 2, purityCode: '22K', touchPercent: 91.6,
+    grossWt: 5, makingType: 'PER_GRAM', makingValue: 350,
+  }, 'lookup');
+  await fixture.whenStable();
+}
+
+it('rounds each carat line to grams, sums the rounded lines, and derives net and fine like the server', async () => {
+  const { fixture, tag } = await render();
+  await typeNewPiece(tag, fixture);
+  const stones = tag.stones();
+  // 0.333 ct → 0.0666 g → 0.067 (per line); 0.5 g stays 0.5; priced line: 0.333 × 50000 = 16650.00.
+  stones.addRow({ stoneTypeId: 1, weight: 0.333, weightUnit: 'CT', rate: 50000 });
+  stones.addRow({ stoneTypeId: 2, weight: 0.5, weightUnit: 'G', amount: 120 });
+  await fixture.whenStable();
+
+  const rows = stones.rows();
+  expect(rows.map((r) => r['weightG'])).toEqual([0.067, 0.5]);
+  expect(rows.map((r) => r['amount'])).toEqual([16650, 120]);
+  const v = tag.header().value();
+  expect(v['stoneWt']).toBe(0.567);
+  expect(v['netWt']).toBe(4.433);
+  // 4.433 × 91.6 / 100 = 4.060628 → 4.061
+  expect(v['fineWt']).toBe(4.061);
+});
+
+it('sends one payload, then shows the saved tag in Edit', async () => {
+  const { fixture, tag } = await render();
+  await typeNewPiece(tag, fixture);
+  tag.huids().addRow({ huid: 'AB12CD' });
+  await fixture.whenStable();
+  post.mockReturnValue(ok({ tag: storedTag({ huids: [{ id: 3, huid: 'AB12CD', rowVersion: 1 }] }), warnings: [] }));
+
+  await tag.registry.run('save');
+  await fixture.whenStable();
+
+  expect(post).toHaveBeenCalledOnce();
+  const [endpoint, body] = post.mock.calls[0] as [string, { header: Row; stones: Row; huids: { add: Row[] } }];
+  expect(endpoint).toBe('stock/tags/save');
+  expect(body.header).toMatchObject({ id: null, categoryId: 1, purityId: 2, grossWt: 5, stoneWt: 0, netWt: 5, fineWt: 4.58 });
+  // Display-only fields stay home.
+  expect(body.header).not.toHaveProperty('categoryName');
+  expect(body.header).not.toHaveProperty('tagNo');
+  expect(body.huids.add.map((r) => r['huid'])).toEqual(['AB12CD']);
+  expect(tag.mode()).toBe('Edit');
+  expect(tag.tag()?.['tagNo']).toBe('RG00007');
+  expect(tag.lastSaved()).toBe('RG00007');
+});
+
+it('routes server messages to the header field and to the stone cell', async () => {
+  const { fixture, tag } = await render();
+  await typeNewPiece(tag, fixture);
+  tag.stones().addRow({ stoneTypeId: 1, weight: 1, weightUnit: 'CT' });
+  await fixture.whenStable();
+  post.mockReturnValue(throwError(() => ({
+    success: false, data: null, traceId: 't', timestamp: '',
+    messages: [
+      { code: 'NET_WEIGHT_NOT_POSITIVE', field: 'header.grossWt', displayType: 'INLINE', severity: 'ERROR', text: 'Too light' },
+      { code: 'STONE_TYPE_NOT_FOUND', field: 'stones.add[0].stoneTypeId', displayType: 'INLINE', severity: 'ERROR', text: 'Pick one' },
+    ],
+  })));
+
+  await tag.registry.run('save');
+  await fixture.whenStable();
+
+  expect(tag.headerMessages().map((m) => m.field)).toEqual(['grossWt']);
+  const stones = tag.stones();
+  const key = stones.keyOf(stones.saveObj().add[0]);
+  expect(tag.stoneErrors().get(`${key}:stoneTypeId`)?.text).toBe('Pick one');
+  expect(tag.mode()).toBe('Add');
+});
+
+it('Save and next keeps the tray (category, purity, making) and clears the piece', async () => {
+  const { fixture, tag } = await render();
+  await typeNewPiece(tag, fixture);
+  tag.stones().addRow({ stoneTypeId: 1, weight: 0.1, weightUnit: 'CT' });
+  await fixture.whenStable();
+  post.mockReturnValue(ok({ tag: storedTag(), warnings: ['HUID_MISSING'] }));
+
+  await tag.registry.run('saveAndNext');
+  await fixture.whenStable();
+
+  const v = tag.header().value();
+  expect(tag.mode()).toBe('Add');
+  expect(v).toMatchObject({ categoryId: 1, purityId: 2, touchPercent: 91.6, makingType: 'PER_GRAM', makingValue: 350 });
+  expect(v['grossWt']).toBeNull();
+  expect(tag.stones().rows().filter((r) => r['weight'] != null)).toHaveLength(0);
+  expect(tag.warnings()).toHaveLength(1);
+});
+
+it('opens a sold tag read-only, with no remove / transfer panel', async () => {
+  get.mockReturnValue(ok(storedTag({ status: 'SOLD' })));
+  const { fixture, tag } = await render(7);
+  fixture.detectChanges();
+
+  expect(get).toHaveBeenCalledWith('stock/tags/7');
+  expect(tag.mode()).toBe('Detail');
+  expect(tag.showMove()).toBe(false);
+  expect(tag.registry.list().find((a) => a.id === 'save')?.enabled).toBe(false);
+});
+
+it('hides cost from a user without stock.viewCost', async () => {
+  permissions = new Set([Permission.stockView, Permission.stockEdit]);
+  get.mockReturnValue(ok(storedTag({ costAmount: undefined })));
+  const { fixture, tag } = await render(7);
+  fixture.detectChanges();
+
+  expect(tag.header().engine.stateOf('costAmount')?.visible).toBe(false);
+  expect((fixture.nativeElement as HTMLElement).querySelector('[data-cf-field="costAmount"]')).toBeNull();
+});

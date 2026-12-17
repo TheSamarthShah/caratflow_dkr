@@ -22,6 +22,12 @@ export function screenAccess(screenId: string, can: (permission: PermissionName)
         actions: can(Permission.ratesAdd) ? undefined : [],
         fields: can(Permission.ratesAddAllBranches) ? {} : { allBranches: 'read' },
       };
+    case 'purity':
+      // A wrong touch changes every fine weight: OWNER / ADMIN only. The server also locks touch once a tag uses it.
+      return can(Permission.puritiesEdit) ? {} : { actions: [] };
+    case 'item-category':
+    case 'stone-type':
+      return can(Permission.inventoryMasters) ? {} : { actions: [] };
     case 'user':
       // OWNER / ADMIN only (D14). Who may change or reset WHICH user (owners, oneself) only the server knows
       // per record; it refuses with USER_OWNER_ONLY, USER_OWN_ROLE, … and the form shows why.

@@ -13,6 +13,12 @@ export const Permission = {
   documentsVoid: 'documents.void',
   usersManage: 'users.manage',
   auditView: 'audit.view',
+  stockView: 'stock.view',
+  stockEdit: 'stock.edit',
+  stockMove: 'stock.move',
+  stockViewCost: 'stock.viewCost',
+  inventoryMasters: 'inventory.masters',
+  puritiesEdit: 'purities.edit',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

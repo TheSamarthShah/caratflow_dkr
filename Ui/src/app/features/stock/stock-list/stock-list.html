@@ -1,0 +1,34 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'STOCK_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    @if (canEdit) {
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="newTag" (click)="registry.run('newTag')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">add</mat-icon>{{ 'TAG_NEW' | msg }}
+        <kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="stock-work">
+  <section class="stock-totals" data-cf-part="purityTotals" aria-live="polite">
+    @for (p of purityTotals(); track p.purityId) {
+      <div class="cf-panel stock-total" [attr.data-cf-field]="'total.' + p.purityCode">
+        <div class="stock-total__head">
+          <span class="stock-total__code">{{ p.purityCode }}</span>
+          <span class="stock-total__pcs">{{ 'STOCK_PIECES' | msg: { n: p.pieces } }}</span>
+        </div>
+        <div class="stock-total__row"><span>{{ 'TAG_GROSS_WT' | msg }}</span><span>{{ p.gross }} {{ 'UNIT_G' | msg }}</span></div>
+        <div class="stock-total__row"><span>{{ 'TAG_NET_WT' | msg }}</span><span>{{ p.net }} {{ 'UNIT_G' | msg }}</span></div>
+        <div class="stock-total__row stock-total__fine"><span>{{ 'TAG_FINE_WT' | msg }}</span><span>{{ p.fine }} {{ 'UNIT_G' | msg }}</span></div>
+      </div>
+    } @empty {
+      <p class="stock-empty">{{ 'STOCK_EMPTY' | msg }}</p>
+    }
+  </section>
+
+  <section class="cf-panel stock-grid" data-cf-part="stock">
+    <cf-grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
+      (rowActivated)="open($event)" />
+  </section>
+</div>

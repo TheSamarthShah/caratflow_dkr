@@ -57,5 +57,7 @@ public static class ChangeHistoryTables
     {
         "core.branches", "core.users", "core.parties", "core.metal_purities", "core.units", "core.tax_rules",
         "core.system_settings",
+        // Migration 110 (stock). Not inventory.stock_movement: append-only, it is its own history.
+        "inventory.item_category", "inventory.stone_type", "inventory.tag", "inventory.tag_stone", "inventory.tag_huid",
     };
 }

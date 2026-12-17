@@ -19,6 +19,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D13 | Deployment | One capsule per client: each client gets its own API deployment and databases (control DB with one client row + the client DB). `Client:Code` (`CLIENT_CODE` env) names the capsule's client: sign-in then asks only for login and password, another client code is refused, and a token whose client (id AND code claim `ccd`) is not that client gets 401. The multi-client plumbing of D1 stays (control DB, routing, `client create` / `migrate clients`) and works with one row; leaving `Client:Code` unset re-enables code-based sign-in (tests, a future shared host). Each capsule has its own JWT signing key and PAN keys. Never change a client code once PANs are stored (it feeds the PAN keys). |
 | D14 | Staff, sessions & passwords | See **D14 in detail** below. Roles map to permissions in code (`RolePermissions`); staff are managed on the Users master by OWNER and ADMIN (`users.manage`); masters rule of D12 applies (never hard-deleted). |
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
+| D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -94,7 +95,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
 
 ### Where
-- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid` (`in_stock` skipped: a mirror of the tag status). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
 - Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
@@ -108,3 +109,27 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - One line per changed column of an UPDATE; an INSERT ("Created") and a DELETE are one line each, their values stay in `audit.row_change`. Hidden columns and password lines have no values.
 - Not limited to the signed-in branch: these tables are client-wide masters and users sign in to any branch. Branch is a column and could become a filter.
 - Column names are shown as stored (`full_name`); mapping them to field captions is a later step.
+
+## D16 in detail: stock tags (migration 110)
+
+### Weights and rounding
+- Stored: weights `NUMERIC(12,3)` in grams, touch `NUMERIC(6,3)` percent copied onto the tag (a later purity change can't move the fine weight of stock already counted).
+- Rounding happens in exactly three places, half away from zero, in `TagWeights` (C#), `tag-weights.ts` (preview) and the DB CHECKs (`round(numeric)` rounds half away from zero):
+  1. each carat stone line: `grams = round(carats × 0.2, 3)`; a gram line is taken as typed (3 decimals at most, never rounded);
+  2. each priced stone line: `amount = round(weight × rate, 2)`;
+  3. fine: `round(net × touch / 100, 3)`.
+- Stone weight = sum of the ROUNDED line grams; net = gross − stone (exact, no rounding). Net must be above 0.
+- Typed values with too many decimals are refused, not rounded. The client may send its own stone, net and fine; a different value is refused (`WEIGHT_MISMATCH`), so a drift between screen and server shows up at once instead of being saved.
+
+### Tag numbers
+- Category prefix + at least 5 zero-padded digits (`RG00042`), unique in the whole client database.
+- `inventory.tag_number_series(prefix, last_no)`: `INSERT … ON CONFLICT (prefix) DO UPDATE SET last_no = last_no + 1 RETURNING last_no`, run inside the save transaction just before the insert. The row lock makes a second counter wait until the first commits, so two counters never get the same number; a rolled-back save also rolls back its increment.
+- No gaps are expected (a rollback undoes the increment, and tags are never deleted), but one would be harmless: a tag number is only a label on a piece, so nothing outside the shop has to account for it. Invoices are different: GST requires a consecutive series per financial year, and a missing number has to be explained to the tax officer, so invoice numbers must never be taken outside the posting transaction.
+
+### Status and the claim
+- `IN_STOCK` → `SOLD` (billing only) or `REMOVED` (reason required). A SOLD or REMOVED tag can't be edited (service check plus DB guard `CFS01`).
+- `TagStockService.ClaimAsync` runs inside the invoice transaction: `UPDATE inventory.tag SET status = 'SOLD' … WHERE id = @id AND branch_id = @branch AND status = 'IN_STOCK' RETURNING …`. Under READ COMMITTED the second counter waits for the row lock, re-checks the WHERE after the first commits, and gets no row → `TAG_NOT_AVAILABLE`. Tags are claimed in id order so two bills with the same pieces can't deadlock.
+- HUIDs: 6 letters or digits; never on two IN_STOCK tags (partial unique index on `tag_huid(huid) WHERE in_stock`). A missing HUID is a warning (`HUID_MISSING`), not an error: whether a piece needs one is the jeweller's call, not encoded here.
+
+### Who
+- View stock: every role. Add / edit, remove / transfer, item categories and stone types: OWNER, ADMIN, MANAGER. Purities: OWNER, ADMIN. Cost: OWNER, ADMIN, MANAGER, AUDITOR; for anyone else the API leaves `costAmount` out of the JSON and refuses to sort or filter by it.

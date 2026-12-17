@@ -1,0 +1,28 @@
+{
+  "name": "purity",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "PURITY_ID", "type": "number", "key": "auto", "access": "hidden" },
+    { "name": "code", "label": "PURITY_CODE", "type": "text", "key": "primary", "required": true, "maxLength": 20, "hint": "PURITY_CODE_HINT" },
+    { "name": "name", "label": "PURITY_NAME", "type": "text", "required": true, "maxLength": 60 },
+    {
+      "name": "metalType", "label": "PURITY_METAL", "type": "select", "required": true,
+      "options": [
+        { "code": "GOLD", "label": "METAL_GOLD" },
+        { "code": "SILVER", "label": "METAL_SILVER" },
+        { "code": "PLATINUM", "label": "METAL_PLATINUM" }
+      ],
+      "rules": [{ "when": { "field": "inUse", "in": [true] }, "then": { "access": "read" } }]
+    },
+    {
+      "name": "touchPercent", "label": "PURITY_TOUCH", "type": "number", "required": true, "precision": 6, "scale": 3,
+      "min": 0, "max": 100, "suffix": "UNIT_PERCENT", "align": "end", "hint": "PURITY_TOUCH_HINT",
+      "rules": [{ "when": { "field": "inUse", "in": [true] }, "then": { "access": "read" } }]
+    },
+    { "name": "isFineReference", "label": "PURITY_FINE_REFERENCE", "type": "checkbox", "hint": "PURITY_FINE_REFERENCE_HINT", "defaults": { "add": false } },
+    { "name": "inUse", "label": "PURITY_IN_USE", "type": "checkbox", "access": "read", "modes": { "Add": "hidden" }, "defaults": { "copy": "clear" } },
+    { "name": "isActive", "label": "PURITY_IS_ACTIVE", "type": "checkbox", "defaults": { "add": true, "copy": { "value": true } } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}

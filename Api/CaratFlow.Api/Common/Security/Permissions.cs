@@ -34,6 +34,19 @@ public static class Permissions
 
     /// <summary>Read the change history report (D15): who changed which master value, from what to what.</summary>
     public const string AuditView = "audit.view";
+
+    /// <summary>See tags, their stones, HUIDs and movements, and the stock list. Everyone.</summary>
+    public const string StockView = "stock.view";
+    /// <summary>Add a tag and edit an IN_STOCK tag (a SOLD or REMOVED tag is never edited).</summary>
+    public const string StockEdit = "stock.edit";
+    /// <summary>Remove a tag from stock (with a reason) or transfer it to another branch.</summary>
+    public const string StockMove = "stock.move";
+    /// <summary>See a tag's cost. Without it the API leaves cost out of every answer and keeps the stored value.</summary>
+    public const string StockViewCost = "stock.viewCost";
+    /// <summary>Add / edit item categories and stone types.</summary>
+    public const string InventoryMasters = "inventory.masters";
+    /// <summary>Add / edit metal purities. A wrong touch changes every fine weight, so only OWNER and ADMIN.</summary>
+    public const string PuritiesEdit = "purities.edit";
 }
 
 /// <summary>
@@ -43,7 +56,11 @@ public static class Permissions
 /// </summary>
 public static class RolePermissions
 {
-    private static readonly string[] ReadOnly = [Permissions.RatesView, Permissions.PartiesView];
+    private static readonly string[] ReadOnly = [Permissions.RatesView, Permissions.PartiesView, Permissions.StockView];
+
+    /// <summary>Stock work of OWNER, ADMIN and MANAGER.</summary>
+    private static readonly string[] StockWork =
+        [Permissions.StockEdit, Permissions.StockMove, Permissions.StockViewCost, Permissions.InventoryMasters];
 
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>
@@ -53,20 +70,23 @@ public static class RolePermissions
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.AuditView,
+            .. StockWork, Permissions.PuritiesEdit,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.UsersManage, Permissions.AuditView,
+            .. StockWork, Permissions.PuritiesEdit,
         ],
         [Roles.Manager] =
         [
             .. ReadOnly, Permissions.RatesAdd,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
+            .. StockWork,
         ],
         [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit],
-        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView],
+        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> ReadOnlySet = ReadOnly.ToFrozenSet(StringComparer.Ordinal);

@@ -11,7 +11,12 @@
         { "code": "core.metal_purities", "label": "AUDIT_TABLE_PURITIES" },
         { "code": "core.units", "label": "AUDIT_TABLE_UNITS" },
         { "code": "core.tax_rules", "label": "AUDIT_TABLE_TAX_RULES" },
-        { "code": "core.system_settings", "label": "AUDIT_TABLE_SETTINGS" }
+        { "code": "core.system_settings", "label": "AUDIT_TABLE_SETTINGS" },
+        { "code": "inventory.item_category", "label": "AUDIT_TABLE_ITEM_CATEGORIES" },
+        { "code": "inventory.stone_type", "label": "AUDIT_TABLE_STONE_TYPES" },
+        { "code": "inventory.tag", "label": "AUDIT_TABLE_TAGS" },
+        { "code": "inventory.tag_stone", "label": "AUDIT_TABLE_TAG_STONES" },
+        { "code": "inventory.tag_huid", "label": "AUDIT_TABLE_TAG_HUIDS" }
       ]
     },
     { "name": "rowKey", "label": "AUDIT_RECORD", "type": "text", "maxLength": 100, "hint": "AUDIT_RECORD_HINT" },

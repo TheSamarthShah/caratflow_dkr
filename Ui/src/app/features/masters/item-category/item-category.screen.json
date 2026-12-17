@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../projects/cf-ui/screen-config.schema.json",
+  "kind": "master",
+  "id": "item-category",
+  "title": "CATEGORY_TITLE",
+  "entity": "itemCategory",
+  "dataSource": "itemCategory",
+  "list": {
+    "columns": [
+      { "field": "code", "width": 100, "sortable": true, "filterable": true },
+      { "field": "name", "width": 180, "sortable": true, "filterable": true },
+      { "field": "metalType", "width": 100, "sortable": true, "filterable": true },
+      { "field": "tagPrefix", "width": 80, "sortable": true, "filterable": true },
+      { "field": "isActive", "width": 80, "filterable": true }
+    ],
+    "pageSizes": [25, 50, 100],
+    "defaultSort": [{ "field": "name", "dir": "asc" }],
+    "defaultFilters": { "isActive": { "op": "eq", "value": true } }
+  },
+  "form": {
+    "sections": [
+      { "title": "CATEGORY_SECTION_MAIN", "columns": 3, "fields": ["code", "name", "metalType", "tagPrefix", "inUse", "isActive"] },
+      { "title": "CATEGORY_SECTION_MAKING", "columns": 2, "fields": ["defaultMakingType", "defaultMakingValue"] }
+    ]
+  }
+}
