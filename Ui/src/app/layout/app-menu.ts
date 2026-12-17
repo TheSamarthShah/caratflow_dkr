@@ -1,4 +1,5 @@
 import { isDevMode } from '@angular/core';
+import { Permission, PermissionName } from '../core/auth/permissions';
 
 /** One screen in the menu and on the home page. Texts are message keys. */
 export interface AppMenuItem {
@@ -9,6 +10,8 @@ export interface AppMenuItem {
   icon: string;
   /** Router link, e.g. '/s/party'. */
   link: string;
+  /** Shown only to users with this permission (the API refuses the screen's calls anyway). */
+  permission?: PermissionName;
 }
 
 export interface AppMenuGroup {
@@ -27,6 +30,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
     items: [
       { label: 'PARTY_TITLE', hint: 'MENU_PARTY_HINT', icon: 'groups', link: '/s/party' },
       { label: 'RATE_TITLE', hint: 'MENU_RATE_HINT', icon: 'currency_rupee', link: '/s/rate' },
+      { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
     ],
   },
   {
@@ -44,3 +48,10 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       }]
     : []),
 ];
+
+/** The menu this user may open: items they lack the permission for, and groups left empty, are dropped. */
+export function menuFor(can: (permission: PermissionName) => boolean): AppMenuGroup[] {
+  return APP_MENU
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || can(item.permission)) }))
+    .filter((group) => group.items.length > 0);
+}

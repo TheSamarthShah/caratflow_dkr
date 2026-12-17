@@ -20,6 +20,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         RatesList, RatesGet, RatesHistory, RatesAdd, RatesAddAllBranches,
         PartiesList, PartiesGet, PartiesAdd, PartiesAddWithLimits, PartiesEdit, PartiesEditLimits, PartiesDeactivate,
         Void,
+        UsersList, UsersGet,
     }
 
     private static readonly Act[] ReadOnly =
@@ -28,11 +29,14 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] ManagerWrites =
         [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate];
 
+    /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
+    private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
+
     /// <summary>The approved table.</summary>
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
-        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void],
-        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches],
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit],
         [RoleLogins.Auditor] = ReadOnly,
@@ -166,6 +170,8 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.PartiesEditLimits => _http.SendJsonAsync("/api/parties/save", Update(EditParty(6000m, true)), token),
             Act.PartiesDeactivate => _http.SendJsonAsync("/api/parties/save", Update(EditParty(5000m, false)), token),
             Act.Void => _http.SendJsonAsync("/api/documents/sale.invoice/1/void", new { reason = "test", rowVersion = 1 }, token),
+            Act.UsersList => _http.SendJsonAsync("/api/users/list", new { }, token),
+            Act.UsersGet => _http.SendJsonAsync($"/api/users/{Client.UserId}", null, token, HttpMethod.Get),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

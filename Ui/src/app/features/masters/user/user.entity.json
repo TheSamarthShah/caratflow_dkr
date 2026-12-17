@@ -1,0 +1,30 @@
+{
+  "name": "user",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "USER_ID", "type": "text", "key": "primary", "required": true, "maxLength": 60, "hint": "USER_ID_HINT" },
+    { "name": "fullName", "label": "USER_FULL_NAME", "type": "text", "required": true, "maxLength": 150 },
+    {
+      "name": "role", "label": "USER_ROLE", "type": "select", "required": true, "hint": "USER_ROLE_HINT",
+      "options": [
+        { "code": "OWNER", "label": "ROLE_OWNER" },
+        { "code": "ADMIN", "label": "ROLE_ADMIN" },
+        { "code": "MANAGER", "label": "ROLE_MANAGER" },
+        { "code": "CASHIER", "label": "ROLE_CASHIER" },
+        { "code": "AUDITOR", "label": "ROLE_AUDITOR" }
+      ],
+      "defaults": { "add": "CASHIER" }
+    },
+    {
+      "name": "branchId", "label": "USER_BRANCH", "type": "lookup", "required": true, "textField": "branchName", "hint": "USER_BRANCH_HINT",
+      "lookup": { "id": "branch", "valueField": "id", "displayField": "name", "codeField": "code", "map": { "branchName": "name" } }
+    },
+    { "name": "branchName", "label": "USER_BRANCH", "type": "text", "access": "read" },
+    { "name": "isActive", "label": "USER_IS_ACTIVE", "type": "checkbox", "hint": "USER_IS_ACTIVE_HINT", "defaults": { "add": true, "copy": { "value": true } } },
+    { "name": "hasLogin", "label": "USER_HAS_LOGIN", "type": "checkbox", "access": "read", "modes": { "Add": "hidden", "Copy": "hidden" } },
+    { "name": "mustChangePassword", "label": "USER_MUST_CHANGE", "type": "checkbox", "access": "read", "modes": { "Add": "hidden", "Copy": "hidden" } },
+    { "name": "lastLoginAt", "label": "USER_LAST_LOGIN", "type": "datetime", "access": "read", "modes": { "Add": "hidden", "Copy": "hidden" } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}

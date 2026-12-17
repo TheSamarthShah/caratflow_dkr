@@ -17,6 +17,9 @@
         <span class="app-topbar__sep" aria-hidden="true">·</span>
         <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">storefront</mat-icon>{{ s.branchName }}
       </span>
+      <a class="app-topbar__btn" routerLink="/account/password" data-cf-action="changePassword">
+        <mat-icon fontSet="material-symbols-outlined">key</mat-icon>{{ 'MENU_CHANGE_PASSWORD' | msg }}
+      </a>
       <button type="button" class="app-topbar__btn" data-cf-action="signOut" (click)="signOut()">
         <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>{{ 'MENU_SIGN_OUT' | msg }}
       </button>
@@ -25,7 +28,7 @@
 </header>
 
 <mat-menu #screens="matMenu" class="app-menu">
-  @for (group of menu; track group.label) {
+  @for (group of menu(); track group.label) {
     <div class="app-menu__group" role="presentation">{{ group.label | msg }}</div>
     @for (item of group.items; track item.link) {
       <a mat-menu-item [routerLink]="item.link" routerLinkActive="app-menu__item--on" [attr.data-cf-action]="'open:' + item.link">

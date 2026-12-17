@@ -111,7 +111,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// Real provisioning (<see cref="ClientProvisioner"/>, as <c>client create</c> runs it), then test extras:
     /// a second branch, a cashier and a manager, and a <c>cashier</c> login.
     /// </summary>
-    private async Task<TestClient> ProvisionClientAsync(string code)
+    public async Task<TestClient> ProvisionClientAsync(string code)
     {
         var (control, factory, runner) = CreateServices();
         await using var _ = control;

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { Permission } from './permissions';
 import { SessionService } from './session.service';
@@ -109,6 +109,46 @@ describe('SessionService', () => {
 
     expect(await done).toBe(false);
     expect(session.signedIn()).toBe(true);
+  });
+
+  it('a failed refresh is retried after 5 s, 10 s, then every 30 s, all inside the server\'s 60 s grace; success starts over', async () => {
+    // Why: a lost refresh response leaves the browser with the replaced cookie. The server accepts it back for
+    // 60 s only, so the first retries must come quickly.
+    vi.useFakeTimers();
+    try {
+      const session = await signedIn();
+      const url = `${environment.apiBaseUrl}/auth/refresh`;
+      const fail = async () => {
+        http.expectOne(url).error(new ProgressEvent('error'));
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      const nothingFor = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms - 1);
+        http.expectNone(url);
+        await vi.advanceTimersByTimeAsync(1);
+      };
+
+      void session.refresh();
+      await fail();
+      await nothingFor(5_000);
+      await fail();
+      await nothingFor(10_000);
+      await fail();
+      await nothingFor(30_000);
+      await fail();
+      await nothingFor(30_000);
+      http.expectOne(url).flush(ok(loginData()));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.signedIn()).toBe(true);
+
+      void session.refresh(); // a later failure starts the sequence over
+      await fail();
+      await nothingFor(5_000);
+      http.expectOne(url).flush(ok(loginData()));
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('restore: a browser that was signed in gets a token from the cookie; others send nothing', async () => {

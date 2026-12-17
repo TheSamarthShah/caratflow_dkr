@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ScreenActionRegistry } from '@cf/ui/actions';
 import { SessionService } from '../core/auth/session.service';
 import { MsgPipe } from '../shared/pipes/msg.pipe';
-import { APP_MENU } from './app-menu';
+import { menuFor } from './app-menu';
 
 /**
  * The app frame: a top bar (brand → home, the screen menu, the user) above the routed screen.
@@ -20,7 +20,8 @@ import { APP_MENU } from './app-menu';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppLayout {
-  protected readonly menu = APP_MENU;
+  // computed: re-filtered when the signed-in user or their permissions change.
+  protected readonly menu = computed(() => menuFor((p) => this.session.can(p)));
   protected readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly trigger = viewChild.required(MatMenuTrigger);
@@ -37,6 +38,8 @@ export class AppLayout {
 
   /** Leave the screen first: its unsaved-changes guard may say no, and then we stay signed in. */
   protected async signOut(): Promise<void> {
-    if (await this.router.navigateByUrl('/')) this.session.signOut();
+    // Already home: navigating to the same URL is ignored and resolves false, which is not a guard refusal.
+    const home = this.router.isActive('/', { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' });
+    if (home || (await this.router.navigateByUrl('/'))) this.session.signOut();
   }
 }

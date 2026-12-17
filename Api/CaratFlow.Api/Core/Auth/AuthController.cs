@@ -69,8 +69,33 @@ public sealed class AuthController(
             return Unauthorized(ApiResponse<LoginResponse>.Fail(HttpContext.TraceIdentifier, [msg]));
         }
 
-        // null = grace path (another tab rotated a moment ago): the browser already holds the newer cookie.
+        // null = grace path where the replacement was already used: the browser already holds the newer cookie.
         if (result.RefreshToken is not null) SetRefreshCookie(result.RefreshToken, result.RefreshExpiresAt);
+        return Ok(ApiResponse<LoginResponse>.Ok(result.Response, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>
+    /// Change my password (signed in, current password required). Every other session of this login ends; this
+    /// device gets a new refresh cookie and access token. Here under /api/auth so the response can set the cookie.
+    /// </summary>
+    [HttpPost("password")]
+    [Authorize]
+    public async Task<ActionResult<ApiResponse<LoginResponse>>> ChangePassword(
+        [FromBody] ChangePasswordRequest request, [FromServices] PasswordService passwords, CancellationToken ct)
+    {
+        var result = await passwords.ChangeOwnAsync(request, HttpContext.Connection.RemoteIpAddress, ct);
+        SetRefreshCookie(result.RefreshToken!, result.RefreshExpiresAt);
+        return Ok(ApiResponse<LoginResponse>.Ok(result.Response, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>After PASSWORD_CHANGE_REQUIRED: the temporary password plus a new one; signs in like login.</summary>
+    [HttpPost("password/expired")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<LoginResponse>>> ChangeExpiredPassword(
+        [FromBody] ExpiredPasswordRequest request, CancellationToken ct)
+    {
+        var result = await loginService.ChangeExpiredPasswordAsync(request, HttpContext.Connection.RemoteIpAddress, ct);
+        SetRefreshCookie(result.RefreshToken!, result.RefreshExpiresAt);
         return Ok(ApiResponse<LoginResponse>.Ok(result.Response, HttpContext.TraceIdentifier));
     }
 

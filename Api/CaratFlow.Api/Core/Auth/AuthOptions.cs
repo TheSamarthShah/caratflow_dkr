@@ -14,10 +14,11 @@ public sealed class RefreshSessionOptions
     public int AbsoluteHours { get; init; } = 24;
 
     /// <summary>
-    /// How long a just-replaced refresh token is still accepted (access token only, no rotation). Covers two
-    /// tabs, or a retry after a lost response, sending the same cookie at once. Later = reuse = theft.
+    /// How long a just-replaced refresh token is still accepted. Covers two tabs sending the same cookie at once,
+    /// and a retry after a lost response (the client retries after 5, 10 and 30 s, so all three fit). While the
+    /// replacement was never used the retry also gets a new cookie (see RefreshTokenService). Later = reuse = theft.
     /// </summary>
-    public int ReuseGraceSeconds { get; init; } = 20;
+    public int ReuseGraceSeconds { get; init; } = 60;
 
     public TimeSpan Idle => TimeSpan.FromHours(IdleHours);
     public TimeSpan Absolute => TimeSpan.FromHours(AbsoluteHours);

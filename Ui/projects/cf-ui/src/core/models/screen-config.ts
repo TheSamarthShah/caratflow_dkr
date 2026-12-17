@@ -18,6 +18,22 @@ export const MASTER_ACTION_IDS: readonly MasterActionId[] = ['new', 'edit', 'cop
 /** Actions that make sense when saved rows can't change (D12: daily rates). */
 export const ADD_ONLY_ACTION_IDS: readonly MasterActionId[] = ['new', 'save', 'saveNew', 'cancel'];
 
+/**
+ * A screen-specific action on the OPEN, SAVED record (e.g. "Reset password"), shown after the built-in
+ * actions. The config names a handler (`command`); the app registers what it does (provideCfMasterCommands).
+ * The handler owns its own dialog and API call; the template only enables it, runs it and reloads after.
+ */
+export interface MasterCommandConfig {
+  /** Action id (also `data-cf-action`). Must not clash with a built-in action id. */
+  id: string;
+  /** Text key of the button caption. */
+  label: string;
+  /** Handler name in provideCfMasterCommands. */
+  command: string;
+  /** Keyboard shortcut, e.g. 'Alt+R' (screen actions are keyboard-first). */
+  shortcut?: string;
+}
+
 export interface MasterListConfig {
   columns: GridColumnDef[];
   /** First size is the default page size. Default [25, 50, 100]. */
@@ -43,6 +59,8 @@ export interface MasterScreenConfig {
   form: FormLayout;
   /** Default: every action that applies (ADD_ONLY_ACTION_IDS when addOnly). */
   actions?: MasterActionId[];
+  /** Extra actions on the open record, run by app-registered handlers. Enabled only for a saved record without unsaved edits. */
+  commands?: MasterCommandConfig[];
   /** Saved rows can't change: they open in Detail, and Edit/Copy are not offered. */
   addOnly?: boolean;
   /** Keep unsaved edits as a browser draft. Default true. */

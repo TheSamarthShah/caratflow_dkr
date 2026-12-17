@@ -96,7 +96,7 @@ public sealed class RefreshTokenTests(PostgresFixture db) : IAsyncLifetime
         var (_, first, _) = await SignInAsync();
         var second = await RefreshOkAsync(first);
 
-        _clock.Advance(TimeSpan.FromSeconds(21));
+        _clock.Advance(TimeSpan.FromSeconds(61));
         var reuse = await _http.PostAuthCookieAsync("refresh", first);
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
         Assert.Contains(reuse.Headers.GetValues("Set-Cookie"), v => v.StartsWith(RefreshTokenService.CookieName + "=;")); // cookie dropped
@@ -107,18 +107,83 @@ public sealed class RefreshTokenTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Within_the_grace_window_an_old_token_gets_an_access_token_but_no_new_cookie()
+    public async Task Lost_response_retried_after_30_seconds_keeps_the_session()
+    {
+        // The server rotated A to B, but the response never reached the browser (Wi-Fi drop): it still holds A.
+        var (_, first, _) = await SignInAsync();
+        await RefreshOkAsync(first); // B is lost
+
+        _clock.Advance(TimeSpan.FromSeconds(30)); // the client's last retry step
+        var retry = await _http.PostAuthCookieAsync("refresh", first);
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.NotNull(retry.RefreshCookie());
+        Assert.Null(await RevokedReasonAsync(first));
+    }
+
+    [Fact]
+    public async Task Lost_response_retried_inside_the_grace_window_gets_a_cookie_that_keeps_working()
     {
         var (_, first, _) = await SignInAsync();
-        var second = await RefreshOkAsync(first);
+        await RefreshOkAsync(first); // B is lost
 
         _clock.Advance(TimeSpan.FromSeconds(5));
         var retry = await _http.PostAuthCookieAsync("refresh", first);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
-        Assert.Null(retry.RefreshCookie()); // the browser keeps the newer cookie it already has
-        Assert.False(string.IsNullOrEmpty((await retry.ReadAsync<LoginResponse>()).Data!.AccessToken));
+        var replacement = retry.RefreshCookie();
+        Assert.NotNull(replacement); // without it the browser keeps A, and the next renewal looks like theft
 
-        await RefreshOkAsync(second); // the session is intact
+        _clock.Advance(TimeSpan.FromMinutes(28)); // the next scheduled renewal
+        await RefreshOkAsync(replacement);
+        Assert.Null(await RevokedReasonAsync(first));
+    }
+
+    [Fact]
+    public async Task Once_the_replacement_was_used_an_old_token_in_the_window_gets_no_cookie()
+    {
+        var (_, first, _) = await SignInAsync();
+        var second = await RefreshOkAsync(first);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        var third = await RefreshOkAsync(second); // B was used: the browser clearly has it
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        var late = await _http.PostAuthCookieAsync("refresh", first);
+        Assert.Equal(HttpStatusCode.OK, late.StatusCode); // a straggler: access token only, as before
+        Assert.Null(late.RefreshCookie());
+        Assert.False(string.IsNullOrEmpty((await late.ReadAsync<LoginResponse>()).Data!.AccessToken));
+
+        await RefreshOkAsync(third); // the session is intact
+    }
+
+    [Fact]
+    public async Task A_grace_cookie_does_not_extend_the_window()
+    {
+        var (_, first, _) = await SignInAsync();
+        await RefreshOkAsync(first);
+
+        _clock.Advance(TimeSpan.FromSeconds(40));
+        Assert.Equal(HttpStatusCode.OK, (await _http.PostAuthCookieAsync("refresh", first)).StatusCode);
+        _clock.Advance(TimeSpan.FromSeconds(21)); // 61 s after A was replaced
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.PostAuthCookieAsync("refresh", first)).StatusCode);
+        Assert.Equal(SessionRevokeReason.Reuse, await RevokedReasonAsync(first));
+    }
+
+    [Fact]
+    public async Task When_one_copy_is_used_the_other_copy_counts_as_reuse_later()
+    {
+        // A thief replays A inside the window and gets a cookie; the cashier's browser holds B.
+        // Once one side rotates, the other side's next refresh (after the window) ends the session for both.
+        var (_, first, _) = await SignInAsync();
+        var cashier = await RefreshOkAsync(first);
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        var thief = (await _http.PostAuthCookieAsync("refresh", first)).RefreshCookie();
+        Assert.NotNull(thief);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        await RefreshOkAsync(thief); // the thief rotates first
+
+        _clock.Advance(TimeSpan.FromMinutes(28));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.PostAuthCookieAsync("refresh", cashier)).StatusCode);
+        Assert.Equal(SessionRevokeReason.Reuse, await RevokedReasonAsync(first));
     }
 
     [Fact]
@@ -133,9 +198,12 @@ public sealed class RefreshTokenTests(PostgresFixture db) : IAsyncLifetime
                 _http.PostAuthCookieAsync("refresh", cookie));
 
             Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
-            // The session row lock makes them run one after the other: one rotates, the other takes the grace path.
+            // The session row lock makes them run one after the other: one rotates, the other takes the grace
+            // path. Both get a cookie and either works, since the two responses can reach the browser in any order.
             var newCookies = responses.Select(r => r.RefreshCookie()).OfType<string>().ToList();
-            cookie = Assert.Single(newCookies);
+            Assert.Equal(2, newCookies.Count);
+            cookie = newCookies[round % 2];
+            _clock.Advance(TimeSpan.FromSeconds(1));
         }
 
         await RefreshOkAsync(cookie);

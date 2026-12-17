@@ -3,6 +3,7 @@ import {
   CF_DRAFT_SCOPE,
   CF_SCREEN_ACCESS,
   provideCfDataSources,
+  provideCfMasterCommands,
   provideCfEntities,
   provideCfReportSources,
   provideCfScreens,
@@ -12,6 +13,8 @@ import { SessionService } from '../core/auth/session.service';
 import { draftScopeFromToken } from '../core/data/draft-scope';
 import { PartyDataSource } from './masters/party/party.data-source';
 import { RateDataSource } from './masters/rate/rate.data-source';
+import { UserDataSource } from './masters/user/user.data-source';
+import { UserResetPasswordCommand } from './masters/user/user-reset-password.command';
 import { RateHistoryReportSource } from './reports/rate-history/rate-history.report-source';
 
 /**
@@ -25,16 +28,22 @@ export function provideJsonScreens(): EnvironmentProviders {
     provideCfEntities({
       party: () => import('./masters/party/party.entity.json'),
       rate: () => import('./masters/rate/rate.entity.json'),
+      user: () => import('./masters/user/user.entity.json'),
       rateHistoryFilter: () => import('./reports/rate-history/rate-history-filter.entity.json'),
     }),
     provideCfScreens({
       party: () => import('./masters/party/party.screen.json'),
       rate: () => import('./masters/rate/rate.screen.json'),
+      user: () => import('./masters/user/user.screen.json'),
       'rate-history': () => import('./reports/rate-history/rate-history.screen.json'),
     }),
     provideCfDataSources({
       party: PartyDataSource,
       rate: RateDataSource,
+      user: UserDataSource,
+    }),
+    provideCfMasterCommands({
+      'user.resetPassword': UserResetPasswordCommand,
     }),
     provideCfReportSources({
       rateHistory: RateHistoryReportSource,

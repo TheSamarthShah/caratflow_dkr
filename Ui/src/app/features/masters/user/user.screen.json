@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../projects/cf-ui/screen-config.schema.json",
+  "kind": "master",
+  "id": "user",
+  "title": "USER_TITLE",
+  "entity": "user",
+  "dataSource": "user",
+  "list": {
+    "columns": [
+      { "field": "id", "width": 120, "sortable": true, "filterable": true },
+      { "field": "fullName", "width": 200, "sortable": true, "filterable": true },
+      { "field": "role", "width": 110, "sortable": true, "filterable": true },
+      { "field": "branchName", "width": 150, "sortable": true, "filterable": true },
+      { "field": "isActive", "width": 80, "filterable": true },
+      { "field": "mustChangePassword", "width": 120 }
+    ],
+    "pageSizes": [25, 50, 100],
+    "defaultSort": [{ "field": "fullName", "dir": "asc" }],
+    "defaultFilters": { "isActive": { "op": "eq", "value": true } }
+  },
+  "form": {
+    "sections": [
+      { "title": "USER_SECTION_MAIN", "columns": 2, "fields": ["id", "fullName", "role", "branchId", "isActive"] },
+      { "title": "USER_SECTION_LOGIN", "columns": 3, "fields": ["hasLogin", "mustChangePassword", "lastLoginAt"] }
+    ]
+  },
+  "commands": [
+    { "id": "resetPassword", "label": "USER_RESET_PASSWORD", "command": "user.resetPassword", "shortcut": "Alt+P" }
+  ]
+}

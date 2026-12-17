@@ -28,6 +28,11 @@ describe('screenAccess', () => {
     expect(access('rate', 'CASHIER').actions).toEqual([]);
   });
 
+  it('user: only users.manage (owner, admin) gets actions and the reset command', () => {
+    expect(access('user', 'OWNER')).toEqual({});
+    expect(access('user', 'MANAGER')).toEqual({ actions: [], commands: [] });
+  });
+
   it('other screens get no extra limit', () => {
     expect(access('rate-history', 'AUDITOR')).toEqual({});
   });

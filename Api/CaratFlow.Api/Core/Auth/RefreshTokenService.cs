@@ -30,10 +30,14 @@ public static class SessionRevokeReason
 /// working day without a long-lived bearer token.
 /// <list type="bullet">
 /// <item>A token is 32 random bytes, sent only in an HttpOnly cookie. The control DB stores its SHA-256 hash.</item>
-/// <item>Every refresh replaces it (rotation). A replaced token coming back within
-/// <see cref="RefreshSessionOptions.ReuseGrace"/> gets a new access token but no new refresh token: that is two tabs,
-/// or a retry, sending the same cookie at the same moment, and the browser already holds the newer cookie from
-/// the other response. Later than that it is reuse, i.e. a stolen copy: the whole session is revoked.</item>
+/// <item>Every refresh replaces it (rotation): the new token is minted and every other live token of the session
+/// is marked replaced.</item>
+/// <item>A replaced token coming back within <see cref="RefreshSessionOptions.ReuseGrace"/> (counted from its
+/// rotation, never extended) gets a new access token. If its replacement was never used, the response that
+/// carried it was probably lost (Wi-Fi drop, reload), so it also gets a new cookie, minted NEXT TO the unused
+/// replacement (both stay live until one is used): two responses can reach the browser in either order, and
+/// whichever cookie it keeps must work. If the replacement was used, the browser has it: access token only.
+/// Later than the window it is reuse, i.e. a stolen copy: the whole session is revoked.</item>
 /// <item>The session row is locked (<c>FOR UPDATE</c>) for the rotation, so two refreshes of one session run
 /// one after the other, never interleaved.</item>
 /// <item>Each refresh re-checks the login, the client, the user and the branch, so a disabled user cannot
@@ -56,8 +60,16 @@ public sealed class RefreshTokenService(
     /// <summary>Revoked and expired sessions are kept this long for investigation, then deleted at sign-in.</summary>
     private static readonly TimeSpan KeepEndedSessions = TimeSpan.FromDays(7);
 
+    /// <summary>
+    /// Most live tokens one session may hold. Normally 1; a lost-response retry (or two tabs without Web Locks)
+    /// adds one each. The cap stops a replayed old token from minting cookies without end inside the window.
+    /// </summary>
+    private const int MaxLiveTokens = 4;
+
+    /// <param name="SuccessorLive">This (replaced) token's replacement has never been used.</param>
+    /// <param name="LiveTokens">How many of the session's tokens are still live.</param>
     private sealed record TokenRow(
-        long TokenId, long SessionId, DateTimeOffset? ReplacedAt,
+        long TokenId, long SessionId, DateTimeOffset? ReplacedAt, bool SuccessorLive, int LiveTokens,
         DateTimeOffset LastUsedAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt, long BranchId,
         long LoginId, string UserId, bool LoginActive,
         long ClientId, string ClientCode, string DbName, string ClientStatus);
@@ -81,7 +93,7 @@ public sealed class RefreshTokenService(
             RETURNING id
             """, new { LoginId = loginId, BranchId = branchId, Now = now, ExpiresAt = expiresAt }, tx, cancellationToken: ct));
 
-        var token = await InsertTokenAsync(tx, sessionId, now, ct);
+        var (_, token) = await InsertTokenAsync(tx, sessionId, now, ct);
         return (token, expiresAt);
     }
 
@@ -96,8 +108,21 @@ public sealed class RefreshTokenService(
 
         // FOR UPDATE OF s: one refresh per session at a time. A parallel refresh waits here, then sees the
         // rotation the first one committed and takes the grace path instead of being mistaken for reuse.
+        // The lock is its own statement: after waiting, PostgreSQL re-reads only the locked rows, while the
+        // joined replacement token and the live count would still come from the snapshot taken before the wait.
+        // READ COMMITTED gives the next statement a fresh snapshot that includes the other refresh's commit.
+        await conn.ExecuteAsync(new CommandDefinition("""
+            SELECT s.id FROM control.refresh_session s
+            JOIN control.refresh_token t ON t.session_id = s.id
+            WHERE t.token_hash = @Hash
+            FOR UPDATE OF s
+            """, new { Hash = hash }, tx, cancellationToken: ct));
+
         var row = await conn.QuerySingleOrDefaultAsync<TokenRow>(new CommandDefinition("""
             SELECT t.id AS token_id, t.session_id, t.replaced_at,
+                   (n.id IS NOT NULL AND n.replaced_at IS NULL) AS successor_live,
+                   (SELECT count(*)::int FROM control.refresh_token x
+                    WHERE x.session_id = t.session_id AND x.replaced_at IS NULL) AS live_tokens,
                    s.last_used_at, s.expires_at, s.revoked_at, s.branch_id,
                    l.id AS login_id, l.user_id, l.is_active AS login_active,
                    c.id AS client_id, c.code AS client_code, c.db_name, c.status AS client_status
@@ -105,6 +130,7 @@ public sealed class RefreshTokenService(
             JOIN control.refresh_session s ON s.id = t.session_id
             JOIN control.client_login l ON l.id = s.login_id
             JOIN control.client c ON c.id = l.client_id
+            LEFT JOIN control.refresh_token n ON n.id = t.replaced_by_id
             WHERE t.token_hash = @Hash
             FOR UPDATE OF s, t
             """, new { Hash = hash }, tx, cancellationToken: ct));
@@ -115,15 +141,18 @@ public sealed class RefreshTokenService(
         if (now >= row.ExpiresAt || now - row.LastUsedAt >= options.Idle)
             await RevokeAndFailAsync(tx, row.SessionId, SessionRevokeReason.Expired, ct);
 
-        var grace = false;
+        // rotate: the presented token is live (normal refresh). sibling: a lost response (see the class remarks).
+        var rotate = row.ReplacedAt is null;
+        var sibling = false;
         if (row.ReplacedAt is { } replacedAt)
         {
+            // Counted from A's own rotation: a grace cookie never extends the window.
             if (now - replacedAt > options.ReuseGrace)
             {
                 logger.LogWarning("Refresh token reuse: session {SessionId} of login {LoginId} revoked", row.SessionId, row.LoginId);
                 await RevokeAndFailAsync(tx, row.SessionId, SessionRevokeReason.Reuse, ct);
             }
-            grace = true;
+            sibling = row.SuccessorLive && row.LiveTokens < MaxLiveTokens;
         }
 
         if (!row.LoginActive) await RevokeAndFailAsync(tx, row.SessionId, SessionRevokeReason.Disabled, ct);
@@ -144,12 +173,21 @@ public sealed class RefreshTokenService(
         }
 
         string? newToken = null;
-        if (!grace)
+        if (rotate)
         {
-            await conn.ExecuteAsync(new CommandDefinition(
-                "UPDATE control.refresh_token SET replaced_at = @Now WHERE id = @Id",
-                new { Now = now, Id = row.TokenId }, tx, cancellationToken: ct));
-            newToken = await InsertTokenAsync(tx, row.SessionId, now, ct);
+            (var newId, newToken) = await InsertTokenAsync(tx, row.SessionId, now, ct);
+            // Every live token of the session, not only the presented one: an unused sibling from a grace
+            // window now counts as replaced, so a copy of it coming back later is reuse.
+            await conn.ExecuteAsync(new CommandDefinition("""
+                UPDATE control.refresh_token SET replaced_at = @Now, replaced_by_id = @NewId
+                WHERE session_id = @SessionId AND replaced_at IS NULL AND id <> @NewId
+                """, new { Now = now, NewId = newId, row.SessionId }, tx, cancellationToken: ct));
+        }
+        else if (sibling)
+        {
+            // Next to the unused replacement, which stays live: the presented token keeps its replaced_at
+            // and replaced_by_id, so its window stays where it was.
+            (_, newToken) = await InsertTokenAsync(tx, row.SessionId, now, ct);
         }
         await conn.ExecuteAsync(new CommandDefinition(
             "UPDATE control.refresh_session SET last_used_at = @Now WHERE id = @Id",
@@ -179,13 +217,36 @@ public sealed class RefreshTokenService(
     /// Ends every open session of a login. Call it from password change and from disabling a login (the
     /// control-DB trigger does the same for direct UPDATEs). Returns how many sessions were revoked.
     /// </summary>
-    public async Task<int> RevokeAllForLoginAsync(long loginId, string reason, CancellationToken ct)
+    public Task<int> RevokeAllForLoginAsync(long loginId, string reason, CancellationToken ct) =>
+        RevokeAllForLoginAsync(controlDb, time, loginId, reason, ct);
+
+    /// <summary>The same, without DI: the CLI (<c>user reset-password</c>) runs outside the web host.</summary>
+    public static async Task<int> RevokeAllForLoginAsync(
+        ControlDb controlDb, TimeProvider time, long loginId, string reason, CancellationToken ct)
     {
         await using var conn = await controlDb.OpenAsync(ct);
         return await conn.ExecuteAsync(new CommandDefinition("""
             UPDATE control.refresh_session SET revoked_at = @Now, revoked_reason = @Reason
             WHERE login_id = @LoginId AND revoked_at IS NULL
             """, new { Now = time.GetUtcNow(), Reason = reason, LoginId = loginId }, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// A new session plus access token for a user who just proved who they are (a password change keeps the
+    /// device that made it signed in, after every session of the login was revoked).
+    /// </summary>
+    internal async Task<SignInResult> SignInAsync(
+        long loginId, long clientId, string clientCode, ClientUsers.UserRow user, ClientUsers.BranchRow branch, CancellationToken ct)
+    {
+        string token;
+        DateTimeOffset expiresAt;
+        await using (var conn = await controlDb.OpenAsync(ct))
+        await using (var tx = await conn.BeginTransactionAsync(ct))
+        {
+            (token, expiresAt) = await CreateSessionAsync(tx, loginId, branch.Id, ct);
+            await tx.CommitAsync(ct);
+        }
+        return new SignInResult(ClientUsers.BuildResponse(tokens, clientId, clientCode, user, branch), token, expiresAt);
     }
 
     /// <summary>Same, by the client DB user (disabling <c>core.users</c>). Also drops the cached role at once.</summary>
@@ -200,14 +261,15 @@ public sealed class RefreshTokenService(
             """, new { Now = time.GetUtcNow(), Reason = reason, ClientId = clientId, UserId = userId }, cancellationToken: ct));
     }
 
-    private static async Task<string> InsertTokenAsync(NpgsqlTransaction tx, long sessionId, DateTimeOffset now, CancellationToken ct)
+    private static async Task<(long Id, string Raw)> InsertTokenAsync(NpgsqlTransaction tx, long sessionId, DateTimeOffset now, CancellationToken ct)
     {
         var raw = RandomNumberGenerator.GetBytes(32);
-        await tx.Connection!.ExecuteAsync(new CommandDefinition("""
+        var id = await tx.Connection!.ExecuteScalarAsync<long>(new CommandDefinition("""
             INSERT INTO control.refresh_token (session_id, token_hash, created_at) VALUES (@SessionId, @Hash, @Now)
+            RETURNING id
             """, new { SessionId = sessionId, Hash = SHA256.HashData(raw), Now = now }, tx, cancellationToken: ct));
         // Base64Url (System.Buffers.Text, .NET 9+): URL- and cookie-safe base64 without padding.
-        return Base64Url.EncodeToString(raw);
+        return (id, Base64Url.EncodeToString(raw));
     }
 
     /// <summary>SHA-256 of the decoded token. A plain hash (no salt, no PBKDF2) is enough: the input is 256 random

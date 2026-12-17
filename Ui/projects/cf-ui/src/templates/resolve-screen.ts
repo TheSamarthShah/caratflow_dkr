@@ -29,6 +29,7 @@ export async function resolveScreen(registry: CfTemplateRegistry, id: string): P
     entities,
     hasDataSource: (n) => registry.hasDataSource(n),
     hasReportSource: (n) => registry.hasReportSource(n),
+    hasCommand: (n) => registry.hasCommand(n),
   });
   if (!result.ok || errors.length) return { kind: 'invalid', errors: [...errors, ...result.errors] };
   if (result.config.id !== id) return { kind: 'invalid', errors: [`id: "${result.config.id}" is registered as "${id}"`] };

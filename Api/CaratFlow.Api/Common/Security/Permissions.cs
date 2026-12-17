@@ -24,6 +24,13 @@ public static class Permissions
 
     /// <summary>Void a posted document (D6). The void transaction checks the OWNER role again in the database.</summary>
     public const string DocumentsVoid = "documents.void";
+
+    /// <summary>
+    /// Staff users: list, add, edit (name, role, home branch, active) and reset passwords (D14). The user service
+    /// adds rules no permission can express: only an OWNER touches an OWNER, never the last active OWNER, never
+    /// one's own role or active flag.
+    /// </summary>
+    public const string UsersManage = "users.manage";
 }
 
 /// <summary>
@@ -42,12 +49,13 @@ public static class RolePermissions
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            Permissions.DocumentsVoid,
+            Permissions.DocumentsVoid, Permissions.UsersManage,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
+            Permissions.UsersManage,
         ],
         [Roles.Manager] =
         [

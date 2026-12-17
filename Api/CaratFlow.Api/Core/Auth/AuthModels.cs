@@ -36,3 +36,17 @@ public sealed record SessionInfo(
 /// <summary>What the sign-in form needs before anyone is signed in.</summary>
 /// <param name="ClientCodeRequired">False in single-client mode: the form asks only for login and password.</param>
 public sealed record SignInOptions(bool ClientCodeRequired);
+
+/// <summary>"Change my password" (signed in): the current password, then the new one.</summary>
+public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
+/// <summary>Sign-in after a reset (PASSWORD_CHANGE_REQUIRED): the temporary password plus the new one.</summary>
+public sealed record ExpiredPasswordRequest(
+    string? ClientCode,
+    string LoginName,
+    string Password,
+    string NewPassword,
+    long? BranchId = null);
+
+/// <summary>A reset's temporary password, shown once to the OWNER/ADMIN who asked for it. Never logged.</summary>
+public sealed record PasswordResetResponse(string TemporaryPassword);

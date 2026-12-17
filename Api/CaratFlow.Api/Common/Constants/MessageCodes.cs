@@ -39,6 +39,42 @@ public static class MessageCodes
     /// <summary>The user's role does not allow this action (HTTP 403; <c>field</c> set for a field-level right).</summary>
     public const string PermissionDenied = "PERMISSION_DENIED";
 
+    // Passwords (D14)
+    /// <summary>Right password, but it was reset: set a new one first (HTTP 403, after the password is proven).</summary>
+    public const string PasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED";
+    /// <summary>The current password typed in "change my password" is wrong (HTTP 422, field <c>currentPassword</c>).</summary>
+    public const string PasswordCurrentWrong = "PASSWORD_CURRENT_WRONG";
+    /// <summary>Shorter than the minimum, param <c>min</c> (HTTP 422, field <c>newPassword</c>).</summary>
+    public const string PasswordTooShort = "PASSWORD_TOO_SHORT";
+    /// <summary>Longer than the maximum, param <c>max</c> (HTTP 422, field <c>newPassword</c>).</summary>
+    public const string PasswordTooLong = "PASSWORD_TOO_LONG";
+    /// <summary>The new password is the current one (HTTP 422, field <c>newPassword</c>).</summary>
+    public const string PasswordSameAsCurrent = "PASSWORD_SAME_AS_CURRENT";
+    /// <summary>Reset of one's own password: use "change my password", which asks for the current one (HTTP 422).</summary>
+    public const string PasswordResetSelf = "PASSWORD_RESET_SELF";
+
+    // Staff users (D14)
+    public const string UserNotFound = "USER_NOT_FOUND";
+    /// <summary>Another user already has this login name (HTTP 422, field <c>id</c>).</summary>
+    public const string UserLoginExists = "USER_LOGIN_EXISTS";
+    /// <summary>Login names: 3-60 of a-z 0-9 . _ - (HTTP 422, field <c>id</c>).</summary>
+    public const string UserLoginInvalid = "USER_LOGIN_INVALID";
+    /// <summary>Not one of the roles (HTTP 422, field <c>role</c>).</summary>
+    public const string UserRoleInvalid = "USER_ROLE_INVALID";
+    /// <summary>The change would leave the client without an active OWNER (HTTP 422).</summary>
+    public const string UserLastOwner = "USER_LAST_OWNER";
+    /// <summary>Nobody changes their own role (HTTP 422, field <c>role</c>).</summary>
+    public const string UserOwnRole = "USER_OWN_ROLE";
+    /// <summary>Nobody deactivates themselves (HTTP 422, field <c>isActive</c>).</summary>
+    public const string UserSelfDeactivate = "USER_SELF_DEACTIVATE";
+    /// <summary>Only an OWNER creates or changes an OWNER, or resets an OWNER's password (HTTP 403).</summary>
+    public const string UserOwnerOnly = "USER_OWNER_ONLY";
+    /// <summary>
+    /// The user row was saved in the client DB but the login (control DB) was not: the user can't sign in yet.
+    /// Saving the same user again creates the missing login (HTTP 503).
+    /// </summary>
+    public const string UserLoginNotCreated = "USER_LOGIN_NOT_CREATED";
+
     // Grid captions
     public const string CfGridDeleted = "CF_GRID_DELETED";
     public const string SaleRate = "SALE_RATE";

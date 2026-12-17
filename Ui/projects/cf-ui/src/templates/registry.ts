@@ -42,6 +42,28 @@ export interface CfReportResult {
   totals?: GridTotals;
 }
 
+/** What a master command gets: the open, saved record as the server last sent it. */
+export interface CfMasterCommandContext {
+  screenId: string;
+  /** Row key of the open record. */
+  recordKey: unknown;
+  /** The record as last loaded (a copy: the handler can't change the form through it). */
+  record: Readonly<Row>;
+}
+
+/** `reload`: read the record and the list again (the command changed something on the server). */
+export interface CfMasterCommandResult {
+  reload?: boolean;
+}
+
+/**
+ * A master screen's extra action (MasterScreenConfig.commands). The app implements it: it may open its own
+ * dialog and call its own API, like a data source. Throw only for real failures; a user who cancels returns.
+ */
+export interface CfMasterCommand {
+  run(context: CfMasterCommandContext): Promise<CfMasterCommandResult | void>;
+}
+
 /**
  * A loader returns the JSON (or the module that wraps it): `() => import('./party.screen.json')`.
  * A dynamic import keeps each screen in its own lazy chunk; later the loader can call the API instead.
@@ -54,6 +76,7 @@ export const CF_ENTITIES = new InjectionToken<Entries<CfJsonLoader>[]>('CF_ENTIT
 export const CF_SCREENS = new InjectionToken<Entries<CfJsonLoader>[]>('CF_SCREENS');
 export const CF_DATA_SOURCES = new InjectionToken<Entries<Type<CfDataSource<Row>>>[]>('CF_DATA_SOURCES');
 export const CF_REPORT_SOURCES = new InjectionToken<Entries<Type<CfReportSource>>[]>('CF_REPORT_SOURCES');
+export const CF_MASTER_COMMANDS = new InjectionToken<Entries<Type<CfMasterCommand>>[]>('CF_MASTER_COMMANDS');
 
 /**
  * Who is working at this browser, for draft keys: e.g. `${clientCode}:${userId}`. A function, because
@@ -91,6 +114,11 @@ export function provideCfReportSources(entries: Entries<Type<CfReportSource>>): 
   return makeEnvironmentProviders([provideEntries(CF_REPORT_SOURCES, entries), ...Object.values(entries)]);
 }
 
+/** Master command handlers by name (classes, provided here like data sources). */
+export function provideCfMasterCommands(entries: Entries<Type<CfMasterCommand>>): EnvironmentProviders {
+  return makeEnvironmentProviders([provideEntries(CF_MASTER_COMMANDS, entries), ...Object.values(entries)]);
+}
+
 function merge<V>(batches: readonly Entries<V>[] | null): Entries<V> {
   return Object.assign({}, ...(batches ?? []));
 }
@@ -109,6 +137,7 @@ export class CfTemplateRegistry {
   private readonly screenLoaders = merge(inject(CF_SCREENS, { optional: true }));
   private readonly dataSources = merge(inject(CF_DATA_SOURCES, { optional: true }));
   private readonly reportSources = merge(inject(CF_REPORT_SOURCES, { optional: true }));
+  private readonly commands = merge(inject(CF_MASTER_COMMANDS, { optional: true }));
   /** Entities are shared by screens: load each once. */
   private readonly entityCache = new Map<string, Promise<EntityDef | undefined>>();
 
@@ -139,6 +168,16 @@ export class CfTemplateRegistry {
 
   hasReportSource(name: string): boolean {
     return name in this.reportSources;
+  }
+
+  hasCommand(name: string): boolean {
+    return name in this.commands;
+  }
+
+  command(name: string): CfMasterCommand {
+    const type = this.commands[name];
+    if (!type) throw new Error(`cf-ui: no master command '${name}' registered (provideCfMasterCommands).`);
+    return this.injector.get(type);
   }
 
   dataSource(name: string): CfDataSource<Row> {

@@ -1,4 +1,4 @@
-import { Component, Injectable, signal } from '@angular/core';
+import { Component, inject, Injectable, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScreenActionRegistry } from '@cf/ui/actions';
 import { CfDataSource, EntityDef, GridQuery, resolveFieldState, SaveObj, SaveOutcome } from '@cf/ui/core';
@@ -15,7 +15,10 @@ import {
   CfReportSource,
   CfScreenHost,
   cfUnsavedChangesGuard,
+  CfMasterCommand,
+  CfMasterCommandContext,
   provideCfDataSources,
+  provideCfMasterCommands,
   provideCfEntities,
   provideCfReportSources,
   provideCfScreens,
@@ -48,6 +51,7 @@ const MASTER = {
   form: { sections: [{ fields: ['code', 'name', 'secretNote'] }] },
 };
 const RATES = { ...MASTER, id: 'rates', addOnly: true };
+const WITH_COMMAND = { ...MASTER, id: 'cmd', commands: [{ id: 'rename', label: 'RENAME', command: 'item.rename', shortcut: 'Alt+R' }] };
 const REPORT = {
   kind: 'report', id: 'history', title: 'HISTORY', filterEntity: 'itemFilter', filters: { sections: [{ fields: ['text'] }] },
   entity: 'item', columns: [{ field: 'code' }, { field: 'id', summary: 'count' }], dataSource: 'history', pageSizes: [2],
@@ -98,6 +102,19 @@ class FakeHistory implements CfReportSource {
   }
 }
 
+/** Stand-in for an app command (e.g. "reset password"): changes the stored record and asks for a reload. */
+@Injectable()
+class FakeRename implements CfMasterCommand {
+  private readonly items = inject(FakeItems);
+  readonly calls: CfMasterCommandContext[] = [];
+  async run(context: CfMasterCommandContext) {
+    this.calls.push(context);
+    const stored = this.items.db.get(Number(context.recordKey))!;
+    this.items.db.set(Number(context.recordKey), { ...stored, name: 'Renamed', rowVersion: Number(stored['rowVersion']) + 1 });
+    return { reload: true };
+  }
+}
+
 @Component({ imports: [CfScreenHost], template: `<cf-screen-host [screenId]="id()" />` })
 class Host {
   readonly id = signal('item');
@@ -115,11 +132,12 @@ function setup(screen: string, scope: string | null = 'ACME:u1', access?: (id: s
       provideCfBuiltIns(),
       provideCfEntities({ item: () => ITEM, itemFilter: async () => ({ default: FILTER }) }),
       provideCfScreens({
-        item: async () => ({ default: MASTER }), rates: () => RATES, history: () => REPORT,
+        item: async () => ({ default: MASTER }), rates: () => RATES, history: () => REPORT, cmd: () => WITH_COMMAND,
         broken: () => ({ ...MASTER, id: 'broken', list: { columns: [{ field: 'nmae' }] } }),
       }),
       provideCfDataSources({ items: FakeItems }),
       provideCfReportSources({ history: FakeHistory }),
+      provideCfMasterCommands({ 'item.rename': FakeRename }),
       { provide: CF_DRAFT_SCOPE, useValue: () => scope },
       { provide: CfConfirm, useValue: confirm },
       ...(access ? [{ provide: CF_SCREEN_ACCESS, useValue: access }] : []),
@@ -306,6 +324,49 @@ describe('cf-master-screen with CF_SCREEN_ACCESS', () => {
     expect(el().querySelector('[data-cf-action="save"]')).toBeNull();
     expect(el().querySelector('[data-cf-action="new"]')).toBeNull();
     expect(['code', 'name', 'secretNote'].map(readonly)).toEqual([true, true, true]);
+  });
+});
+
+// ------------------------------------------------------------------ config.commands (provideCfMasterCommands)
+
+describe('cf-master-screen commands', () => {
+  const button = () => el().querySelector<HTMLButtonElement>('[data-cf-action="rename"]');
+  const openRing = async () => {
+    el().querySelector('tbody td[data-cf-field="name"]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+  };
+
+  it('acts only on an open, saved record without unsaved edits', async () => {
+    setup('cmd');
+    await settle();
+    expect(button()?.disabled).toBe(true); // Add: nothing stored to act on
+    expect(await TestBed.inject(ScreenActionRegistry).run('rename')).toEqual({ ok: false, reason: 'disabled' });
+
+    await openRing();
+    expect(button()?.disabled).toBe(false);
+    await type('name', 'Half typed');
+    expect(button()?.disabled).toBe(true); // save or cancel first
+  });
+
+  it('gets the stored record, and reload shows what the server holds now', async () => {
+    setup('cmd');
+    await settle();
+    await openRing();
+    const queriesBefore = items().queries.length;
+    await run('rename');
+
+    const command = TestBed.inject(FakeRename);
+    expect(command.calls).toEqual([{ screenId: 'cmd', recordKey: 1, record: expect.objectContaining({ id: 1, code: 'RING', rowVersion: 1 }) }]);
+    expect(input('name').value).toBe('Renamed');
+    expect(items().queries.length).toBe(queriesBefore + 1);
+  });
+
+  it('CF_SCREEN_ACCESS can hide a command (button and shortcut)', async () => {
+    setup('cmd', 'ACME:u1', () => ({ commands: [] }));
+    await settle();
+    await openRing();
+    expect(button()).toBeNull();
+    expect(await TestBed.inject(ScreenActionRegistry).run('rename')).toEqual({ ok: false, reason: 'unknownAction' });
   });
 });
 

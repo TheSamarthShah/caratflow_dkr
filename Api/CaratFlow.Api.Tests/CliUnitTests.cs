@@ -11,6 +11,7 @@ public sealed class CliUnitTests
     [InlineData(new[] { "migrate" }, true)] // still the CLI: it then fails parsing with exit 2, never starts the web API
     [InlineData(new[] { "migrate", "control" }, true)]
     [InlineData(new[] { "client", "create" }, true)]
+    [InlineData(new[] { "user", "reset-password" }, true)]
     [InlineData(new[] { "--urls", "http://x" }, false)]
     [InlineData(new string[0], false)]
     public void Only_migrate_and_client_start_the_cli(string[] args, bool expected) =>
@@ -46,6 +47,8 @@ public sealed class CliUnitTests
     [InlineData("client", "create", "--code", "A", "--name", "B")]  // missing --owner-login
     [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c", "--owner-password-stdin=x")]
     [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c", "--owner-password", "secret")] // never on the command line
+    [InlineData("user", "reset-password", "--client", "A")]                // missing --login
+    [InlineData("user", "reset-password", "--client", "A", "--login", "b", "--password", "x")] // never a password on the command line
     public void Rejects_bad_command_lines(params string[] args)
     {
         Assert.Throws<CliUsageException>(() => CliArgs.Parse(args));

@@ -22,6 +22,10 @@ export function screenAccess(screenId: string, can: (permission: PermissionName)
         actions: can(Permission.ratesAdd) ? undefined : [],
         fields: can(Permission.ratesAddAllBranches) ? {} : { allBranches: 'read' },
       };
+    case 'user':
+      // OWNER / ADMIN only (D14). Who may change or reset WHICH user (owners, oneself) only the server knows
+      // per record; it refuses with USER_OWNER_ONLY, USER_OWN_ROLE, … and the form shows why.
+      return can(Permission.usersManage) ? {} : { actions: [], commands: [] };
     default:
       return {};
   }

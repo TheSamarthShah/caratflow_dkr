@@ -37,6 +37,12 @@ const LEGACY_TOKEN_KEY = 'cf_token';
 const RENEW_BEFORE_MS = 2 * 60_000;
 /** Name of the cross-tab lock: tabs share one refresh cookie, so they must refresh one after the other. */
 const REFRESH_LOCK = 'cf-refresh';
+/**
+ * Waits before retrying a refresh that failed without an answer (offline, 5xx), then 30 s on. A lost response
+ * leaves the browser with the replaced cookie, which the server takes back for 60 s only: the first retries
+ * must land inside that window.
+ */
+const RETRY_DELAYS_MS = [5_000, 10_000, 30_000] as const;
 
 /**
  * The signed-in user.
@@ -49,7 +55,8 @@ const REFRESH_LOCK = 'cf-refresh';
  *   open form never notices.
  * - Two tabs: within a tab, concurrent callers share one refresh (`inFlight`); across tabs, `navigator.locks`
  *   (Web Locks API: a lock shared by every tab of this origin) makes refreshes take turns, so the second tab
- *   sends the cookie the first one just received. The server also accepts a just-replaced cookie for 20 s.
+ *   sends the cookie the first one just received. The server also accepts a just-replaced cookie for 60 s.
+ * - A refresh with no answer (offline, lost response) is retried after 5 s, 10 s, then every 30 s.
  * - Signing out ends the session on the server, clears this user's browser drafts and signs out other tabs.
  */
 @Injectable({ providedIn: 'root' })
@@ -62,6 +69,8 @@ export class SessionService {
   private readonly info = signal<SessionInfo | null>(null);
   private renewTimer: ReturnType<typeof setTimeout> | undefined;
   private inFlight: Promise<boolean> | null = null;
+  /** Failed refreshes in a row; picks the next wait from RETRY_DELAYS_MS. Reset by a successful one. */
+  private failedRefreshes = 0;
 
   /** The current access token, for the API interceptor and the draft scope. null = signed out. */
   readonly accessToken = this.token.asReadonly();
@@ -128,6 +137,29 @@ export class SessionService {
   }
 
   /**
+   * After sign-in answered PASSWORD_CHANGE_REQUIRED (a reset): the temporary password once more plus the new
+   * one. Signs in with the new password. Throws the API envelope on failure, like signIn().
+   */
+  async changeExpiredPassword(clientCode: string | null, loginName: string, password: string, newPassword: string): Promise<void> {
+    const res = await firstValueFrom(
+      this.api.post<LoginResponse>('auth/password/expired', { clientCode, loginName, password, newPassword }),
+    );
+    if (!res.data) throw res;
+    this.apply(res.data);
+    writeStorage(LAST_LOGIN_KEY, JSON.stringify({ clientCode: clientCode ?? '', loginName }));
+  }
+
+  /**
+   * Change my password. The server ends every other session of this login and gives THIS browser a new
+   * session (cookie + access token), applied here. Throws the API envelope (e.g. PASSWORD_CURRENT_WRONG).
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const res = await firstValueFrom(this.api.post<LoginResponse>('auth/password', { currentPassword, newPassword }));
+    if (!res.data) throw res;
+    this.apply(res.data);
+  }
+
+  /**
    * A new access token from the refresh cookie. Resolves false when there is none (the session is over, or the
    * server can't be reached). Concurrent calls share one request.
    */
@@ -187,7 +219,7 @@ export class SessionService {
       // server error) is not the user's fault: keep the session and try again shortly.
       const status = err instanceof HttpErrorResponse ? err.status : 0;
       if (status === 401 || status === 403) this.expire();
-      else if (this.token()) this.scheduleRenewal(Date.now() + RENEW_BEFORE_MS + 30_000);
+      else if (this.token()) this.scheduleRetry();
       return false;
     }
   }
@@ -200,7 +232,15 @@ export class SessionService {
     this.token.set(data.accessToken);
     this.info.set(info);
     writeStorage(SESSION_KEY, JSON.stringify(info));
+    this.failedRefreshes = 0;
     this.scheduleRenewal(Date.parse(data.expiresAt));
+  }
+
+  private scheduleRetry(): void {
+    clearTimeout(this.renewTimer);
+    const wait = RETRY_DELAYS_MS[Math.min(this.failedRefreshes, RETRY_DELAYS_MS.length - 1)];
+    this.failedRefreshes++;
+    this.renewTimer = setTimeout(() => void this.refresh(), wait);
   }
 
   private scheduleRenewal(expiresAtMs: number): void {
@@ -218,6 +258,7 @@ export class SessionService {
 
   private clear(): void {
     clearTimeout(this.renewTimer);
+    this.failedRefreshes = 0;
     this.token.set(null);
     this.info.set(null);
     removeStorage(SESSION_KEY);

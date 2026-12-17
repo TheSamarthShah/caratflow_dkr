@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Data;
+using CaratFlow.Api.Core.Auth;
+using Dapper;
 
 namespace CaratFlow.Api.Core.Clients.Cli;
 
@@ -66,6 +68,7 @@ public static class CaratFlowCli
                 CliArgs.MigrateControl => MigrateControl(ctx),
                 CliArgs.MigrateClients => await MigrateClientsAsync(command, ctx, runner, ct),
                 CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
+                CliArgs.UserResetPassword => await ResetPasswordAsync(command, ctx, controlDb, factory, ct),
                 _ => ExitUsage,
             };
         }
@@ -154,6 +157,53 @@ public static class CaratFlowCli
             await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}', password (shown once): {password}");
         else
             await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}' created.");
+        return ExitOk;
+    }
+
+    private sealed record LoginRow(long ClientId, string DbName, string UserId, bool LoginActive);
+
+    /// <summary>
+    /// The owner (or anyone) locked out: a temporary password through the same path as the API's reset
+    /// (<see cref="PasswordWriter"/>): sessions revoked, older access tokens refused, change forced at sign-in.
+    /// It does not re-activate a disabled login or user: it says so, and that stays a deliberate, separate step.
+    /// </summary>
+    private static async Task<int> ResetPasswordAsync(
+        CliCommand command, CliContext ctx, ControlDb controlDb, IDbConnectionFactory factory, CancellationToken ct)
+    {
+        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+
+        var code = command.Option("--client")!.Trim().ToUpperInvariant();
+        var login = command.Option("--login")!.Trim().ToLowerInvariant();
+        LoginRow? row;
+        await using (var conn = await controlDb.OpenAsync(ct))
+        {
+            row = await conn.QuerySingleOrDefaultAsync<LoginRow>(new CommandDefinition("""
+                SELECT c.id AS client_id, c.db_name, l.user_id, l.is_active AS login_active
+                FROM control.client c JOIN control.client_login l ON l.client_id = c.id
+                WHERE c.code = @Code AND l.login_name = @Login
+                """, new { Code = code, Login = login }, cancellationToken: ct));
+        }
+        if (row is null)
+        {
+            await ctx.Error.WriteLineAsync($"No login '{login}' for client '{code}'.");
+            return ExitUsage;
+        }
+
+        bool userActive;
+        await using (var conn = await factory.DataSourceFor(row.DbName).OpenConnectionAsync(ct))
+        {
+            userActive = await conn.ExecuteScalarAsync<bool?>(new CommandDefinition(
+                "SELECT is_active FROM core.users WHERE id = @Id", new { Id = row.UserId }, cancellationToken: ct)) ?? false;
+        }
+
+        var temporary = PasswordPolicy.GenerateTemporary();
+        await PasswordWriter.WriteAsync(controlDb, factory, ctx.Clock, row.ClientId, row.DbName, row.UserId,
+            temporary, mustChange: true, actor: null, ct);
+
+        await ctx.Out.WriteLineAsync($"Login '{login}' of client {code}: temporary password (shown once): {temporary}");
+        await ctx.Out.WriteLineAsync("It must be changed at the next sign-in. Every session of this login was ended.");
+        if (!row.LoginActive) await ctx.Out.WriteLineAsync("WARNING: this login is disabled (control.client_login.is_active): it still can't sign in.");
+        if (!userActive) await ctx.Out.WriteLineAsync("WARNING: this user is inactive (core.users.is_active): it still can't sign in.");
         return ExitOk;
     }
 

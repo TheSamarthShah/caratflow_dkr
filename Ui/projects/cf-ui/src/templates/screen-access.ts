@@ -9,6 +9,8 @@ import { Access, EntityDef, FieldDef, MasterActionId, Mode, minAccess } from '@c
 export interface CfScreenAccess {
   /** Allowed master actions. Omitted: no limit beyond the config. Without 'save' and 'saveNew' the form is read-only. */
   actions?: readonly MasterActionId[];
+  /** Allowed command ids (MasterScreenConfig.commands). Omitted: every configured command. */
+  commands?: readonly string[];
   /** Field name → the most this user gets ('read' or 'hidden'). */
   fields?: Readonly<Record<string, Access>>;
 }

@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SessionService } from '../../core/auth/session.service';
 import { apiResponseOf } from '../../core/data/api-error';
 import { MessageService } from '../../core/services/message.service';
-import { APP_MENU } from '../../layout/app-menu';
+import { menuFor } from '../../layout/app-menu';
 import { MsgPipe } from '../../shared/pipes/msg.pipe';
 
 /**
@@ -19,7 +19,8 @@ import { MsgPipe } from '../../shared/pipes/msg.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home {
-  protected readonly menu = APP_MENU;
+  // computed: re-filtered when the signed-in user or their permissions change.
+  protected readonly menu = computed(() => menuFor((p) => this.session.can(p)));
   protected readonly session = inject(SessionService);
   private readonly messages = inject(MessageService);
   private readonly router = inject(Router);
@@ -32,6 +33,11 @@ export class Home {
   protected readonly password = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The password was reset: the form asks for a new one before signing in (PASSWORD_CHANGE_REQUIRED, D14). */
+  protected readonly mustChange = signal(false);
+  protected readonly newPassword = signal('');
+  protected readonly repeatPassword = signal('');
+  private readonly newPasswordInput = viewChild<ElementRef<HTMLInputElement>>('newPasswordInput');
 
   private readonly clientInput = viewChild<ElementRef<HTMLInputElement>>('clientInput');
   private readonly loginInput = viewChild<ElementRef<HTMLInputElement>>('loginInput');
@@ -39,14 +45,31 @@ export class Home {
   private readonly passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
 
   constructor() {
-    if (this.session.signedIn()) return;
+    // effect(): runs now and again whenever signedIn() changes. Home is often created while signed in (sign-out
+    // goes home first), so the sign-in form must be prepared when the session ends, not only at creation.
+    // untracked(): the signals read inside prepareSignIn() must not re-run this effect.
+    effect(() => {
+      if (!this.session.signedIn()) untracked(() => this.prepareSignIn());
+    });
+  }
+
+  /** A fresh sign-in form: remembered client and login, nothing else; then the API says whether a client code is asked. */
+  private prepareSignIn(): void {
+    const last = this.session.lastLogin();
+    this.clientCode.set(last.clientCode);
+    this.loginName.set(last.loginName);
+    this.password.set('');
+    this.newPassword.set('');
+    this.repeatPassword.set('');
+    this.mustChange.set(false);
+    this.error.set(null);
     // The form's shape (client field or not) is known once the API answers; then the cursor goes where
     // typing is needed: the first empty field, or the password when the rest is remembered.
     void this.session.loadSignInOptions().then(() => afterNextRender(() => this.focusFirstEmpty(), { injector: this.injector }));
   }
 
   private focusFirstEmpty(): void {
-    const needsClient = this.session.clientCodeRequired() !== false;
+    const needsClient = this.session.clientCodeRequired() === true;
     const target = needsClient && !this.clientCode() ? this.clientInput()
       : !this.loginName() ? this.loginInput()
       : this.passwordInput();
@@ -55,25 +78,58 @@ export class Home {
 
   protected async signIn(event: Event): Promise<void> {
     event.preventDefault(); // a <form> submit (Enter in any field) must not reload the page
-    if (this.busy()) return;
-    const needsClient = this.session.clientCodeRequired() !== false;
+    // Until the API says whether a client code is asked (null), the form is not ready; after that the check
+    // follows exactly what the form shows, so a hidden field is never "required".
+    const askClient = this.session.clientCodeRequired();
+    if (this.busy() || askClient === null) return;
+    const needsClient = askClient;
     if ((needsClient && !this.clientCode().trim()) || !this.loginName().trim() || !this.password()) {
       this.error.set(this.messages.resolve('FIELD_REQUIRED').text);
       return;
     }
+    if (this.mustChange()) {
+      // The server checks length too; these two checks only save a round trip.
+      if (this.newPassword().length < 8) return this.error.set(this.messages.resolve('PASSWORD_TOO_SHORT', { min: 8 }).text);
+      if (this.newPassword() !== this.repeatPassword()) return this.error.set(this.messages.resolve('PASSWORD_MISMATCH').text);
+    }
     this.busy.set(true);
     this.error.set(null);
+    const client = needsClient ? this.clientCode().trim() : null;
     try {
-      await this.session.signIn(needsClient ? this.clientCode().trim() : null, this.loginName().trim(), this.password());
+      if (this.mustChange()) {
+        await this.session.changeExpiredPassword(client, this.loginName().trim(), this.password(), this.newPassword());
+      } else {
+        await this.session.signIn(client, this.loginName().trim(), this.password());
+      }
       this.password.set('');
+      this.newPassword.set('');
+      this.repeatPassword.set('');
+      this.mustChange.set(false);
       const next = this.route.snapshot.queryParamMap.get('next');
       // Only an in-app path: never follow an absolute URL someone put in the link.
       if (next?.startsWith('/') && !next.startsWith('//')) await this.router.navigateByUrl(next);
     } catch (e) {
-      this.error.set(apiResponseOf(e)?.messages[0]?.text ?? this.messages.resolve('CF_LOAD_FAILED').text);
+      const message = apiResponseOf(e)?.messages[0];
+      if (message?.code === 'PASSWORD_CHANGE_REQUIRED') {
+        // The temporary password was right: keep it (in memory only) and ask for the new one.
+        this.mustChange.set(true);
+        afterNextRender(() => this.newPasswordInput()?.nativeElement.focus(), { injector: this.injector });
+      } else {
+        this.error.set(message?.text ?? this.messages.resolve('CF_LOAD_FAILED').text);
+      }
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Back from "choose a new password" to the plain sign-in form (e.g. a different login). */
+  protected cancelChange(): void {
+    this.mustChange.set(false);
+    this.password.set('');
+    this.newPassword.set('');
+    this.repeatPassword.set('');
+    this.error.set(null);
+    afterNextRender(() => this.passwordInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected text(event: Event): string {
