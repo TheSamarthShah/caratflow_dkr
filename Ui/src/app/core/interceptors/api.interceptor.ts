@@ -1,31 +1,50 @@
-import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, finalize, throwError } from 'rxjs';
+import { catchError, finalize, from, switchMap, throwError } from 'rxjs';
+import { SessionService } from '../auth/session.service';
 import { ApiResponse } from '../models/api.model';
 import { LoadingService } from '../services/loading.service';
 import { MessageService } from '../services/message.service';
+import { SKIP_GLOBAL_ERROR } from './skip-global-error';
 
-export const SKIP_GLOBAL_ERROR = new HttpContextToken<boolean>(() => false);
+export { SKIP_GLOBAL_ERROR } from './skip-global-error';
 
+/** Sign-in, refresh and sign-out answer 401 for their own reasons: never retried through a refresh. */
+const isAuthCall = (req: HttpRequest<unknown>) => /\/auth\/(login|refresh|logout|options)$/.test(req.url);
+
+/**
+ * Every API call: language and access token headers, the loading bar, and the global error dispatch.
+ * A 401 while signed in means the access token ran out (or was cut short): the interceptor gets a new one
+ * through the refresh cookie and sends the SAME request once more, so a save in progress goes through and
+ * the open form never resets. If the refresh fails, the session is over (SessionService returns to sign-in;
+ * the form's browser draft keeps the unsaved work).
+ */
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
-    if (req.context.get(SKIP_GLOBAL_ERROR)) {
+  if (req.context.get(SKIP_GLOBAL_ERROR)) {
     return next(req);
   }
   const messageService = inject(MessageService);
   const loadingService = inject(LoadingService);
+  const session = inject(SessionService);
 
-  const token = localStorage.getItem('cf_token');
-  const headers: Record<string, string> = {
-    'Accept-Language': messageService.currentLang(),
+  const withHeaders = (token: string | null) => {
+    const headers: Record<string, string> = { 'Accept-Language': messageService.currentLang() };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return req.clone({ setHeaders: headers });
   };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   loadingService.start();
 
-  return next(req.clone({ setHeaders: headers })).pipe(
+  return next(withHeaders(session.accessToken())).pipe(
+    catchError((err: unknown) => {
+      if (err instanceof HttpErrorResponse && err.status === 401 && session.signedIn() && !isAuthCall(req)) {
+        // from(promise) turns the refresh into an Observable; switchMap then replays the request with the new token.
+        return from(session.refresh()).pipe(
+          switchMap((ok) => (ok ? next(withHeaders(session.accessToken())) : throwError(() => err))),
+        );
+      }
+      return throwError(() => err);
+    }),
     catchError((err: HttpErrorResponse) => {
       let apiError: ApiResponse<null>;
 
@@ -47,6 +66,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         };
       } else if (err.error && typeof err.error === 'object' && 'messages' in err.error) {
         apiError = err.error as ApiResponse<null>;
+        // The role changed since sign-in (e.g. demoted): fetch the current permissions so the UI hides the rest.
+        if (err.status === 403 && apiError.messages.some((m) => m.code === 'PERMISSION_DENIED')) void session.syncPermissions();
       } else {
         apiError = {
           success: false,

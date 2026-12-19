@@ -1,18 +1,25 @@
-import { Component, Injectable, signal } from '@angular/core';
+import { Component, inject, Injectable, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScreenActionRegistry } from '@cf/ui/actions';
-import { CfDataSource, EntityDef, GridQuery, SaveObj, SaveOutcome } from '@cf/ui/core';
+import { CfDataSource, EntityDef, GridQuery, resolveFieldState, SaveObj, SaveOutcome } from '@cf/ui/core';
 import { provideCfBuiltIns } from '@cf/ui/editors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CF_DRAFT_SCOPE,
+  CF_SCREEN_ACCESS,
+  CfScreenAccess,
+  capEntityAccess,
   CfConfirm,
   CfReportRejected,
   CfReportResult,
   CfReportSource,
   CfScreenHost,
+  CfTemplateRegistry,
   cfUnsavedChangesGuard,
+  CfMasterCommand,
+  CfMasterCommandContext,
   provideCfDataSources,
+  provideCfMasterCommands,
   provideCfEntities,
   provideCfReportSources,
   provideCfScreens,
@@ -45,6 +52,7 @@ const MASTER = {
   form: { sections: [{ fields: ['code', 'name', 'secretNote'] }] },
 };
 const RATES = { ...MASTER, id: 'rates', addOnly: true };
+const WITH_COMMAND = { ...MASTER, id: 'cmd', commands: [{ id: 'rename', label: 'RENAME', command: 'item.rename', shortcut: 'Alt+R' }] };
 const REPORT = {
   kind: 'report', id: 'history', title: 'HISTORY', filterEntity: 'itemFilter', filters: { sections: [{ fields: ['text'] }] },
   entity: 'item', columns: [{ field: 'code' }, { field: 'id', summary: 'count' }], dataSource: 'history', pageSizes: [2],
@@ -95,6 +103,24 @@ class FakeHistory implements CfReportSource {
   }
 }
 
+/** Stand-in for an app command (e.g. "reset password"): changes the stored record and asks for a reload. */
+@Injectable()
+class FakeRename implements CfMasterCommand {
+  // Lazy classes are not in the root injector, so one can't inject another: ask the registry, when needed
+  // (the data source and the command load in parallel). An app shares state through a root service instead.
+  private readonly templates = inject(CfTemplateRegistry);
+  private get items() {
+    return this.templates.dataSource('items') as FakeItems;
+  }
+  readonly calls: CfMasterCommandContext[] = [];
+  async run(context: CfMasterCommandContext) {
+    this.calls.push(context);
+    const stored = this.items.db.get(Number(context.recordKey))!;
+    this.items.db.set(Number(context.recordKey), { ...stored, name: 'Renamed', rowVersion: Number(stored['rowVersion']) + 1 });
+    return { reload: true };
+  }
+}
+
 @Component({ imports: [CfScreenHost], template: `<cf-screen-host [screenId]="id()" />` })
 class Host {
   readonly id = signal('item');
@@ -106,19 +132,21 @@ let fixture: ComponentFixture<Host>;
 let confirmAnswer = true;
 const confirm = { discardChanges: vi.fn(async () => confirmAnswer) };
 
-function setup(screen: string, scope: string | null = 'ACME:u1') {
+function setup(screen: string, scope: string | null = 'ACME:u1', access?: (id: string) => CfScreenAccess) {
   TestBed.configureTestingModule({
     providers: [
       provideCfBuiltIns(),
       provideCfEntities({ item: () => ITEM, itemFilter: async () => ({ default: FILTER }) }),
       provideCfScreens({
-        item: async () => ({ default: MASTER }), rates: () => RATES, history: () => REPORT,
+        item: async () => ({ default: MASTER }), rates: () => RATES, history: () => REPORT, cmd: () => WITH_COMMAND,
         broken: () => ({ ...MASTER, id: 'broken', list: { columns: [{ field: 'nmae' }] } }),
       }),
-      provideCfDataSources({ items: FakeItems }),
-      provideCfReportSources({ history: FakeHistory }),
+      provideCfDataSources({ items: async () => FakeItems }),
+      provideCfReportSources({ history: async () => FakeHistory }),
+      provideCfMasterCommands({ 'item.rename': async () => FakeRename }),
       { provide: CF_DRAFT_SCOPE, useValue: () => scope },
       { provide: CfConfirm, useValue: confirm },
+      ...(access ? [{ provide: CF_SCREEN_ACCESS, useValue: access }] : []),
     ],
   });
   fixture = TestBed.createComponent(Host);
@@ -132,7 +160,9 @@ const settle = async () => {
     await new Promise((r) => setTimeout(r));
   }
 };
-const items = () => TestBed.inject(FakeItems);
+// Lazy classes live in the registry (one instance per app), not in the root injector.
+const templates = () => TestBed.inject(CfTemplateRegistry);
+const items = () => templates().dataSource('items') as FakeItems;
 const run = async (id: string) => {
   await TestBed.inject(ScreenActionRegistry).run(id);
   await settle();
@@ -278,6 +308,96 @@ describe('cf-master-screen (through cf-screen-host)', () => {
   });
 });
 
+// ------------------------------------------------------------------ app access policy (CF_SCREEN_ACCESS)
+
+describe('cf-master-screen with CF_SCREEN_ACCESS', () => {
+  const readonly = (field: string) =>
+    el().querySelector(`cf-form [data-cf-field="${field}"]`)!.classList.contains('cf-field--readonly');
+
+  it('narrows the actions (toolbar AND shortcuts) and caps a field at read', async () => {
+    setup('item', 'ACME:u1', (id) => (id === 'item' ? { actions: ['new', 'save', 'cancel'], fields: { name: 'read' } } : {}));
+    await settle();
+
+    expect(el().querySelector('[data-cf-action="copy"]')).toBeNull();
+    expect(el().querySelector('[data-cf-action="save"]')).not.toBeNull();
+    expect(await TestBed.inject(ScreenActionRegistry).run('copy')).toEqual({ ok: false, reason: 'disabled' });
+    expect(readonly('name')).toBe(true);
+    expect(readonly('code')).toBe(false);
+  });
+
+  it('without save, every field is read-only', async () => {
+    setup('item', 'ACME:u1', () => ({ actions: [] }));
+    await settle();
+
+    expect(el().querySelector('[data-cf-action="save"]')).toBeNull();
+    expect(el().querySelector('[data-cf-action="new"]')).toBeNull();
+    expect(['code', 'name', 'secretNote'].map(readonly)).toEqual([true, true, true]);
+  });
+});
+
+// ------------------------------------------------------------------ config.commands (provideCfMasterCommands)
+
+describe('cf-master-screen commands', () => {
+  const button = () => el().querySelector<HTMLButtonElement>('[data-cf-action="rename"]');
+  const openRing = async () => {
+    el().querySelector('tbody td[data-cf-field="name"]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+  };
+
+  it('acts only on an open, saved record without unsaved edits', async () => {
+    setup('cmd');
+    await settle();
+    expect(button()?.disabled).toBe(true); // Add: nothing stored to act on
+    expect(await TestBed.inject(ScreenActionRegistry).run('rename')).toEqual({ ok: false, reason: 'disabled' });
+
+    await openRing();
+    expect(button()?.disabled).toBe(false);
+    await type('name', 'Half typed');
+    expect(button()?.disabled).toBe(true); // save or cancel first
+  });
+
+  it('gets the stored record, and reload shows what the server holds now', async () => {
+    setup('cmd');
+    await settle();
+    await openRing();
+    const queriesBefore = items().queries.length;
+    await run('rename');
+
+    const command = templates().command('item.rename') as FakeRename;
+    expect(command.calls).toEqual([{ screenId: 'cmd', recordKey: 1, record: expect.objectContaining({ id: 1, code: 'RING', rowVersion: 1 }) }]);
+    expect(input('name').value).toBe('Renamed');
+    expect(items().queries.length).toBe(queriesBefore + 1);
+  });
+
+  it('CF_SCREEN_ACCESS can hide a command (button and shortcut)', async () => {
+    setup('cmd', 'ACME:u1', () => ({ commands: [] }));
+    await settle();
+    await openRing();
+    expect(button()).toBeNull();
+    expect(await TestBed.inject(ScreenActionRegistry).run('rename')).toEqual({ ok: false, reason: 'unknownAction' });
+  });
+});
+
+describe('capEntityAccess', () => {
+  it('folds caps into mode caps, so a rule cannot lift them, and leaves other fields alone', () => {
+    const entity: EntityDef = {
+      name: 't', rowKey: 'id',
+      fields: [
+        { name: 'id', label: 'ID', type: 'number', key: 'auto' },
+        { name: 'limit', label: 'L', type: 'number', modes: { Edit: 'hidden' },
+          rules: [{ when: { field: 'id', in: [5] }, then: { access: 'edit' } }] },
+      ],
+    };
+
+    const capped = capEntityAccess(entity, { limit: 'read' }, false);
+    expect(capped.fields[0]).toBe(entity.fields[0]);
+    expect(capped.fields[1].modes).toEqual({ Add: 'read', Edit: 'hidden', Copy: 'read', Detail: 'read' });
+    expect(resolveFieldState(capped.fields[1], 'Add', { id: 5 }).access).toBe('read'); // the rule says edit
+    expect(capEntityAccess(entity, undefined, false)).toBe(entity);
+    expect(capEntityAccess(entity, undefined, true).fields.every((f) => f.modes?.Add === 'read')).toBe(true);
+  });
+});
+
 // ------------------------------------------------------------------ host + report
 
 describe('cf-screen-host', () => {
@@ -300,7 +420,7 @@ describe('cf-report-screen', () => {
   it('runs with the filter defaults, shows server totals, and pages with the SAME filters', async () => {
     setup('history');
     await settle();
-    const history = TestBed.inject(FakeHistory);
+    const history = templates().reportSource('history') as FakeHistory;
     expect(history.calls).toEqual([]); // no autoRun
 
     await type('text', 'ring');
@@ -317,7 +437,7 @@ describe('cf-report-screen', () => {
   it('a rejected run puts INLINE messages under the filter field and the rest in the summary', async () => {
     setup('history');
     await settle();
-    TestBed.inject(FakeHistory).nextRejection = {
+    (templates().reportSource('history') as FakeHistory).nextRejection = {
       ok: false,
       messages: [
         { code: 'DATE_RANGE_TOO_LONG', text: 'At most 366 days.', field: 'text', displayType: 'INLINE' },

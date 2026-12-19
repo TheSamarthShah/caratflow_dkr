@@ -78,29 +78,30 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public NpgsqlConnection OpenControl() => new(ControlConnectionString);
 
-    /// <summary>Users + logins for admin, auditor and staff; a login for the existing manager user.</summary>
-    private async Task AddRoleLoginsAsync(long clientId, string connectionString, long homeBranch, string code, string managerUserId)
-    {
-        var prefix = code.ToLowerInvariant();
-        (string Login, string Role)[] extra = [(RoleLogins.Admin, "ADMIN"), (RoleLogins.Auditor, "AUDITOR"), (RoleLogins.Staff, "STAFF")];
-        await using (var conn = new NpgsqlConnection(connectionString))
-        {
-            foreach (var (login, role) in extra)
-            {
-                await conn.ExecuteAsync("""
-                    INSERT INTO core.users (id, branch_id, username, full_name, role) VALUES (@Id, @B, @Id, @Name, @Role)
-                    """, new { Id = $"{prefix}-{login}", B = homeBranch, Name = $"Test {role}", Role = role });
-            }
-        }
+    /// <summary>A second API host on the same databases whose clock the test controls. Dispose it in the test.</summary>
+    public CaratFlowApp CreateClockedApp(TimeProvider clock) => new(ControlConnectionString, ClientTemplate, time: clock);
 
-        var hash = LoginService.HashPassword(Password);
-        await using var control = OpenControl();
-        foreach (var (login, userId) in extra.Select(e => (Login: e.Login, UserId: $"{prefix}-{e.Login}")).Append((Login: RoleLogins.Manager, UserId: managerUserId)))
+    /// <summary>
+    /// A throwaway user + login with <paramref name="role"/> (password <see cref="Password"/>), for tests that
+    /// disable, demote or lock out a user without disturbing the shared logins. Returns the login name, which
+    /// is also the user id.
+    /// </summary>
+    public async Task<string> CreateLoginAsync(TestClient client, string role)
+    {
+        var login = $"t{Guid.NewGuid().ToString("N")[..12]}";
+        await using (var conn = OpenClient(client))
         {
-            await control.ExecuteAsync("""
-                INSERT INTO control.client_login (client_id, login_name, user_id, password_hash) VALUES (@C, @L, @U, @H)
-                """, new { C = clientId, L = login, U = userId, H = hash });
+            await conn.ExecuteAsync("""
+                INSERT INTO core.users (id, branch_id, username, full_name, role) VALUES (@U, @B, @U, 'Throwaway', @R)
+                """, new { U = login, B = client.HomeBranchId, R = role });
         }
+        await using (var conn = OpenControl())
+        {
+            await conn.ExecuteAsync("""
+                INSERT INTO control.client_login (client_id, login_name, user_id, password_hash) VALUES (@C, @L, @L, @H)
+                """, new { C = client.Id, L = login, H = LoginService.HashPassword(Password) });
+        }
+        return login;
     }
 
     public NpgsqlConnection OpenClient(TestClient client) =>
@@ -108,10 +109,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     /// <summary>
     /// Real provisioning (<see cref="ClientProvisioner"/>, as <c>client create</c> runs it), then test extras:
-    /// a second branch, a cashier and a manager, and a <c>cashier</c> login. Plus one login per role for the
-    /// D14 tests, named after the role in lower case (<see cref="RoleLogins"/>), all with <see cref="Password"/>.
+    /// a second branch, a cashier and a manager, and a <c>cashier</c> login.
     /// </summary>
-    private async Task<TestClient> ProvisionClientAsync(string code)
+    public async Task<TestClient> ProvisionClientAsync(string code)
     {
         var (control, factory, runner) = CreateServices();
         await using var _ = control;
@@ -140,23 +140,39 @@ public sealed class PostgresFixture : IAsyncLifetime
                 VALUES (@U1, @B, @U1, 'Test Cashier', 'CASHIER'),
                        (@U2, @B, @U2, 'Test Manager', 'MANAGER')
                 """, new { U1 = userId, U2 = secondUserId, B = homeBranch });
+            // One more user per remaining role; 'STAFF' is the column default, i.e. an unknown role (read-only).
+            foreach (var (login, role) in RoleLogins.Extra)
+            {
+                await conn.ExecuteAsync("""
+                    INSERT INTO core.users (id, branch_id, username, full_name, role) VALUES (@U, @B, @U, @N, @R)
+                    """, new { U = $"{code.ToLowerInvariant()}-{login}", B = homeBranch, N = $"Test {role}", R = role });
+            }
         }
 
         await using (var conn = OpenControl())
         {
+            var hash = LoginService.HashPassword(Password);
             await conn.ExecuteAsync("""
                 INSERT INTO control.client_login (client_id, login_name, user_id, password_hash)
-                VALUES (@ClientId, 'cashier', @UserId, @Hash)
-                """, new { ClientId = clientId, UserId = userId, Hash = LoginService.HashPassword(Password) });
+                VALUES (@ClientId, 'cashier', @UserId, @Hash),
+                       (@ClientId, 'manager', @ManagerId, @Hash)
+                """, new { ClientId = clientId, UserId = userId, ManagerId = secondUserId, Hash = hash });
+            foreach (var (login, _) in RoleLogins.Extra)
+            {
+                await conn.ExecuteAsync("""
+                    INSERT INTO control.client_login (client_id, login_name, user_id, password_hash) VALUES (@C, @L, @U, @H)
+                    """, new { C = clientId, L = login, U = $"{code.ToLowerInvariant()}-{login}", H = hash });
+            }
         }
-
-        await AddRoleLoginsAsync(clientId, connectionString, homeBranch, code, secondUserId);
 
         return new TestClient(clientId, code, dbName, "cashier", Password, userId, secondUserId, homeBranch, otherBranch);
     }
 }
 
-/// <summary>Logins the fixture adds to every client: login name → role. "owner" and "cashier" exist already.</summary>
+/// <summary>
+/// Login name per role in every test client (password <see cref="PostgresFixture.Password"/>):
+/// owner (OWNER, provisioned), admin, manager, cashier, auditor, staff (unknown role).
+/// </summary>
 public static class RoleLogins
 {
     public const string Owner = "owner";
@@ -164,8 +180,10 @@ public static class RoleLogins
     public const string Manager = "manager";
     public const string Cashier = "cashier";
     public const string Auditor = "auditor";
-    /// <summary>Role 'STAFF': the column default, unknown to the permission table → read-only.</summary>
     public const string Staff = "staff";
+
+    /// <summary>Users added on top of the provisioned owner and the fixture's cashier and manager.</summary>
+    internal static readonly (string Login, string Role)[] Extra = [(Admin, "ADMIN"), (Auditor, "AUDITOR"), (Staff, "STAFF")];
 }
 
 [CollectionDefinition(Name)]

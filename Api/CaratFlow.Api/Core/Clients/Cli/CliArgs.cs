@@ -22,15 +22,18 @@ public static class CliArgs
     public const string MigrateControl = "migrate control";
     public const string MigrateClients = "migrate clients";
     public const string ClientCreate = "client create";
+    public const string UserResetPassword = "user reset-password";
 
     public const string Usage = """
         Usage:
           CaratFlow.Api migrate control
           CaratFlow.Api migrate clients [--client CODE]
           CaratFlow.Api client create --code CODE --name NAME --owner-login LOGIN [--owner-password-stdin]
+          CaratFlow.Api user reset-password --client CODE --login NAME
 
         client create reads the owner password from stdin with --owner-password-stdin;
         without it, a random password is generated and printed once.
+        user reset-password prints a temporary password once; it must be changed at the next sign-in.
         Exit codes: 0 = all OK, 1 = a migration failed, 2 = bad command line.
         """;
 
@@ -41,10 +44,11 @@ public static class CliArgs
         [MigrateControl] = new([], [], []),
         [MigrateClients] = new(["--client"], [], []),
         [ClientCreate] = new(["--code", "--name", "--owner-login"], ["--code", "--name", "--owner-login"], ["--owner-password-stdin"]),
+        [UserResetPassword] = new(["--client", "--login"], ["--client", "--login"], []),
     };
 
     /// <summary>True when the process was started as an admin command instead of the web API.</summary>
-    public static bool IsCliInvocation(string[] args) => args is ["migrate" or "client", ..];
+    public static bool IsCliInvocation(string[] args) => args is ["migrate" or "client" or "user", ..];
 
     public static CliCommand Parse(string[] args)
     {

@@ -1,0 +1,118 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'TAG_TITLE' | msg }}</h2>
+  @if (tag(); as t) {
+    <span class="cf-screenbar__doc" data-cf-field="tagNo">{{ t.tagNo }}</span>
+    <span class="cf-badge" data-cf-field="status">{{ 'TAG_STATUS_' + t.status | msg }}</span>
+  } @else {
+    <span class="cf-badge cf-badge--edit">{{ 'TAG_NEW' | msg }}</span>
+  }
+  @if (lastSaved(); as no) {
+    <span class="tag-saved" role="status" data-cf-field="lastSaved">{{ 'TAG_LAST_SAVED' | msg: { tagNo: no } }}</span>
+  }
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="toList" (click)="registry.run('toList')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">inventory_2</mat-icon>{{ 'STOCK_TITLE' | msg }}
+    </button>
+    @if (canEdit) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="newTag" (click)="registry.run('newTag')">
+        {{ 'TAG_NEW' | msg }}<kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
+      </button>
+    }
+    @if (editable()) {
+      @if (mode() === 'Add') {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="saveAndNext" [disabled]="saving()"
+          (click)="registry.run('saveAndNext')">
+          {{ 'TAG_SAVE_NEXT' | msg }}<kbd class="cf-kbd">{{ keys.saveAndNew[0] }}</kbd>
+        </button>
+      }
+      <button #saveButton type="button" class="cf-btn cf-btn--primary" data-cf-action="save" [disabled]="saving()"
+        (click)="registry.run('save')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">save</mat-icon>{{ 'ACTION_SAVE' | msg }}
+        <kbd class="cf-kbd">{{ keys.save[0] }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="tag-work" [attr.aria-busy]="loading() || saving()">
+  @for (text of warnings(); track $index) {
+    <cf-banner kind="info" icon="warning" data-cf-field="warning">{{ text }}</cf-banner>
+  }
+  @if (summaryErrors().length || summaryMessages().length) {
+    <cf-error-summary [errors]="summaryErrors()" [messages]="summaryMessages()" (jump)="jump($event)" />
+  }
+
+  <section class="cf-panel" data-cf-part="header" [class.cf-panel--focused]="current() === 'header'"
+    (focusin)="current.set('header')">
+    <div class="cf-panel__body">
+      <cf-form #header [entity]="entity" [layout]="layout" [mode]="mode()" [initial]="initial()"
+        [(value)]="values" [messages]="headerMessages()" (exitEnd)="stones.focusFirst()" />
+    </div>
+  </section>
+
+  <div class="tag-lines">
+    <section class="cf-panel" data-cf-part="stones" [class.cf-panel--focused]="current() === 'stones'"
+      (focusin)="current.set('stones')">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'TAG_STONES' | msg }}</h3>
+        <span class="tag-hint">{{ 'TAG_STONES_HINT' | msg }}</span>
+      </header>
+      <cf-grid #stones [def]="stoneDef" [mode]="gridMode()" [rows]="stoneRows()" [serverErrors]="stoneErrors()"
+        (exitStart)="header.focusLast()" (exitEnd)="huids.focusFirst()" />
+    </section>
+
+    <section class="cf-panel" data-cf-part="huids" [class.cf-panel--focused]="current() === 'huids'"
+      (focusin)="current.set('huids')">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'TAG_HUIDS' | msg }}</h3></header>
+      <cf-grid #huids [def]="huidDef" [mode]="gridMode()" [rows]="huidRows()" [serverErrors]="huidErrors()"
+        (exitStart)="stones.focusLast()" (exitEnd)="registry.run('save')" />
+    </section>
+  </div>
+
+  @if (showMove()) {
+    <section class="cf-panel" data-cf-part="move">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'TAG_MOVE_TITLE' | msg }}</h3></header>
+      <div class="cf-panel__body tag-move">
+        <cf-form [entity]="moveEntity" [layout]="moveLayout" mode="Add" [(value)]="moveValue" [messages]="moveMessages()" />
+        <div class="tag-move__actions">
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="transferTag" [disabled]="moving()"
+            (click)="transfer()">{{ 'TAG_TRANSFER' | msg }}</button>
+          <button type="button" class="cf-btn cf-btn--danger" data-cf-action="removeTag" [disabled]="moving()"
+            (click)="remove()">{{ 'TAG_REMOVE' | msg }}</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (movements().length) {
+    <section class="cf-panel" data-cf-part="movements">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'TAG_MOVEMENTS' | msg }}</h3></header>
+      <table class="cf-table tag-movements">
+        <thead>
+          <tr>
+            <th>{{ 'TAG_MOVEMENT_TYPE' | msg }}</th>
+            <th>{{ 'TAG_MOVEMENT_BRANCH' | msg }}</th>
+            <th class="num">{{ 'TAG_GROSS_WT' | msg }}</th>
+            <th class="num">{{ 'TAG_NET_WT' | msg }}</th>
+            <th class="num">{{ 'TAG_FINE_WT' | msg }}</th>
+            <th>{{ 'TAG_REMOVE_REASON' | msg }}</th>
+            <th>{{ 'TAG_MOVEMENT_BY' | msg }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of movements(); track m.id) {
+            <tr>
+              <td>{{ 'MOVEMENT_' + m.movementType | msg }}</td>
+              <td>{{ m.fromBranchName ?? '' }}@if (m.toBranchName) { → {{ m.toBranchName }} }</td>
+              <td class="num">{{ m.grossText }}</td>
+              <td class="num">{{ m.netText }}</td>
+              <td class="num">{{ m.fineText }}</td>
+              <td>{{ m.reason ?? '' }}</td>
+              <td>{{ m.createdBy ?? '' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</div>

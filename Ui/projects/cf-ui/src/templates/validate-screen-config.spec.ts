@@ -20,6 +20,7 @@ const ctx: ScreenConfigContext = {
   entities: { item, itemFilter: filter },
   hasDataSource: (n) => n === 'items',
   hasReportSource: (n) => n === 'itemHistory',
+  hasCommand: (n) => n === 'item.archive',
 };
 
 const master = () => ({
@@ -81,6 +82,23 @@ describe('validateScreenConfig', () => {
     expect(result.errors).toEqual([
       'actions: "edit" is not allowed on an addOnly screen',
       'actions: unknown action "delete"',
+    ]);
+  });
+
+  it('checks commands: registered handler, unique id that is not a built-in, known properties', () => {
+    const ok = { id: 'archive', label: 'ARCHIVE', command: 'item.archive', shortcut: 'Alt+A' };
+    expect(validateScreenConfig({ ...master(), commands: [ok] }, ctx).ok).toBe(true);
+
+    const result = validateScreenConfig({
+      ...master(),
+      commands: [ok, { ...ok }, { id: 'save', label: 'X', command: 'nope' }, { id: 'x', label: '', command: 'item.archive', icon: 'y' }],
+    }, ctx);
+    expect(result.errors).toEqual([
+      'commands[1].id: duplicate "archive"',
+      'commands[2].id: "save" is a built-in action id',
+      'commands[2].command: "nope" is not registered (provideCfMasterCommands)',
+      'commands[3].label: required text key',
+      'commands[3]: unknown property "icon"',
     ]);
   });
 

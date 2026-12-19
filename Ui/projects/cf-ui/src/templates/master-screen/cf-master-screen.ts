@@ -31,6 +31,7 @@ import {
   GridQuery,
   MASTER_ACTION_IDS,
   MasterActionId,
+  MasterCommandConfig,
   MasterScreenConfig,
   Mode,
   SaveObj,
@@ -42,6 +43,7 @@ import { CfStatusBar } from '@cf/ui/shell';
 import { CfTextPipe } from '@cf/ui/text';
 import { CfDraft, draftKey, DraftStore, withoutSecrets } from '../draft-store';
 import { CF_DRAFT_SCOPE, CfTemplateRegistry } from '../registry';
+import { CF_SCREEN_ACCESS, capEntityAccess } from '../screen-access';
 import { CfConfirm, CfDirtyAware } from '../unsaved-changes';
 
 type Row = Record<string, unknown>;
@@ -84,7 +86,16 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   private readonly text = inject(CF_TEXT_RESOLVER);
   private readonly logError = inject(CF_ERROR_LOGGER);
   private readonly draftScope = inject(CF_DRAFT_SCOPE);
+  private readonly screenAccess = inject(CF_SCREEN_ACCESS);
   private readonly injector = inject(Injector);
+
+  /** The app's access policy for this screen (re-evaluated when the user's permissions change). */
+  private readonly access = computed(() => this.screenAccess(this.config().id));
+  /** No save action → nothing the user types could be kept, so every field is read-only. */
+  private readonly readOnly = computed(() => !this.allowedActions().has('save') && !this.allowedActions().has('saveNew'));
+  /** The entity cf-form gets: permission caps folded into each field's mode caps (see capEntityAccess). */
+  protected readonly formEntity = computed<EntityDef>(() =>
+    capEntityAccess(this.entity(), this.access().fields, this.readOnly()));
 
   // ---------------------------------------------------------------- list
   private readonly dataSource = computed<CfDataSource<Row>>(() => this.templates.dataSource(this.config().dataSource));
@@ -150,9 +161,11 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   // ---------------------------------------------------------------- actions
   private readonly allowedActions = computed<ReadonlySet<MasterActionId>>(() => {
     const cfg = this.config();
-    return new Set(cfg.actions ?? (cfg.addOnly ? ADD_ONLY_ACTION_IDS : MASTER_ACTION_IDS));
+    const configured = cfg.actions ?? (cfg.addOnly ? ADD_ONLY_ACTION_IDS : MASTER_ACTION_IDS);
+    const permitted = this.access().actions;
+    return new Set(permitted ? configured.filter((id) => permitted.includes(id)) : configured);
   });
-  private readonly busy = computed(() => this.saving() || this.loadingRecord());
+  private readonly busy = computed(() => this.saving() || this.loadingRecord() || this.commandRunning());
 
   private readonly actionList: (ScreenAction & { id: MasterActionId | string })[] = [
     this.action('save', 'CF_ACTION_SAVE', this.keymap.save, () => this.mode() !== 'Detail', () => this.save(false)),
@@ -175,6 +188,17 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
     const allowed = this.allowedActions();
     return this.actionList.filter((a) => allowed.has(a.id as MasterActionId));
   });
+
+  // ---------------------------------------------------------------- commands (config.commands)
+  /** Configured commands the app's access policy allows (it narrows, never widens). */
+  private readonly allowedCommands = computed<readonly MasterCommandConfig[]>(() => {
+    const permitted = this.access().commands;
+    const configured = this.config().commands ?? [];
+    return permitted ? configured.filter((c) => permitted.includes(c.id)) : configured;
+  });
+  /** One ScreenAction per allowed command; rebuilt (and re-registered, see constructor) when that list changes. */
+  protected readonly commandActions = computed<ScreenAction[]>(() => this.allowedCommands().map((c) => this.commandAction(c)));
+  private readonly commandRunning = signal(false);
   protected readonly statusKeys = computed(() =>
     keyHints(this.registry.actions(), ['save', 'saveNew', 'new', 'edit', 'cancel', 'nextPart']),
   );
@@ -191,6 +215,14 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   constructor() {
     const destroyRef = inject(DestroyRef);
     this.registry.register(this.actionList, { destroyRef });
+    // Commands come from the config (an input), so they register in an effect: a new config or a change of
+    // permissions unregisters the old set (onCleanup) and registers the new one.
+    effect((onCleanup) => {
+      const commands = this.commandActions();
+      if (!commands.length) return;
+      const unregister = untracked(() => this.registry.register(commands));
+      onCleanup(unregister);
+    });
     afterNextRender(() => {
       this.viewReady.set(true);
       this.offerDraft(null);
@@ -228,7 +260,8 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
       recordKey: this.recordKey(),
       valid: this.viewReady() ? this.parts.valid() : null,
       parts: this.viewReady() ? this.parts.describe() : null,
-      actions: this.registry.list().filter((a) => this.actions.includes(a.id)),
+      actions: this.registry.list().filter((a) =>
+        this.actions.includes(a.id) || this.commandActions().some((c) => c.id === a.id)),
     };
   }
 
@@ -451,6 +484,43 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
       enabled: computed(() => this.allowedActions().has(id) && !this.busy() && when()),
       run: () => run() as void,
     };
+  }
+
+  /**
+   * A configured command acts on the STORED record: it needs one open (Edit/Detail) and no unsaved edits,
+   * which the user would otherwise lose (or, worse, think the command used).
+   */
+  private commandAction(c: MasterCommandConfig): ScreenAction {
+    return {
+      id: c.id,
+      label: c.label,
+      shortcut: c.shortcut,
+      enabled: computed(() => this.recordKey() !== null && !this.dirty() && !this.busy()),
+      run: () => this.runCommand(c),
+    };
+  }
+
+  private async runCommand(c: MasterCommandConfig): Promise<void> {
+    const key = this.recordKey();
+    if (key === null) return;
+    this.clearMessages();
+    this.commandRunning.set(true);
+    try {
+      const result = await this.templates.command(c.command).run({
+        screenId: this.config().id,
+        recordKey: key,
+        record: { ...this.initial() },
+      });
+      if (result?.reload) {
+        void this.loadList(this.dataSource(), this.query());
+        await this.openRecord(key, false);
+      }
+    } catch (error) {
+      this.logError(error, `cf-master-screen ${this.config().id}: command ${c.id}`);
+      this.screenMessages.set([this.text('CF_COMMAND_FAILED')]);
+    } finally {
+      this.commandRunning.set(false);
+    }
   }
 
   private partAction(id: string, label: string, shortcut: readonly (string | undefined)[], run: () => unknown): ScreenAction {

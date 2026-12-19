@@ -3,7 +3,7 @@
     <h1 class="home__title">{{ 'HOME_WELCOME' | msg: { name: s.fullName } }}</h1>
     <p class="home__sub">{{ 'HOME_SUBTITLE' | msg: { branch: s.branchName } }}</p>
 
-    @for (group of menu; track group.label) {
+    @for (group of menu(); track group.label) {
       <section class="home__group">
         <h2 class="home__group-title">{{ group.label | msg }}</h2>
         <div class="home__cards">
@@ -35,16 +35,37 @@
       <input #loginInput class="cf-input" data-cf-field="loginName" autocomplete="username" [value]="loginName()"
         (input)="loginName.set(text($event))" />
     </label>
-    <label class="cf-field">
-      <span class="cf-field__label">{{ 'SIGNIN_PASSWORD' | msg }}</span>
-      <input #passwordInput class="cf-input" data-cf-field="password" type="password" autocomplete="current-password"
-        [value]="password()" (input)="password.set(text($event))" />
-    </label>
+    @if (!mustChange()) {
+      <label class="cf-field">
+        <span class="cf-field__label">{{ 'SIGNIN_PASSWORD' | msg }}</span>
+        <input #passwordInput class="cf-input" data-cf-field="password" type="password" autocomplete="current-password"
+          [value]="password()" (input)="password.set(text($event))" />
+      </label>
+    } @else {
+      <!-- The password was reset: the temporary one is kept from the first step; choose your own now. -->
+      <p class="signin__intro" data-cf-field="mustChangePassword">{{ 'SIGNIN_MUST_CHANGE' | msg }}</p>
+      <label class="cf-field">
+        <span class="cf-field__label">{{ 'PASSWORD_NEW' | msg }}</span>
+        <input #newPasswordInput class="cf-input" data-cf-field="newPassword" type="password" autocomplete="new-password"
+          [value]="newPassword()" (input)="newPassword.set(text($event))" />
+        <span class="cf-field__hint">{{ 'PASSWORD_RULE' | msg }}</span>
+      </label>
+      <label class="cf-field">
+        <span class="cf-field__label">{{ 'PASSWORD_REPEAT' | msg }}</span>
+        <input class="cf-input" data-cf-field="repeatPassword" type="password" autocomplete="new-password"
+          [value]="repeatPassword()" (input)="repeatPassword.set(text($event))" />
+      </label>
+    }
     @if (error(); as e) {
       <p class="signin__error" role="alert">{{ e }}</p>
     }
-    <button type="submit" class="cf-btn cf-btn--primary signin__submit" data-cf-action="signIn" [disabled]="busy()">
-      {{ 'SIGNIN_SUBMIT' | msg }}
+    <button type="submit" class="cf-btn cf-btn--primary signin__submit" data-cf-action="signIn" [disabled]="busy() || session.clientCodeRequired() === null">
+      {{ (mustChange() ? 'SIGNIN_SET_PASSWORD' : 'SIGNIN_SUBMIT') | msg }}
     </button>
+    @if (mustChange()) {
+      <button type="button" class="cf-btn cf-btn--ghost" data-cf-action="cancelPasswordChange" (click)="cancelChange()">
+        {{ 'CF_ACTION_CANCEL' | msg }}
+      </button>
+    }
   </form>
 }

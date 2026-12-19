@@ -19,6 +19,15 @@
         </button>
       }
     }
+    @for (c of commandActions(); track c.id) {
+      <button type="button" class="cf-btn cf-btn--ghost" [attr.data-cf-action]="c.id"
+        [disabled]="!c.enabled()" (click)="registry.run(c.id)">
+        {{ c.label | cfText }}
+        @if (shortcutOf(c); as key) {
+          <kbd class="cf-kbd">{{ key }}</kbd>
+        }
+      </button>
+    }
   </div>
 </div>
 
@@ -55,7 +64,7 @@
       @if (summaryErrors().length || screenMessages().length) {
         <cf-error-summary [errors]="summaryErrors()" [messages]="screenMessages()" (jump)="goToError($event)" />
       }
-      <cf-form #form [entity]="entity()" [layout]="config().form" [mode]="mode()" [initial]="initial()"
+      <cf-form #form [entity]="formEntity()" [layout]="config().form" [mode]="mode()" [initial]="initial()"
         [(value)]="value" [messages]="formMessages()" (exitEnd)="formDone()" (exitStart)="parts.focusPart(0)" />
     </div>
   </section>

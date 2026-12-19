@@ -33,3 +33,5 @@ Desktop.ini
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# --- Local TLS certificates ---
+certs/

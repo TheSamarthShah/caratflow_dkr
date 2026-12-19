@@ -9,4 +9,10 @@ public static class Roles
     public const string Manager = "MANAGER";
     public const string Cashier = "CASHIER";
     public const string Auditor = "AUDITOR";
+
+    /// <summary>The roles a staff user may be given (the user master's role list).</summary>
+    public static readonly IReadOnlyList<string> All = [Owner, Admin, Manager, Cashier, Auditor];
+
+    /// <summary>Stored roles are upper-case, but a row typed in by hand may not be: compare normalised.</summary>
+    public static bool IsOwner(string? role) => string.Equals(role?.Trim(), Owner, StringComparison.OrdinalIgnoreCase);
 }

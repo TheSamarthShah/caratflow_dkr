@@ -22,7 +22,12 @@ export interface ScreenConfigContext {
   entities: Readonly<Record<string, EntityDef | undefined>>;
   hasDataSource(name: string): boolean;
   hasReportSource(name: string): boolean;
+  /** Is a master command handler registered under this name (provideCfMasterCommands)? */
+  hasCommand(name: string): boolean;
 }
+
+/** Ids the master template uses for its own actions: a command must not take one of them. */
+const RESERVED_ACTION_IDS: readonly string[] = [...MASTER_ACTION_IDS, 'nextPart', 'prevPart', 'part1', 'part2'];
 
 export type ScreenConfigResult =
   | { ok: true; config: ScreenConfig; errors: [] }
@@ -106,8 +111,37 @@ function validateMaster(raw: Record<string, unknown>, ctx: ScreenConfigContext, 
       }
     }
   }
+  checkCommands(cfg.commands, ctx, err);
   if (cfg.addOnly !== undefined && typeof cfg.addOnly !== 'boolean') err('addOnly: must be true or false');
   if (cfg.draft !== undefined && typeof cfg.draft !== 'boolean') err('draft: must be true or false');
+}
+
+function checkCommands(commands: unknown, ctx: ScreenConfigContext, err: (m: string) => void): void {
+  if (commands === undefined) return;
+  if (!Array.isArray(commands)) {
+    err('commands: must be an array');
+    return;
+  }
+  const ids = new Set<string>();
+  commands.forEach((c: unknown, i) => {
+    const path = `commands[${i}]`;
+    if (!isObject(c)) {
+      err(`${path}: must be an object`);
+      return;
+    }
+    const id = c['id'];
+    if (!isNonEmptyString(id)) err(`${path}.id: required`);
+    else if (RESERVED_ACTION_IDS.includes(id)) err(`${path}.id: "${id}" is a built-in action id`);
+    else if (ids.has(id)) err(`${path}.id: duplicate "${id}"`);
+    else ids.add(id);
+    if (!isNonEmptyString(c['label'])) err(`${path}.label: required text key`);
+    if (!isNonEmptyString(c['command'])) err(`${path}.command: required`);
+    else if (!ctx.hasCommand(c['command'])) err(`${path}.command: "${c['command']}" is not registered (provideCfMasterCommands)`);
+    if (c['shortcut'] !== undefined && !isNonEmptyString(c['shortcut'])) err(`${path}.shortcut: must be text such as "Alt+R"`);
+    for (const key of Object.keys(c)) {
+      if (!['id', 'label', 'command', 'shortcut'].includes(key)) err(`${path}: unknown property "${key}"`);
+    }
+  });
 }
 
 // ------------------------------------------------------------------ report

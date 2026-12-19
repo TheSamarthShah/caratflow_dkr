@@ -20,13 +20,46 @@ public static class ApiCalls
         return (await response.ReadAsync<LoginResponse>()).Data!;
     }
 
-    /// <summary>Sign in to <paramref name="client"/> as another of its logins (see <see cref="RoleLogins"/>).</summary>
+    /// <summary>Signs in as another login of the same client (see <see cref="RoleLogins"/>).</summary>
     public static async Task<LoginResponse> LoginAsAsync(this HttpClient http, TestClient client, string loginName)
     {
         var response = await http.PostLoginAsync(client.Code, loginName, client.Password);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.ReadAsync<LoginResponse>()).Data!;
     }
+
+    /// <summary>Sign-in as from a given address: <paramref name="remoteIp"/> is the TCP peer,
+    /// <paramref name="forwardedFor"/> what that peer claims in X-Forwarded-For.</summary>
+    public static Task<HttpResponseMessage> PostLoginFromAsync(
+        this HttpClient http, string clientCode, string loginName, string password, string remoteIp, string? forwardedFor = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new LoginRequest(clientCode, loginName, password)),
+        };
+        request.Headers.Add(CaratFlowApp.RemoteIpHeader, remoteIp);
+        if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
+        return http.SendAsync(request);
+    }
+
+    /// <summary>POST /api/auth/{action} (refresh | logout) with the refresh cookie set by hand.</summary>
+    public static Task<HttpResponseMessage> PostAuthCookieAsync(
+        this HttpClient http, string action, string? refreshToken, bool withHeader = true)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/auth/{action}");
+        if (refreshToken is not null) request.Headers.Add("Cookie", $"{RefreshTokenService.CookieName}={refreshToken}");
+        if (withHeader) request.Headers.Add(AuthController.RefreshHeader, "1");
+        return http.SendAsync(request);
+    }
+
+    /// <summary>The refresh token a response set, or null when it set none (a deletion counts as none).</summary>
+    public static string? RefreshCookie(this HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.Select(v => v.Split(';')[0])
+                .Where(v => v.StartsWith(RefreshTokenService.CookieName + "=", StringComparison.Ordinal))
+                .Select(v => v[(RefreshTokenService.CookieName.Length + 1)..])
+                .FirstOrDefault(v => v.Length > 0)
+            : null;
 
     public static Task<HttpResponseMessage> GetMeAsync(this HttpClient http, string? token, string? extraQuery = null)
     {

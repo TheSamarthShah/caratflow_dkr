@@ -23,6 +23,21 @@
           "items": { "enum": ["new", "edit", "copy", "save", "saveNew", "cancel"] },
           "description": "Default: every action that applies."
         },
+        "commands": {
+          "type": "array",
+          "description": "Extra actions on the open, saved record, run by handlers the app registers (provideCfMasterCommands).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "command"],
+            "properties": {
+              "id": { "type": "string", "description": "Action id (data-cf-action). Not a built-in action id." },
+              "label": { "type": "string", "description": "Text key of the caption." },
+              "command": { "type": "string", "description": "Handler name in provideCfMasterCommands." },
+              "shortcut": { "type": "string", "description": "e.g. \"Alt+R\"." }
+            }
+          }
+        },
         "addOnly": { "type": "boolean", "description": "Saved rows can't change: they open read-only; no Edit/Copy." },
         "draft": { "type": "boolean", "description": "Keep unsaved edits as a browser draft. Default true." }
       }

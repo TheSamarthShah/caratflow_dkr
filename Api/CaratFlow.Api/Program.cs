@@ -7,7 +7,6 @@ using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Services;
 using CaratFlow.Api.Core.Auth;
-using CaratFlow.Api.Core.Auth.Access;
 using CaratFlow.Api.Core.Clients;
 using CaratFlow.Api.Core.Clients.Cli;
 using Dapper;
@@ -56,16 +55,21 @@ try
         ?? throw new InvalidOperationException("ConnectionStrings:Control is missing.");
     var clientTemplate = builder.Configuration.GetConnectionString("ClientTemplate")
         ?? throw new InvalidOperationException("ConnectionStrings:ClientTemplate is missing.");
-    builder.Services.AddSingleton(new ControlDb(controlConnectionString));
-    builder.Services.AddSingleton<IDbConnectionFactory>(new DbConnectionFactory(clientTemplate));
+    // Factory registrations, not ready-made instances: the container disposes only what it created, so this
+    // is what closes the connection pools when the host stops (each test host otherwise leaked its pools).
+    builder.Services.AddSingleton(_ => new ControlDb(controlConnectionString));
+    builder.Services.AddSingleton<IDbConnectionFactory>(_ => new DbConnectionFactory(clientTemplate));
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddHttpContextAccessor();
 
     // 5. Authentication: short-lived JWT carrying cid / uid / bid (see Core/Auth).
     var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
         ?? throw new InvalidOperationException("Jwt section is missing.");
-    jwtOptions.EnsureValid(); // stops startup with a clear message when JWT_SIGNING_KEY is missing or weak
+    // Before anything uses the key: a missing, placeholder or short key stops startup with a clear message.
+    JwtKeyCheck.Ensure(jwtOptions, builder.Environment.IsDevelopment());
     builder.Services.AddSingleton(jwtOptions);
+    // Refresh sessions (rotating cookie): lifetimes from the optional "Session" section.
+    builder.Services.AddSingleton(builder.Configuration.GetSection(RefreshSessionOptions.Section).Get<RefreshSessionOptions>() ?? new RefreshSessionOptions());
     builder.Services.AddSingleton<JwtTokenService>();
 
     builder.Services
@@ -93,10 +97,10 @@ try
     // Every endpoint requires a valid token unless it says [AllowAnonymous].
     builder.Services.AddAuthorizationBuilder()
         .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-    // D14: [RequirePermission(...)] → PermissionHandler (role read from the DB, cached 30 s); a refusal is
-    // answered 403 PERMISSION_DENIED in the ApiResponse envelope.
-    builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
-    builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, PermissionResultHandler>();
+    // Roles → permissions: [RequirePermission(...)] on endpoints, checked from the client DB (30 s cache).
+    // Scoped: the handler uses the request's IUserAccessService. 403s get the ApiResponse envelope.
+    builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+    builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, ApiAuthorizationResultHandler>();
 
     // 5b. PAN keys (D7): from user-secrets (Development) or Pan__* env vars, never from appsettings.
     //     ValidateOnStart = check when the host starts, not at the first PAN request, so a server with a
@@ -174,10 +178,11 @@ try
     }
 
     // 9. HTTP Pipeline
-    app.UseForwardedHeaders(new ForwardedHeadersOptions
-    {
-        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-    });
+    // Real client IP (login throttle) and scheme. X-Forwarded-For is believed ONLY when the request comes
+    // straight from a trusted proxy (ReverseProxy:TrustedProxies, env ReverseProxy__TrustedProxies: IPs or
+    // CIDRs, comma-separated; unset = loopback only), and only its last hop (ForwardLimit = 1): a client
+    // cannot pick its own IP by sending the header itself. NGINX overwrites the header with $remote_addr.
+    app.UseForwardedHeaders(ForwardedHeadersSetup.Build(app.Configuration["ReverseProxy:TrustedProxies"]));
 
     app.Use(async (context, next) =>
     {
@@ -189,7 +194,7 @@ try
     app.UseExceptionHandler();
     app.UseAuthentication();
     app.UseMiddleware<ClientStatusMiddleware>(); // suspended client → 403 on every authenticated request
-    app.UseMiddleware<UserAccessMiddleware>();   // disabled user/login → 401; loads role for [RequirePermission]
+    app.UseMiddleware<UserStatusMiddleware>();   // disabled user → 401 within 30 s, whatever the token says
     app.UseAuthorization();
     app.MapControllers();
 

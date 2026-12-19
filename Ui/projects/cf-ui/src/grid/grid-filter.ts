@@ -4,7 +4,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ColumnFilter, Decimal, FieldDef, GridQuery, isOptionField, isValidDateOnly, storageOf } from '@cf/ui/core';
-import { formatDateOnly, injectOptions } from '@cf/ui/editors';
+import { formatDateOnly, injectOptions, provideCfFormFieldDefaults } from '@cf/ui/editors';
 import { CfTextPipe } from '@cf/ui/text';
 
 type Op = ColumnFilter['op'];
@@ -17,6 +17,8 @@ export interface FilterChange {
 @Component({
   selector: 'cf-grid-filter',
   imports: [MatButtonModule, MatCheckboxModule, MatInputModule, MatSelectModule, CfTextPipe],
+  // Outlined fields with a dynamic hint line (see provideCfFormFieldDefaults: kept out of the initial bundle).
+  viewProviders: [provideCfFormFieldDefaults()],
   templateUrl: './grid-filter.html',
   styleUrl: './grid-filter.scss',
 })

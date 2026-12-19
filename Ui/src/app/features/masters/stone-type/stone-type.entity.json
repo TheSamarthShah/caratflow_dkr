@@ -1,0 +1,20 @@
+{
+  "name": "stoneType",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "STONE_TYPE_ID", "type": "number", "key": "auto", "access": "hidden" },
+    { "name": "code", "label": "STONE_TYPE_CODE", "type": "text", "key": "primary", "required": true, "maxLength": 20 },
+    { "name": "name", "label": "STONE_TYPE_NAME", "type": "text", "required": true, "maxLength": 100 },
+    {
+      "name": "defaultUnit", "label": "STONE_TYPE_UNIT", "type": "radio", "required": true, "defaults": { "add": "CT" },
+      "options": [
+        { "code": "CT", "label": "UNIT_CARAT" },
+        { "code": "G", "label": "UNIT_GRAM" }
+      ]
+    },
+    { "name": "defaultRate", "label": "STONE_TYPE_RATE", "type": "number", "precision": 12, "scale": 4, "min": 0, "prefix": "UNIT_INR", "align": "end", "hint": "STONE_TYPE_RATE_HINT" },
+    { "name": "isActive", "label": "STONE_TYPE_IS_ACTIVE", "type": "checkbox", "defaults": { "add": true, "copy": { "value": true } } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}

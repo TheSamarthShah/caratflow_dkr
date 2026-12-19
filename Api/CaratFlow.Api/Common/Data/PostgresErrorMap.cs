@@ -15,9 +15,31 @@ public static class PostgresErrorMap
     public const string VoidOwnerOnly = "CFP03";
     /// <summary>Add-only table (core.daily_rates): UPDATE, DELETE or TRUNCATE refused (migration 107).</summary>
     public const string AddOnly = "CFA01";
+    /// <summary>audit.row_change: UPDATE, DELETE or TRUNCATE refused (migration 109, D15).</summary>
+    public const string HistoryAppendOnly = "CFH01";
+    /// <summary>TRUNCATE on a table with change history refused (migration 109, D15).</summary>
+    public const string HistoryTruncateRefused = "CFH02";
+
+    /// <summary>A SOLD / REMOVED tag (or its stones / HUIDs) changed, or a tag deleted (migration 110).</summary>
+    public const string TagNotEditable = "CFS01";
+    /// <summary>inventory.stock_movement: UPDATE, DELETE or TRUNCATE refused (migration 110).</summary>
+    public const string StockMovementAppendOnly = "CFS02";
+    /// <summary>Touch or metal of a purity a tag uses (migration 110).</summary>
+    public const string PurityInUse = "CFS03";
+    /// <summary>Metal of a category a tag uses (migration 110).</summary>
+    public const string CategoryInUse = "CFS04";
+    /// <summary>tag.stone_wt is not the sum of its stone lines (deferred, raised at COMMIT; migration 110).</summary>
+    public const string TagStoneTotalMismatch = "CFS05";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
+        TagNotEditable => new AppException(MessageCodes.TagNotEditable, StatusCodes.Status409Conflict, innerException: ex),
+        StockMovementAppendOnly => new AppException(MessageCodes.StockMovementAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        PurityInUse => new AppException(MessageCodes.PurityInUse, StatusCodes.Status409Conflict, field: "touchPercent", innerException: ex),
+        CategoryInUse => new AppException(MessageCodes.CategoryInUse, StatusCodes.Status409Conflict, field: "metalType", innerException: ex),
+        TagStoneTotalMismatch => new AppException(MessageCodes.TagStoneTotalMismatch, StatusCodes.Status422UnprocessableEntity, field: "stoneWt", innerException: ex),
+        HistoryAppendOnly => new AppException(MessageCodes.HistoryAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        HistoryTruncateRefused => new AppException(MessageCodes.HistoryTruncateRefused, StatusCodes.Status409Conflict, innerException: ex),
         DocumentPosted => new AppException(MessageCodes.DocumentPosted, StatusCodes.Status409Conflict, innerException: ex),
         VoidReasonRequired => new AppException(MessageCodes.VoidReasonRequired, StatusCodes.Status422UnprocessableEntity, field: "reason", innerException: ex),
         VoidOwnerOnly => new AppException(MessageCodes.VoidOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),

@@ -11,8 +11,8 @@ namespace CaratFlow.Api.Tests;
 [Collection(DatabaseCollection.Name)]
 public sealed class NumericScaleTests(PostgresFixture db)
 {
-    /// <summary>Named like a weight but not one (a unit conversion factor).</summary>
-    private static readonly HashSet<string> NotWeights = ["core.units.conversion_to_grams"];
+    /// <summary>Named like a weight but not one: a unit conversion factor, a stone weight's unit code (CT / G).</summary>
+    private static readonly HashSet<string> NotWeights = ["core.units.conversion_to_grams", "inventory.tag_stone.weight_unit"];
 
     [Fact]
     public async Task Weight_and_money_columns_use_the_D5_scales()

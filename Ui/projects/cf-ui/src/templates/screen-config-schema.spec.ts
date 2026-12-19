@@ -2,6 +2,7 @@ import {
   FormLayout,
   FormSection,
   GridColumnDef,
+  MasterCommandConfig,
   MasterListConfig,
   MasterScreenConfig,
   ReportScreenConfig,
@@ -19,10 +20,11 @@ const column: Required<GridColumnDef> = {
 };
 const section: Required<FormSection> = { title: 't', span: 1, columns: 1, fields: ['a'] };
 const layout: Required<FormLayout> = { columns: 1, sections: [section] };
+const command: Required<MasterCommandConfig> = { id: 'c', label: 'C', command: 'h', shortcut: 'Alt+C' };
 const list: Required<MasterListConfig> = { columns: [column], pageSizes: [10], defaultSort: [], defaultFilters: {} };
 const master: Required<MasterScreenConfig> = {
   $schema: '', kind: 'master', id: 'x', title: 'X', entity: 'e', dataSource: 'd', list, form: layout,
-  actions: ['new'], addOnly: false, draft: true,
+  actions: ['new'], commands: [command], addOnly: false, draft: true,
 };
 const report: Required<ReportScreenConfig> = {
   $schema: '', kind: 'report', id: 'x', title: 'X', filterEntity: 'f', filters: layout, entity: 'e', columns: [column],
@@ -37,6 +39,7 @@ describe('screen-config.schema.json', () => {
     expect(keys(defs.master.properties)).toEqual(keys(master));
     expect(keys(defs.report.properties)).toEqual(keys(report));
     expect(keys(defs.masterList.properties)).toEqual(keys(list));
+    expect(keys(defs.master.properties.commands.items.properties)).toEqual(keys(command));
     expect(keys(defs.gridColumn.properties)).toEqual(keys(column));
     expect(keys(defs.formLayout.properties)).toEqual(keys(layout));
     expect(keys(defs.formLayout.properties.sections.items.properties)).toEqual(keys(section));

@@ -33,6 +33,16 @@ export const routes: Routes = [
         canActivate: [signedInGuard],
         loadChildren: () => import('./features/masters/screens.routes').then((m) => m.SCREEN_ROUTES),
       },
+      {
+        path: 'stock',
+        canActivate: [signedInGuard],
+        loadChildren: () => import('./features/stock/stock.routes').then((m) => m.STOCK_ROUTES),
+      },
+      {
+        path: 'account/password',
+        canActivate: [signedInGuard],
+        loadComponent: () => import('./features/account/change-password/change-password').then((m) => m.ChangePassword),
+      },
     ],
   },
   // Playgrounds bring their own cf-app-shell, so they stay outside the frame.

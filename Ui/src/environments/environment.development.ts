@@ -1,4 +1,5 @@
 export const environment = {
   production: false,
-  apiBaseUrl: 'http://localhost:5050/api',
+  // Same origin through the dev-server proxy (proxy.conf.mjs), so the refresh cookie works as in production.
+  apiBaseUrl: '/api',
 };

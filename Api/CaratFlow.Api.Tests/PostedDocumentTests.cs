@@ -240,7 +240,7 @@ public sealed class PostedDocumentTests(PostgresFixture db) : IAsyncLifetime
     public async Task Void_endpoint_validates_the_body_and_knows_no_document_types_yet()
     {
         var http = db.App.CreateClient();
-        var login = await http.LoginAsAsync(Client, RoleLogins.Owner); // D6/D14: only the owner reaches the void endpoint
+        var login = await http.LoginAsAsync(Client, RoleLogins.Owner); // only the owner reaches the void endpoint
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
 
         var blank = await http.PostAsJsonAsync("/api/documents/sale.invoice/1/void", new VoidDocumentRequest(" ", 1));

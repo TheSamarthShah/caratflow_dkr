@@ -1,0 +1,36 @@
+{
+  "name": "itemCategory",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "CATEGORY_ID", "type": "number", "key": "auto", "access": "hidden" },
+    { "name": "code", "label": "CATEGORY_CODE", "type": "text", "key": "primary", "required": true, "maxLength": 20 },
+    { "name": "name", "label": "CATEGORY_NAME", "type": "text", "required": true, "maxLength": 100 },
+    {
+      "name": "metalType", "label": "CATEGORY_METAL", "type": "select", "required": true,
+      "options": [
+        { "code": "GOLD", "label": "METAL_GOLD" },
+        { "code": "SILVER", "label": "METAL_SILVER" },
+        { "code": "PLATINUM", "label": "METAL_PLATINUM" }
+      ],
+      "rules": [{ "when": { "field": "inUse", "in": [true] }, "then": { "access": "read" } }]
+    },
+    { "name": "tagPrefix", "label": "CATEGORY_TAG_PREFIX", "type": "text", "required": true, "maxLength": 6, "hint": "CATEGORY_TAG_PREFIX_HINT" },
+    {
+      "name": "defaultMakingType", "label": "CATEGORY_MAKING_TYPE", "type": "select",
+      "options": [
+        { "code": "PER_GRAM", "label": "MAKING_PER_GRAM" },
+        { "code": "PERCENT", "label": "MAKING_PERCENT" },
+        { "code": "FIXED", "label": "MAKING_FIXED" }
+      ]
+    },
+    {
+      "name": "defaultMakingValue", "label": "CATEGORY_MAKING_VALUE", "type": "number", "precision": 14, "scale": 4, "min": 0, "align": "end",
+      "hint": "CATEGORY_MAKING_VALUE_HINT",
+      "rules": [{ "when": { "field": "defaultMakingType" }, "then": { "required": true } }]
+    },
+    { "name": "inUse", "label": "CATEGORY_IN_USE", "type": "checkbox", "access": "read", "modes": { "Add": "hidden" }, "defaults": { "copy": "clear" } },
+    { "name": "isActive", "label": "CATEGORY_IS_ACTIVE", "type": "checkbox", "defaults": { "add": true, "copy": { "value": true } } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}
