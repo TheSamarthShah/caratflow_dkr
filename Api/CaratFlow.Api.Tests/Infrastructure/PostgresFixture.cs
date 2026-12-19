@@ -30,12 +30,25 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     public const string Password = "Test@12345";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    // A random owner password, so tests can assert that no message ever contains it (the default equals the user name).
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18-alpine")
+        .WithPassword("Own" + Guid.NewGuid().ToString("N"))
+        .Build();
 
+    /// <summary>OWNER login (the container's superuser): migrations, the CLI, and raw-SQL test setup.</summary>
     public string ControlConnectionString { get; private set; } = "";
 
-    /// <summary>Host + credentials, no database: the same shape as ConnectionStrings:ClientTemplate.</summary>
+    /// <summary>OWNER login, host + credentials, no database: the shape of ConnectionStrings:ClientTemplateOwner.</summary>
     public string ClientTemplate { get; private set; } = "";
+
+    /// <summary>
+    /// The API's login, caratflow_app (D17): every test host runs on it, so the whole suite proves the grants
+    /// are complete. Random password per run, set the way `migrate` sets it.
+    /// </summary>
+    public string AppControlConnectionString { get; private set; } = "";
+
+    /// <summary>caratflow_app, host + credentials, no database: the shape of ConnectionStrings:ClientTemplate.</summary>
+    public string AppClientTemplate { get; private set; } = "";
 
     public CaratFlowApp App { get; private set; } = null!;
     public TestClient ClientA { get; private set; } = null!;
@@ -50,8 +63,16 @@ public sealed class PostgresFixture : IAsyncLifetime
         ClientTemplate = new NpgsqlConnectionStringBuilder(server.ConnectionString) { Database = null }.ConnectionString;
         ControlConnectionString = new NpgsqlConnectionStringBuilder(server.ConnectionString) { Database = "caratflow_control" }.ConnectionString;
 
-        // Starting the host runs Program.cs: control DB migration (no clients yet).
-        App = new CaratFlowApp(ControlConnectionString, ClientTemplate);
+        // As in production (D17): the owner migrates and sets the app login's password; the API runs as caratflow_app.
+        var appPassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+        AppClientTemplate = new NpgsqlConnectionStringBuilder(ClientTemplate)
+            { Username = DatabaseLogins.AppRole, Password = appPassword }.ConnectionString;
+        AppControlConnectionString = new NpgsqlConnectionStringBuilder(AppClientTemplate) { Database = "caratflow_control" }.ConnectionString;
+        DatabaseMigrator.MigrateControl(ControlConnectionString);
+        await DatabaseLogins.EnsureAppLoginAsync(ControlConnectionString, AppControlConnectionString);
+
+        // Starting the host runs Program.cs: the startup check (no clients yet).
+        App = new CaratFlowApp(AppControlConnectionString, AppClientTemplate);
         _ = App.Server;
 
         ClientA = await ProvisionClientAsync("CLA");
@@ -79,7 +100,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     public NpgsqlConnection OpenControl() => new(ControlConnectionString);
 
     /// <summary>A second API host on the same databases whose clock the test controls. Dispose it in the test.</summary>
-    public CaratFlowApp CreateClockedApp(TimeProvider clock) => new(ControlConnectionString, ClientTemplate, time: clock);
+    public CaratFlowApp CreateClockedApp(TimeProvider clock) => new(AppControlConnectionString, AppClientTemplate, time: clock);
+
+    /// <summary>A connection to a client DB as the API's login (caratflow_app).</summary>
+    public NpgsqlConnection OpenAppClient(TestClient client) =>
+        new(new DbConnectionFactory(AppClientTemplate).ConnectionStringFor(client.DbName));
 
     /// <summary>
     /// A throwaway user + login with <paramref name="role"/> (password <see cref="Password"/>), for tests that

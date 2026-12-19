@@ -20,6 +20,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D14 | Staff, sessions & passwords | See **D14 in detail** below. Roles map to permissions in code (`RolePermissions`); staff are managed on the Users master by OWNER and ADMIN (`users.manage`); masters rule of D12 applies (never hard-deleted). |
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
+| D17 | Database logins | See **D17 in detail** below. Two logins per deployment: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -101,8 +102,8 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 
 ### Append-only and its limit
 - UPDATE, DELETE and TRUNCATE on `audit.row_change` are refused by triggers (`CFH01 HISTORY_APPEND_ONLY`), as for posted documents (script 103).
-- **Limit**: triggers stop ordinary SQL, not the table owner. Today the API connects as the database owner, which can `DISABLE TRIGGER`, drop the table or INSERT invented history rows; a superuser can also skip triggers (`session_replication_role = replica`).
-- **Proposed, not built: role `caratflow_app`** for the API. A login that owns nothing: DML on business tables, only SELECT on `audit.row_change`, no ALTER, so it cannot disable a trigger or write history by hand. The recording function is already `SECURITY DEFINER` (pinned `search_path`), so it keeps writing history for that role without an INSERT grant. Migrations keep running under the owner role through a separate connection string.
+- **The API cannot get around it (D17, migration 111)**: the API connects as `caratflow_app`, which owns nothing and has only SELECT on `audit.row_change`. It cannot `DISABLE TRIGGER`, drop or alter the table, or INSERT, UPDATE or DELETE history rows: the privilege is missing, so PostgreSQL refuses (42501) before any trigger runs. The recording function is `SECURITY DEFINER` (owned by the owner login, pinned `search_path`), so it still writes history for the app; `db_role` (`session_user`) then reads `caratflow_app`.
+- **Remaining limit**: the owner login and superusers can still do all of the above (`session_replication_role = replica` skips triggers). They are used only by `migrate` and the CLI, and every change they make through SQL is still recorded with their `db_role` unless they switch the triggers off.
 
 ### Report
 - `POST api/audit/history`, permission `audit.view` (OWNER, ADMIN, AUDITOR). Filters: table (only the list above), record key, user login, Indian calendar days (at most 366; blank = the last 30 days). Times are shown in IST with seconds.
@@ -133,3 +134,35 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 
 ### Who
 - View stock: every role. Add / edit, remove / transfer, item categories and stone types: OWNER, ADMIN, MANAGER. Purities: OWNER, ADMIN. Cost: OWNER, ADMIN, MANAGER, AUDITOR; for anyone else the API leaves `costAmount` out of the JSON and refuses to sort or filter by it.
+
+## D17 in detail: database logins (client migration 111, control migration 007)
+
+### Two logins
+- **Owner** (`POSTGRES_USER`; `ConnectionStrings:ControlOwner` + `ClientTemplateOwner`): owns every schema, table and function. Runs migrations, seeds and the CLI (`migrate control`, `migrate clients`, `client create`, `user reset-password`).
+- **`caratflow_app`** (`ConnectionStrings:Control` + `ClientTemplate`, password `APP_DB_PASSWORD`): the running API. Owns nothing. Created `NOLOGIN` by the migrations (no password in git); every `migrate` gives it LOGIN and the password of `ConnectionStrings:Control`, sent to the server as a SCRAM-SHA-256 verifier, so the password never reaches the PostgreSQL log. The role is cluster-wide; one VPS per client (D13) means one cluster per client.
+
+### What the app may do
+| Database | Object | Rights |
+|---|---|---|
+| Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
+| Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12) | SELECT, INSERT |
+| Client | sequences of business schemas | USAGE, SELECT |
+| Both | `public.schemaversions` (DbUp journal) | SELECT |
+| Control | `control.client` | SELECT (clients are created and migrated by the CLI) |
+| Control | `control.client_login`, `control.refresh_token` | SELECT, INSERT, UPDATE |
+| Control | `control.refresh_session`, `control.login_throttle` | SELECT, INSERT, UPDATE, DELETE |
+| Control | `core.languages`, `core.app_messages`, `core.app_message_translations` | SELECT |
+
+- Never: TRUNCATE, TRIGGER, REFERENCES, CREATE on a schema or the database, TEMP, ownership. `REVOKE ALL ON DATABASE … FROM PUBLIC` leaves CONNECT to the app only.
+- No EXECUTE on routines: the API calls none directly, and triggers fire without an EXECUTE check. EXECUTE is revoked from PUBLIC (default privileges too), so only the owner can `CALL` the `attach_*` / `sync_*` helpers.
+- **Later client tables**: `ALTER DEFAULT PRIVILEGES` (for the owner login, in each business schema) gives a table or sequence created by a later migration the same rights. An append-only table still needs its own `REVOKE` in its migration. A **new schema** needs `GRANT USAGE` and its default privileges in its migration. **Control tables** get their grants written out by hand (no defaults): exactly what the API uses.
+
+### Startup check (`AppRoleCheck`)
+- On the app connection, for the control DB and every client DB listed in it. Refuses to start when the login is a superuser, may create roles or databases, replicates, bypasses RLS, owns the database or any object (or is a member of a role that does); when a table's rights differ from the table above (missing or extra, named one by one); when a business schema lacks USAGE or grants CREATE; when a sequence lacks USAGE; when a procedure or non-trigger `SECURITY DEFINER` function is executable; or when a run-once script is not in the journal. The message names each problem and the fix (`migrate clients` with the owner login), never a connection string.
+- The tests run the whole API on `caratflow_app`, so every test also checks the grants; `AppRoleTests` checks what the app must not do.
+
+### Migrations: CLI only in Production
+- Production never migrates at startup: the API process never holds the owner password, so code execution or SQL injection in the API can't reach DDL or the triggers. Docker compose runs a one-shot `migrate` service (same image, owner login, `migrate clients`) and starts `api` only after it succeeded (`service_completed_successfully`), so a deploy is still one `docker compose up -d`.
+- Trade-off for one VPS per client (D13): `.env` on the VPS still holds both passwords, so this protects against a compromised API process, not against root on the host. One more compose service, and the existing rule that a migration must keep the previous API version working (the API may run on a schema one script ahead).
+- Development: `Database:MigrateOnStartup` (appsettings.Development.json only; refused outside Development) migrates at `dotnet run` with the owner strings, then runs the same startup check on the app login.

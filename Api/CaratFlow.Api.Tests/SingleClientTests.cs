@@ -21,7 +21,7 @@ public sealed class SingleClientTests(PostgresFixture db) : IAsyncLifetime
 
     public Task InitializeAsync()
     {
-        _single = new CaratFlowApp(db.ControlConnectionString, db.ClientTemplate, singleClientCode: db.ClientA.Code.ToLowerInvariant());
+        _single = new CaratFlowApp(db.AppControlConnectionString, db.AppClientTemplate, singleClientCode: db.ClientA.Code.ToLowerInvariant());
         _http = _single.CreateClient();
         return Task.CompletedTask;
     }

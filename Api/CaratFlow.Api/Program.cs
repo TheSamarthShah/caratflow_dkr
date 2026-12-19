@@ -51,14 +51,13 @@ try
     // 4. Databases (D1): one control DB, one database per client.
     //    There is deliberately NO NpgsqlDataSource in DI: client data is reached only through IClientDb,
     //    whose database comes from the JWT, and control data only through ControlDb.
-    var controlConnectionString = builder.Configuration.GetConnectionString("Control")
-        ?? throw new InvalidOperationException("ConnectionStrings:Control is missing.");
-    var clientTemplate = builder.Configuration.GetConnectionString("ClientTemplate")
-        ?? throw new InvalidOperationException("ConnectionStrings:ClientTemplate is missing.");
+    //    D17: these are the APP login (caratflow_app, owns nothing). The owner login (ControlOwner /
+    //    ClientTemplateOwner) is for the CLI, and for Development startup migrations only.
+    var connections = DatabaseConnections.FromConfiguration(builder.Configuration);
     // Factory registrations, not ready-made instances: the container disposes only what it created, so this
     // is what closes the connection pools when the host stops (each test host otherwise leaked its pools).
-    builder.Services.AddSingleton(_ => new ControlDb(controlConnectionString));
-    builder.Services.AddSingleton<IDbConnectionFactory>(_ => new DbConnectionFactory(clientTemplate));
+    builder.Services.AddSingleton(_ => new ControlDb(connections.Control));
+    builder.Services.AddSingleton<IDbConnectionFactory>(_ => new DbConnectionFactory(connections.ClientTemplate));
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddHttpContextAccessor();
 
@@ -145,37 +144,20 @@ try
 
     var app = builder.Build();
 
-    // 8. Migrations: control DB first, then every client DB.
-    //    TODO (part 2): with many clients, migrate in parallel / from a provisioning job, not at startup.
-    var controlDb = app.Services.GetRequiredService<ControlDb>();
-    var connectionFactory = app.Services.GetRequiredService<IDbConnectionFactory>();
-
-    DatabaseMigrator.MigrateControl(controlConnectionString);
-
-    var devClient = app.Environment.IsDevelopment()
-        ? app.Configuration.GetSection("DevClient").Get<DevClientOptions>()
-        : null;
-    if (devClient is not null)
+    // 8. Databases (D17). Production never migrates here: the `migrate` CLI (docker compose `migrate` service)
+    //    runs with the owner login before the API starts, so the API process never holds the owner password.
+    //    Development may migrate at startup (Database:MigrateOnStartup) for `dotnet run` convenience.
+    if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     {
-        await DevClientSeeder.RegisterAsync(controlDb, connectionFactory, devClient);
+        if (!app.Environment.IsDevelopment())
+            throw new InvalidOperationException(
+                "Database:MigrateOnStartup is for Development only. Run `CaratFlow.Api migrate clients` with the owner login instead.");
+        await DevelopmentMigrateAsync(connections, app.Configuration.GetSection("DevClient").Get<DevClientOptions>());
     }
 
-    // Every client is attempted and its schema version recorded; then startup stops if any failed,
-    // so the API never serves a client whose schema is behind. `migrate clients` does the same from the CLI.
-    var migrationRunner = new ClientMigrationRunner(controlDb, connectionFactory, TimeProvider.System);
-    var failedClients = (await migrationRunner.MigrateAsync(await migrationRunner.ListClientsAsync()))
-        .Where(r => !r.Ok)
-        .ToList();
-    if (failedClients.Count > 0)
-    {
-        throw new InvalidOperationException("Client migration failed: " + string.Join("; ",
-            failedClients.Select(r => $"{r.ClientCode} ({r.DbName}): {r.Error}")));
-    }
-
-    if (devClient is not null)
-    {
-        await DevClientSeeder.EnsureAdminAsync(controlDb, connectionFactory, devClient);
-    }
+    // Always, on the APP login: not the owner nor a superuser, every grant in place, no script pending.
+    // Stops startup with a message naming each missing grant and the fix; never a connection string.
+    await AppRoleCheck.EnsureAsync(app.Services.GetRequiredService<ControlDb>(), app.Services.GetRequiredService<IDbConnectionFactory>());
 
     // 9. HTTP Pipeline
     // Real client IP (login throttle) and scheme. X-Forwarded-For is believed ONLY when the request comes
@@ -212,4 +194,31 @@ finally
 }
 
 /// <summary>Visible to WebApplicationFactory in the test project.</summary>
-public partial class Program;
+public partial class Program
+{
+    /// <summary>
+    /// DEVELOPMENT ONLY, on the OWNER login: control DB, the app login's password, the DEV client, every client DB.
+    /// Every client is attempted and its schema version recorded; then startup stops if any failed.
+    /// </summary>
+    private static async Task DevelopmentMigrateAsync(DatabaseConnections connections, DevClientOptions? devClient)
+    {
+        if (!connections.HasOwner)
+            throw new InvalidOperationException(
+                "Database:MigrateOnStartup needs ConnectionStrings:ControlOwner and ConnectionStrings:ClientTemplateOwner.");
+
+        DatabaseMigrator.MigrateControl(connections.ControlOwner!);
+        await DatabaseLogins.EnsureAppLoginAsync(connections.ControlOwner!, connections.Control);
+
+        await using var ownerControl = new ControlDb(connections.ControlOwner!);
+        await using var ownerFactory = new DbConnectionFactory(connections.ClientTemplateOwner!);
+        if (devClient is not null) await DevClientSeeder.RegisterAsync(ownerControl, ownerFactory, devClient);
+
+        var runner = new ClientMigrationRunner(ownerControl, ownerFactory, TimeProvider.System);
+        var failed = (await runner.MigrateAsync(await runner.ListClientsAsync())).Where(r => !r.Ok).ToList();
+        if (failed.Count > 0)
+            throw new InvalidOperationException("Client migration failed: " + string.Join("; ",
+                failed.Select(r => $"{r.ClientCode} ({r.DbName}): {r.Error}")));
+
+        if (devClient is not null) await DevClientSeeder.EnsureAdminAsync(ownerControl, ownerFactory, devClient);
+    }
+}

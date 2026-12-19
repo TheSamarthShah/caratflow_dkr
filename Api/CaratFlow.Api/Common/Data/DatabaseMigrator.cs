@@ -124,6 +124,21 @@ public static class DatabaseMigrator
         }
     }
 
+    /// <summary>
+    /// Run-once scripts that <paramref name="journaled"/> (the resource names in <c>public.schemaversions</c>)
+    /// does not contain yet, as file names. Seeds are left out: they run always and are not journaled.
+    /// </summary>
+    public static IReadOnlyList<string> PendingScripts(bool client, IEnumerable<string> journaled)
+    {
+        var prefix = client ? ClientScriptsPrefix : ControlScriptsPrefix;
+        var applied = journaled.ToHashSet(StringComparer.Ordinal);
+        return ScriptAssembly.GetManifestResourceNames()
+            .Where(n => n.Contains(prefix, StringComparison.Ordinal) && !applied.Contains(n))
+            .Select(n => ShortName(n, prefix))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
+
     private static string ShortName(string resourceName, string prefix)
     {
         var i = resourceName.IndexOf(prefix, StringComparison.Ordinal);

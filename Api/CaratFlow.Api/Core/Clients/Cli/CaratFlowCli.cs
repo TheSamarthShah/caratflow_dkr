@@ -7,13 +7,18 @@ using Dapper;
 namespace CaratFlow.Api.Core.Clients.Cli;
 
 /// <summary>Everything a command needs from outside; tests pass their own.</summary>
+/// <param name="ControlConnectionString">The OWNER login's control DB (ConnectionStrings:ControlOwner, D17).</param>
+/// <param name="ClientTemplate">The OWNER login's client template (ConnectionStrings:ClientTemplateOwner).</param>
+/// <param name="AppControlConnectionString">The API's login (ConnectionStrings:Control). Set: every migration of
+/// the control DB also gives caratflow_app LOGIN with this string's password.</param>
 public sealed record CliContext(
     string ControlConnectionString,
     string ClientTemplate,
     TextWriter Out,
     TextWriter Error,
     TextReader In,
-    TimeProvider Clock);
+    TimeProvider Clock,
+    string? AppControlConnectionString = null);
 
 /// <summary>
 /// Admin commands run by the same executable as the API (<c>dotnet CaratFlow.Api.dll migrate clients</c>),
@@ -39,18 +44,21 @@ public static class CaratFlowCli
         // environment variables, ASPNETCORE_ENVIRONMENT). It is never built or run, so no server starts.
         // Args = [] keeps "--client X" from also becoming configuration keys.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
-        var control = builder.Configuration.GetConnectionString("Control");
-        var template = builder.Configuration.GetConnectionString("ClientTemplate");
+        // D17: commands run as the OWNER login (they create databases, run DDL, write control.client).
+        var control = builder.Configuration.GetConnectionString("ControlOwner");
+        var template = builder.Configuration.GetConnectionString("ClientTemplateOwner");
+        var appControl = builder.Configuration.GetConnectionString("Control");
         if (string.IsNullOrWhiteSpace(control) || string.IsNullOrWhiteSpace(template))
         {
-            await Console.Error.WriteLineAsync("ConnectionStrings:Control and ConnectionStrings:ClientTemplate are required.");
+            await Console.Error.WriteLineAsync("ConnectionStrings:ControlOwner and ConnectionStrings:ClientTemplateOwner (the owner login) are required.");
             return ExitUsage;
         }
 
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
-        return await RunAsync(args, new CliContext(control, template, Console.Out, Console.Error, Console.In, TimeProvider.System), cts.Token);
+        return await RunAsync(args, new CliContext(control, template, Console.Out, Console.Error, Console.In, TimeProvider.System,
+            string.IsNullOrWhiteSpace(appControl) ? null : appControl), cts.Token);
     }
 
     public static async Task<int> RunAsync(string[] args, CliContext ctx, CancellationToken ct = default)
@@ -65,7 +73,7 @@ public static class CaratFlowCli
         {
             return command.Name switch
             {
-                CliArgs.MigrateControl => MigrateControl(ctx),
+                CliArgs.MigrateControl => await MigrateControlCommandAsync(ctx, ct),
                 CliArgs.MigrateClients => await MigrateClientsAsync(command, ctx, runner, ct),
                 CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
                 CliArgs.UserResetPassword => await ResetPasswordAsync(command, ctx, controlDb, factory, ct),
@@ -98,17 +106,31 @@ public static class CaratFlowCli
         }
     }
 
-    private static int MigrateControl(CliContext ctx)
+    private static async Task<int> MigrateControlCommandAsync(CliContext ctx, CancellationToken ct)
+    {
+        await MigrateControlAsync(ctx, ct);
+        await ctx.Out.WriteLineAsync("Control database is up to date.");
+        return ExitOk;
+    }
+
+    /// <summary>
+    /// Control scripts and seeds, then (D17) caratflow_app's LOGIN + password from ConnectionStrings:Control.
+    /// Scripts first: they create the role. The password itself is never printed.
+    /// </summary>
+    private static async Task MigrateControlAsync(CliContext ctx, CancellationToken ct)
     {
         DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
-        ctx.Out.WriteLine("Control database is up to date.");
-        return ExitOk;
+        if (ctx.AppControlConnectionString is { } app)
+        {
+            await DatabaseLogins.EnsureAppLoginAsync(ctx.ControlConnectionString, app, ct);
+            await ctx.Out.WriteLineAsync($"Login {DatabaseLogins.AppRole}: password set from ConnectionStrings:Control.");
+        }
     }
 
     private static async Task<int> MigrateClientsAsync(
         CliCommand command, CliContext ctx, ClientMigrationRunner runner, CancellationToken ct)
     {
-        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+        await MigrateControlAsync(ctx, ct);
 
         var code = command.Option("--client");
         var clients = await runner.ListClientsAsync(code, ct);
@@ -139,7 +161,7 @@ public static class CaratFlowCli
         var request = ClientProvisioner.Normalize(new CreateClientRequest(
             command.Option("--code")!, command.Option("--name")!, command.Option("--owner-login")!, password));
 
-        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+        await MigrateControlAsync(ctx, ct);
 
         var result = await new ClientProvisioner(controlDb, factory, runner).CreateAsync(request, ct);
         await ctx.Out.WriteAsync(ResultTable.ForMigrations([result.Migration]));
@@ -170,7 +192,7 @@ public static class CaratFlowCli
     private static async Task<int> ResetPasswordAsync(
         CliCommand command, CliContext ctx, ControlDb controlDb, IDbConnectionFactory factory, CancellationToken ct)
     {
-        DatabaseMigrator.MigrateControl(ctx.ControlConnectionString);
+        await MigrateControlAsync(ctx, ct);
 
         var code = command.Option("--client")!.Trim().ToUpperInvariant();
         var login = command.Option("--login")!.Trim().ToLowerInvariant();

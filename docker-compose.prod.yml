@@ -17,13 +17,37 @@ services:
       timeout: 5s
       retries: 5
 
+  # D17: one-shot, owner login. Runs `migrate clients` (control DB first, then every client DB, then sets
+  # caratflow_app's password from APP_DB_PASSWORD) and exits; `api` waits for it to succeed. Same image as api.
+  # Other admin commands: docker compose run --rm migrate client create --code X --name "Y" --owner-login L
+  migrate:
+    image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
+    container_name: caratflow_migrate
+    restart: "no"
+    command: ["migrate", "clients"]
+    environment:
+      - ConnectionStrings__ControlOwner=Host=db;Database=caratflow_control;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__ClientTemplateOwner=Host=db;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__Control=Host=db;Database=caratflow_control;Username=caratflow_app;Password=${APP_DB_PASSWORD}
+      - ASPNETCORE_ENVIRONMENT=Production
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal_network
+
   api:
     image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
     container_name: caratflow_api
     restart: unless-stopped
     environment:
-      - ConnectionStrings__Control=Host=db;Database=caratflow_control;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      - ConnectionStrings__ClientTemplate=Host=db;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      # D17: the API runs as caratflow_app (owns nothing). It never gets the owner password; startup only
+      # checks the login, its grants and that `migrate` has run, and refuses to start otherwise.
+      - ConnectionStrings__Control=Host=db;Database=caratflow_control;Username=caratflow_app;Password=${APP_DB_PASSWORD}
+      - ConnectionStrings__ClientTemplate=Host=db;Username=caratflow_app;Password=${APP_DB_PASSWORD}
+      - ConnectionStrings__ControlOwner=
+      - ConnectionStrings__ClientTemplateOwner=
+      - Database__MigrateOnStartup=false
       - Jwt__SigningKey=${JWT_SIGNING_KEY}
       - Client__Code=${CLIENT_CODE:-}
       - Pan__ActiveKeyId=${PAN_ACTIVE_KEY_ID:-1}
@@ -35,6 +59,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully # starts only after migrations succeeded
     networks:
       - internal_network
 

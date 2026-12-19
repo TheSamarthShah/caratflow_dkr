@@ -29,7 +29,7 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 ## Commands
 - Frontend (run in `Ui/`): `ng test` (Vitest) runs the app and cf-ui specs; `ng test cf-ui` only the library. `ng build` builds the app; also run `ng build cf-ui` after library changes (it proves the library is self-contained). Lint: `ng lint` (both projects).
 - Backend build: `dotnet build CaratFlow.Api`
-- Admin commands (in `Api/CaratFlow.Api`): `dotnet run -- migrate clients [--client CODE]`, `dotnet run -- client create --code X --name Y --owner-login L [--owner-password-stdin]`. Exit 0 = OK, 1 = a migration failed, 2 = bad command line.
+- Admin commands (in `Api/CaratFlow.Api`): `dotnet run -- migrate clients [--client CODE]`, `dotnet run -- client create --code X --name Y --owner-login L [--owner-password-stdin]`. Exit 0 = OK, 1 = a migration failed, 2 = bad command line. They use the owner login (`ConnectionStrings:ControlOwner` / `ClientTemplateOwner`); in docker compose: `docker compose run --rm migrate <command>`.
 - Run a single spec while iterating; run the full suite before saying a task is done.
 
 ## Frontend rules
@@ -75,6 +75,7 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 - Time of day: `TIME` ↔ `TimeOnly`.
 
 ## Backend rules
+- Two database logins (D17): migrations, seeds and the CLI use the owner (`ConnectionStrings:ControlOwner` / `ClientTemplateOwner`); the running API uses `caratflow_app` (`ConnectionStrings:Control` / `ClientTemplate`), which owns nothing and has data rights only. Production migrates only through the CLI (`migrate` compose service); the API refuses to start on an owner or superuser login, a missing grant or a pending script (`AppRoleCheck`). A new client table gets its rights from default privileges (an append-only one also needs its `REVOKE`); a new schema or control table needs explicit grants in its migration AND an entry in `AppRoleCheck`.
 - Database per client (D1): the control DB `caratflow_control` holds the client list, logins and subscriptions; each client has its own database. Client databases have no `tenant_id` / `client_id` column anywhere and no RLS. Say "client", never "tenant", in code and docs.
 - `branch_id` stays on branch-owned rows (D2).
 - The acting user and branch are set per transaction with `set_config('app.current_user_id', x, true)` and `set_config('app.current_branch_id', x, true)` (`true` = transaction-local). Never a session-level `SET`: pooled connections would leak them to the next request (D3).
