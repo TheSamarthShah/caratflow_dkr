@@ -1,7 +1,7 @@
 namespace CaratFlow.Api.Sales.Billing;
 
 /// <summary>
-/// Legal limits on a bill, in rupees. Settings, not constants: the government changes them (D18).
+/// Limits on a bill, in rupees: the law's, and one shop policy. Settings, not constants: the government changes them (D18).
 /// <para>
 /// The client database also has a seeded setting <c>core.system_settings.kyc_pan_threshold_inr</c>. It is NOT used:
 /// nothing reads it, and <see cref="PanAbove"/> wins (D18). Don't connect the two; the seed row goes in a later clean-up.
@@ -11,6 +11,12 @@ public sealed class BillComplianceSettings
 {
     /// <summary>Section 186, Income-tax Act 2025: cash from one person in one day must stay BELOW this.</summary>
     public decimal CashPerPersonPerDayLimit { get; init; } = 200_000m;
+
+    /// <summary>
+    /// OUR SHOP POLICY, NOT LAW: cash of this much or more on one bill needs a phone or a party. Without one the person
+    /// can't be recognised on their next bill, and the daily limit above could be walked around.
+    /// </summary>
+    public decimal CashNeedsPhoneFrom { get; init; } = 50_000m;
 
     /// <summary>Rule 159, Income-tax Rules 2026: a bill ABOVE this needs the buyer's PAN. Exactly this amount does not.</summary>
     public decimal PanAbove { get; init; } = 200_000m;

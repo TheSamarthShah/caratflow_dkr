@@ -142,7 +142,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var _ = control;
         await using var __ = factory;
         var created = await new ClientProvisioner(control, factory, runner)
-            .CreateAsync(new CreateClientRequest(code, $"Client {code}", "owner", Password));
+            .CreateAsync(new CreateClientRequest(code, $"Client {code}", "owner", Password, "24"));
         if (!created.Migration.Ok) throw new InvalidOperationException(created.Migration.Error);
 
         var clientId = created.ClientId;

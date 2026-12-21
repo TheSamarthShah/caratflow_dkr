@@ -10,7 +10,7 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
   - `Database/Client/Scripts/`: DbUp versioned migrations for every client database (never edit an applied script; add a new numbered one). Their resource names stay `CaratFlow.Api.Database.Scripts.*` via `LogicalName` in the csproj because the journal stores them: never change those.
   - `Database/Client/Seed/`: idempotent client seeds (`ON CONFLICT DO NOTHING`), run always
   - `Database/Control/Scripts/` + `Database/Control/Seed/`: the same for the control DB `caratflow_control`
-  - `Core/Clients/Cli/`: admin commands run by the API executable (`migrate control`, `migrate clients [--client CODE]`, `client create`)
+  - `Core/Clients/Cli/`: admin commands run by the API executable (`migrate control`, `migrate clients [--client CODE]`, `client create`, `client set-branch-state`)
 - `Ui/projects/cf-ui/`: **general-purpose** library `@cf/ui` (design: `docs/cf-ui-design.md`). It must stay CaratFlow-free: no jewellery or GST terms, no imports from `src/app` (ESLint enforces), no app services. The app plugs in through tokens.
   - `src/core/` → `@cf/ui/core`: `models/` (FieldDef, LookupDef, EntityDef, FormLayout, GridDef, GridQuery, SaveObj, FieldMessage, `screen.ts`: CfPart / CfFormApi / CfGridApi / CfScreenTemplate), `engine/` (FormEngine, GridChangeTracker with `ctx_` context, CfScreenParts, Decimal, formula graph, field-state, validation, date-only; pure TS, no DOM, no templates), `registry/` (provideCfEditors / Formatters / Validators / OptionSources, provideCfLookupSource + CfLookupSource, CfRegistry, CfFieldContext; CfDataSource / SaveOutcome are optional template-side types only), `tokens.ts` (CF_TEXT_RESOLVER, CF_ERROR_LOGGER, CF_KEYMAP)
   - `src/text/` → `@cf/ui/text`: `cfText` pipe · `src/date/` → `@cf/ui/date`: DateOnlyAdapter · `src/actions/` → `@cf/ui/actions`: ScreenActionRegistry, `keyHints()`
@@ -29,7 +29,7 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 ## Commands
 - Frontend (run in `Ui/`): `ng test` (Vitest) runs the app and cf-ui specs; `ng test cf-ui` only the library. `ng build` builds the app; also run `ng build cf-ui` after library changes (it proves the library is self-contained). Lint: `ng lint` (both projects).
 - Backend build: `dotnet build CaratFlow.Api`
-- Admin commands (in `Api/CaratFlow.Api`): `dotnet run -- migrate clients [--client CODE]`, `dotnet run -- client create --code X --name Y --owner-login L [--owner-password-stdin]`. Exit 0 = OK, 1 = a migration failed, 2 = bad command line. They use the owner login (`ConnectionStrings:ControlOwner` / `ClientTemplateOwner`); in docker compose: `docker compose run --rm migrate <command>`.
+- Admin commands (in `Api/CaratFlow.Api`): `dotnet run -- migrate clients [--client CODE]`, `dotnet run -- client create --code X --name Y --owner-login L --state-code NN [--owner-password-stdin]`, `dotnet run -- client set-branch-state --client X --branch MAIN --state-code NN`. Exit 0 = OK, 1 = failed or refused, 2 = bad command line. They use the owner login (`ConnectionStrings:ControlOwner` / `ClientTemplateOwner`); in docker compose: `docker compose run --rm migrate <command>`.
 - Run a single spec while iterating; run the full suite before saying a task is done.
 
 ## Frontend rules

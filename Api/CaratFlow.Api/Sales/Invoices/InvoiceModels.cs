@@ -112,6 +112,12 @@ public sealed record PricedInvoice(InvoiceDto Bill, bool StateAssumed, IReadOnly
 /// <param name="Warnings">Legal problems (cash limit, PAN, buyer details). A draft may be held with them.</param>
 public sealed record InvoiceResponse(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<ApiMessage> Warnings);
 
+/// <param name="RowVersion">The draft's version as the counter shows it (D4).</param>
+public sealed record PostInvoiceRequest(int? RowVersion);
+
+/// <param name="AlreadyPosted">This bill was posted before this request: nothing happened now.</param>
+public sealed record PostInvoiceResponse(InvoiceDto Bill, bool AlreadyPosted);
+
 /// <summary>One held draft in the list.</summary>
 public sealed record DraftListItem(
     long Id, int RowVersion, DateOnly InvoiceDate, long? PartyId, string? CustName, string? CustPhone, int Items,
@@ -119,7 +125,8 @@ public sealed record DraftListItem(
 
 // ---- Masters pricing reads ---------------------------------------------------------------------------------
 
-public sealed record BranchState(string Name, string? StateCode);
+/// <param name="InvoicePrefix">First part of the branch's invoice numbers. Null: this branch can't post yet.</param>
+public sealed record BillingBranch(string Name, string? StateCode, string? InvoicePrefix);
 
 /// <summary>A purity marked as its metal's fine reference: its buy rate values old gold.</summary>
 public sealed record FinePurity(long Id, string Code, string MetalType);

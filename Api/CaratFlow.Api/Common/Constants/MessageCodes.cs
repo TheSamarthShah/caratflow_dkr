@@ -256,4 +256,18 @@ public static class MessageCodes
     public const string FinePurityNotSet = "FINE_PURITY_NOT_SET";
     /// <summary>Old metal other than gold or silver (field <c>oldGold[i].metalType</c>, param <c>metal</c>).</summary>
     public const string OldMetalNotAccepted = "OLD_METAL_NOT_ACCEPTED";
+
+    // Billing: posting a draft (InvoicePostService)
+    /// <summary>The bill now costs something else than the saved draft showed; save it again, then post (HTTP 409, params <c>oldNet</c>, <c>newNet</c>).</summary>
+    public const string BillPriceChanged = "BILL_PRICE_CHANGED";
+    /// <summary>Payments must equal the net payable: no balances yet (field <c>payments</c>, params <c>net</c>, <c>paid</c>).</summary>
+    public const string BillNotFullyPaid = "BILL_NOT_FULLY_PAID";
+    /// <summary>The old gold is worth more than the bill (field <c>oldGold</c>, param <c>excess</c>).</summary>
+    public const string OldGoldExceedsBill = "OLD_GOLD_EXCEEDS_BILL";
+    /// <summary>Shop policy: this much cash needs a phone or a party (field <c>custPhone</c>, param <c>limit</c>).</summary>
+    public const string CashNeedsPhone = "CASH_NEEDS_PHONE";
+    /// <summary>The branch has no invoice prefix, so it can't number a bill (HTTP 422, param <c>branch</c>).</summary>
+    public const string InvoicePrefixMissing = "INVOICE_PREFIX_MISSING";
+    /// <summary>The branch used all 999999 numbers of the financial year (HTTP 422, param <c>branch</c>).</summary>
+    public const string InvoiceSeriesFull = "INVOICE_SERIES_FULL";
 }

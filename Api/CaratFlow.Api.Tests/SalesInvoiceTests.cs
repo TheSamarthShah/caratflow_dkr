@@ -401,8 +401,8 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
     }
 
     /// <summary>
-    /// TEST ONLY. Posts a bill in the order migration 112 requires. B1's posting service replaces this helper and
-    /// must pass these same tests; nothing in the API may copy it.
+    /// TEST ONLY. Posts a bill with raw SQL, so a test can break ONE thing the real service (InvoicePostService, tested in
+    /// InvoicePostTests) never gets wrong. It proves the database checks by themselves; nothing in the API may copy it.
     /// </summary>
     private async Task<(long Id, string Number)> PostAsync(Bill bill)
     {

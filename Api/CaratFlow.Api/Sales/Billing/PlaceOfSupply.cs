@@ -18,8 +18,4 @@ public static class PlaceOfSupply
         customerState is null
             ? new PlaceOfSupplyResult(branchState, IsInterState: false, StateAssumed: true)
             : new PlaceOfSupplyResult(customerState, customerState != branchState, StateAssumed: false);
-
-    /// <summary>A GST state code: exactly two digits.</summary>
-    public static bool IsStateCode(string? code) =>
-        code is { Length: 2 } && char.IsAsciiDigit(code[0]) && char.IsAsciiDigit(code[1]);
 }

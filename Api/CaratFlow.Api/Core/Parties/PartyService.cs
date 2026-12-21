@@ -30,7 +30,7 @@ public sealed partial class PartyService(
 
     public async Task<PartyDto> GetAsync(long id, CancellationToken ct)
     {
-        var party = await repository.GetVisibleAsync(id, context.BranchId, ct);
+        var party = await repository.GetVisibleAsync(id, context.BranchId, scope: null, ct);
         if (party is null) AppErrors.NotFound(MessageCodes.PartyNotFound, new { Id = id });
         return ToDto(party);
     }
@@ -66,7 +66,7 @@ public sealed partial class PartyService(
                 }
                 else
                 {
-                    var existing = await repository.GetVisibleAsync(item.Id!.Value, context.BranchId, token);
+                    var existing = await repository.GetVisibleAsync(item.Id!.Value, context.BranchId, scope: null, token);
                     if (existing is null) AppErrors.NotFound(MessageCodes.PartyNotFound, new { Id = item.Id });
                     party.Id = existing.Id;
                     party.PartyCode = existing.PartyCode; // locked after create, whatever the client sent
@@ -182,7 +182,7 @@ public sealed partial class PartyService(
             else if (p.StateCode is null) p.StateCode = p.Gstin[..2];
             else if (p.StateCode != p.Gstin[..2]) errors.Add(MessageCodes.GstinStateMismatch, "stateCode", new { state = p.Gstin[..2] });
         }
-        if (p.StateCode is not null && !StatePattern().IsMatch(p.StateCode)) errors.Add(MessageCodes.StateCodeInvalid, "stateCode");
+        if (p.StateCode is not null && !StateCodes.IsValid(p.StateCode)) errors.Add(MessageCodes.StateCodeInvalid, "stateCode");
 
         errors.Decimal("creditLimitInr", raw.CreditLimitInr, precision: 14, scale: 2);
         errors.Decimal("metalLimitGrams", raw.MetalLimitGrams, precision: 12, scale: 3);
@@ -204,7 +204,4 @@ public sealed partial class PartyService(
     /// <summary>2-digit state, 10-char PAN, entity number, 'Z', check character.</summary>
     [GeneratedRegex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")]
     private static partial Regex GstinPattern();
-
-    [GeneratedRegex("^[0-9]{2}$")]
-    private static partial Regex StatePattern();
 }

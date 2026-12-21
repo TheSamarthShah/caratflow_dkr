@@ -22,6 +22,23 @@ public interface IClientDb
     Task<ClientWriteScope> BeginWriteAsync(CancellationToken ct = default);
 }
 
+public static class ClientDbReads
+{
+    /// <summary>
+    /// Runs a read inside <paramref name="scope"/>'s transaction, or on its own connection when there is none. A read
+    /// inside a write MUST pass the scope: a second connection would not see this transaction's own changes, and taking
+    /// one while holding locks can empty the pool (every request waits for a connection another one holds).
+    /// </summary>
+    public static async Task<T> ReadAsync<T>(
+        this IClientDb db, ClientWriteScope? scope, Func<NpgsqlConnection, NpgsqlTransaction?, Task<T>> read, CancellationToken ct)
+    {
+        if (scope is not null) return await read(scope.Connection, scope.Transaction);
+
+        await using var conn = await db.OpenAsync(ct);
+        return await read(conn, null);
+    }
+}
+
 [Scoped]
 public sealed class ClientDb(IClientContext context, IDbConnectionFactory factory) : IClientDb
 {

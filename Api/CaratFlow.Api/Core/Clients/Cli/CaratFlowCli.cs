@@ -76,6 +76,7 @@ public static class CaratFlowCli
                 CliArgs.MigrateControl => await MigrateControlCommandAsync(ctx, ct),
                 CliArgs.MigrateClients => await MigrateClientsAsync(command, ctx, runner, ct),
                 CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
+                CliArgs.ClientSetBranchState => await SetBranchStateAsync(command, ctx, factory, runner, ct),
                 CliArgs.UserResetPassword => await ResetPasswordAsync(command, ctx, controlDb, factory, ct),
                 _ => ExitUsage,
             };
@@ -159,7 +160,7 @@ public static class CaratFlowCli
         var password = generated ? GeneratePassword() : (await ctx.In.ReadLineAsync(ct))?.Trim() ?? "";
 
         var request = ClientProvisioner.Normalize(new CreateClientRequest(
-            command.Option("--code")!, command.Option("--name")!, command.Option("--owner-login")!, password));
+            command.Option("--code")!, command.Option("--name")!, command.Option("--owner-login")!, password, command.Option("--state-code")!));
 
         await MigrateControlAsync(ctx, ct);
 
@@ -173,12 +174,76 @@ public static class CaratFlowCli
         }
 
         await ctx.Out.WriteLineAsync($"Client {result.Code} (id {result.ClientId}) is ready in database {result.DbName}.");
+        await ctx.Out.WriteLineAsync(result.StateSet
+            ? $"Branch {ClientProvisioner.MainBranch}: GST state {request.StateCode}."
+            : $"The client already existed; its branch state was not changed. To change it: client set-branch-state --client {result.Code} --branch {ClientProvisioner.MainBranch} --state-code NN");
         if (!result.LoginCreated)
             await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}' already existed; its password was not changed.");
         else if (generated)
             await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}', password (shown once): {password}");
         else
             await ctx.Out.WriteLineAsync($"Owner login '{request.OwnerLogin}' created.");
+        return ExitOk;
+    }
+
+    private sealed record BranchRow(long Id, string Name, string? StateCode);
+
+    /// <summary>
+    /// Corrects a branch's GST state. Refused once the branch has posted a bill (POSTED or VOID): those bills were taxed for
+    /// the old state. Refused while it has held drafts too: a walk-in's draft stores the BRANCH's state as the customer's,
+    /// so after 24 → 27 it would look like a customer from another state and be charged IGST.
+    /// <para>
+    /// FOR UPDATE before looking for bills: a post holds this row FOR SHARE until it commits, so we wait for it and then
+    /// see its bill. A post that comes later waits for us and uses the new state.
+    /// </para>
+    /// </summary>
+    private static async Task<int> SetBranchStateAsync(
+        CliCommand command, CliContext ctx, IDbConnectionFactory factory, ClientMigrationRunner runner, CancellationToken ct)
+    {
+        var state = ClientProvisioner.NormalizeState(command.Option("--state-code"));
+        var clientCode = command.Option("--client")!.Trim().ToUpperInvariant();
+        var branchCode = command.Option("--branch")!.Trim().ToUpperInvariant();
+        if ((await runner.ListClientsAsync(clientCode, ct)).SingleOrDefault() is not { } client)
+        {
+            await ctx.Error.WriteLineAsync($"Unknown client '{clientCode}'.");
+            return ExitUsage;
+        }
+
+        await using var conn = await factory.DataSourceFor(client.DbName).OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct); // rolls back unless committed
+        var branch = await conn.QuerySingleOrDefaultAsync<BranchRow>(new CommandDefinition(
+            """SELECT id AS "Id", name AS "Name", state_code AS "StateCode" FROM core.branches WHERE upper(code) = @Code FOR UPDATE""",
+            new { Code = branchCode }, tx, cancellationToken: ct));
+        if (branch is null)
+        {
+            await ctx.Error.WriteLineAsync($"Client {clientCode} has no branch '{branchCode}'.");
+            return ExitUsage;
+        }
+        if (branch.StateCode == state)
+        {
+            await ctx.Out.WriteLineAsync($"Branch {branchCode} ({branch.Name}) already has GST state {state}.");
+            return ExitOk;
+        }
+
+        var (posted, drafts) = await conn.QuerySingleAsync<(int, int)>(new CommandDefinition("""
+            SELECT count(*) FILTER (WHERE status <> 'DRAFT')::int, count(*) FILTER (WHERE status = 'DRAFT')::int
+            FROM sales.invoice WHERE branch_id = @Id
+            """, new { branch.Id }, tx, cancellationToken: ct));
+        if (posted > 0)
+        {
+            await ctx.Error.WriteLineAsync($"REFUSED: branch {branchCode} has {posted} posted bill(s), taxed for state {branch.StateCode ?? "(none)"}. Its state can't change any more.");
+            return ExitFailed;
+        }
+        if (drafts > 0)
+        {
+            await ctx.Error.WriteLineAsync($"REFUSED: branch {branchCode} has {drafts} held draft bill(s), priced for state {branch.StateCode ?? "(none)"}. Delete them first, then run this again.");
+            return ExitFailed;
+        }
+
+        await conn.ExecuteAsync(new CommandDefinition("UPDATE core.branches SET state_code = @state WHERE id = @Id",
+            new { state, branch.Id }, tx, cancellationToken: ct));
+        await tx.CommitAsync(ct);
+        await ctx.Out.WriteLineAsync($"Branch {branchCode} ({branch.Name}): GST state {branch.StateCode ?? "(none)"} -> {state}.");
         return ExitOk;
     }
 

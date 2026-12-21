@@ -7,7 +7,7 @@ namespace CaratFlow.Api.Tests.Billing;
 /// <summary>Each legal limit just below, at and just above its threshold. Cash and rule 46 start AT the limit, PAN above it.</summary>
 public sealed class BillComplianceTests
 {
-    private static readonly BillBuyer Known = new("Asha", "12 Ring Road, Surat", "24", Gstin: null, HasPan: true);
+    private static readonly BillBuyer Known = new("Asha", "12 Ring Road, Surat", "24", Gstin: null, HasPan: true, HasPartyOrPhone: true);
 
     // ---- cash (section 186) -------------------------------------------------------------------------------
 
@@ -36,6 +36,16 @@ public sealed class BillComplianceTests
     [Fact]
     public void A_bill_without_cash_is_fine_whatever_was_taken_earlier() =>
         Assert.Empty(Check(Totals(), Known, [new(PaymentModes.Card, 5000m)], earlierCash: 250000m));
+
+    [Theory]
+    [InlineData("49999.99", false)]
+    [InlineData("50000.00", true)]
+    public void Cash_from_an_unknown_person_needs_a_phone_or_a_party(string cash, bool needed)
+    {
+        BillPayment[] payments = [new(PaymentModes.Cash, decimal.Parse(cash)), new(PaymentModes.Card, 90000m)];
+        AssertProblem(needed, MessageCodes.CashNeedsPhone, "custPhone", Check(Totals(), Known with { HasPartyOrPhone = false }, payments));
+        Assert.Empty(Check(Totals(), Known, payments));
+    }
 
     // ---- PAN (Rule 159) -----------------------------------------------------------------------------------
 
@@ -79,23 +89,23 @@ public sealed class BillComplianceTests
 
     [Fact]
     public void The_buyer_details_limit_is_only_for_unregistered_buyers() =>
-        Assert.Empty(Check(Totals(taxable: 50000m), new BillBuyer(null, null, null, Gstin: "24ABCDE1234F1Z5", HasPan: true)));
+        Assert.Empty(Check(Totals(taxable: 50000m), new BillBuyer(null, null, null, Gstin: "24ABCDE1234F1Z5", HasPan: true, HasPartyOrPhone: true)));
 
     // ---- together -----------------------------------------------------------------------------------------
 
     [Fact]
     public void Every_problem_is_reported_at_once()
     {
-        var problems = Check(Totals(taxable: 300000m, invoiceTotal: 309000m), new BillBuyer(null, null, null, null, HasPan: false),
+        var problems = Check(Totals(taxable: 300000m, invoiceTotal: 309000m), new BillBuyer(null, null, null, null, HasPan: false, HasPartyOrPhone: false),
             [new(PaymentModes.Cash, 200000m)]);
-        Assert.Equal(["payments", "pan", "custName", "custAddress", "custStateCode"], problems.Select(p => p.Field!));
+        Assert.Equal(["payments", "custPhone", "pan", "custName", "custAddress", "custStateCode"], problems.Select(p => p.Field!));
     }
 
     [Fact]
     public void The_limits_come_from_the_settings()
     {
         var settings = new BillComplianceSettings { CashPerPersonPerDayLimit = 10m, PanAbove = 10m, BuyerDetailsFrom = 10m };
-        var problems = Check(Totals(taxable: 10m, invoiceTotal: 10.01m), new BillBuyer(null, "x", "24", null, HasPan: false),
+        var problems = Check(Totals(taxable: 10m, invoiceTotal: 10.01m), new BillBuyer(null, "x", "24", null, HasPan: false, HasPartyOrPhone: true),
             [new(PaymentModes.Cash, 10m)], settings: settings);
         Assert.Equal(3, problems.Count);
         Assert.All(problems, p => Assert.Equal(10m, p.Parameters!["limit"]));

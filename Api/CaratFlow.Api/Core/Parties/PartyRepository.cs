@@ -88,13 +88,10 @@ public sealed class PartyRepository(IClientDb db) : BaseRepository<Party, long>(
     }
 
     /// <summary>The party if this branch may see it, else null (another branch's party is "not found").</summary>
-    public async Task<Party?> GetVisibleAsync(long id, long branchId, CancellationToken ct)
-    {
-        await using var conn = await Db.OpenAsync(ct);
-        return await conn.QuerySingleOrDefaultAsync<Party>(new CommandDefinition(
+    public async Task<Party?> GetVisibleAsync(long id, long branchId, ClientWriteScope? scope, CancellationToken ct) =>
+        await Db.ReadAsync(scope, (conn, tx) => conn.QuerySingleOrDefaultAsync<Party>(new CommandDefinition(
             $"SELECT * FROM core.parties p WHERE p.id = @Id AND {Visible}",
-            new { Id = id, cf_branch = branchId }, cancellationToken: ct));
-    }
+            new { Id = id, cf_branch = branchId }, tx, cancellationToken: ct)), ct);
 
     /// <summary>Codes are unique across ALL branches (the UNIQUE index is global), compared case-insensitively.</summary>
     public async Task<bool> CodeExistsAsync(string code, ClientWriteScope scope, CancellationToken ct) =>

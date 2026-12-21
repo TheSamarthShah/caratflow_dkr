@@ -7,12 +7,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace CaratFlow.Api.Sales.Invoices;
 
 /// <summary>
-/// The billing counter: price a bill, hold it as a draft, reopen it, delete it. No posting and no void yet (D18).
+/// The billing counter: price a bill, hold it as a draft, reopen it, delete it, post it. No void yet (D18).
 /// Everything is limited to the signed-in branch (D2).
 /// </summary>
 [ApiController]
 [Route("api/sales/invoices")]
-public sealed class InvoicesController(InvoiceService invoices, MessageService messages) : ControllerBase
+public sealed class InvoicesController(InvoiceService invoices, InvoicePostService posting, MessageService messages) : ControllerBase
 {
     /// <summary>Prices the bill and writes nothing. POST because the bill is a JSON body.</summary>
     [HttpPost("calculate")]
@@ -24,6 +24,12 @@ public sealed class InvoicesController(InvoiceService invoices, MessageService m
     [RequirePermission(Permissions.SalesBill)]
     public async Task<ActionResult<ApiResponse<InvoiceResponse>>> Save([FromBody] InvoiceRequest request, CancellationToken ct) =>
         Ok(ApiResponse<InvoiceResponse>.Ok(await ToResponseAsync(await invoices.SaveAsync(request, ct), ct), HttpContext.TraceIdentifier));
+
+    /// <summary>Posts the draft as saved: nothing but its version comes from the request. Safe to send again.</summary>
+    [HttpPost("{id:long}/post")]
+    [RequirePermission(Permissions.SalesBill)]
+    public async Task<ActionResult<ApiResponse<PostInvoiceResponse>>> Post(long id, [FromBody] PostInvoiceRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<PostInvoiceResponse>.Ok(await posting.PostAsync(id, request.RowVersion, ct), HttpContext.TraceIdentifier));
 
     /// <summary>The bill as stored. To price a reopened draft at the current rate, send it to calculate.</summary>
     [HttpGet("{id:long}")]

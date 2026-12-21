@@ -1,21 +1,24 @@
 using System.Text.RegularExpressions;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Constants;
+using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Core.Auth;
 using Dapper;
 
 namespace CaratFlow.Api.Core.Clients;
 
-public sealed record CreateClientRequest(string Code, string Name, string OwnerLogin, string OwnerPassword);
+public sealed record CreateClientRequest(string Code, string Name, string OwnerLogin, string OwnerPassword, string StateCode);
 
 /// <param name="ClientId">0 when the migration failed (no control row written).</param>
 /// <param name="LoginCreated">False when the owner login already existed (its password is left unchanged).</param>
+/// <param name="StateSet">False when the client already existed: its branch may have bills, so the state is left unchanged.</param>
 public sealed record CreateClientResult(
     long ClientId,
     string Code,
     string DbName,
     ClientMigrationResult Migration,
-    bool LoginCreated);
+    bool LoginCreated,
+    bool StateSet);
 
 /// <summary>
 /// Creates a client: its database, schema and seed data, an owner user, the control row and the
@@ -31,6 +34,9 @@ public sealed partial class ClientProvisioner(
     ControlDb controlDb, IDbConnectionFactory factory, ClientMigrationRunner runner)
 {
     public const int MinPasswordLength = 8;
+
+    /// <summary>The branch the core seed creates.</summary>
+    public const string MainBranch = "MAIN";
 
     /// <summary>The owner: everything an ADMIN can do, plus voiding posted documents (D6).</summary>
     public const string OwnerRole = Roles.Owner;
@@ -65,7 +71,14 @@ public sealed partial class ClientProvisioner(
         if ((request.OwnerPassword ?? "").Length < MinPasswordLength)
             throw new ArgumentException($"Owner password: at least {MinPasswordLength} characters.");
 
-        return new CreateClientRequest(code, name, login, request.OwnerPassword!);
+        return new CreateClientRequest(code, name, login, request.OwnerPassword!, NormalizeState(request.StateCode));
+    }
+
+    /// <summary>The same rule as a party's state. Throws <see cref="ArgumentException"/>.</summary>
+    public static string NormalizeState(string? stateCode)
+    {
+        var state = (stateCode ?? "").Trim();
+        return StateCodes.IsValid(state) ? state : throw new ArgumentException("State code: the 2-digit GST state code, e.g. 24 for Gujarat.");
     }
 
     public async Task<CreateClientResult> CreateAsync(CreateClientRequest request, CancellationToken ct = default)
@@ -80,14 +93,14 @@ public sealed partial class ClientProvisioner(
         // 1-3. CREATE DATABASE (if missing), client scripts, seeds.
         var migration = await runner.MigrateOneAsync(
             existing ?? new ClientDbRow(0, request.Code, dbName), ensureExists: true, ct);
-        if (!migration.Ok) return new CreateClientResult(existing?.Id ?? 0, request.Code, dbName, migration, false);
+        if (!migration.Ok) return new CreateClientResult(existing?.Id ?? 0, request.Code, dbName, migration, false, false);
 
-        // 4. The owner as a user of the client database.
-        await EnsureOwnerUserAsync(dbName, request, ct);
+        // 4. The owner as a user of the client database, and the shop's GST state.
+        await PrepareClientAsync(dbName, request, setState: existing is null, ct);
 
         // 5. Control row + owner login, in one transaction.
         var (clientId, loginCreated) = await RegisterAsync(request, dbName, migration, ct);
-        return new CreateClientResult(clientId, request.Code, dbName, migration, loginCreated);
+        return new CreateClientResult(clientId, request.Code, dbName, migration, loginCreated, StateSet: existing is null);
     }
 
     private async Task EnsureDbNameFreeAsync(string dbName, CancellationToken ct)
@@ -99,7 +112,7 @@ public sealed partial class ClientProvisioner(
         if (taken) throw new ArgumentException($"Database '{dbName}' already belongs to another client.");
     }
 
-    private async Task EnsureOwnerUserAsync(string dbName, CreateClientRequest request, CancellationToken ct)
+    private async Task PrepareClientAsync(string dbName, CreateClientRequest request, bool setState, CancellationToken ct)
     {
         await using var conn = await factory.DataSourceFor(dbName).OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
@@ -121,6 +134,15 @@ public sealed partial class ClientProvisioner(
             """,
             new { UserId = request.OwnerLogin, BranchId = branchId, FullName = request.Name, Role = OwnerRole },
             transaction: tx, cancellationToken: ct));
+
+        // The seed's state (24) is only a placeholder. No control row yet = nobody could sign in, so no bill exists.
+        if (setState)
+        {
+            var updated = await conn.ExecuteAsync(new CommandDefinition(
+                "UPDATE core.branches SET state_code = @StateCode WHERE code = @MainBranch",
+                new { request.StateCode, MainBranch }, transaction: tx, cancellationToken: ct));
+            if (updated != 1) throw new InvalidOperationException($"No {MainBranch} branch in '{dbName}': the core seed did not run.");
+        }
 
         await tx.CommitAsync(ct);
     }

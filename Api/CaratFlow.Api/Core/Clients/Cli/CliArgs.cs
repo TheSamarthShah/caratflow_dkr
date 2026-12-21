@@ -22,19 +22,24 @@ public static class CliArgs
     public const string MigrateControl = "migrate control";
     public const string MigrateClients = "migrate clients";
     public const string ClientCreate = "client create";
+    public const string ClientSetBranchState = "client set-branch-state";
     public const string UserResetPassword = "user reset-password";
 
     public const string Usage = """
         Usage:
           CaratFlow.Api migrate control
           CaratFlow.Api migrate clients [--client CODE]
-          CaratFlow.Api client create --code CODE --name NAME --owner-login LOGIN [--owner-password-stdin]
+          CaratFlow.Api client create --code CODE --name NAME --owner-login LOGIN --state-code NN [--owner-password-stdin]
+          CaratFlow.Api client set-branch-state --client CODE --branch BRANCH --state-code NN
           CaratFlow.Api user reset-password --client CODE --login NAME
 
         client create reads the owner password from stdin with --owner-password-stdin;
         without it, a random password is generated and printed once.
+        --state-code is the 2-digit GST state of the shop (24 = Gujarat): it decides CGST + SGST or IGST on every bill.
+        client create sets it on the MAIN branch. client set-branch-state changes it later (BRANCH = branch code, e.g. MAIN),
+        but refuses once the branch has posted bills, and while it has held drafts.
         user reset-password prints a temporary password once; it must be changed at the next sign-in.
-        Exit codes: 0 = all OK, 1 = a migration failed, 2 = bad command line.
+        Exit codes: 0 = all OK, 1 = failed or refused, 2 = bad command line.
         """;
 
     private sealed record Spec(string[] Options, string[] Required, string[] Flags);
@@ -43,7 +48,8 @@ public static class CliArgs
     {
         [MigrateControl] = new([], [], []),
         [MigrateClients] = new(["--client"], [], []),
-        [ClientCreate] = new(["--code", "--name", "--owner-login"], ["--code", "--name", "--owner-login"], ["--owner-password-stdin"]),
+        [ClientCreate] = new(["--code", "--name", "--owner-login", "--state-code"], ["--code", "--name", "--owner-login", "--state-code"], ["--owner-password-stdin"]),
+        [ClientSetBranchState] = new(["--client", "--branch", "--state-code"], ["--client", "--branch", "--state-code"], []),
         [UserResetPassword] = new(["--client", "--login"], ["--client", "--login"], []),
     };
 

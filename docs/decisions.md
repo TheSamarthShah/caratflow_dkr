@@ -21,7 +21,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
-| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST writes a DRAFT header, claims the tags, calculates, writes the lines, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. Legal limits are C# settings, not DB rules. |
+| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. Legal limits are C# settings, not DB rules. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -143,7 +143,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 ## D17 in detail: database logins (client migration 111, control migration 007)
 
 ### Two logins
-- **Owner** (`POSTGRES_USER`; `ConnectionStrings:ControlOwner` + `ClientTemplateOwner`): owns every schema, table and function. Runs migrations, seeds and the CLI (`migrate control`, `migrate clients`, `client create`, `user reset-password`).
+- **Owner** (`POSTGRES_USER`; `ConnectionStrings:ControlOwner` + `ClientTemplateOwner`): owns every schema, table and function. Runs migrations, seeds and the CLI (`migrate control`, `migrate clients`, `client create`, `client set-branch-state`, `user reset-password`).
 - **`caratflow_app`** (`ConnectionStrings:Control` + `ClientTemplate`, password `APP_DB_PASSWORD`): the running API. Owns nothing. Created `NOLOGIN` by the migrations (no password in git); every `migrate` gives it LOGIN and the password of `ConnectionStrings:Control`, sent to the server as a SCRAM-SHA-256 verifier, so the password never reaches the PostgreSQL log. The role is cluster-wide; one VPS per client (D13) means one cluster per client.
 
 ### What the app may do
@@ -190,7 +190,7 @@ The customer is copied onto the bill: a party edited later must not change a pos
 - Not checked: the order of the bill steps (discount before or after making, old gold before or after GST, round-off). That lives in `Sales/Billing` (`BillCalculator`, with every unconfirmed rule in `BillRules`), covered by golden-bill tests (`docs/golden-invoices.xlsx`). Each bill stores the `tax_rule_version` that priced it.
 - Versions: `v1-assumed` (per-gram making on net weight) and `v1-assumed-gross` (on gross weight, a shop setting). When a second shop setting affects the maths, store a rules-profile snapshot instead of combining names.
 - The GST percentage comes only from the line's tax rule (`core.tax_rules`), never from code.
-- Legal limits are C# settings because they can change: cash (section 186, Income-tax Act 2025), PAN (Rule 159, Income-tax Rules 2026), recipient details (GST rule 46). They live in `BillComplianceSettings` and are checked by `BillComplianceChecker`. The seeded `kyc_pan_threshold_inr` in `core.system_settings` is unused.
+- Limits are C# settings because they can change: cash (section 186, Income-tax Act 2025), PAN (Rule 159, Income-tax Rules 2026), recipient details (GST rule 46). They live in `BillComplianceSettings` and are checked by `BillComplianceChecker`. The seeded `kyc_pan_threshold_inr` in `core.system_settings` is unused.
 
 ### What a CA answer changes
 Question numbers are those of the sheet "Questions for CA" in `docs/golden-invoices.xlsx`. Every change also gets a new version name and updated golden bills.
@@ -227,24 +227,45 @@ Everything else is a copy, a sum or a difference. Rounding fine weight to 1 mg b
 - Tax rule: named once, in `BillingSettings.TaxRuleCode` (config section `Billing`).
 - Tax type: `PlaceOfSupply` (CA Q6 open): customer state ≠ branch state is inter-state. No customer state → the branch's state, and the answer says so (`stateAssumed`). A party without a state still gets `BUYER_DETAILS_REQUIRED` for `custStateCode` at the rule 46 limit; a walk-in does not.
 - A walk-in has no GSTIN: a registered buyer must be picked as a party.
-- Legal problems are warnings here (cash counts this bill only). POST must refuse them.
+- Legal problems are warnings here (cash counts this bill only). POST refuses them.
 - Every save re-prices the bill, sets `invoice_date` to today (IST) and replaces all lines, so each save adds change history: save on "Hold", never as autosave.
 - A draft claims no tag: two drafts can hold the same tag, and the first to post gets it.
 - The void endpoint does not know `sales.invoice` yet (see Void).
 
-### Posting order
-One transaction:
-1. Write the header as DRAFT (the claim's stock movement needs its id).
-2. Claim the tags (`TagStockService.ClaimAsync`, document type `sales.invoice`), each at the `row_version` the counter scanned.
-3. Calculate the bill (`BillCalculator`) from the claimed tags, so it is priced from the weights and making actually sold.
-4. Write lines, old gold and payments, and the totals on the DRAFT header. `tag_row_version` is the scanned version, not the one after the claim.
-5. Take the number.
-6. Set status, number and financial year in the LAST statement.
+### Posting (`InvoicePostService`, `POST api/sales/invoices/{id}/post`)
+The request holds only the draft's id and `row_version`. One transaction:
+1. Lock the draft row (`FOR UPDATE`). Another branch's draft → `NOT_FOUND`. Already POSTED → that bill with `alreadyPosted = true`, whatever version was sent (a lost answer, a double Enter): never a second bill. An old version → `CONCURRENCY_CONFLICT`.
+2. Lock the branch row (`FOR SHARE`) and read its state and prefix. No prefix → `INVOICE_PREFIX_MISSING`. Then read the party, once: the phone locked in step 3 must be the phone stored on the bill.
+3. If the bill has cash: the cash locks, then the cash already taken today (below).
+4. Claim the tags (`TagStockService.ClaimAsync`, document type `sales.invoice`), each at the `row_version` the counter scanned.
+5. Price the bill again from the claimed tags with `InvoicePricer`, the same code that priced the draft. All reads run inside this transaction: a second connection taken while holding locks could empty the pool.
+6. Refuse a changed price, then every other problem together: not fully paid, old gold, cash limit, phone, PAN, buyer details.
+7. Write the totals, lines, old gold and payments while the header is still DRAFT. `tag_row_version` is the scanned version, not the one after the claim.
+8. Take the number. No number left (999999) → `INVOICE_SERIES_FULL`.
+9. Set status, number and financial year in the LAST statement. `invoice_date` is today (IST), read once.
 
-The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete → Update → Add batch, which would write the header first, must not be used for posting.
+The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete → Update → Add batch must never write the status.
+
+**Lock order**, the same for every post, so two posts can't deadlock: draft → branch (shared) → cash party → cash phone → tags by id → number series. The series comes last because every counter of the branch waits for it. The shared branch lock makes `client set-branch-state` wait for a running post; posts don't block each other with it.
+
+**Price changed.** The customer pays what they were shown. If any weight, rate, percentage, amount or total differs from the draft, or CGST + SGST became IGST, the post is refused with 409 `BILL_PRICE_CHANGED` (`oldNet`, `newNet`) and nothing changes. The counter saves the draft again, shows the new total, then posts. Not compared: the ids of the rate and tax rule rows, the HSN, and the rules version's name. A shop that enters the same rate every morning can still post yesterday's drafts.
+
+**Full payment only, for now.** Paid must equal net payable, else `BILL_NOT_FULLY_PAID`. There are no receipts and no customer ledger, so a balance could never be collected or checked against `credit_limit_inr`. The database still allows a balance against a party (CFV02), ready for the ledger. Old gold worth more than the bill (net payable below 0 after round-off) → `OLD_GOLD_EXCEEDS_BILL`.
+
+**Cash limit (section 186).** Cash from one person in one day must stay below ₹2,00,000, also with two counters at once:
+- Transaction-level advisory locks on the party and on the phone, always in that order; then, in a separate statement, the sum of today's cash on POSTED bills matching the party OR the phone. In the same statement the sum would miss the bill it had just waited for.
+- Across ALL branches: a deliberate exception to branch isolation (D2), because the limit is per person, not per branch. Only the sum leaves the query.
+- Phones are compared by number, not by text: 98765 43210, 09876543210 and +919876543210 are one phone (`PhoneNumbers.Canonical`).
+- `CashNeedsPhoneFrom` (`Billing:Compliance`, default 50,000): cash of this much or more on one bill needs a phone or a party, else `CASH_NEEDS_PHONE`. This is our policy, not law: without either, the person can't be recognised on their next bill. Smaller cash bills without a phone are not added up.
+- A draft counts only its own cash and shows all of this as warnings.
+
+### Branch state and prefix
+- The branch's state decides CGST + SGST or IGST. `client create --state-code NN` (required, the same rule as a party's state) sets it on the MAIN branch; the seed's 24 is only a placeholder. Creating an existing client again never changes it.
+- `client set-branch-state --client X --branch MAIN --state-code NN` corrects it later. Refused once the branch has a posted (or void) bill: those were taxed for the old state. Refused while it has held drafts too: a walk-in's draft stores the branch's state as the customer's, so after a change it would look like an out-of-state sale and be charged IGST.
+- The seed gives the MAIN branch the prefix `MAIN` where it has none. There is no screen for another branch's prefix yet, so such a branch can't post.
 
 ### The check at COMMIT
-A deferred trigger sees the final rows of a POSTED bill:
+It fails outside every repository; `GlobalExceptionHandler` maps it to these codes (tested through the endpoint). A deferred trigger sees the final rows of a POSTED bill:
 
 | SQLSTATE | Code | HTTP | Refused |
 |---|---|---|---|

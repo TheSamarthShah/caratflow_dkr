@@ -94,20 +94,19 @@ public sealed class RateRepository(IClientDb db) : BaseRepository<DailyRate, lon
     /// Whichever was entered to start later wins, so a newer all-branches rate replaces the branch's own.
     /// </summary>
     public async Task<IReadOnlyDictionary<long, CurrentRate>> CurrentAsync(
-        IReadOnlyCollection<long> purityIds, long branchId, DateTimeOffset at, CancellationToken ct)
+        IReadOnlyCollection<long> purityIds, long branchId, DateTimeOffset at, ClientWriteScope? scope, CancellationToken ct)
     {
         if (purityIds.Count == 0) return new Dictionary<long, CurrentRate>();
 
-        await using var conn = await Db.OpenAsync(ct);
         // DISTINCT ON (PostgreSQL): keeps the first row of each purity in the ORDER BY.
-        var rates = await conn.QueryAsync<CurrentRate>(new CommandDefinition($"""
+        var rates = await Db.ReadAsync(scope, (conn, tx) => conn.QueryAsync<CurrentRate>(new CommandDefinition($"""
             SELECT DISTINCT ON (r.purity_id)
                    r.id AS "Id", r.purity_id AS "PurityId", r.sell_rate_per_gram AS "SellRatePerGram",
                    r.buy_rate_per_gram AS "BuyRatePerGram", r.effective_from AS "EffectiveFrom"
             FROM core.daily_rates r
             WHERE r.purity_id = ANY(@Ids) AND r.effective_from <= @At AND {Visible}
             ORDER BY r.purity_id, r.effective_from DESC, r.id DESC
-            """, new { Ids = purityIds.ToArray(), At = at, cf_branch = branchId }, cancellationToken: ct));
+            """, new { Ids = purityIds.ToArray(), At = at, cf_branch = branchId }, tx, cancellationToken: ct)), ct);
         return rates.ToDictionary(r => r.PurityId);
     }
 

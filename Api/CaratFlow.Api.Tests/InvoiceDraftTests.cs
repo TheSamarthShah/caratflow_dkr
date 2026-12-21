@@ -16,34 +16,8 @@ namespace CaratFlow.Api.Tests;
 /// The owner login only creates test data. Each test gets its own branch, purity and rates, signed in as a cashier.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
-public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
+public sealed class InvoiceDraftTests(PostgresFixture db) : InvoiceTestBase(db)
 {
-    private const string Base = "/api/sales/invoices";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
-    private readonly HttpClient _http = db.App.CreateClient();
-    private TestClient Client => db.ClientA;
-    private string _token = "", _suffix = "";
-    private long _branch, _category, _purity, _stoneType;
-    private int _tagCount;
-
-    public async Task InitializeAsync()
-    {
-        _suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-        await using var conn = db.OpenClient(Client);
-        _branch = await NewBranchAsync($"DB{_suffix}", "24");
-        _category = await conn.ExecuteScalarAsync<long>("""
-            INSERT INTO inventory.item_category (code, name, metal_type, tag_prefix) VALUES (@C, 'Draft ring', 'GOLD', 'DRFT') RETURNING id
-            """, new { C = $"DC{_suffix}" });
-        _stoneType = await conn.ExecuteScalarAsync<long>(
-            "INSERT INTO inventory.stone_type (code, name, default_unit) VALUES (@C, 'Draft stone', 'G') RETURNING id", new { C = $"DS{_suffix}" });
-        _purity = await NewPurityAsync(91.6m);
-        await NewRateAsync(_purity, 6000m, 5900m);
-        _token = await SignInAsync(RoleLogins.Cashier, _branch);
-    }
-
-    public Task DisposeAsync() => Task.CompletedTask;
-
     // ---- the golden bills ------------------------------------------------------------------------------------
 
     [Theory]
@@ -59,49 +33,6 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
         var saved = (await OkAsync("save", request))["bill"]!;
         AssertMatches(expected, saved);
         AssertMatches(expected, await GetAsync((long)saved["id"]!)); // and exactly that is stored
-    }
-
-    /// <summary>
-    /// Creates the fixture's tags, purities and rates. The server has ONE buy rate per metal, and golden bill 6 values
-    /// two pieces of old gold at two rates: there both use the first rate, and BillCalculator (proven on the fixture
-    /// itself by GoldenBillTests) gives the changed amounts. Its lines still come from the fixture.
-    /// </summary>
-    private async Task<(object Request, JsonNode Expected)> PrepareGoldenAsync(string file)
-    {
-        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Billing", "GoldenBills", file)))!;
-        var input = fixture["input"].Deserialize<BillInput>(Json)!;
-        var expected = fixture["expected"]!;
-
-        var lines = new List<object>();
-        foreach (var line in input.Lines)
-        {
-            var purity = await NewPurityAsync(line.Tag.TouchPercent);
-            await NewRateAsync(purity, line.RatePerGram, line.RatePerGram);
-            var tag = await NewTagAsync(line.Tag.GrossWt, line.Tag.MakingType, line.Tag.MakingValue, purity, line.Tag.TouchPercent,
-                line.Tag.StoneWt, line.StoneAmount);
-            lines.Add(new { tagId = tag, tagRowVersion = 1, discountAmount = line.DiscountAmount });
-        }
-        if (input.OldGold.Count > 0)
-        {
-            var rate = input.OldGold[0].RatePerGram;
-            await NewRateAsync(await FineGoldAsync(), rate, rate);
-            if (input.OldGold.Any(o => o.RatePerGram != rate))
-            {
-                var oneRate = input with { OldGold = input.OldGold.Select(o => o with { RatePerGram = rate }).ToList() };
-                var recalculated = JsonSerializer.SerializeToNode(BillCalculator.Calculate(oneRate, BillRules.V1Assumed), Json)!;
-                expected["totals"] = recalculated["totals"]!.DeepClone();
-                for (var i = 0; i < input.OldGold.Count; i++)
-                    foreach (var field in new[] { "ratePerGram", "amount" })
-                        expected["oldGold"]![i]![field] = recalculated["oldGold"]![i]![field]!.DeepClone();
-            }
-        }
-        var request = new
-        {
-            custName = "Golden", custAddress = "1 Ring Road", custStateCode = input.IsInterState ? "27" : null, lines,
-            oldGold = input.OldGold.Select(o => new { o.Description, o.MetalType, o.GrossWt, o.LessWt, o.TouchPercent }),
-            payments = input.Payments,
-        };
-        return (request, expected);
     }
 
     // ---- the client never decides a price ----------------------------------------------------------------------
@@ -131,7 +62,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
     {
         var tag = await NewTagAsync(2m);
         await OkAsync("calculate", Bill(tag));
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         Assert.Equal(0, await conn.ExecuteScalarAsync<int>("SELECT count(*)::int FROM sales.invoice WHERE branch_id = @_branch", new { _branch }));
     }
 
@@ -144,7 +75,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
         var edited = await NewTagAsync(2m);
         var sold = await NewTagAsync(2m);
         var elsewhere = await NewTagAsync(2m, branch: Client.HomeBranchId);
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         await conn.ExecuteAsync("UPDATE inventory.tag SET making_value = 999 WHERE id = @edited; UPDATE inventory.tag SET status = 'SOLD' WHERE id = @sold",
             new { edited, sold });
         // The sold tag is sent at its CURRENT version: its status refuses it, not a stale version.
@@ -180,7 +111,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
         var tag = await NewTagAsync(2m);
         await OkAsync("save", Bill(tag));
         await OkAsync("save", Bill(tag)); // a second draft may hold it too: the first to post gets it
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         Assert.Equal(("IN_STOCK", 1), await conn.QuerySingleAsync<(string, int)>("SELECT status, row_version FROM inventory.tag WHERE id = @tag", new { tag }));
     }
 
@@ -197,7 +128,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
 
         var message = Assert.Single(await RefusedAsync(HttpStatusCode.UnprocessableEntity, "calculate", Bill(tag)));
         Assert.Equal((MessageCodes.RateNotSet, "lines[0].tagId"), (message.Code, message.Field));
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         Assert.Contains(await conn.ExecuteScalarAsync<string>("SELECT code FROM core.metal_purities WHERE id = @purity", new { purity }) ?? "?", message.Text);
     }
 
@@ -219,7 +150,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
     public async Task At_20_00_utc_the_bill_has_the_next_days_date_and_yesterdays_rate_is_flagged()
     {
         var at = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(1).AddHours(20), TimeSpan.Zero);
-        await using var app = db.CreateClockedApp(new FakeTimeProvider(at));
+        await using var app = Db.CreateClockedApp(new FakeTimeProvider(at));
         var http = app.CreateClient();
         var (token, _) = new JwtTokenService(new JwtOptions { SigningKey = CaratFlowApp.SigningKey }, TimeProvider.System)
             .Issue(Client.Id, Client.Code, Client.UserId, _branch);
@@ -253,7 +184,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
         var body = new { oldGold = new[] { new { description = "Old chain", metalType = "gold", grossWt = 5m, touchPercent = 90m } } };
         Assert.Equal(29250m, (decimal)(await OkAsync("calculate", body))["bill"]!["totals"]!["oldGoldTotal"]!); // 4.5 g fine × the BUY rate
 
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         var second = await NewPurityAsync(99.5m);
         await conn.ExecuteAsync("UPDATE core.metal_purities SET is_fine_reference = TRUE WHERE id = @second", new { second });
         try
@@ -350,7 +281,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
         Assert.NotNull((long?)result["bill"]!["id"]);
         Assert.Equal(
         [
-            (MessageCodes.CashLimitReached, "payments", "WARNING"), (MessageCodes.PanRequired, "pan", "WARNING"),
+            (MessageCodes.CashLimitReached, "payments", "WARNING"), (MessageCodes.CashNeedsPhone, "custPhone", "WARNING"), (MessageCodes.PanRequired, "pan", "WARNING"),
             (MessageCodes.BuyerDetailsRequired, "custName", "WARNING"), (MessageCodes.BuyerDetailsRequired, "custAddress", "WARNING"),
         ], Warnings(result));
     }
@@ -372,7 +303,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
     [Fact]
     public async Task An_inactive_tax_rule_stops_billing()
     {
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         await conn.ExecuteAsync("UPDATE core.tax_rules SET is_active = FALSE WHERE code = 'GST_3_JEWELLERY'");
         try
         {
@@ -457,7 +388,7 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await _http.SendJsonAsync($"{Base}/{id}", null, _token, HttpMethod.Get)).StatusCode);
 
         // The deletion stays in the change history (D15), with who did it.
-        await using var conn = db.OpenClient(Client);
+        await using var conn = Db.OpenClient(Client);
         Assert.Equal(Client.UserId, await conn.ExecuteScalarAsync<string>(
             "SELECT user_id FROM audit.row_change WHERE table_name = 'sales.invoice' AND row_key = @Key AND operation = 'DELETE'", new { Key = id.ToString() }));
     }
@@ -516,132 +447,5 @@ public sealed class InvoiceDraftTests(PostgresFixture db) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, (await _http.SendJsonAsync($"{Base}/{id}", null, auditor, HttpMethod.Get)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _http.SendJsonAsync($"{Base}/save", body, auditor)).StatusCode);
-    }
-
-    // ---- helpers: calls ----------------------------------------------------------------------------------------
-
-    private static object Bill(params long[] tags) => new { lines = tags.Select(t => new { tagId = t, tagRowVersion = 1 }) };
-
-    private async Task<string> SignInAsync(string login, long branch)
-    {
-        var response = await _http.PostLoginAsync(Client.Code, login, Client.Password, branch);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.ReadAsync<LoginResponse>()).Data!.AccessToken;
-    }
-
-    private static async Task<JsonNode> DataAsync(HttpResponseMessage response)
-    {
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
-        return JsonNode.Parse(text)!["data"]!;
-    }
-
-    private async Task<JsonNode> OkAsync(string action, object body, HttpClient? http = null, string? token = null) =>
-        await DataAsync(await (http ?? _http).SendJsonAsync($"{Base}/{action}", body, token ?? _token));
-
-    private async Task<List<Common.Models.ApiMessage>> RefusedAsync(HttpStatusCode status, string action, object body)
-    {
-        var response = await _http.SendJsonAsync($"{Base}/{action}", body, _token);
-        Assert.True(response.StatusCode == status, await response.Content.ReadAsStringAsync());
-        var messages = (await response.ReadAsync<object>()).Messages;
-        Assert.All(messages, m => Assert.NotEqual(m.Code, m.Text)); // a code without a seeded text comes back as itself
-        return messages;
-    }
-
-    private async Task<JsonNode> GetAsync(long id) =>
-        await DataAsync(await _http.SendJsonAsync($"{Base}/{id}", null, _token, HttpMethod.Get));
-
-    private Task<HttpResponseMessage> DeleteAsync(long id, int rowVersion, string token) =>
-        _http.SendJsonAsync($"{Base}/{id}?rowVersion={rowVersion}", null, token, HttpMethod.Delete);
-
-    private async Task<JsonArray> DraftsAsync(string token) =>
-        (await DataAsync(await _http.SendJsonAsync($"{Base}/drafts/list", new { }, token))).AsArray();
-
-    private static List<(int, long)> LineTags(JsonNode bill) =>
-        bill["lines"]!.AsArray().Select(l => ((int)l!["lineNo"]!, (long)l["tagId"]!)).ToList();
-
-    private static List<(string, string?, string)> Warnings(JsonNode result) =>
-        result["warnings"]!.AsArray().Select(w => ((string)w!["code"]!, (string?)w["field"], (string)w["severity"]!)).ToList();
-
-    private static void AssertMatches(JsonNode expected, JsonNode bill)
-    {
-        var mismatches = new List<string>();
-        GoldenBillTests.Compare("", expected, bill, mismatches);
-        Assert.True(mismatches.Count == 0, string.Join("\n", mismatches));
-    }
-
-    // ---- helpers: data -----------------------------------------------------------------------------------------
-
-    private async Task<long> NewBranchAsync(string code, string? state)
-    {
-        await using var conn = db.OpenClient(Client);
-        return await conn.ExecuteScalarAsync<long>(
-            "INSERT INTO core.branches (code, name, state_code) VALUES (@code, @code, @state) RETURNING id", new { code, state });
-    }
-
-    private async Task<long> NewPurityAsync(decimal touch)
-    {
-        await using var conn = db.OpenClient(Client);
-        return await conn.ExecuteScalarAsync<long>(
-            "INSERT INTO core.metal_purities (code, name, metal_type, touch_percent) VALUES (@Code, 'Draft gold', 'GOLD', @touch) RETURNING id",
-            new { Code = $"DP{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}", touch });
-    }
-
-    private async Task<long> FineGoldAsync()
-    {
-        await using var conn = db.OpenClient(Client);
-        return await conn.ExecuteScalarAsync<long>("SELECT id FROM core.metal_purities WHERE code = 'AU999'");
-    }
-
-    /// <summary>A rate for this test's branch, in force since a minute ago unless told otherwise.</summary>
-    private async Task NewRateAsync(long purity, decimal sell, decimal buy, DateTimeOffset? from = null, long? branch = null, bool allBranches = false)
-    {
-        await using var conn = db.OpenClient(Client);
-        await conn.ExecuteAsync("""
-            INSERT INTO core.daily_rates (branch_id, purity_id, effective_from, sell_rate_per_gram, buy_rate_per_gram)
-            VALUES (@Branch, @purity, @From, @sell, @buy)
-            """, new { Branch = allBranches ? (long?)null : branch ?? _branch, purity, From = from ?? DateTimeOffset.UtcNow.AddMinutes(-1), sell, buy });
-    }
-
-    private async Task<long> NewPartyAsync(string? state, string? gstin)
-    {
-        await using var conn = db.OpenClient(Client);
-        return await conn.ExecuteScalarAsync<long>("""
-            INSERT INTO core.parties (party_code, name, phone, address, state_code, gstin, is_customer)
-            VALUES (@Code, 'Draft party', '9876543210', '5 MG Road', @state, @gstin, TRUE) RETURNING id
-            """, new { Code = $"DU{_suffix}", state, gstin });
-    }
-
-    /// <summary>An IN_STOCK tag at row_version 1, with one stone line when it has a stone weight.</summary>
-    private async Task<long> NewTagAsync(decimal gross, string makingType = "FIXED", decimal making = 100m, long? purity = null, decimal touch = 91.6m,
-        decimal stoneWt = 0m, decimal stoneAmount = 0m, long? branch = null)
-    {
-        await using var conn = db.OpenClient(Client);
-        await using var tx = await OpenTransactionAsync(conn); // the stone total is checked at COMMIT
-        var id = await conn.ExecuteScalarAsync<long>("""
-            INSERT INTO inventory.tag (tag_no, branch_id, category_id, purity_id, touch_percent, gross_wt, stone_wt, net_wt, fine_wt,
-                                       making_type, making_value, received_on)
-            VALUES (@No, @Branch, @_category, @Purity, @touch, @gross, @stoneWt, @gross - @stoneWt,
-                    round((@gross - @stoneWt) * @touch / 100, 3), @makingType, @making, CURRENT_DATE)
-            RETURNING id
-            """, new
-        {
-            No = $"DT{_suffix}{++_tagCount}", Branch = branch ?? _branch, _category, Purity = purity ?? _purity, touch, gross, stoneWt, makingType, making,
-        }, tx);
-        if (stoneWt > 0)
-        {
-            await conn.ExecuteAsync("""
-                INSERT INTO inventory.tag_stone (tag_id, line_no, stone_type_id, pieces, weight, weight_unit, weight_g, amount)
-                VALUES (@id, 1, @_stoneType, 1, @stoneWt, 'G', @stoneWt, @stoneAmount)
-                """, new { id, _stoneType, stoneWt, stoneAmount }, tx);
-        }
-        await tx.CommitAsync();
-        return id;
-
-        static async Task<Npgsql.NpgsqlTransaction> OpenTransactionAsync(Npgsql.NpgsqlConnection conn)
-        {
-            await conn.OpenAsync();
-            return await conn.BeginTransactionAsync();
-        }
     }
 }

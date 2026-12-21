@@ -27,8 +27,8 @@ public sealed class ClientMigrationTests(PostgresFixture db)
     [Fact]
     public async Task Create_two_clients_then_migrate_both()
     {
-        var createA = await RunCliAsync(["client", "create", "--code", "MGA", "--name", "Migrate A", "--owner-login", "Owner", "--owner-password-stdin"], OwnerPassword);
-        var createB = await RunCliAsync(["client", "create", "--code=mgb", "--name=Migrate B", "--owner-login=owner", "--owner-password-stdin"], OwnerPassword);
+        var createA = await RunCliAsync(["client", "create", "--code", "MGA", "--name", "Migrate A", "--owner-login", "Owner", "--state-code", "27", "--owner-password-stdin"], OwnerPassword);
+        var createB = await RunCliAsync(["client", "create", "--code=mgb", "--name=Migrate B", "--owner-login=owner", "--state-code=24", "--owner-password-stdin"], OwnerPassword);
         Assert.True(createA.Exit == CaratFlowCli.ExitOk, createA.Out + createA.Error);
         Assert.True(createB.Exit == CaratFlowCli.ExitOk, createB.Out + createB.Error);
 
@@ -52,7 +52,7 @@ public sealed class ClientMigrationTests(PostgresFixture db)
         }
 
         // Running create again finishes nothing new and never resets the owner's password.
-        var again = await RunCliAsync(["client", "create", "--code", "MGA", "--name", "Migrate A", "--owner-login", "owner", "--owner-password-stdin"], "Different@123");
+        var again = await RunCliAsync(["client", "create", "--code", "MGA", "--name", "Migrate A", "--owner-login", "owner", "--state-code", "24", "--owner-password-stdin"], "Different@123");
         Assert.Equal(CaratFlowCli.ExitOk, again.Exit);
         Assert.Contains("already existed", again.Out);
         Assert.Equal(HttpStatusCode.OK, (await http.PostLoginAsync("MGA", "owner", OwnerPassword)).StatusCode);
@@ -132,7 +132,7 @@ public sealed class ClientMigrationTests(PostgresFixture db)
     [InlineData("AB;CD")]  // not an identifier character
     public async Task Create_rejects_bad_codes_before_touching_anything(string code)
     {
-        var result = await RunCliAsync(["client", "create", "--code", code, "--name", "X", "--owner-login", "owner", "--owner-password-stdin"], OwnerPassword);
+        var result = await RunCliAsync(["client", "create", "--code", code, "--name", "X", "--owner-login", "owner", "--state-code", "24", "--owner-password-stdin"], OwnerPassword);
 
         Assert.Equal(CaratFlowCli.ExitUsage, result.Exit);
         await using var conn = db.OpenControl();
@@ -141,9 +141,59 @@ public sealed class ClientMigrationTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task The_shops_state_is_set_at_creation_and_corrected_only_before_the_first_bill()
+    {
+        string[] create = ["client", "create", "--code", "MGT", "--name", "State", "--owner-login", "owner", "--owner-password-stdin", "--state-code"];
+        foreach (var bad in new[] { "GJ", "240", "2" })
+        {
+            var refused = await RunCliAsync([.. create, bad], OwnerPassword);
+            Assert.Equal(CaratFlowCli.ExitUsage, refused.Exit);
+            Assert.Contains("State code", refused.Error);
+        }
+        var created = await RunCliAsync([.. create, "27"], OwnerPassword);
+        Assert.True(created.Exit == CaratFlowCli.ExitOk, created.Out + created.Error);
+        Assert.Equal(("27", "MAIN"), await MainBranchAsync());
+
+        // Creating it again never changes the state of a shop that may already bill.
+        var again = await RunCliAsync([.. create, "24"], OwnerPassword);
+        Assert.Contains("set-branch-state", again.Out);
+        Assert.Equal(("27", "MAIN"), await MainBranchAsync());
+
+        Assert.Equal(CaratFlowCli.ExitUsage, (await SetStateAsync("XX")).Exit);
+        Assert.Equal(CaratFlowCli.ExitUsage, (await SetStateAsync("08", branch: "NOPE")).Exit);
+        Assert.Equal(CaratFlowCli.ExitUsage, (await SetStateAsync("08", client: "NOPE")).Exit);
+        var changed = await SetStateAsync("08");
+        Assert.True(changed.Exit == CaratFlowCli.ExitOk, changed.Out + changed.Error);
+        Assert.Equal(("08", "MAIN"), await MainBranchAsync());
+
+        // A held draft was priced for the old state: refused until it is deleted. (A posted bill: InvoicePostTests.)
+        await using var conn = db.OpenClient("cf_mgt");
+        await conn.ExecuteAsync("""
+            INSERT INTO sales.invoice (branch_id, invoice_date, cust_state_code, is_inter_state, tax_rule_version)
+            SELECT id, CURRENT_DATE, '08', FALSE, 'test' FROM core.branches WHERE code = 'MAIN'
+            """);
+        var withDraft = await SetStateAsync("24");
+        Assert.Equal(CaratFlowCli.ExitFailed, withDraft.Exit);
+        Assert.Contains("1 held draft", withDraft.Error);
+        Assert.Equal(CaratFlowCli.ExitOk, (await SetStateAsync("08")).Exit); // already 08: nothing to refuse
+        await conn.ExecuteAsync("DELETE FROM sales.invoice");
+        Assert.Equal(CaratFlowCli.ExitOk, (await SetStateAsync("24")).Exit);
+        Assert.Equal(("24", "MAIN"), await MainBranchAsync());
+
+        Task<(int Exit, string Out, string Error)> SetStateAsync(string state, string branch = "main", string client = "mgt") =>
+            RunCliAsync(["client", "set-branch-state", "--client", client, "--branch", branch, "--state-code", state]);
+
+        async Task<(string, string)> MainBranchAsync()
+        {
+            await using var c = db.OpenClient("cf_mgt");
+            return await c.QuerySingleAsync<(string, string)>("SELECT state_code, invoice_prefix FROM core.branches WHERE code = 'MAIN'");
+        }
+    }
+
+    [Fact]
     public async Task Create_rejects_a_short_password()
     {
-        var result = await RunCliAsync(["client", "create", "--code", "MGS", "--name", "Short", "--owner-login", "owner", "--owner-password-stdin"], "short");
+        var result = await RunCliAsync(["client", "create", "--code", "MGS", "--name", "Short", "--owner-login", "owner", "--state-code", "24", "--owner-password-stdin"], "short");
 
         Assert.Equal(CaratFlowCli.ExitUsage, result.Exit);
         Assert.Contains("at least", result.Error);

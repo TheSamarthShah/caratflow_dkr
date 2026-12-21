@@ -4,7 +4,8 @@ using CaratFlow.Api.Common.Exceptions;
 namespace CaratFlow.Api.Sales.Billing;
 
 /// <summary>What the legal checks need to know about the buyer. Whether a PAN exists, never the PAN itself (D7).</summary>
-public sealed record BillBuyer(string? Name, string? Address, string? StateCode, string? Gstin, bool HasPan);
+/// <param name="HasPartyOrPhone">The buyer can be recognised on another bill of the day.</param>
+public sealed record BillBuyer(string? Name, string? Address, string? StateCode, string? Gstin, bool HasPan, bool HasPartyOrPhone);
 
 /// <summary>
 /// The legal limits of a bill, apart from its maths. Pure. Returns every problem found (message code, field, limit)
@@ -13,9 +14,8 @@ public sealed record BillBuyer(string? Name, string? Address, string? StateCode,
 public static class BillComplianceChecker
 {
     /// <param name="earlierCashToday">
-    /// Cash already taken today from this person on other bills. The caller (the POST service, B2) finds the person by
-    /// party or phone. A walk-in with neither can't be recognised, so their cash can't be checked across bills: pass 0,
-    /// and only this bill is checked. B2 decides whether a cash bill needs a phone number.
+    /// Cash already taken today from this person on other bills. Posting finds the person by party or phone. A walk-in with
+    /// neither can't be recognised, so only this bill is checked; that is why <see cref="BillComplianceSettings.CashNeedsPhoneFrom"/> exists.
     /// </param>
     /// <remarks>
     /// Section 186 also counts cash for ONE transaction taken on different days. All payments here are taken at POST, so
@@ -32,6 +32,11 @@ public static class BillComplianceChecker
         {
             problems.Add(AppErrors.Detail(MessageCodes.CashLimitReached, "payments",
                 new { limit = settings.CashPerPersonPerDayLimit, earlier = earlierCashToday, cash }));
+        }
+
+        if (cash > 0 && cash >= settings.CashNeedsPhoneFrom && !buyer.HasPartyOrPhone)
+        {
+            problems.Add(AppErrors.Detail(MessageCodes.CashNeedsPhone, "custPhone", new { limit = settings.CashNeedsPhoneFrom }));
         }
 
         var panAmount = settings.PanTestAfterOldGold ? totals.InvoiceTotal - totals.OldGoldTotal : totals.InvoiceTotal;

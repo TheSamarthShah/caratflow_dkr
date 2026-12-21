@@ -12,4 +12,7 @@ public static class BusinessDates
 
     public static DateOnly ToIstDate(this DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, India).DateTime);
+
+    /// <summary>Indian financial year, named by the April it starts in: 31 March 2027 is 2026, 1 April 2027 is 2027.</summary>
+    public static short FiscalYear(this DateOnly date) => (short)(date.Month >= 4 ? date.Year : date.Year - 1);
 }

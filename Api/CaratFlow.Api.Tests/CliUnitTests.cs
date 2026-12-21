@@ -20,7 +20,7 @@ public sealed class CliUnitTests
     [Fact]
     public void Parses_options_in_both_forms_and_flags()
     {
-        var cmd = CliArgs.Parse(["client", "create", "--code", "ABC", "--name=Shree Jewellers", "--owner-login", "ram", "--owner-password-stdin"]);
+        var cmd = CliArgs.Parse(["client", "create", "--code", "ABC", "--name=Shree Jewellers", "--owner-login", "ram", "--state-code", "24", "--owner-password-stdin"]);
 
         Assert.Equal(CliArgs.ClientCreate, cmd.Name);
         Assert.Equal("ABC", cmd.Option("--code"));
@@ -45,8 +45,10 @@ public sealed class CliUnitTests
     [InlineData("migrate", "clients", "stray")]                     // positional
     [InlineData("migrate", "control", "--client", "A")]             // option of another command
     [InlineData("client", "create", "--code", "A", "--name", "B")]  // missing --owner-login
-    [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c", "--owner-password-stdin=x")]
-    [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c", "--owner-password", "secret")] // never on the command line
+    [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c", "--state-code", "24", "--owner-password-stdin=x")]
+    [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c", "--state-code", "24", "--owner-password", "secret")] // never on the command line
+    [InlineData("client", "create", "--code", "A", "--name", "B", "--owner-login", "c")] // missing --state-code
+    [InlineData("client", "set-branch-state", "--client", "A", "--state-code", "24")]   // missing --branch
     [InlineData("user", "reset-password", "--client", "A")]                // missing --login
     [InlineData("user", "reset-password", "--client", "A", "--login", "b", "--password", "x")] // never a password on the command line
     public void Rejects_bad_command_lines(params string[] args)

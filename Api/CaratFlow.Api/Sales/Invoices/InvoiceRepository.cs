@@ -1,15 +1,18 @@
 using System.Data;
+using System.Globalization;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Utils;
+using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Sales.Billing;
 using Dapper;
+using Npgsql;
 
 namespace CaratFlow.Api.Sales.Invoices;
 
 /// <summary>
-/// sales.invoice and its lines, old gold and payments. Drafts only: posting has its own order (D18).
+/// sales.invoice and its lines, old gold and payments. <see cref="InvoicePostService"/> decides the order of a post (D18).
 /// <para>
 /// DO NOT extend <see cref="DocumentRepository{TEntity}"/> or implement <see cref="IVoidableDocument"/> before the void
 /// migration. A [Scoped] one is registered automatically and switches on <c>POST api/documents/sales.invoice/{id}/void</c>:
@@ -122,6 +125,68 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
         }
     }
 
+    // ---- posting (inside the post's transaction) ---------------------------------------------------------------
+
+    /// <summary>Locks the bill's row and reads it as it is NOW: FOR UPDATE waits for another post, then re-reads.</summary>
+    public static Task<StoredState?> LockAsync(long id, long branchId, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.QuerySingleOrDefaultAsync<StoredState>(new CommandDefinition("""
+            SELECT status AS "Status", row_version AS "RowVersion" FROM sales.invoice
+            WHERE id = @Id AND branch_id = @Branch FOR UPDATE
+            """, new { Id = id, Branch = branchId }, scope.Transaction, cancellationToken: ct));
+
+    public sealed record StoredState(string Status, int RowVersion);
+
+    /// <summary>First key of the cash advisory locks. The two-integer form never meets the migrator's one-bigint lock.</summary>
+    private const int CashPartyLock = 186_1, CashPhoneLock = 186_2;
+
+    /// <summary>
+    /// Makes posts that take cash from the same person wait for each other, whichever counter or branch they are at. An
+    /// advisory lock (a lock on a number, not a row) because the thing to lock is a sum over bills that may not exist yet.
+    /// Released at commit or rollback. Party always before phone: a fixed order. Two people whose hashes collide only
+    /// wait a moment for each other.
+    /// </summary>
+    public static async Task LockCashAsync(long? partyId, string? phone, ClientWriteScope scope, CancellationToken ct)
+    {
+        if (partyId is { } party) await LockAsync(CashPartyLock, party.ToString(CultureInfo.InvariantCulture));
+        if (phone is not null) await LockAsync(CashPhoneLock, PhoneNumbers.Canonical(phone));
+
+        Task LockAsync(int kind, string key) => scope.Connection.ExecuteAsync(new CommandDefinition(
+            "SELECT pg_advisory_xact_lock(@kind, hashtext(@key))", new { kind, key }, scope.Transaction, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Cash taken on <paramref name="day"/> from this party OR this phone (in any spelling), on POSTED bills.
+    /// <para>
+    /// ALL BRANCHES, a deliberate exception to branch isolation (D2): section 186 limits what the shop takes from one
+    /// person in a day, and a branch is not another shop. Only the sum leaves this query, never the other branch's bills.
+    /// </para>
+    /// </summary>
+    public static Task<decimal> CashTakenAsync(long? partyId, string? phone, DateOnly day, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteScalarAsync<decimal>(new CommandDefinition("""
+            SELECT COALESCE(sum(p.amount), 0)
+            FROM sales.invoice i JOIN sales.invoice_payment p ON p.invoice_id = i.id
+            WHERE i.status = 'POSTED' AND i.invoice_date = @Day AND p.mode = 'CASH'
+              AND (i.party_id = @PartyId OR i.cust_phone = ANY(@Phones))
+            """, new { Day = day, PartyId = partyId, Phones = phone is null ? [] : PhoneNumbers.Spellings(phone) },
+            scope.Transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// The branch's next number in this financial year, or null when 999999 is used up. The row stays locked until the
+    /// commit, so numbers are consecutive, and a rollback gives the number back (no gap).
+    /// </summary>
+    public static Task<int?> NextNumberAsync(long branchId, short fiscalYear, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteScalarAsync<int?>(new CommandDefinition("""
+            INSERT INTO sales.invoice_number_series AS s (branch_id, fiscal_year, last_no) VALUES (@Branch, @Year, 1)
+            ON CONFLICT (branch_id, fiscal_year) DO UPDATE SET last_no = s.last_no + 1 WHERE s.last_no < 999999
+            RETURNING last_no
+            """, new { Branch = branchId, Year = fiscalYear }, scope.Transaction, cancellationToken: ct));
+
+    /// <summary>The LAST statement of a post: afterwards the D6 guard refuses every change.</summary>
+    public static Task SetPostedAsync(long id, string invoiceNo, short fiscalYear, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE sales.invoice SET status = 'POSTED', invoice_no = @No, fiscal_year = @Year WHERE id = @Id",
+            new { Id = id, No = invoiceNo, Year = fiscalYear }, scope.Transaction, cancellationToken: ct));
+
     // ---- reads: always one branch (D2) -----------------------------------------------------------------------
 
     /// <summary>The bill as stored, whatever its status, or null when this branch has none with that id.</summary>
@@ -130,7 +195,13 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
         await using var conn = await Db.OpenAsync(ct);
         // REPEATABLE READ: all four queries see one snapshot, so a save committed in between can't mix two versions.
         await using var tx = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        return await ReadStoredAsync(id, branchId, today, conn, tx, ct);
+    }
 
+    /// <summary>As <see cref="GetStoredAsync"/>, in the caller's transaction. Posting calls it holding the header's lock, so nothing moves between the queries.</summary>
+    public static async Task<InvoiceDto?> ReadStoredAsync(
+        long id, long branchId, DateOnly today, NpgsqlConnection conn, NpgsqlTransaction tx, CancellationToken ct)
+    {
         var h = await conn.QuerySingleOrDefaultAsync<Invoice>(new CommandDefinition(
             "SELECT * FROM sales.invoice WHERE id = @Id AND branch_id = @Branch",
             new { Id = id, Branch = branchId }, tx, cancellationToken: ct));
@@ -223,33 +294,32 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
 
     // ---- what pricing needs from the masters -----------------------------------------------------------------
 
-    public async Task<BranchState> BranchStateAsync(long branchId, CancellationToken ct)
-    {
-        await using var conn = await Db.OpenAsync(ct);
-        return await conn.QuerySingleAsync<BranchState>(new CommandDefinition(
-            """SELECT name AS "Name", state_code AS "StateCode" FROM core.branches WHERE id = @Id""",
-            new { Id = branchId }, cancellationToken: ct));
-    }
+    /// <summary>
+    /// With a scope (posting) the row is locked FOR SHARE until the commit: other posts can share it, but
+    /// <c>client set-branch-state</c> waits and then sees the posted bill; without it both could succeed at once.
+    /// </summary>
+    public Task<BillingBranch> BillingBranchAsync(long branchId, ClientWriteScope? scope, CancellationToken ct) =>
+        Db.ReadAsync(scope, (conn, tx) => conn.QuerySingleAsync<BillingBranch>(new CommandDefinition(
+            """SELECT name AS "Name", state_code AS "StateCode", invoice_prefix AS "InvoicePrefix" FROM core.branches WHERE id = @Id"""
+            + (tx is null ? "" : " FOR SHARE"),
+            new { Id = branchId }, tx, cancellationToken: ct)), ct);
 
     /// <summary>The ACTIVE tax rule with this code, or null.</summary>
-    public async Task<BillTaxRule?> TaxRuleAsync(string code, CancellationToken ct)
-    {
-        await using var conn = await Db.OpenAsync(ct);
-        return await conn.QuerySingleOrDefaultAsync<BillTaxRule>(new CommandDefinition("""
+    public Task<BillTaxRule?> TaxRuleAsync(string code, ClientWriteScope? scope, CancellationToken ct) =>
+        Db.ReadAsync(scope, (conn, tx) => conn.QuerySingleOrDefaultAsync<BillTaxRule>(new CommandDefinition("""
             SELECT id AS "Id", hsn_sac_code AS "HsnCode", cgst_percent AS "CgstPercent", sgst_percent AS "SgstPercent", igst_percent AS "IgstPercent"
             FROM core.tax_rules WHERE code = @Code AND is_active
-            """, new { Code = code }, cancellationToken: ct));
-    }
+            """, new { Code = code }, tx, cancellationToken: ct)), ct);
 
     /// <summary>Active fine-reference purities of these metals. Nothing in the database stops a metal having two.</summary>
-    public async Task<IReadOnlyList<FinePurity>> FinePuritiesAsync(IReadOnlyCollection<string> metals, CancellationToken ct)
+    public async Task<IReadOnlyList<FinePurity>> FinePuritiesAsync(
+        IReadOnlyCollection<string> metals, ClientWriteScope? scope, CancellationToken ct)
     {
         if (metals.Count == 0) return [];
 
-        await using var conn = await Db.OpenAsync(ct);
-        return (await conn.QueryAsync<FinePurity>(new CommandDefinition("""
+        return (await Db.ReadAsync(scope, (conn, tx) => conn.QueryAsync<FinePurity>(new CommandDefinition("""
             SELECT id AS "Id", code AS "Code", metal_type AS "MetalType"
             FROM core.metal_purities WHERE is_fine_reference AND is_active AND metal_type = ANY(@Metals)
-            """, new { Metals = metals.ToArray() }, cancellationToken: ct))).AsList();
+            """, new { Metals = metals.ToArray() }, tx, cancellationToken: ct)), ct)).AsList();
     }
 }

@@ -19,7 +19,7 @@ services:
 
   # D17: one-shot, owner login. Runs `migrate clients` (control DB first, then every client DB, then sets
   # caratflow_app's password from APP_DB_PASSWORD) and exits; `api` waits for it to succeed. Same image as api.
-  # Other admin commands: docker compose run --rm migrate client create --code X --name "Y" --owner-login L
+  # Other admin commands: docker compose run --rm migrate client create --code X --name "Y" --owner-login L --state-code NN
   migrate:
     image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
     container_name: caratflow_migrate

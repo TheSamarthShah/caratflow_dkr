@@ -50,7 +50,7 @@ public static class Permissions
 
     /// <summary>Open a sales bill and list the branch's held drafts. Everyone.</summary>
     public const string SalesView = "sales.view";
-    /// <summary>Price a bill, hold it as a draft and delete a draft.</summary>
+    /// <summary>Price a bill, hold it as a draft, delete a draft and post it.</summary>
     public const string SalesBill = "sales.bill";
 }
 

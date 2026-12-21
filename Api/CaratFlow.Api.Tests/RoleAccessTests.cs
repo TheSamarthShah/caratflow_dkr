@@ -23,7 +23,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         UsersList, UsersGet,
         AuditHistory,
         StockList, StockGet, StockSave, StockRemove, PurityList, PuritySave, CategorySave, StoneTypeSave,
-        SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete,
+        SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
     }
 
     private static readonly Act[] ReadOnly =
@@ -31,7 +31,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
          Act.StockList, Act.StockGet, Act.PurityList, Act.SalesGet, Act.SalesDrafts];
 
     /// <summary>Everyone at the counter, but not AUDITOR.</summary>
-    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete];
+    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete, Act.SalesPost];
 
     private static readonly Act[] ManagerWrites =
         [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate,
@@ -111,7 +111,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         if (Allowed[login].Contains(act))
         {
             // No document type can be voided yet: the owner passes the permission check and then gets 404.
-            var expected = act == Act.Void ? HttpStatusCode.NotFound : HttpStatusCode.OK;
+            // The empty test draft passes it too, and is then refused for its old version.
+            var expected = act == Act.Void ? HttpStatusCode.NotFound
+                : act == Act.SalesPost ? HttpStatusCode.Conflict : HttpStatusCode.OK;
             Assert.True(response.StatusCode == expected, $"{login} {act}: expected {expected}, got {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         }
         else
@@ -214,6 +216,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.SalesCalculate => _http.SendJsonAsync("/api/sales/invoices/calculate", new { lines = new[] { new { tagId = _tag, tagRowVersion = 1 } } }, token),
             Act.SalesSave => _http.SendJsonAsync("/api/sales/invoices/save", new { lines = new[] { new { tagId = _tag, tagRowVersion = 1 } } }, token),
             Act.SalesDelete => _http.SendJsonAsync($"/api/sales/invoices/{_draft}?rowVersion=1", null, token, HttpMethod.Delete),
+            Act.SalesPost => _http.SendJsonAsync($"/api/sales/invoices/{_draft}/post", new { rowVersion = 99 }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

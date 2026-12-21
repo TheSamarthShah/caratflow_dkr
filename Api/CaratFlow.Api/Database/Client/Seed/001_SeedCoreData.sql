@@ -7,6 +7,11 @@ INSERT INTO core.branches (code, name, state_code, is_default, is_active)
 VALUES ('MAIN', 'Main Showroom', '24', TRUE, TRUE)
 ON CONFLICT (code) DO NOTHING;
 
+-- Its invoice prefix (112, D18). Only where none is set, so a shop's own prefix stays; not when another branch has it (unique).
+UPDATE core.branches SET invoice_prefix = 'MAIN'
+WHERE code = 'MAIN' AND invoice_prefix IS NULL
+  AND NOT EXISTS (SELECT 1 FROM core.branches WHERE invoice_prefix = 'MAIN');
+
 -- 2. Metal Purities (Standard Indian jewelry purities & 999 fine references)
 INSERT INTO core.metal_purities (code, name, metal_type, touch_percent, is_fine_reference, is_active)
 VALUES

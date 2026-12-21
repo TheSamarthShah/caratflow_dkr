@@ -18,7 +18,13 @@ VALUES
     ('BRANCH_STATE_INVALID',     'SALES',     'SERVER', 'ERROR', 'DIALOG'),
     ('TAX_RULE_NOT_AVAILABLE',   'SALES',     'SERVER', 'ERROR', 'DIALOG'),
     ('FINE_PURITY_NOT_SET',      'SALES',     'SERVER', 'ERROR', 'DIALOG'),
-    ('OLD_METAL_NOT_ACCEPTED',   'SALES',     'SERVER', 'ERROR', 'INLINE')
+    ('OLD_METAL_NOT_ACCEPTED',   'SALES',     'SERVER', 'ERROR', 'INLINE'),
+    ('BILL_PRICE_CHANGED',       'SALES',     'SERVER', 'ERROR', 'DIALOG'),
+    ('BILL_NOT_FULLY_PAID',      'SALES',     'SERVER', 'ERROR', 'INLINE'),
+    ('OLD_GOLD_EXCEEDS_BILL',    'SALES',     'SERVER', 'ERROR', 'INLINE'),
+    ('CASH_NEEDS_PHONE',         'SALES',     'SERVER', 'ERROR', 'INLINE'),
+    ('INVOICE_PREFIX_MISSING',   'SALES',     'SERVER', 'ERROR', 'DIALOG'),
+    ('INVOICE_SERIES_FULL',      'SALES',     'SERVER', 'ERROR', 'DIALOG')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO core.app_message_translations (message_code, lang_code, title, message_text)
@@ -35,5 +41,11 @@ VALUES
     ('BRANCH_STATE_INVALID',     'en', 'Branch state missing', 'Branch {{branch}} has no valid GST state code (2 digits), so GST can''t be worked out. Set the branch''s state first.'),
     ('TAX_RULE_NOT_AVAILABLE',   'en', 'GST rule missing', 'The GST rule {{code}} is missing, inactive or has no valid HSN code. Bills can''t be priced until it is fixed.'),
     ('FINE_PURITY_NOT_SET',      'en', 'Fine purity not set', 'Old {{metal}} can''t be valued: exactly one active purity of this metal must be marked as the fine reference.'),
-    ('OLD_METAL_NOT_ACCEPTED',   'en', NULL, 'Only old gold and silver can be taken in exchange.')
+    ('OLD_METAL_NOT_ACCEPTED',   'en', NULL, 'Only old gold and silver can be taken in exchange.'),
+    ('BILL_PRICE_CHANGED',       'en', 'Price changed', 'A rate or GST changed since this bill was saved. To pay: it was ₹{{oldNet}}, now ₹{{newNet}}. Nothing was posted. Save the bill again, show the customer the new total, then post.'),
+    ('BILL_NOT_FULLY_PAID',      'en', NULL, 'The bill must be paid in full: ₹{{net}} is due, ₹{{paid}} is entered.'),
+    ('OLD_GOLD_EXCEEDS_BILL',    'en', NULL, 'The old gold is worth ₹{{excess}} more than the bill. Add items or take less old gold.'),
+    ('CASH_NEEDS_PHONE',         'en', NULL, 'Cash of ₹{{limit}} or more needs the customer''s phone number or account.'),
+    ('INVOICE_PREFIX_MISSING',   'en', 'No invoice prefix', 'Branch {{branch}} has no invoice prefix, so its bills can''t be numbered. Nothing was posted.'),
+    ('INVOICE_SERIES_FULL',      'en', 'No invoice numbers left', 'Branch {{branch}} has used all 999999 invoice numbers of this financial year. Nothing was posted.')
 ON CONFLICT (message_code, lang_code) DO NOTHING;
