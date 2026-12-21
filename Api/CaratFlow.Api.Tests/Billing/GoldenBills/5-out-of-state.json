@@ -1,0 +1,79 @@
+{
+  "name": "5. Out-of-state sale",
+  "source": "docs/golden-invoices.xlsx, sheet Bills, column F. CA's verdict: not checked. Not from the workbook: the 22K touch (91.6%), the fine weight, and one payment in full.",
+  "input": {
+    "isInterState": true,
+    "lines": [
+      {
+        "tag": {
+          "id": 5,
+          "tagNo": "T5",
+          "categoryId": 1,
+          "purityId": 1,
+          "touchPercent": 91.6,
+          "grossWt": 6.345,
+          "stoneWt": 0,
+          "netWt": 6.345,
+          "fineWt": 5.812,
+          "makingType": "PER_GRAM",
+          "makingValue": 975.5
+        },
+        "tagRowVersion": 1,
+        "dailyRateId": 1,
+        "ratePerGram": 12345.5,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxRule": {
+          "id": 1,
+          "hsnCode": "7113",
+          "cgstPercent": 1.5,
+          "sgstPercent": 1.5,
+          "igstPercent": 3
+        }
+      }
+    ],
+    "oldGold": [],
+    "payments": [
+      {
+        "mode": "CARD",
+        "amount": 87057
+      }
+    ]
+  },
+  "expected": {
+    "totals": {
+      "isInterState": true,
+      "taxRuleVersion": "v1-assumed",
+      "taxableTotal": 84521.75,
+      "cgstTotal": 0,
+      "sgstTotal": 0,
+      "igstTotal": 2535.65,
+      "invoiceTotal": 87057.4,
+      "oldGoldTotal": 0,
+      "roundOff": -0.4,
+      "netPayable": 87057,
+      "paidTotal": 87057
+    },
+    "lines": [
+      {
+        "grossWt": 6.345,
+        "stoneWt": 0,
+        "netWt": 6.345,
+        "fineWt": 5.812,
+        "metalValue": 78332.2,
+        "makingAmount": 6189.55,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxableValue": 84521.75,
+        "cgstPercent": 0,
+        "sgstPercent": 0,
+        "igstPercent": 3,
+        "cgstAmount": 0,
+        "sgstAmount": 0,
+        "igstAmount": 2535.65,
+        "lineTotal": 87057.4
+      }
+    ],
+    "oldGold": []
+  }
+}

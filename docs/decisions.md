@@ -21,7 +21,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
-| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in one C# class (`BillCalculator`, versioned by `tax_rule_version`). Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST writes everything under a DRAFT header, claims the tags, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. Legal limits are C# settings, not DB rules. |
+| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST writes a DRAFT header, claims the tags, calculates, writes the lines, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. Legal limits are C# settings, not DB rules. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -185,8 +185,33 @@ The customer is copied onto the bill: a party edited later must not change a pos
 
 ### What the database checks, and what it doesn't
 - Checked: net = gross − stone; fine = round(net × touch / 100, 3); metal value = round(net × rate, 2); each GST amount = round(taxable × percent / 100, 2); CGST + SGST or IGST, never both; invoice total = taxable + taxes.
-- Not checked: the order of the bill steps (discount before or after making, old gold before or after GST, round-off). That lives in `BillCalculator`, covered by golden-bill tests. Each bill stores the `tax_rule_version` that priced it, so a CA's answer changes one class and its tests, not the schema.
-- Legal limits are C# settings because they can change: cash (section 186, Income-tax Act 2025), PAN (Rule 159, Income-tax Rules 2026), recipient details (GST rule 46).
+- Not checked: the order of the bill steps (discount before or after making, old gold before or after GST, round-off). That lives in `Sales/Billing` (`BillCalculator`, with every unconfirmed rule in `BillRules`), covered by golden-bill tests (`docs/golden-invoices.xlsx`). Each bill stores the `tax_rule_version` that priced it.
+- Versions: `v1-assumed` (per-gram making on net weight) and `v1-assumed-gross` (on gross weight, a shop setting). When a second shop setting affects the maths, store a rules-profile snapshot instead of combining names.
+- The GST percentage comes only from the line's tax rule (`core.tax_rules`), never from code.
+- Legal limits are C# settings because they can change: cash (section 186, Income-tax Act 2025), PAN (Rule 159, Income-tax Rules 2026), recipient details (GST rule 46). They live in `BillComplianceSettings` and are checked by `BillComplianceChecker`. The seeded `kyc_pan_threshold_inr` in `core.system_settings` is unused.
+
+### What a CA answer changes
+Question numbers are those of the sheet "Questions for CA" in `docs/golden-invoices.xlsx`. Every change also gets a new version name and updated golden bills.
+
+| Question | If the answer is | What changes |
+|---|---|---|
+| Q1 | a different rate on making (5%) | migration: a line stores one rate, checked as round(taxable × percent / 100, 2) |
+| Q2 | old gold comes off before GST | `BillCalculator`, after deciding how it is split across the lines |
+| Q5 | discount after GST | migration: `line_total` = taxable + GST leaves no place for it |
+| Q5 | discount not only against making; no round-off | `BillRules` only |
+| Q10 | GST rounded once per bill | migration: GST is checked per line and the header is the sum of the lines |
+| Jeweller | per-gram making on gross weight | `BillRules` only |
+
+### Rounding points
+Half away from zero, once each; later steps use the rounded value.
+1. `metal_value` = round(net × rate, 2)
+2. `making_amount`: per gram = round(weight × value, 2); percent = round(`metal_value` × percent / 100, 2); fixed is not rounded
+3. `cgst_amount`, `sgst_amount`, `igst_amount` = round(taxable × percent / 100, 2), each on its own
+4. old gold `fine_wt` = round(net × touch / 100, 3)
+5. old gold `amount` = round(`fine_wt` × rate, 2)
+6. `net_payable` = round(invoice total − old gold, 0); `round_off` is the exact difference
+
+Everything else is a copy, a sum or a difference. Rounding fine weight to 1 mg before pricing can move an old-gold amount by up to 0.0005 g × rate (about ₹6.55 at ₹13,100/g).
 
 ### Numbers
 - `PPPP/YYYY/NNNNNN`, e.g. `MAIN/2627/000123`: branch prefix (`core.branches.invoice_prefix`, 1 to 4 capital letters), financial year April to March, 6 digits. At most 16 characters, the GST limit.
@@ -195,10 +220,12 @@ The customer is copied onto the bill: a party edited later must not change a pos
 
 ### Posting order
 One transaction:
-1. Write the header as DRAFT, then lines, old gold and payments.
-2. Claim the tags (`TagStockService.ClaimAsync`, document type `sales.invoice`), each at the `row_version` stored on its line.
-3. Take the number.
-4. Set status, number and financial year in the LAST statement.
+1. Write the header as DRAFT (the claim's stock movement needs its id).
+2. Claim the tags (`TagStockService.ClaimAsync`, document type `sales.invoice`), each at the `row_version` the counter scanned.
+3. Calculate the bill (`BillCalculator`) from the claimed tags, so it is priced from the weights and making actually sold.
+4. Write lines, old gold and payments, and the totals on the DRAFT header. `tag_row_version` is the scanned version, not the one after the claim.
+5. Take the number.
+6. Set status, number and financial year in the LAST statement.
 
 The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete → Update → Add batch, which would write the header first, must not be used for posting.
 

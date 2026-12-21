@@ -1,0 +1,99 @@
+{
+  "name": "3. Old-gold exchange",
+  "source": "docs/golden-invoices.xlsx, sheet Bills, column D. CA's verdict: not checked. Not from the workbook: the 22K touch (91.6%), the fine weight, and one payment in full.",
+  "input": {
+    "isInterState": false,
+    "lines": [
+      {
+        "tag": {
+          "id": 3,
+          "tagNo": "T3",
+          "categoryId": 1,
+          "purityId": 1,
+          "touchPercent": 91.6,
+          "grossWt": 20.35,
+          "stoneWt": 0,
+          "netWt": 20.35,
+          "fineWt": 18.641,
+          "makingType": "PERCENT",
+          "makingValue": 10
+        },
+        "tagRowVersion": 1,
+        "dailyRateId": 1,
+        "ratePerGram": 12345.5,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxRule": {
+          "id": 1,
+          "hsnCode": "7113",
+          "cgstPercent": 1.5,
+          "sgstPercent": 1.5,
+          "igstPercent": 3
+        }
+      }
+    ],
+    "oldGold": [
+      {
+        "description": "Old gold",
+        "metalType": "GOLD",
+        "grossWt": 12.4,
+        "lessWt": 0,
+        "touchPercent": 90,
+        "dailyRateId": 1,
+        "ratePerGram": 13100
+      }
+    ],
+    "payments": [
+      {
+        "mode": "CARD",
+        "amount": 138449
+      }
+    ]
+  },
+  "expected": {
+    "totals": {
+      "isInterState": false,
+      "taxRuleVersion": "v1-assumed",
+      "taxableTotal": 276354.02,
+      "cgstTotal": 4145.31,
+      "sgstTotal": 4145.31,
+      "igstTotal": 0,
+      "invoiceTotal": 284644.64,
+      "oldGoldTotal": 146196,
+      "roundOff": 0.36,
+      "netPayable": 138449,
+      "paidTotal": 138449
+    },
+    "lines": [
+      {
+        "grossWt": 20.35,
+        "stoneWt": 0,
+        "netWt": 20.35,
+        "fineWt": 18.641,
+        "metalValue": 251230.93,
+        "makingAmount": 25123.09,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxableValue": 276354.02,
+        "cgstPercent": 1.5,
+        "sgstPercent": 1.5,
+        "igstPercent": 0,
+        "cgstAmount": 4145.31,
+        "sgstAmount": 4145.31,
+        "igstAmount": 0,
+        "lineTotal": 284644.64
+      }
+    ],
+    "oldGold": [
+      {
+        "grossWt": 12.4,
+        "lessWt": 0,
+        "netWt": 12.4,
+        "touchPercent": 90,
+        "fineWt": 11.16,
+        "ratePerGram": 13100,
+        "amount": 146196
+      }
+    ]
+  }
+}

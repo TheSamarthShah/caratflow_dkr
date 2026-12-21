@@ -1,0 +1,212 @@
+{
+  "name": "6. Several lines, every making type, two old-gold lines, split payment",
+  "source": "Worked by hand by Claude; NOT in the workbook and without a CA's verdict. The workbook has one-line bills only.",
+  "input": {
+    "isInterState": false,
+    "lines": [
+      {
+        "tag": {
+          "id": 61,
+          "tagNo": "T61",
+          "categoryId": 1,
+          "purityId": 1,
+          "touchPercent": 91.6,
+          "grossWt": 3.333,
+          "stoneWt": 0,
+          "netWt": 3.333,
+          "fineWt": 3.053,
+          "makingType": "PERCENT",
+          "makingValue": 8.5
+        },
+        "tagRowVersion": 1,
+        "dailyRateId": 1,
+        "ratePerGram": 12345.5,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxRule": {
+          "id": 1,
+          "hsnCode": "7113",
+          "cgstPercent": 1.5,
+          "sgstPercent": 1.5,
+          "igstPercent": 3
+        }
+      },
+      {
+        "tag": {
+          "id": 62,
+          "tagNo": "T62",
+          "categoryId": 1,
+          "purityId": 1,
+          "touchPercent": 75,
+          "grossWt": 7.777,
+          "stoneWt": 0.277,
+          "netWt": 7.5,
+          "fineWt": 5.625,
+          "makingType": "PER_GRAM",
+          "makingValue": 799.9999
+        },
+        "tagRowVersion": 1,
+        "dailyRateId": 1,
+        "ratePerGram": 10102.25,
+        "stoneAmount": 4500.55,
+        "discountAmount": 1000,
+        "taxRule": {
+          "id": 1,
+          "hsnCode": "7113",
+          "cgstPercent": 1.5,
+          "sgstPercent": 1.5,
+          "igstPercent": 3
+        }
+      },
+      {
+        "tag": {
+          "id": 63,
+          "tagNo": "T63",
+          "categoryId": 1,
+          "purityId": 1,
+          "touchPercent": 92.5,
+          "grossWt": 50.005,
+          "stoneWt": 0,
+          "netWt": 50.005,
+          "fineWt": 46.255,
+          "makingType": "FIXED",
+          "makingValue": 650
+        },
+        "tagRowVersion": 1,
+        "dailyRateId": 1,
+        "ratePerGram": 155.1234,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxRule": {
+          "id": 1,
+          "hsnCode": "7113",
+          "cgstPercent": 1.5,
+          "sgstPercent": 1.5,
+          "igstPercent": 3
+        }
+      }
+    ],
+    "oldGold": [
+      {
+        "description": "Old chain",
+        "metalType": "GOLD",
+        "grossWt": 5.25,
+        "lessWt": 0.125,
+        "touchPercent": 87.5,
+        "dailyRateId": 1,
+        "ratePerGram": 13100
+      },
+      {
+        "description": "Old ring",
+        "metalType": "GOLD",
+        "grossWt": 2.005,
+        "lessWt": 0,
+        "touchPercent": 90,
+        "dailyRateId": 1,
+        "ratePerGram": 13100.55
+      }
+    ],
+    "payments": [
+      {
+        "mode": "UPI",
+        "amount": 50000,
+        "reference": "UPI-1"
+      },
+      {
+        "mode": "CASH",
+        "amount": 10082
+      }
+    ]
+  },
+  "expected": {
+    "totals": {
+      "isInterState": false,
+      "taxRuleVersion": "v1-assumed",
+      "taxableTotal": 138319.47,
+      "cgstTotal": 2074.79,
+      "sgstTotal": 2074.79,
+      "igstTotal": 0,
+      "invoiceTotal": 142469.05,
+      "oldGoldTotal": 82386.89,
+      "roundOff": -0.16,
+      "netPayable": 60082,
+      "paidTotal": 60082
+    },
+    "lines": [
+      {
+        "grossWt": 3.333,
+        "stoneWt": 0,
+        "netWt": 3.333,
+        "fineWt": 3.053,
+        "metalValue": 41147.55,
+        "makingAmount": 3497.54,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxableValue": 44645.09,
+        "cgstPercent": 1.5,
+        "sgstPercent": 1.5,
+        "igstPercent": 0,
+        "cgstAmount": 669.68,
+        "sgstAmount": 669.68,
+        "igstAmount": 0,
+        "lineTotal": 45984.45
+      },
+      {
+        "grossWt": 7.777,
+        "stoneWt": 0.277,
+        "netWt": 7.5,
+        "fineWt": 5.625,
+        "metalValue": 75766.88,
+        "makingAmount": 6000,
+        "stoneAmount": 4500.55,
+        "discountAmount": 1000,
+        "taxableValue": 85267.43,
+        "cgstPercent": 1.5,
+        "sgstPercent": 1.5,
+        "igstPercent": 0,
+        "cgstAmount": 1279.01,
+        "sgstAmount": 1279.01,
+        "igstAmount": 0,
+        "lineTotal": 87825.45
+      },
+      {
+        "grossWt": 50.005,
+        "stoneWt": 0,
+        "netWt": 50.005,
+        "fineWt": 46.255,
+        "metalValue": 7756.95,
+        "makingAmount": 650,
+        "stoneAmount": 0,
+        "discountAmount": 0,
+        "taxableValue": 8406.95,
+        "cgstPercent": 1.5,
+        "sgstPercent": 1.5,
+        "igstPercent": 0,
+        "cgstAmount": 126.1,
+        "sgstAmount": 126.1,
+        "igstAmount": 0,
+        "lineTotal": 8659.15
+      }
+    ],
+    "oldGold": [
+      {
+        "grossWt": 5.25,
+        "lessWt": 0.125,
+        "netWt": 5.125,
+        "touchPercent": 87.5,
+        "fineWt": 4.484,
+        "ratePerGram": 13100,
+        "amount": 58740.4
+      },
+      {
+        "grossWt": 2.005,
+        "lessWt": 0,
+        "netWt": 2.005,
+        "touchPercent": 90,
+        "fineWt": 1.805,
+        "ratePerGram": 13100.55,
+        "amount": 23646.49
+      }
+    ]
+  }
+}

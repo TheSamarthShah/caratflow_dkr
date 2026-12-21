@@ -234,4 +234,14 @@ public static class MessageCodes
     public const string InvoiceIncomplete = "INVOICE_INCOMPLETE";
     /// <summary>A posted line's tag was not claimed by this invoice with these weights (DB check CFV03 → 409).</summary>
     public const string InvoiceTagNotClaimed = "INVOICE_TAG_NOT_CLAIMED";
+
+    // Billing: bill maths input and legal limits (Sales/Billing)
+    /// <summary>The line's discount is above its making charge (field <c>lines[i].discountAmount</c>, param <c>max</c>).</summary>
+    public const string DiscountExceedsMaking = "DISCOUNT_EXCEEDS_MAKING";
+    /// <summary>Cash from one person in one day reaches section 186's limit (field <c>payments</c>, params <c>limit</c>, <c>earlier</c>, <c>cash</c>).</summary>
+    public const string CashLimitReached = "CASH_LIMIT_REACHED";
+    /// <summary>The bill is above Rule 159's limit and the buyer has no PAN (field <c>pan</c>, param <c>limit</c>).</summary>
+    public const string PanRequired = "PAN_REQUIRED";
+    /// <summary>GST rule 46: an unregistered buyer's name, address or state is missing (field names it, param <c>limit</c>).</summary>
+    public const string BuyerDetailsRequired = "BUYER_DETAILS_REQUIRED";
 }
