@@ -21,6 +21,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
+| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in one C# class (`BillCalculator`, versioned by `tax_rule_version`). Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST writes everything under a DRAFT header, claims the tags, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. Legal limits are C# settings, not DB rules. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -96,7 +97,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
 
 ### Where
-- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid` (`in_stock` skipped: a mirror of the tag status). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
 - Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
@@ -129,7 +130,9 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 
 ### Status and the claim
 - `IN_STOCK` → `SOLD` (billing only) or `REMOVED` (reason required). A SOLD or REMOVED tag can't be edited (service check plus DB guard `CFS01`).
-- `TagStockService.ClaimAsync` runs inside the invoice transaction: `UPDATE inventory.tag SET status = 'SOLD' … WHERE id = @id AND branch_id = @branch AND status = 'IN_STOCK' RETURNING …`. Under READ COMMITTED the second counter waits for the row lock, re-checks the WHERE after the first commits, and gets no row → `TAG_NOT_AVAILABLE`. Tags are claimed in id order so two bills with the same pieces can't deadlock.
+- `TagStockService.ClaimAsync` runs inside the invoice transaction: `UPDATE inventory.tag SET status = 'SOLD' … WHERE id = @id AND branch_id = @branch AND status = 'IN_STOCK' AND row_version = @rowVersion RETURNING …`. Under READ COMMITTED the second counter waits for the row lock, re-checks the WHERE after the first commits, and gets no row → `TAG_NOT_AVAILABLE`. Tags are claimed in id order so two bills with the same pieces can't deadlock.
+- The claim takes the `row_version` the counter priced from, per tag. Still IN_STOCK at another version → `TAG_CHANGED_SINCE_SCAN` (409): scan again and re-price. Any tag edit moves `row_version`, so this can also ask for a re-scan when the price did not change; that is the safe side. `TagService.SaveAsync` therefore always updates the tag header, even when only a stone line changed.
+- Another branch's tag answers `TAG_NOT_AVAILABLE` with its id, never its tag number.
 - HUIDs: 6 letters or digits; never on two IN_STOCK tags (partial unique index on `tag_huid(huid) WHERE in_stock`). A missing HUID is a warning (`HUID_MISSING`), not an error: whether a piece needs one is the jeweller's call, not encoded here.
 
 ### Who
@@ -166,3 +169,49 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - Production never migrates at startup: the API process never holds the owner password, so code execution or SQL injection in the API can't reach DDL or the triggers. Docker compose runs a one-shot `migrate` service (same image, owner login, `migrate clients`) and starts `api` only after it succeeded (`service_completed_successfully`), so a deploy is still one `docker compose up -d`.
 - Trade-off for one VPS per client (D13): `.env` on the VPS still holds both passwords, so this protects against a compromised API process, not against root on the host. One more compose service, and the existing rule that a migration must keep the previous API version working (the API may run on a schema one script ahead).
 - Development: `Database:MigrateOnStartup` (appsettings.Development.json only; refused outside Development) migrates at `dotnet run` with the owner strings, then runs the same startup check on the app login.
+
+## D18 in detail: sales invoices (migration 112)
+
+### Tables
+| Table (`sales.`) | Holds |
+|---|---|
+| `invoice_number_series` | last number per branch and financial year |
+| `invoice` | header: customer snapshot, totals, status, number |
+| `invoice_line` | one line per tag (v1 sells tagged pieces only) |
+| `invoice_old_gold` | old gold taken in exchange, at the touch the shop tested |
+| `invoice_payment` | payments; a bill can be split across modes |
+
+The customer is copied onto the bill: a party edited later must not change a posted invoice.
+
+### What the database checks, and what it doesn't
+- Checked: net = gross − stone; fine = round(net × touch / 100, 3); metal value = round(net × rate, 2); each GST amount = round(taxable × percent / 100, 2); CGST + SGST or IGST, never both; invoice total = taxable + taxes.
+- Not checked: the order of the bill steps (discount before or after making, old gold before or after GST, round-off). That lives in `BillCalculator`, covered by golden-bill tests. Each bill stores the `tax_rule_version` that priced it, so a CA's answer changes one class and its tests, not the schema.
+- Legal limits are C# settings because they can change: cash (section 186, Income-tax Act 2025), PAN (Rule 159, Income-tax Rules 2026), recipient details (GST rule 46).
+
+### Numbers
+- `PPPP/YYYY/NNNNNN`, e.g. `MAIN/2627/000123`: branch prefix (`core.branches.invoice_prefix`, 1 to 4 capital letters), financial year April to March, 6 digits. At most 16 characters, the GST limit.
+- One consecutive series per branch and financial year. The counter row is locked inside the POST transaction, so a post that fails, even at COMMIT, gives its number back and leaves no gap.
+- Only POST takes a number. A held DRAFT never uses one up. A void keeps its number.
+
+### Posting order
+One transaction:
+1. Write the header as DRAFT, then lines, old gold and payments.
+2. Claim the tags (`TagStockService.ClaimAsync`, document type `sales.invoice`), each at the `row_version` stored on its line.
+3. Take the number.
+4. Set status, number and financial year in the LAST statement.
+
+The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete → Update → Add batch, which would write the header first, must not be used for posting.
+
+### The check at COMMIT
+A deferred trigger sees the final rows of a POSTED bill:
+
+| SQLSTATE | Code | HTTP | Refused |
+|---|---|---|---|
+| `CFV01` | `INVOICE_TOTALS_MISMATCH` | 422 | header totals differ from the lines, old gold or payments |
+| `CFV02` | `INVOICE_INCOMPLETE` | 422 | no lines, overpaid, or an unpaid balance without a party |
+| `CFV03` | `INVOICE_TAG_NOT_CLAIMED` | 409 | a line's tag was not claimed by this invoice with the same weights |
+
+`CFV03` compares weights only. A making charge or stone rate changed after the scan is caught by the claim's `row_version` check. The database does not compare a line's making with the tag's: whether the counter may negotiate making is an open jeweller question.
+
+### Void
+Owner only, with a reason (D6). Putting the tags back in stock comes with the void migration.

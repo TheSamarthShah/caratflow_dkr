@@ -26,26 +26,47 @@ public sealed class TagStockService(TransactionRunner transactions, IClientConte
     /// </para>
     /// Tags are claimed in ascending id order, so two bills sharing two tags take the locks in the same order and
     /// can't deadlock. Only tags of the signed-in branch can be sold.
+    /// <para>
+    /// Each tag must still be at the <c>row_version</c> the counter priced from (<see cref="TagClaim.RowVersion"/>).
+    /// Any tag update moves it (the audit trigger, D4), so an edit between scan and post, even one that keeps the
+    /// weights, answers 409 <c>TAG_CHANGED_SINCE_SCAN</c> and the counter re-scans and re-prices. The DB's POST check
+    /// (CFV03) only compares weights, so this is the one place a changed making charge is caught.
+    /// </para>
     /// </summary>
     public async Task<IReadOnlyList<ClaimedTag>> ClaimAsync(
-        IReadOnlyCollection<long> tagIds, string refDocType, long refDocId, ClientWriteScope scope, CancellationToken ct = default)
+        IReadOnlyCollection<TagClaim> tags, string refDocType, long refDocId, ClientWriteScope scope, CancellationToken ct = default)
     {
+        // One line per tag (UNIQUE (invoice_id, tag_id)). A repeated id is a caller bug: refuse it rather than pick
+        // one of two possibly different versions.
+        if (tags.DistinctBy(t => t.TagId).Count() != tags.Count) AppErrors.Validation(MessageCodes.ValidationError, field: "tagId");
+
         var conn = scope.Transaction.Connection!;
-        var claimed = new List<ClaimedTag>(tagIds.Count);
-        foreach (var id in tagIds.Distinct().Order())
+        var claimed = new List<ClaimedTag>(tags.Count);
+        foreach (var claim in tags.OrderBy(t => t.TagId))
         {
             var tag = await conn.QuerySingleOrDefaultAsync<ClaimedTag>(new CommandDefinition("""
                 UPDATE inventory.tag SET status = 'SOLD'
-                WHERE id = @Id AND branch_id = @Branch AND status = 'IN_STOCK'
+                WHERE id = @Id AND branch_id = @Branch AND status = 'IN_STOCK' AND row_version = @RowVersion
                 RETURNING id AS "Id", tag_no AS "TagNo", category_id AS "CategoryId", purity_id AS "PurityId",
                           touch_percent AS "TouchPercent", gross_wt AS "GrossWt", stone_wt AS "StoneWt", net_wt AS "NetWt",
                           fine_wt AS "FineWt", making_type AS "MakingType", making_value AS "MakingValue"
-                """, new { Id = id, Branch = context.BranchId }, scope.Transaction, cancellationToken: ct));
+                """, new { Id = claim.TagId, Branch = context.BranchId, claim.RowVersion }, scope.Transaction, cancellationToken: ct));
             if (tag is null)
             {
-                var tagNo = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
-                    "SELECT tag_no FROM inventory.tag WHERE id = @Id", new { Id = id }, scope.Transaction, cancellationToken: ct));
-                AppErrors.Conflict(MessageCodes.TagNotAvailable, new { tagNo = tagNo ?? id.ToString() });
+                // Nothing updated: say why. This SELECT runs after the UPDATE, so under READ COMMITTED it sees the
+                // state the UPDATE's re-check saw (or later). Still IN_STOCK at another version: edited after the
+                // scan. Anything else (sold, removed, moved to another branch, no such tag): not available. Only
+                // this branch's tags are read, so another branch's tag number never leaks; the id stands in for it.
+                var now = await conn.QuerySingleOrDefaultAsync<TagNow>(new CommandDefinition("""
+                    SELECT tag_no AS "TagNo", status AS "Status", row_version AS "RowVersion"
+                    FROM inventory.tag WHERE id = @Id AND branch_id = @Branch
+                    """, new { Id = claim.TagId, Branch = context.BranchId }, scope.Transaction, cancellationToken: ct));
+                var tagNo = now?.TagNo ?? claim.TagId.ToString();
+                if (now is { Status: TagStatus.InStock } && now.RowVersion != claim.RowVersion)
+                {
+                    AppErrors.Conflict(MessageCodes.TagChangedSinceScan, new { tagNo });
+                }
+                AppErrors.Conflict(MessageCodes.TagNotAvailable, new { tagNo });
             }
             await TagRepository.InsertMovementAsync(scope, tag.Id, MovementTypes.Sale, context.BranchId, null,
                 tag.GrossWt, tag.NetWt, tag.FineWt, refDocType: refDocType, refDocId: refDocId, ct: ct);
@@ -53,6 +74,9 @@ public sealed class TagStockService(TransactionRunner transactions, IClientConte
         }
         return claimed;
     }
+
+    /// <summary>A refused claim's tag as it is now: tells "changed since scan" apart from "not available".</summary>
+    private sealed record TagNow(string TagNo, string Status, int RowVersion);
 
     /// <summary>Moves an IN_STOCK tag of this branch to another active branch, in one step (no in-transit state).</summary>
     public async Task<TagMoveResponse> TransferAsync(long id, TagTransferRequest request, CancellationToken ct)

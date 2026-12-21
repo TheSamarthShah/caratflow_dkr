@@ -10,7 +10,7 @@ namespace CaratFlow.Api.Common.Data;
 public interface IVoidableDocument
 {
     /// <summary>
-    /// Server-registered name, e.g. <c>sale.invoice</c>. The client names a document type, never a table:
+    /// Server-registered name, e.g. <see cref="DocumentTypes.SalesInvoice"/> (<c>sales.invoice</c>). The client names a document type, never a table:
     /// like lookup ids, the mapping to SQL stays on the server.
     /// </summary>
     string DocType { get; }

@@ -59,5 +59,7 @@ public static class ChangeHistoryTables
         "core.system_settings",
         // Migration 110 (stock). Not inventory.stock_movement: append-only, it is its own history.
         "inventory.item_category", "inventory.stone_type", "inventory.tag", "inventory.tag_stone", "inventory.tag_huid",
+        // Migration 112 (sales). Not sales.invoice_number_series: a counter, like tag_number_series.
+        "sales.invoice", "sales.invoice_line", "sales.invoice_old_gold", "sales.invoice_payment",
     };
 }

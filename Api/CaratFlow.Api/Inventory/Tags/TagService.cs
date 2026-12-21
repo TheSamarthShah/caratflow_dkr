@@ -238,6 +238,11 @@ public sealed partial class TagService(
         {
             tag.TagNo = stored!.TagNo;
             tag.BranchId = stored.BranchId;
+            // Always update the header, even when only a stone line or a HUID changed. It does two jobs: the D4
+            // row_version check, and moving row_version on EVERY edit. Billing's claim (TagStockService.ClaimAsync)
+            // refuses a tag whose row_version moved since the counter priced it; a stone rate change alters the
+            // price without touching a header column. A "skip unchanged header" optimisation would let a bill sell
+            // at the old price. Guarded by SalesInvoiceTests.A_stone_rate_edit_moves_the_tag_row_version.
             var update = new SaveObj<Tag>();
             update.Update.Add(tag);
             await tags.SaveAsync(update, scope, ct);

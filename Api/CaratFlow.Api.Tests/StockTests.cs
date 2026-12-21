@@ -375,7 +375,7 @@ public sealed class StockTests(PostgresFixture db) : IAsyncLifetime
                 await using var scope = await clientDb.BeginWriteAsync();
                 try
                 {
-                    await StockService(clientDb).ClaimAsync([tag.Id], "test.bill", bill, scope);
+                    await StockService(clientDb).ClaimAsync([new TagClaim(tag.Id, tag.RowVersion)], "test.bill", bill, scope);
                     await scope.CommitAsync();
                     return (Won: true, Code: (string?)null);
                 }
@@ -399,13 +399,13 @@ public sealed class StockTests(PostgresFixture db) : IAsyncLifetime
             var tag = (await SaveOk(Header(1m))).Tag;
             var firstDb = ClientDb();
             var first = await firstDb.BeginWriteAsync();
-            await StockService(firstDb).ClaimAsync([tag.Id], "test.bill", 1, first); // holds the row lock
+            await StockService(firstDb).ClaimAsync([new TagClaim(tag.Id, tag.RowVersion)], "test.bill", 1, first); // holds the row lock
 
             var secondDb = ClientDb();
             var second = Task.Run(async () =>
             {
                 await using var scope = await secondDb.BeginWriteAsync();
-                var claimed = await StockService(secondDb).ClaimAsync([tag.Id], "test.bill", 2, scope); // waits for `first`
+                var claimed = await StockService(secondDb).ClaimAsync([new TagClaim(tag.Id, tag.RowVersion)], "test.bill", 2, scope); // waits for `first`
                 await scope.CommitAsync();
                 return claimed;
             });
@@ -435,7 +435,7 @@ public sealed class StockTests(PostgresFixture db) : IAsyncLifetime
         var clientDb = ClientDb();
         await using (var scope = await clientDb.BeginWriteAsync())
         {
-            await StockService(clientDb).ClaimAsync([tag.Id], "test.bill", 9, scope);
+            await StockService(clientDb).ClaimAsync([new TagClaim(tag.Id, tag.RowVersion)], "test.bill", 9, scope);
             await scope.CommitAsync();
         }
 

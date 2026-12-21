@@ -215,10 +215,23 @@ public static class MessageCodes
     public const string TransferBranchInvalid = "TRANSFER_BRANCH_INVALID";
     /// <summary>Billing: the tag is not IN_STOCK in this branch any more, e.g. another counter sold it (HTTP 409, param <c>tagNo</c>).</summary>
     public const string TagNotAvailable = "TAG_NOT_AVAILABLE";
+    /// <summary>
+    /// Billing: the tag is still IN_STOCK but changed since the counter scanned and priced it (its row_version moved).
+    /// The counter re-scans and re-prices (HTTP 409, param <c>tagNo</c>).
+    /// </summary>
+    public const string TagChangedSinceScan = "TAG_CHANGED_SINCE_SCAN";
     /// <summary>inventory.stock_movement is never updated, deleted or truncated (DB guard CFS02 → 409).</summary>
     public const string StockMovementAppendOnly = "STOCK_MOVEMENT_APPEND_ONLY";
     /// <summary>The tag's stone weight is not the sum of its stone lines (DB guard CFS05 at commit).</summary>
     public const string TagStoneTotalMismatch = "TAG_STONE_TOTAL_MISMATCH";
     /// <summary>Saved: the new tag number, for the status line (param <c>tagNo</c>).</summary>
     public const string TagSaved = "TAG_SAVED";
+
+    // Sales invoices (migration 112, D18): the POST check run at COMMIT
+    /// <summary>Posted header totals differ from the sums of its lines, old gold or payments (DB check CFV01 → 422).</summary>
+    public const string InvoiceTotalsMismatch = "INVOICE_TOTALS_MISMATCH";
+    /// <summary>Posted with no line, or with an unpaid balance and no party, or overpaid (DB check CFV02 → 422).</summary>
+    public const string InvoiceIncomplete = "INVOICE_INCOMPLETE";
+    /// <summary>A posted line's tag was not claimed by this invoice with these weights (DB check CFV03 → 409).</summary>
+    public const string InvoiceTagNotClaimed = "INVOICE_TAG_NOT_CLAIMED";
 }

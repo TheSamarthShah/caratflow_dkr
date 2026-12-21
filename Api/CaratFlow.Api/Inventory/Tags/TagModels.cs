@@ -194,6 +194,12 @@ public sealed record TagRemoveRequest(int? RowVersion, string? Reason);
 /// <summary>Result of a transfer or removal: the tag's new row version.</summary>
 public sealed record TagMoveResponse(long Id, int RowVersion);
 
+/// <summary>
+/// One tag billing wants to sell, with the <c>row_version</c> the counter read when it scanned and priced it
+/// (stored on the line as <c>tag_row_version</c>). The claim refuses the tag if that version has moved on.
+/// </summary>
+public sealed record TagClaim(long TagId, int RowVersion);
+
 /// <summary>What billing gets back for a claimed tag: the stored values the invoice line is built from.</summary>
 public sealed record ClaimedTag(
     long Id, string TagNo, long CategoryId, long PurityId, decimal TouchPercent, decimal GrossWt, decimal StoneWt,

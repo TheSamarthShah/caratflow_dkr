@@ -31,6 +31,13 @@ public static class PostgresErrorMap
     /// <summary>tag.stone_wt is not the sum of its stone lines (deferred, raised at COMMIT; migration 110).</summary>
     public const string TagStoneTotalMismatch = "CFS05";
 
+    /// <summary>Posted invoice header totals differ from its lines / old gold / payments (deferred, at COMMIT; migration 112).</summary>
+    public const string InvoiceTotalsMismatch = "CFV01";
+    /// <summary>Posted invoice with no line, overpaid, or unpaid with no party (deferred; migration 112).</summary>
+    public const string InvoiceIncomplete = "CFV02";
+    /// <summary>A posted line's tag was not claimed by this invoice with these weights (deferred; migration 112).</summary>
+    public const string InvoiceTagNotClaimed = "CFV03";
+
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
         TagNotEditable => new AppException(MessageCodes.TagNotEditable, StatusCodes.Status409Conflict, innerException: ex),
@@ -38,6 +45,9 @@ public static class PostgresErrorMap
         PurityInUse => new AppException(MessageCodes.PurityInUse, StatusCodes.Status409Conflict, field: "touchPercent", innerException: ex),
         CategoryInUse => new AppException(MessageCodes.CategoryInUse, StatusCodes.Status409Conflict, field: "metalType", innerException: ex),
         TagStoneTotalMismatch => new AppException(MessageCodes.TagStoneTotalMismatch, StatusCodes.Status422UnprocessableEntity, field: "stoneWt", innerException: ex),
+        InvoiceTotalsMismatch => new AppException(MessageCodes.InvoiceTotalsMismatch, StatusCodes.Status422UnprocessableEntity, innerException: ex),
+        InvoiceIncomplete => new AppException(MessageCodes.InvoiceIncomplete, StatusCodes.Status422UnprocessableEntity, innerException: ex),
+        InvoiceTagNotClaimed => new AppException(MessageCodes.InvoiceTagNotClaimed, StatusCodes.Status409Conflict, innerException: ex),
         HistoryAppendOnly => new AppException(MessageCodes.HistoryAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         HistoryTruncateRefused => new AppException(MessageCodes.HistoryTruncateRefused, StatusCodes.Status409Conflict, innerException: ex),
         DocumentPosted => new AppException(MessageCodes.DocumentPosted, StatusCodes.Status409Conflict, innerException: ex),
