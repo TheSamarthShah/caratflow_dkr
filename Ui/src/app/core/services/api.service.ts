@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { HANDLES_OWN_MESSAGES } from '../interceptors/handles-own-messages';
 import { ApiResponse } from '../models/api.model';
 import { MessageService } from './message.service';
 import { environment } from '../../../environments/environment';
@@ -29,12 +30,15 @@ export class ApiService {
       .pipe(tap((res) => this.handleResponseMessages(res)));
   }
 
+  /** `ownMessages`: the caller shows every failure message itself, so none of them also becomes a toast or dialog. */
   post<TResponse, TBody = unknown>(
     endpoint: string,
-    body: TBody
+    body: TBody,
+    options: { ownMessages?: boolean } = {}
   ): Observable<ApiResponse<TResponse>> {
+    const context = new HttpContext().set(HANDLES_OWN_MESSAGES, options.ownMessages ?? false);
     return this.http
-      .post<ApiResponse<TResponse>>(`${this.baseUrl}/${endpoint}`, body)
+      .post<ApiResponse<TResponse>>(`${this.baseUrl}/${endpoint}`, body, { context })
       .pipe(tap((res) => this.handleResponseMessages(res)));
   }
 

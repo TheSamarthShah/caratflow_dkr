@@ -3,12 +3,15 @@ import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { ScreenActionRegistry } from '@cf/ui/actions';
 import { CF_KEYMAP, formatNumber, GridQuery } from '@cf/ui/core';
+import { CfBanner } from '@cf/ui/feedback';
 import { CfGrid } from '@cf/ui/grid';
 import { capEntityAccess } from '@cf/ui/templates';
 import { firstValueFrom } from 'rxjs';
 import { Permission } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
+import { apiResponseOf } from '../../../core/data/api-error';
 import { ApiService } from '../../../core/services/api.service';
+import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { STOCK_GRID } from './stock-list.grid';
 
@@ -38,12 +41,13 @@ interface StockListResponse {
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [CfGrid, MatIcon, MsgPipe],
+  imports: [CfBanner, CfGrid, MatIcon, MsgPipe],
   templateUrl: './stock-list.html',
   styleUrl: './stock-list.scss',
 })
 export class StockList {
   private readonly api = inject(ApiService);
+  private readonly messages = inject(MessageService);
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
   readonly registry = inject(ScreenActionRegistry);
@@ -62,6 +66,8 @@ export class StockList {
   readonly rows = signal<readonly Row[]>([]);
   readonly total = signal(0);
   readonly loading = signal(false);
+  /** Why the list could not be loaded, when no toast or dialog says it. The old rows stay. */
+  readonly error = signal<string | null>(null);
   private readonly byPurity = signal<readonly PurityTotal[]>([]);
   /** Strip figures formatted en-IN, weights to 3 decimals. */
   readonly purityTotals = computed(() => this.byPurity().map((p) => ({
@@ -93,6 +99,16 @@ export class StockList {
     void this.router.navigate(['/stock/tag', row['id']]);
   }
 
+  /** "Gross: This value is not valid." for `filters.grossWt`. */
+  private refusal(error: unknown): string {
+    const messages = apiResponseOf(error)?.messages ?? [];
+    if (!messages.length) return this.messages.resolve('CF_LOAD_FAILED').text;
+    return messages.map((m) => {
+      const field = this.def.entity.fields.find((f) => m.field === `filters.${f.name}`);
+      return field ? `${this.messages.resolve(field.label).text}: ${m.text}` : m.text;
+    }).join(' ');
+  }
+
   private async load(query: GridQuery) {
     const mine = ++this.request;
     this.loading.set(true);
@@ -102,8 +118,10 @@ export class StockList {
       this.rows.set(res.data?.rows ?? []);
       this.byPurity.set(res.data?.byPurity ?? []);
       this.total.set(res.pagination?.totalCount ?? 0);
-    } catch {
-      // The interceptor already showed why (e.g. a filter the server refused).
+      this.error.set(null);
+    } catch (error) {
+      // A toast or dialog already said why, except for an INLINE message: a filter the server refused.
+      if (mine === this.request) this.error.set(this.messages.wasShown(error) ? null : this.refusal(error));
     } finally {
       if (mine === this.request) this.loading.set(false);
     }

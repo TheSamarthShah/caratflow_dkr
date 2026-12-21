@@ -1,0 +1,23 @@
+<div #toastBox class="toasts" popover="manual" data-cf-part="toasts">
+  @for (t of messages.toasts(); track t.id) {
+    <div class="cf-toast" [class.cf-toast--error]="t.severity === 'ERROR'" [attr.role]="t.severity === 'ERROR' ? 'alert' : 'status'"
+      [attr.data-cf-field]="'toast.' + t.code">
+      <span class="toasts__text">@if (t.title) { <strong>{{ t.title }}</strong> } {{ t.text }}</span>
+      <button type="button" class="cf-btn cf-btn--ghost" data-cf-action="closeToast" (click)="messages.dismissToast(t.id)">
+        {{ 'CF_CLOSE' | msg }}
+      </button>
+    </div>
+  }
+</div>
+
+<!-- (cancel): Esc, or the back gesture on a phone. Enter presses the focused button. -->
+<dialog #dialog class="message" role="alertdialog" aria-labelledby="message-title" aria-describedby="message-text"
+  data-cf-part="message" (keydown.escape)="close($event)" (cancel)="close($event)">
+  @if (messages.activeDialog(); as m) {
+    <h2 id="message-title" class="message__title">{{ m.title || ('CF_MESSAGE_TITLE' | msg) }}</h2>
+    <p id="message-text" class="message__text">{{ m.text }}</p>
+    <button #closeButton type="button" class="cf-btn cf-btn--primary" data-cf-action="closeMessage" (click)="close($event)">
+      {{ 'CF_CLOSE' | msg }}
+    </button>
+  }
+</dialog>

@@ -11,6 +11,9 @@
 </div>
 
 <div class="stock-work">
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner>
+  }
   <section class="stock-totals" data-cf-part="purityTotals" aria-live="polite">
     @for (p of purityTotals(); track p.purityId) {
       <div class="cf-panel stock-total" [attr.data-cf-field]="'total.' + p.purityCode">

@@ -1,7 +1,8 @@
 // Layout only: every look comes from the global cf-* classes (docs/design-system DocumentTemplate).
 :host { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
 
-.bill-work { overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+// A size container: the totals panel may be as high as what is visible here (100cqh), whatever the window's height.
+.bill-work { container-type: size; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
 .bill-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--cf-rail-width); gap: var(--cf-space-2); align-items: start; }
 .bill-main { display: flex; flex-direction: column; gap: var(--cf-space-2); min-width: 0; }
 
@@ -23,8 +24,16 @@
 .bill-cash__change strong { font: 700 22px/28px var(--font-sans); font-variant-numeric: tabular-nums; }
 .bill-cash__change--short { color: var(--cf-error); }
 
-// The rail stays in view while the lines scroll.
-.bill-rail { position: sticky; top: 0; }
+// The rail stays in view while the lines scroll, and is never higher than the view: the totals and the count keep
+// their size, the list of messages takes what is left and scrolls.
+.bill-rail { position: sticky; top: 0; display: flex; flex-direction: column; max-height: 100cqh; }
+.bill-rail > * { flex: none; }
+.bill-rail > .bill-rail__notes { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.bill-rail__count { padding: 0 var(--cf-space-3) var(--cf-space-2); font: 600 13px/18px var(--font-sans); color: var(--cf-error); }
+.bill-rail__notes { display: flex; flex-direction: column; gap: var(--cf-space-2); padding: 0 var(--cf-space-2); }
+.bill-rail__notes:has(> *) { padding-bottom: var(--cf-space-2); }
+.bill-rail__notes > * { flex: none; }
+.bill-warning + .bill-warning { margin-top: var(--cf-space-1); }
 .bill-rail__updating { margin-left: auto; font: 500 12px/16px var(--font-sans); color: var(--cf-ink-muted); }
 .bill-rail--stale { opacity: 0.45; }
 .bill-rail__due { font-weight: 600; color: var(--cf-error); }
@@ -33,6 +42,7 @@
 .bill-prompt { padding: var(--cf-space-4); border-color: var(--cf-primary); outline: none; }
 .bill-prompt__title { margin: 0 0 var(--cf-space-2); font: 700 22px/28px var(--font-sans); }
 .bill-prompt__detail { margin: 0 0 var(--cf-space-1); font: 500 14px/20px var(--font-sans); }
+.bill-prompt cf-banner { margin-top: var(--cf-space-2); }
 .bill-prompt__keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
 
 .bill-posted { display: flex; align-items: center; gap: var(--cf-space-5); padding: var(--cf-space-4); outline: none; }

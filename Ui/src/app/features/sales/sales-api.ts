@@ -25,6 +25,10 @@ export function failureOf(error: unknown): ApiFailure {
   return { status, messages: response?.messages ?? [], unknown: status === 0 || status === 408 || status >= 500 };
 }
 
+/** The server failed and gave a trace id for support ("Tell support this number: …"). Null when there was no answer. */
+export const serverErrorText = (failure: ApiFailure): string | null =>
+  failure.messages.find((m) => m.code === 'INTERNAL_ERROR')?.text ?? null;
+
 /** A counter can't wait longer than this for one answer; after it the call counts as unanswered (status 0). */
 export const BILL_TIMEOUT_MS = 20_000;
 

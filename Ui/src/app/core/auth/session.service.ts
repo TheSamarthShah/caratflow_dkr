@@ -130,7 +130,7 @@ export class SessionService {
    * CLIENT_SUSPENDED, offline): the caller shows it. The response also sets the refresh cookie.
    */
   async signIn(clientCode: string | null, loginName: string, password: string): Promise<void> {
-    const res = await firstValueFrom(this.api.post<LoginResponse>('auth/login', { clientCode, loginName, password }));
+    const res = await firstValueFrom(this.api.post<LoginResponse>('auth/login', { clientCode, loginName, password }, { ownMessages: true }));
     if (!res.data) throw res;
     this.apply(res.data);
     writeStorage(LAST_LOGIN_KEY, JSON.stringify({ clientCode: clientCode ?? '', loginName }));
@@ -142,7 +142,7 @@ export class SessionService {
    */
   async changeExpiredPassword(clientCode: string | null, loginName: string, password: string, newPassword: string): Promise<void> {
     const res = await firstValueFrom(
-      this.api.post<LoginResponse>('auth/password/expired', { clientCode, loginName, password, newPassword }),
+      this.api.post<LoginResponse>('auth/password/expired', { clientCode, loginName, password, newPassword }, { ownMessages: true }),
     );
     if (!res.data) throw res;
     this.apply(res.data);
@@ -154,7 +154,7 @@ export class SessionService {
    * session (cookie + access token), applied here. Throws the API envelope (e.g. PASSWORD_CURRENT_WRONG).
    */
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    const res = await firstValueFrom(this.api.post<LoginResponse>('auth/password', { currentPassword, newPassword }));
+    const res = await firstValueFrom(this.api.post<LoginResponse>('auth/password', { currentPassword, newPassword }, { ownMessages: true }));
     if (!res.data) throw res;
     this.apply(res.data);
   }

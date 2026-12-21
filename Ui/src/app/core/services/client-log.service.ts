@@ -1,6 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { isServerAnswer } from '../data/api-error';
 import { SKIP_GLOBAL_ERROR } from '../interceptors/skip-global-error';
 import { ApiResponse } from '../models/api.model';
 import { MessageService } from './message.service';
@@ -49,9 +50,16 @@ export class ClientLogService {
     };
   }
 
+  /**
+   * Logs an error and tells the user ("Application Error" with a reference). Not twice: when the user has already
+   * seen why exactly this call failed (MessageService.wasShown), there is no second dialog. That is never guessed
+   * from the error's shape, because an INLINE message or a call with HANDLES_OWN_MESSAGES was not shown globally.
+   */
   logError(error: unknown, context = 'UnhandledException', notifyUser = true): void {
+    const shown = this.messageService.wasShown(error);
+    if (shown && isServerAnswer(error)) return; // seen by the user, and logged by the server itself
     const { message, stack } = this.extractDetails(error);
-    const clientTraceId = this.logPayload(message, stack, context, notifyUser);
+    const clientTraceId = this.logPayload(message, stack, context, notifyUser && !shown);
 
     if (clientTraceId) {
       this.nativeConsoleError(`[${clientTraceId}]`, error);
@@ -124,6 +132,10 @@ export class ClientLogService {
   private extractDetails(error: unknown): { message: string; stack?: string } {
     if (error instanceof Error) {
       return { message: error.message || error.name, stack: error.stack };
+    }
+    if (this.isHandledApiError(error)) {
+      const codes = error.messages.map((m) => m.code).join(', ');
+      return { message: `API call failed (${error.status ?? 'no status'}, ${error.traceId}): ${codes}` };
     }
     return { message: this.stringifyArg(error) };
   }

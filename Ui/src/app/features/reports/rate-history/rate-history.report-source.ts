@@ -22,7 +22,7 @@ export class RateHistoryReportSource implements CfReportSource {
   async run(filters: Readonly<Record<string, unknown>>, query: GridQuery): Promise<CfReportResult | CfReportRejected> {
     const body = { purityId: filters['purityId'] ?? null, fromDate: filters['fromDate'] ?? null, toDate: filters['toDate'] ?? null, query };
     try {
-      const res = await firstValueFrom(this.api.post<RateHistoryResponse>('rates/history', body));
+      const res = await firstValueFrom(this.api.post<RateHistoryResponse>('rates/history', body, { ownMessages: true }));
       return { rows: res.data?.rows ?? [], total: res.pagination?.totalCount ?? 0, totals: res.data?.totals };
     } catch (error) {
       // A 422 (missing purity, range too long) goes back under the filter fields; anything else is a real failure.

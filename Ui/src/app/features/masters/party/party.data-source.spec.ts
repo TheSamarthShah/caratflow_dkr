@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../../environments/environment';
+import { HANDLES_OWN_MESSAGES } from '../../../core/interceptors/handles-own-messages';
 import { PartyDataSource } from './party.data-source';
 
 describe('PartyDataSource', () => {
@@ -44,7 +45,9 @@ describe('PartyDataSource', () => {
   it('turns a 422 into ok:false with the server messages (INLINE ones carry their field)', async () => {
     const saved = source.save({ add: [{ partyCode: 'P1' }], update: [], delete: [] });
     const message = { code: 'PARTY_CODE_EXISTS', severity: 'ERROR', displayType: 'INLINE', text: 'Party code P1 is already used.', field: 'partyCode' };
-    http.expectOne(url('parties/save')).flush(
+    const req = http.expectOne(url('parties/save'));
+    expect(req.request.context.get(HANDLES_OWN_MESSAGES)).toBe(true); // the summary shows them: no toast as well
+    req.flush(
       { success: false, data: null, messages: [message], traceId: 't', timestamp: '' },
       { status: 422, statusText: 'Unprocessable Entity' },
     );

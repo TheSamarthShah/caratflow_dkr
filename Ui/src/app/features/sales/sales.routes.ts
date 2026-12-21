@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { cfUnsavedChangesGuard } from '@cf/ui/templates';
+import type { Bill } from './bill/bill';
 
 /**
  * Billing counter (lazy chunk). ONE route for a new bill (`bill/new`) and a stored one (`bill/42`): after the first
@@ -10,7 +10,8 @@ export const SALES_ROUTES: Routes = [
   {
     path: 'bill/:id',
     loadComponent: () => import('./bill/bill').then((m) => m.Bill),
-    canDeactivate: [cfUnsavedChangesGuard],
+    // Not cfUnsavedChangesGuard: "discard changes?" is the wrong question while a post or save has no answer.
+    canDeactivate: [(bill: Bill | null) => bill?.mayLeave() ?? true],
   },
   { path: '', pathMatch: 'full', redirectTo: 'bill/new' },
 ];

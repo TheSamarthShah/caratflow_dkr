@@ -21,7 +21,15 @@ export class MessageService {
   readonly currentLang = signal<string>(localStorage.getItem('cf_lang') ?? 'en');
   readonly dictionary = signal<Record<string, ClientMessageItem>>({});
   readonly toasts = signal<ToastItem[]>([]);
+  /** The dialog on the screen (MessageHost shows it). Others wait: a second error must not replace an unread one. */
   readonly activeDialog = signal<ApiMessage | null>(null);
+  private waitingDialogs: ApiMessage[] = [];
+  private readonly toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  /**
+   * Failures whose messages really went to a toast or dialog, by object identity. A WeakSet holds no failure in memory:
+   * an entry disappears with its object.
+   */
+  private readonly shown = new WeakSet<object>();
 
   async init(lang = this.currentLang()): Promise<void> {
     const cachedRaw = localStorage.getItem(`${this.storagePrefix}${lang}`);
@@ -84,35 +92,50 @@ export class MessageService {
     this.dispatch(this.resolve(code, params));
   }
 
-  dispatchMany(messages: ApiMessage[]): void {
-    for (const msg of messages) {
-      this.dispatch(msg);
-    }
+  /** True when at least one of the messages is now on the screen. */
+  dispatchMany(messages: readonly ApiMessage[]): boolean {
+    return messages.map((msg) => this.dispatch(msg)).some(Boolean);
   }
 
-  dispatch(msg: ApiMessage): void {
+  /** Shows a toast or dialog. False for an INLINE message: only the screen that made the call can show that one. */
+  dispatch(msg: ApiMessage): boolean {
     if (msg.displayType === 'DIALOG') {
-      this.activeDialog.set(msg);
-      return;
+      const active = this.activeDialog();
+      if (!active) this.activeDialog.set(msg);
+      else if (![active, ...this.waitingDialogs].some((d) => sameMessage(d, msg))) this.waitingDialogs.push(msg);
+      return true;
     }
+    if (msg.displayType !== 'TOAST' && msg.displayType !== 'BANNER') return false;
 
-    if (msg.displayType === 'TOAST' || msg.displayType === 'BANNER') {
-      const id = this.nextToastId++;
-      this.toasts.update((list) => [...list, { ...msg, id }]);
-
-      if (msg.severity === 'SUCCESS' || msg.severity === 'INFO') {
-        setTimeout(() => this.dismissToast(id), 4000);
-      }
+    // The same toast twice in a row stays one toast; its time starts again.
+    const last = this.toasts().at(-1);
+    const id = last && sameMessage(last, msg) ? last.id : this.nextToastId++;
+    if (id !== last?.id) this.toasts.update((list) => [...list, { ...msg, id }]);
+    if (msg.severity === 'SUCCESS' || msg.severity === 'INFO') {
+      clearTimeout(this.toastTimers.get(id));
+      this.toastTimers.set(id, setTimeout(() => this.dismissToast(id), 4000));
     }
-    // INLINE messages are handled directly by the calling form via field property
+    return true;
+  }
+
+  /** The interceptor marks a failure here when dispatchMany() showed it. */
+  markShown(error: object): void {
+    this.shown.add(error);
+  }
+
+  /** Has the user already seen why exactly this call failed? */
+  wasShown(error: unknown): boolean {
+    return typeof error === 'object' && error !== null && this.shown.has(error);
   }
 
   dismissToast(id: number): void {
+    clearTimeout(this.toastTimers.get(id));
+    this.toastTimers.delete(id);
     this.toasts.update((list) => list.filter((t) => t.id !== id));
   }
 
   closeDialog(): void {
-    this.activeDialog.set(null);
+    this.activeDialog.set(this.waitingDialogs.shift() ?? null);
   }
 
   private format(template: string, params?: Record<string, unknown>): string {
@@ -123,6 +146,9 @@ export class MessageService {
     });
   }
 }
+
+const sameMessage = (a: ApiMessage, b: ApiMessage) =>
+  a.code === b.code && a.severity === b.severity && (a.title ?? null) === (b.title ?? null) && a.text === b.text;
 
 interface ApiResponseWrapper<T> {
   success: boolean;

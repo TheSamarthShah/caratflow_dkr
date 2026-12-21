@@ -11,5 +11,5 @@
   @if (data.canDelete) {
     <span><kbd class="cf-kbd">{{ keys.deleteRow[0] }}</kbd> {{ 'HELD_DELETE' | msg }}</span>
   }
-  <button type="button" class="cf-btn cf-btn--secondary" mat-dialog-close data-cf-action="closeHeld">{{ 'HELD_CLOSE' | msg }}</button>
+  <button type="button" class="cf-btn cf-btn--secondary" [mat-dialog-close]="undefined" data-cf-action="closeHeld">{{ 'HELD_CLOSE' | msg }}</button>
 </div>

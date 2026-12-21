@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/comm
 import { inject } from '@angular/core';
 import { catchError, finalize, from, switchMap, throwError } from 'rxjs';
 import { SessionService } from '../auth/session.service';
+import { NO_SERVER_ANSWER } from '../data/api-error';
 import { ApiResponse } from '../models/api.model';
 import { LoadingService } from '../services/loading.service';
 import { MessageService } from '../services/message.service';
@@ -53,7 +54,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         apiError = {
           success: false,
           data: null,
-          traceId: 'CLIENT-OFFLINE',
+          traceId: NO_SERVER_ANSWER.offline,
           timestamp: new Date().toISOString(),
           messages: [
             {
@@ -73,7 +74,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         apiError = {
           success: false,
           data: null,
-          traceId: 'HTTP-ERROR',
+          traceId: NO_SERVER_ANSWER.http,
           timestamp: new Date().toISOString(),
           messages: [
             {
@@ -86,9 +87,11 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         };
       }
 
+      const failure = { ...apiError, status: err.status };
       // A screen that shows its own messages opts out of the global ones, and of nothing else.
-      if (!req.context.get(HANDLES_OWN_MESSAGES)) messageService.dispatchMany(apiError.messages);
-      return throwError(() => ({ ...apiError, status: err.status }));
+      // markShown: whoever catches this failure can tell "already on the screen" from "nobody has shown it".
+      if (!req.context.get(HANDLES_OWN_MESSAGES) && messageService.dispatchMany(apiError.messages)) messageService.markShown(failure);
+      return throwError(() => failure);
     }),
     finalize(() => loadingService.stop())
   );

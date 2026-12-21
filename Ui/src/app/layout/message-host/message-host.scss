@@ -1,0 +1,27 @@
+// Bottom centre, above the status bar. The first rules undo the browser's own popover box.
+.toasts {
+  position: fixed;
+  inset: auto 0 calc(var(--cf-statusbar-height) + var(--cf-space-2));
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  width: max-content;
+  max-width: min(640px, 95vw);
+}
+.toasts .cf-toast { display: flex; margin-top: var(--cf-space-2); padding-block: var(--cf-space-1); }
+.toasts__text { flex: 1; }
+
+.message {
+  width: min(440px, 95vw);
+  padding: var(--cf-space-4);
+  border: 1px solid var(--cf-line);
+  border-radius: var(--cf-radius-md);
+  background: var(--cf-surface);
+  color: inherit;
+  box-shadow: var(--cf-shadow-popover);
+}
+.message::backdrop { background: rgb(28 26 23 / 0.4); }
+.message__title { margin: 0 0 var(--cf-space-2); font: 600 16px/22px var(--font-sans); }
+.message__text { margin: 0 0 var(--cf-space-4); font: 400 14px/20px var(--font-sans); }

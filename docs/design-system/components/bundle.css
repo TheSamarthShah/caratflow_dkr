@@ -464,6 +464,9 @@
   box-shadow: var(--cf-shadow-popover);
   font: 400 13px/18px var(--font-sans);
 }
+.cf-toast--error { background: var(--cf-error-soft); color: var(--cf-ink); border: 1px solid var(--cf-error); }
+.cf-toast--error .cf-btn--ghost.cf-btn { color: var(--cf-error); }
+.cf-toast--error .cf-btn--ghost.cf-btn:hover { background: var(--cf-surface); }
 .cf-toast .cf-btn--ghost { color: var(--cf-gold-soft); }
 .cf-toast .cf-btn--ghost:hover { background: var(--cf-shell-raised); }
 .cf-toast .cf-kbd { background: transparent; color: var(--cf-on-shell-muted); border-color: var(--cf-shell-raised); }

@@ -106,6 +106,7 @@ INSERT INTO tmp_bill_texts (code, caption) VALUES
     ('BILL_PAID',                   'Paid'),
     ('BILL_DUE',                    'Still due'),
     ('BILL_OVERPAID',               'Overpaid by'),
+    ('BILL_TO_CHECK',               'To check: {{n}}'),
     -- banners
     ('BILL_RATE_NOT_TODAY',         'No rate was entered today: this bill uses the last one. Check it before you post.'),
     ('BILL_STATE_ASSUMED',          'No state given: GST is worked out for this branch''s own state.'),
@@ -121,6 +122,15 @@ INSERT INTO tmp_bill_texts (code, caption) VALUES
     ('BILL_POSTED',                 'Posted. Invoice number'),
     ('BILL_CHANGE_GIVEN',           'Received ₹{{received}}. Give back ₹{{change}}.'),
     ('BILL_HELD',                   'Bill held. You can open it again from the held bills.'),
+    ('BILL_STOP_DUE',               '₹{{amount}} is still due. Enter the payment, then post.'),
+    ('BILL_STOP_OVERPAID',          'Overpaid by ₹{{amount}}. Correct the payments, then post.'),
+    ('BILL_STOP_OLD_GOLD',          'The old gold is worth ₹{{amount}} more than the bill. Add items or take less old gold.'),
+    -- leaving while a post or save has no answer yet
+    ('BILL_LEAVE_TITLE',            'Leave this bill?'),
+    ('BILL_LEAVE_POST',             'This bill may still be posted. Check it before you make it again.'),
+    ('BILL_LEAVE_SAVE',             'This bill may still be held. Look in the held bills before you make it again.'),
+    ('BILL_LEAVE',                  'Leave'),
+    ('BILL_STAY',                   'Stay'),
     -- no answer
     ('BILL_NO_ANSWER',              'No answer from the server. Check the connection and try again.'),
     ('BILL_NO_PRICE',               'No answer from the server, so the totals may be old. The bill can''t be posted until it is priced.'),

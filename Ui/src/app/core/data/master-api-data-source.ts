@@ -55,13 +55,14 @@ export abstract class MasterApiDataSource implements CfDataSource<Row> {
     };
     let data: MasterSaveResponse | undefined;
     try {
-      const res = await firstValueFrom(this.api.post<MasterSaveResponse>(`${this.endpoint}/save`, body));
+      const res = await firstValueFrom(this.api.post<MasterSaveResponse>(`${this.endpoint}/save`, body, { ownMessages: true }));
       data = res.data ?? undefined;
     } catch (error) {
       // The interceptor turns every HTTP failure (422 validation, 409 conflict, offline) into an ApiResponse.
-      // All its messages go back: INLINE ones land under their field, the rest in the screen's error summary.
+      // All its messages go back: INLINE ones land under their field, the rest in the screen's error summary
+      // (`ownMessages`: not in a toast or dialog as well).
       const response = apiResponseOf(error);
-      if (response) return { ok: false, messages: response.messages };
+      if (response?.messages.length) return { ok: false, messages: response.messages };
       throw error;
     }
     // Saved. A failure in the follow-up must not turn that into "not saved" (a retry would add the row twice).

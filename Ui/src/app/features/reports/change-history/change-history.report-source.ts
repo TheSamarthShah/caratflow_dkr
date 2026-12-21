@@ -43,7 +43,7 @@ export class ChangeHistoryReportSource implements CfReportSource {
       query,
     };
     try {
-      const res = await firstValueFrom(this.api.post<Record<string, unknown>[]>('audit/history', body));
+      const res = await firstValueFrom(this.api.post<Record<string, unknown>[]>('audit/history', body, { ownMessages: true }));
       const system = this.messages.resolve('AUDIT_SYSTEM_USER').text;
       const rows = (res.data ?? []).map((row) => ({
         ...row,

@@ -26,15 +26,16 @@
   </div>
 </div>
 
-<div class="bill-work">
-  <!-- Messages stay outside the locked area: their buttons must work while a post has no answer. -->
+<div #work class="bill-work">
+  <!-- Only what blocks the whole bill is up here, outside the locked area: its buttons must work while a post has no
+       answer. Everything to check or correct is in the totals panel, which stays in view. -->
   @if (!canBill && !stored()) {
     <cf-banner kind="info">{{ 'BILL_READ_ONLY' | msg }}</cf-banner>
   }
   @switch (unknown()?.kind) {
     @case ('saveNew') {
       <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_SAVE_UNKNOWN_TITLE' | msg">
-        {{ 'BILL_SAVE_UNKNOWN' | msg }}
+        {{ 'BILL_SAVE_UNKNOWN' | msg }} {{ unknownDetail() }}
         <ng-container cfBannerActions>
           <button type="button" class="cf-btn cf-btn--secondary" (click)="registry.run('heldBills')">
             {{ 'HELD_TITLE' | msg }}<kbd class="cf-kbd">{{ billKeys.held }}</kbd>
@@ -48,10 +49,10 @@
       </cf-banner>
     }
     @case ('saveCheck') {
-      <cf-banner kind="error" data-cf-field="unknown">{{ 'BILL_SAVE_CHECK' | msg }}</cf-banner>
+      <cf-banner kind="error" data-cf-field="unknown">{{ 'BILL_SAVE_CHECK' | msg }} {{ unknownDetail() }}</cf-banner>
     }
     @case ('post') {
-      <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_POST_UNKNOWN_TITLE' | msg">{{ 'BILL_POST_UNKNOWN' | msg }}</cf-banner>
+      <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_POST_UNKNOWN_TITLE' | msg">{{ 'BILL_POST_UNKNOWN' | msg }} {{ unknownDetail() }}</cf-banner>
     }
   }
   @if (changedPrice(); as p) {
@@ -68,9 +69,6 @@
       <cf-banner kind="info" icon="currency_rupee" data-cf-field="heldPrice">{{ 'BILL_HELD_PRICE' | msg: p }}</cf-banner>
     }
   }
-  @if (noPrice()) {
-    <cf-banner kind="error" data-cf-field="noPrice">{{ 'BILL_NO_PRICE' | msg }}</cf-banner>
-  }
   @if (canRetry()) {
     <div>
       <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="retry" (click)="registry.run('retry')">
@@ -78,32 +76,18 @@
       </button>
     </div>
   }
-  @if (summaryErrors().length || screenMessages().length) {
-    <cf-error-summary [errors]="summaryErrors()" [messages]="screenMessages()" (jump)="jump($event)" />
-  }
-  @if (unavailable().length) {
-    <div>
-      <button type="button" class="cf-btn cf-btn--danger" data-cf-action="removeUnavailable" (click)="registry.run('removeUnavailable')">
-        {{ 'BILL_REMOVE_UNAVAILABLE' | msg }}<kbd class="cf-kbd">{{ billKeys.removeUnavailable }}</kbd>
-      </button>
-    </div>
-  }
-  @if (warnings().length) {
-    <cf-banner kind="info" icon="warning" data-cf-field="warnings">
-      @for (w of warnings(); track $index) { <div>{{ w }}</div> }
-    </cf-banner>
-  }
-  @for (n of notices(); track $index) {
-    <cf-banner kind="info" data-cf-field="notice">{{ n }}</cf-banner>
-  }
 
   @if (prompt(); as p) {
     <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 posts, Esc goes back. -->
-    <section #promptPanel class="cf-panel bill-prompt" role="alertdialog" aria-labelledby="bill-prompt-title" tabindex="-1"
+    <section #promptPanel class="cf-panel bill-prompt" role="alertdialog" aria-labelledby="bill-prompt-title" aria-describedby="bill-prompt-text" tabindex="-1"
       data-cf-part="confirmPost" (keydown.enter)="$event.preventDefault()">
       <h3 id="bill-prompt-title" class="bill-prompt__title">{{ 'BILL_POST_ASK' | msg: { net: p.net } }}</h3>
-      <p class="bill-prompt__detail" data-cf-field="promptCustomer">{{ p.customer }}</p>
-      <p class="bill-prompt__detail" data-cf-field="promptModes">{{ p.modes }}</p>
+      <div id="bill-prompt-text">
+        <p class="bill-prompt__detail" data-cf-field="promptCustomer">{{ p.customer }}</p>
+        <p class="bill-prompt__detail" data-cf-field="promptModes">{{ p.modes }}</p>
+        <!-- Said again here: this panel pushes the totals panel down, just when the cashier decides. -->
+        <ng-container [ngTemplateOutlet]="warningList" [ngTemplateOutletContext]="{ field: 'promptWarnings' }" />
+      </div>
       <div class="bill-prompt__keys">
         <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmPost" tabindex="-1" (click)="registry.run('confirmPost')">
           {{ 'BILL_POST_AGAIN' | msg }}<kbd class="cf-kbd">{{ confirmKeys[0] }}</kbd>
@@ -238,8 +222,38 @@
           <p class="bill-rail__empty">{{ 'BILL_EMPTY' | msg }}</p>
         }
       </div>
+      @if (toCheck()) {
+        <!-- Outside the scrolling list, so that the count is there even when the list is cut off. -->
+        <div class="bill-rail__count" data-cf-field="toCheck">{{ 'BILL_TO_CHECK' | msg: { n: toCheck() } }}</div>
+      }
+      <div class="bill-rail__notes">
+        @if (noPrice()) {
+          <cf-banner kind="error" data-cf-field="noPrice">{{ 'BILL_NO_PRICE' | msg }} {{ noPriceDetail() }}</cf-banner>
+        }
+        @if (summaryErrors().length || screenMessages().length) {
+          <cf-error-summary [errors]="summaryErrors()" [messages]="screenMessages()" (jump)="jump($event)" />
+        }
+        @if (unavailable().length) {
+          <button type="button" class="cf-btn cf-btn--danger" data-cf-action="removeUnavailable" (click)="registry.run('removeUnavailable')">
+            {{ 'BILL_REMOVE_UNAVAILABLE' | msg }}<kbd class="cf-kbd">{{ billKeys.removeUnavailable }}</kbd>
+          </button>
+        }
+        @for (n of notices(); track $index) {
+          <cf-banner kind="info" data-cf-field="notice">{{ n }}</cf-banner>
+        }
+        <ng-container [ngTemplateOutlet]="warningList" [ngTemplateOutletContext]="{ field: 'warnings' }" />
+      </div>
     </aside>
   </div>
 </div>
+
+<!-- PAN, cash, buyer details, rate not of today: in the totals panel and in the confirm panel. -->
+<ng-template #warningList let-field="field">
+  @if (warnings().length) {
+    <cf-banner kind="info" icon="warning" [attr.data-cf-field]="field">
+      @for (w of warnings(); track $index) { <div class="bill-warning">{{ w }}</div> }
+    </cf-banner>
+  }
+</ng-template>
 
 <cf-status-bar [keys]="statusKeys()" [status]="statusText()" [max]="8" />

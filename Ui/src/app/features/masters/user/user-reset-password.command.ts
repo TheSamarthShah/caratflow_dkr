@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { CfConfirm, CfMasterCommand, CfMasterCommandContext, CfMasterCommandResult } from '@cf/ui/templates';
 import { firstValueFrom } from 'rxjs';
-import { apiResponseOf } from '../../../core/data/api-error';
 import { ApiService } from '../../../core/services/api.service';
+import { MessageService } from '../../../core/services/message.service';
 import { TempPasswordPresenter } from './temp-password-dialog/temp-password.presenter';
 
 /**
@@ -14,6 +14,7 @@ import { TempPasswordPresenter } from './temp-password-dialog/temp-password.pres
 @Injectable()
 export class UserResetPasswordCommand implements CfMasterCommand {
   private readonly api = inject(ApiService);
+  private readonly messages = inject(MessageService);
   private readonly confirm = inject(CfConfirm);
   private readonly presenter = inject(TempPasswordPresenter);
 
@@ -32,7 +33,7 @@ export class UserResetPasswordCommand implements CfMasterCommand {
       );
       password = res.data?.temporaryPassword;
     } catch (error) {
-      if (apiResponseOf(error)) return; // refused (e.g. USER_OWNER_ONLY): the interceptor already showed why
+      if (this.messages.wasShown(error)) return; // refused (e.g. USER_OWNER_ONLY): a toast or dialog says why
       throw error;
     }
     if (!password) throw new Error('reset-password: no temporary password in the answer');

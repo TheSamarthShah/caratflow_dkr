@@ -220,8 +220,9 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     try {
       const res = await firstValueFrom(this.api.get<TagDto>(`stock/tags/${id}`));
       if (res.data) this.show(res.data);
-    } catch {
-      // The interceptor already showed the message (TAG_NOT_FOUND, offline); nothing to show here.
+    } catch (error) {
+      // Usually on the screen already as a toast or dialog (TAG_NOT_FOUND, offline).
+      if (!this.messages.wasShown(error)) this.screenErrors.set(apiResponseOf(error)?.messages ?? []);
     } finally {
       this.loading.set(false);
     }
@@ -280,7 +281,6 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
       const saved = res.data!;
       this.lastSaved.set(saved.tag.tagNo);
       this.warnings.set(saved.warnings.map((code) => this.messages.resolve(code, { tagNo: saved.tag.tagNo }).text));
-      this.messages.dispatch(this.messages.resolve('TAG_SAVED', { tagNo: saved.tag.tagNo }));
       if (next) {
         this.location.replaceState('/stock/tag/new');
         this.startNew(Object.fromEntries(KEEP_ON_NEXT.map((f) => [f, value[f] ?? null])));

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, untracked, viewChild,
 } from '@angular/core';
@@ -12,7 +13,7 @@ import { CfBanner, CfErrorItem, CfErrorSummary } from '@cf/ui/feedback';
 import { CfForm } from '@cf/ui/form';
 import { CfGrid } from '@cf/ui/grid';
 import { CfStatusBar } from '@cf/ui/shell';
-import { CfConfirm, CfDirtyAware } from '@cf/ui/templates';
+import { CfConfirm } from '@cf/ui/templates';
 import { firstValueFrom } from 'rxjs';
 import { Permission } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
@@ -20,7 +21,7 @@ import { ApiMessage } from '../../../core/models/api.model';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { HeldBills, HeldBillsData } from '../held-bills/held-bills';
-import { ApiFailure, failureOf, SalesApi } from '../sales-api';
+import { ApiFailure, failureOf, SalesApi, serverErrorText } from '../sales-api';
 import {
   BillContent, billContent, contentOf, InvoiceDto, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
   samePrice, ScannedTag,
@@ -56,12 +57,12 @@ const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
  */
 @Component({
   selector: 'app-bill',
-  imports: [CfForm, CfGrid, CfErrorSummary, CfBanner, CfStatusBar, MatIcon, MsgPipe],
+  imports: [CfForm, CfGrid, CfErrorSummary, CfBanner, CfStatusBar, MatIcon, MsgPipe, NgTemplateOutlet],
   templateUrl: './bill.html',
   styleUrl: './bill.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class Bill implements CfScreenTemplate, CfDirtyAware {
+export class Bill implements CfScreenTemplate {
   /** Route parameter: 'new' or a bill id. */
   readonly id = input.required<string>();
 
@@ -95,6 +96,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
   readonly gold = viewChild.required<CfGrid>('gold');
   readonly payments = viewChild.required<CfGrid>('payments');
   private readonly cash = viewChild<CfForm>('cash');
+  private readonly work = viewChild.required<ElementRef<HTMLElement>>('work');
   private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scan');
   private readonly promptPanel = viewChild<ElementRef<HTMLElement>>('promptPanel');
   private readonly postedPanel = viewChild<ElementRef<HTMLElement>>('postedPanel');
@@ -126,20 +128,26 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
   readonly goldOpen = signal(false);
   /** Content as last saved (or empty): anything else is unsaved work. */
   private readonly savedKey = signal('');
-  /** Raised for every bill shown: an answer meant for the previous bill is dropped. */
+  /** Raised for every bill shown, and on leaving: an answer meant for the previous bill is dropped. */
   private shown = 0;
+  /** The work that set `busy`: work left behind on the previous bill must not unlock this one. */
+  private busyWork: object | null = null;
 
   // ---- state
   readonly ready = signal(false);
   readonly busy = signal<'opening' | 'saving' | 'posting' | null>(null);
   readonly unknown = signal<Unknown | null>(null);
-  /** The cashier has looked at the held bills since the save went missing. */
+  /** The server's own words for that write, with the trace id to read out on the phone. */
+  readonly unknownDetail = signal<string | null>(null);
+  /** The held bills really loaded, and the cashier saw them, since the save went missing. */
   readonly heldSeen = signal(false);
   readonly openFailed = signal(false);
   readonly prompt = signal<{ net: string; customer: string; modes: string } | null>(null);
   readonly priceChange = signal<{ oldNet: number; newNet: number } | null>(null);
-  /** Net payable a reopened bill was held at. */
-  private readonly heldNet = signal<number | null>(null);
+  /** Net payable a reopened bill was held at, until its first price is compared with it. */
+  private heldNet: number | null = null;
+  /** The result of that one comparison. Gone for good once the cashier changes the bill. */
+  readonly heldPrice = signal<{ held: string; now: string } | null>(null);
   readonly given = signal<{ received: string; change: string } | null>(null);
   readonly editable = computed(() => this.mode() !== 'Detail');
   readonly gridMode = computed<Mode>(() => (this.editable() ? 'Edit' : 'Detail'));
@@ -226,11 +234,6 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       ...(answer.stateAssumed ? [this.text('BILL_STATE_ASSUMED')] : []),
     ];
   });
-  readonly heldPrice = computed(() => {
-    const held = this.heldNet();
-    const now = this.pricer.answer()?.response.bill.totals.netPayable;
-    return held !== null && now !== undefined && held !== now ? { held: money(held), now: money(now) } : null;
-  });
   readonly changedPrice = computed(() => {
     const change = this.priceChange();
     if (!change) return null;
@@ -238,6 +241,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     return { oldNet: money(change.oldNet), newNet: money(now) };
   });
   readonly noPrice = computed(() => this.pricer.failure()?.unknown ?? false);
+  readonly noPriceDetail = computed(() => (this.noPrice() ? serverErrorText(this.pricer.failure()!) : null));
 
   readonly summaryErrors = computed<readonly SummaryError[]>(() => {
     if (!this.ready()) return [];
@@ -249,6 +253,10 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       .filter((e) => this.attempted() || fromServer.has(e.rowKey === undefined ? e.field : cellKey(e.rowKey, e.field)))
       .map((e) => ({ ...e, context: this.where(e) }));
   });
+
+  /** How many problems and warnings the totals panel lists. */
+  readonly toCheck = computed(() =>
+    this.summaryErrors().length + this.screenMessages().length + this.warnings().length + (this.noPrice() ? 1 : 0));
 
   // ---- actions
   private readonly idle = computed(() => this.ready() && !this.locked());
@@ -302,6 +310,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     ], { destroyRef });
     destroyRef.onDestroy(() => {
       this.shown++;
+      this.busyWork = null;
       this.scans.clear();
       this.closePrompt?.();
     });
@@ -310,6 +319,9 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     effect(() => {
       const id = this.id();
       untracked(() => this.route(id));
+    });
+    effect(() => {
+      if (this.dirty()) untracked(() => this.forgetHeldPrice());
     });
     // A party that was forgotten (its text edited) takes its address along; the lookup clears the mapped fields only.
     let hadParty = false;
@@ -327,7 +339,24 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.ownNavigation && (!!this.unknown() || this.busy() === 'posting' || this.busy() === 'saving' || this.dirty());
+    return !this.ownNavigation && (!!this.unanswered() || this.dirty());
+  }
+
+  /** A write whose result is not known (yet). Leaving the bill does not take it back. */
+  private unanswered(): 'post' | 'save' | null {
+    if (this.busy() === 'posting' || this.unknown()?.kind === 'post') return 'post';
+    return this.busy() === 'saving' || this.unknown() ? 'save' : null;
+  }
+
+  /** The route's canDeactivate, and Next bill: asks the question that is true for this bill. */
+  async mayLeave(): Promise<boolean> {
+    if (!this.hasUnsavedChanges()) return true;
+    const write = this.unanswered();
+    if (!write) return this.confirm.discardChanges();
+    return this.confirm.ask({
+      title: 'BILL_LEAVE_TITLE', message: write === 'post' ? 'BILL_LEAVE_POST' : 'BILL_LEAVE_SAVE',
+      confirm: 'BILL_LEAVE', cancel: 'BILL_STAY', danger: true,
+    });
   }
 
   onBeforeUnload(event: BeforeUnloadEvent) {
@@ -343,12 +372,14 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
 
   private startNew() {
     this.load(null, this.canBill ? 'Add' : 'Detail');
+    this.busyWork = null;
     this.busy.set(null);
     this.focusLater(() => this.scanInput()?.nativeElement.focus());
   }
 
   private async open(id: number) {
     this.load(null, 'Detail');
+    const work = (this.busyWork = {});
     this.busy.set('opening');
     const mine = this.shown;
     try {
@@ -363,16 +394,21 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       this.openFailed.set(failure.unknown);
       this.screenMessages.set(this.textsOf(failure));
     } finally {
-      if (this.busy() === 'opening') this.busy.set(null);
+      if (this.busyWork === work) this.busy.set(null);
     }
-    this.focusLater(() => this.scanInput()?.nativeElement.focus());
+    if (this.busyWork === work) this.focusLater(() => this.scanInput()?.nativeElement.focus());
   }
 
   /** A draft opens for billing (at today's rate); a posted bill, or any bill without sales.bill, is read-only. */
   private showStored(bill: InvoiceDto) {
     const draft = bill.status === 'DRAFT' && this.canBill;
     this.load(bill, draft ? 'Add' : 'Detail');
-    if (draft) this.heldNet.set(bill.totals.netPayable);
+    if (draft) this.heldNet = bill.totals.netPayable;
+  }
+
+  private forgetHeldPrice() {
+    this.heldNet = null;
+    this.heldPrice.set(null);
   }
 
   /** The one place that puts a bill (or a blank one) on the screen: mode, initial values and rows change together. */
@@ -388,7 +424,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     this.heldSeen.set(false);
     this.openFailed.set(false);
     this.priceChange.set(null);
-    this.heldNet.set(null);
+    this.forgetHeldPrice();
     this.given.set(null);
 
     this.billId.set(bill?.id ?? null);
@@ -468,6 +504,10 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
 
   /** Writes the server's numbers into the rows the request was made from. */
   private showPrices({ bill }: InvoiceResponse, index: RowIndex) {
+    const held = this.heldNet;
+    this.heldNet = null;
+    const now = bill.totals.netPayable;
+    if (held !== null && held !== now && !this.dirty()) this.heldPrice.set({ held: money(held), now: money(now) });
     this.write(this.lines(), index.lines, bill.lines, LINE_VALUES);
     this.write(this.gold(), index.oldGold, bill.oldGold, GOLD_VALUES);
     if (bill.partyId !== null) this.customer().set({ custAddress: bill.custAddress }, 'system');
@@ -602,7 +642,9 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
 
   private async hold() {
     if (!(await this.checked())) return;
-    await this.whileBusy('saving', async () => {
+    // Not awaited: the action registry would refuse the NEXT bill's F10 until this answer came. `busy` is set before
+    // whileBusy returns, so a second F10 on this bill finds Hold disabled.
+    void this.whileBusy('saving', async () => {
       if (await this.save()) this.notices.set([this.text('BILL_HELD')]);
     });
   }
@@ -621,8 +663,12 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     return false;
   }
 
-  /** Saves what is on the screen. Null: not saved, or not known (then `unknown` says so and the bill is locked). */
+  /**
+   * Saves what is on the screen. Null: not saved, not known (then `unknown` says so and the bill is locked), or the
+   * cashier left the bill meanwhile (then nothing on the screen may change).
+   */
   private async save(): Promise<InvoiceDto | null> {
+    const mine = this.shown;
     const content = this.content();
     const index = this.index();
     const id = this.billId();
@@ -631,6 +677,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     try {
       bill = (await this.api.save({ ...content, id, rowVersion })).bill;
     } catch (error) {
+      if (mine !== this.shown) return null;
       const failure = failureOf(error);
       if (!failure.unknown) {
         void this.refused(failure, index);
@@ -639,13 +686,14 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       // A new bill has no id to look up. Sending it again could hold it twice, so the cashier looks first.
       if (id === null) {
         this.heldSeen.set(false);
-        this.unknown.set({ kind: 'saveNew' });
+        this.setUnknown({ kind: 'saveNew' }, failure);
         return null;
       }
       return this.checkSave({ id, rowVersion: rowVersion!, content });
     }
+    if (mine !== this.shown) return null;
     await this.adopt(bill, content);
-    return bill;
+    return mine === this.shown ? bill : null;
   }
 
   /**
@@ -653,19 +701,22 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
    * the repeat would fail with a conflict against ourselves. Read the bill instead and compare.
    */
   private async checkSave(sent: SentSave): Promise<InvoiceDto | null> {
+    const mine = this.shown;
     let stored: InvoiceDto;
     try {
       stored = await this.api.get(sent.id);
     } catch (error) {
+      if (mine !== this.shown) return null;
       const failure = failureOf(error);
       if (failure.unknown) {
-        this.unknown.set({ kind: 'saveCheck', sent });
+        this.setUnknown({ kind: 'saveCheck', sent }, failure);
         return null;
       }
       this.unknown.set(null);
       this.screenMessages.set(this.textsOf(failure));
       return null;
     }
+    if (mine !== this.shown) return null;
     this.unknown.set(null);
     if (stored.status !== 'DRAFT') {
       this.showStored(stored);
@@ -673,7 +724,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     }
     if (stored.rowVersion !== sent.rowVersion && isWhatWeSent(sent.content, contentOf(stored))) {
       await this.adopt(stored, sent.content);
-      return stored;
+      return mine === this.shown ? stored : null;
     }
     // Same version: our save never arrived. Another version with other content: someone else changed the bill.
     this.screenMessages.set([this.text(stored.rowVersion === sent.rowVersion ? 'BILL_NOT_SAVED' : 'BILL_CHANGED_ELSEWHERE')]);
@@ -686,7 +737,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     this.rowVersion.set(bill.rowVersion);
     this.savedKey.set(JSON.stringify(content));
     this.attempted.set(false);
-    this.heldNet.set(null);
+    this.forgetHeldPrice();
     if (this.id() === String(bill.id)) return;
     this.ownNavigation = true;
     try {
@@ -700,9 +751,10 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
 
   /** First F9: shows what will be posted. There is no void yet, and F9 sits between F8 and F10. */
   private async askPost() {
+    const mine = this.shown;
     if (!(await this.checked())) return;
     await this.pricer.settled(); // ending an open cell edit may have changed the bill
-    if (!this.canPost()) return;
+    if (mine !== this.shown || !this.canPost() || !this.paidExactly()) return;
     const bill = this.bill()!;
     this.prompt.set({
       net: money(bill.totals.netPayable),
@@ -711,7 +763,9 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     });
     // A modal scope hides every other shortcut: only F9 posts and only Esc goes back.
     const unregister = this.registry.register([
-      { id: 'confirmPost', label: 'BILL_POST', enabled: signal(true), shortcut: this.confirmKeys, run: () => this.confirmPost() },
+      // Not awaited, like in hold(). A second confirm of this bill finds the panel closed (confirmPost) and Post
+      // disabled (busy), both set before the first one returns.
+      { id: 'confirmPost', label: 'BILL_POST', enabled: signal(true), shortcut: this.confirmKeys, run: () => { void this.confirmPost(); } },
       { id: 'cancelPost', label: 'BILL_BACK', enabled: signal(true), shortcut: this.keys.cancel, run: () => this.cancelPost() },
     ], { modal: true });
     this.closePrompt = () => {
@@ -720,6 +774,22 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       this.prompt.set(null);
     };
     this.focusLater(() => this.promptPanel()?.nativeElement.focus());
+  }
+
+  /** Still due or overpaid: says so now instead of after a save. The server checks it again when it posts. */
+  private paidExactly(): boolean {
+    const net = Decimal.from(this.bill()!.totals.netPayable)!;
+    const due = this.due()!;
+    if (net.compare(Decimal.ZERO) < 0) {
+      this.screenMessages.set([this.text('BILL_STOP_OLD_GOLD', { amount: money(net.abs().toNumber()) })]);
+      this.focusLater(() => void this.goTo('oldGold'));
+      return false;
+    }
+    if (due.isZero()) return true;
+    const code = due.compare(Decimal.ZERO) > 0 ? 'BILL_STOP_DUE' : 'BILL_STOP_OVERPAID';
+    this.screenMessages.set([this.text(code, { amount: money(due.abs().toNumber()) })]);
+    this.focusLater(() => this.payments().focusFirst());
+    return false;
   }
 
   cancelPost() {
@@ -746,16 +816,18 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
 
   /**
    * Posts the draft. Without a clear answer the SAME post is sent again: the server posts a bill once and answers
-   * `alreadyPosted` after that, which is a success here.
+   * `alreadyPosted` after that, which is a success here. Leaving the bill ends the repeats, not a post already sent.
    * @param doubt An earlier post had no answer: then only an answer about this bill counts as a refusal.
    */
   private async send(id: number, rowVersion: number, doubt: boolean) {
+    const mine = this.shown;
     for (let attempt = 0; ; attempt++) {
       try {
         const { bill } = await this.api.post(id, rowVersion);
-        this.showPosted(bill);
+        if (mine === this.shown) this.showPosted(bill);
         return;
       } catch (error) {
+        if (mine !== this.shown) return;
         const failure = failureOf(error);
         if (!failure.unknown && (!doubt || [404, 409, 422].includes(failure.status))) {
           this.unknown.set(null);
@@ -764,10 +836,11 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
         }
         doubt = true;
         if (attempt >= this.retryDelays.length) {
-          this.unknown.set({ kind: 'post', id, rowVersion });
+          this.setUnknown({ kind: 'post', id, rowVersion }, failure);
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, this.retryDelays[attempt]));
+        if (mine !== this.shown) return;
       }
     }
   }
@@ -796,30 +869,31 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
   private priceChanged(oldNet: number, newNet: number) {
     this.priceChange.set({ oldNet, newNet });
     this.pricer.refresh();
+    this.scrollToTop();
   }
 
   private acceptPrice() {
     this.priceChange.set(null);
-    this.heldNet.set(null);
+    this.forgetHeldPrice();
     this.focusLater(() => this.payments().focusFirst());
   }
 
   // ------------------------------------------------------------------------------------------------ other actions
 
-  /** One key for everything that got no answer. */
-  private async retry() {
+  /** One key for everything that got no answer. Nothing is awaited, as in hold(): `busy` and the scan queue guard it. */
+  private retry() {
     const unknown = this.unknown();
     if (unknown?.kind === 'post') {
-      await this.whileBusy('posting', () => this.send(unknown.id, unknown.rowVersion, true));
+      void this.whileBusy('posting', () => this.send(unknown.id, unknown.rowVersion, true));
     } else if (unknown?.kind === 'saveCheck') {
-      await this.whileBusy('saving', async () => {
+      void this.whileBusy('saving', async () => {
         if (await this.checkSave(unknown.sent)) this.notices.set([this.text('BILL_HELD')]);
       });
     } else if (this.openFailed()) {
-      await this.open(Number(this.id()));
+      void this.open(Number(this.id()));
     } else {
       if (this.noPrice()) this.pricer.refresh();
-      if (this.scans.stopped()) await this.scans.retry();
+      if (this.scans.stopped()) void this.scans.retry();
     }
   }
 
@@ -828,8 +902,7 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       await this.router.navigate(['/sales/bill', 'new']); // the unsaved-changes guard asks
       return;
     }
-    if (this.hasUnsavedChanges() && !(await this.confirm.discardChanges())) return;
-    this.startNew();
+    if (await this.mayLeave()) this.startNew();
   }
 
   private async openHeld() {
@@ -837,11 +910,12 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
       data: { currentId: this.billId(), canDelete: this.canBill },
       width: '900px', maxWidth: '95vw', autoFocus: false, restoreFocus: true, ariaLabel: this.text('HELD_TITLE'),
     });
+    const held = ref.componentInstance; // the ref lets go of it when the dialog closes
     const id = await firstValueFrom(ref.afterClosed());
-    this.heldSeen.set(true);
+    if (held.listed()) this.heldSeen.set(true);
     if (id === undefined) return;
     if (this.id() !== String(id)) await this.router.navigate(['/sales/bill', id]); // the guard asks
-    else if (!this.hasUnsavedChanges() || (await this.confirm.discardChanges())) await this.open(id);
+    else if (await this.mayLeave()) void this.open(id);
   }
 
   async goTo(part: Part) {
@@ -896,12 +970,14 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
   /** Locks the bill while it is being saved or posted, then gives the focus back if nothing else took it. */
   private async whileBusy(kind: 'saving' | 'posting', work: () => Promise<void>) {
     const before = this.document.activeElement as HTMLElement | null;
+    const mine = (this.busyWork = {});
     this.busy.set(kind);
     try {
       await work();
     } finally {
-      this.busy.set(null);
+      if (this.busyWork === mine) this.busy.set(null);
     }
+    if (this.busyWork !== mine) return; // another bill is on the screen
     this.focusLater(() => {
       const now = this.document.activeElement;
       if (now && now !== this.document.body) return;
@@ -911,12 +987,24 @@ export class Bill implements CfScreenTemplate, CfDirtyAware {
     });
   }
 
+  private setUnknown(unknown: Unknown, failure: ApiFailure) {
+    this.unknown.set(unknown);
+    this.unknownDetail.set(serverErrorText(failure));
+    this.scrollToTop();
+  }
+
+  /** The banners about the whole bill sit at the top, away from a cashier who is in Payments. */
+  private scrollToTop() {
+    this.focusLater(() => (this.work().nativeElement.scrollTop = 0));
+  }
+
   private text(code: string, params?: Record<string, unknown>): string {
     return this.messages.resolve(code, params).text;
   }
 
   private textsOf(failure: ApiFailure): string[] {
-    return failure.unknown || !failure.messages.length ? [this.text('BILL_NO_ANSWER')] : failure.messages.map((m) => m.text);
+    return failure.unknown || !failure.messages.length
+      ? [serverErrorText(failure) ?? this.text('BILL_NO_ANSWER')] : failure.messages.map((m) => m.text);
   }
 
   /** A message without its own place on the screen: with its field's name, and for PAN what to do about it. */
