@@ -15,8 +15,9 @@ public sealed record VoidDocumentResponse(long Id, int RowVersion);
 
 /// <summary>
 /// D6: posted documents are never edited or deleted; the owner voids them with a reason.
-/// STUB: no document type is registered until billing adds its repositories (each a
-/// <see cref="DocumentRepository{TEntity}"/>), so every docType answers 404 for now.
+/// No document type can be voided yet, so every docType answers 404. Sales invoices exist, but join only with the void
+/// migration, which also puts their tags back in stock: a <see cref="DocumentRepository{TEntity}"/> for them today
+/// would void the bill and leave its tags SOLD forever.
 /// </summary>
 [ApiController]
 [Route("api/documents")]

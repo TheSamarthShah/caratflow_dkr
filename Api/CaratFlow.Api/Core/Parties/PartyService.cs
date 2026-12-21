@@ -138,8 +138,8 @@ public sealed partial class PartyService(
         PartyCode = FieldErrors.Clean(i.PartyCode)?.ToUpperInvariant() ?? "",
         Name = FieldErrors.Clean(i.Name) ?? "",
         TradeName = FieldErrors.Clean(i.TradeName),
-        Phone = CleanPhone(i.Phone),
-        AltPhone = CleanPhone(i.AltPhone),
+        Phone = PhoneNumbers.Clean(i.Phone),
+        AltPhone = PhoneNumbers.Clean(i.AltPhone),
         Email = FieldErrors.Clean(i.Email)?.ToLowerInvariant(),
         Address = FieldErrors.Clean(i.Address),
         City = FieldErrors.Clean(i.City),
@@ -169,8 +169,8 @@ public sealed partial class PartyService(
         errors.MaxLength("tradeName", p.TradeName, 200);
         errors.MaxLength("email", p.Email, 150);
         errors.MaxLength("city", p.City, 100);
-        if (p.Phone is not null && !PhonePattern().IsMatch(p.Phone)) errors.Add(MessageCodes.PhoneInvalid, "phone");
-        if (p.AltPhone is not null && !PhonePattern().IsMatch(p.AltPhone)) errors.Add(MessageCodes.PhoneInvalid, "altPhone");
+        if (p.Phone is not null && !PhoneNumbers.IsValid(p.Phone)) errors.Add(MessageCodes.PhoneInvalid, "phone");
+        if (p.AltPhone is not null && !PhoneNumbers.IsValid(p.AltPhone)) errors.Add(MessageCodes.PhoneInvalid, "altPhone");
         if (p.Email is not null && !EmailPattern().IsMatch(p.Email)) errors.Add(MessageCodes.EmailInvalid, "email");
         if (!(p.IsCustomer || p.IsSupplier || p.IsLabour || p.IsHallmarkCenter)) errors.Add(MessageCodes.PartyRoleRequired, "isCustomer");
 
@@ -189,9 +189,6 @@ public sealed partial class PartyService(
         errors.ThrowIfAny();
     }
 
-    private static string? CleanPhone(string? phone) =>
-        FieldErrors.Clean(phone) is { } p ? PhoneSeparators().Replace(p, "") : null;
-
     private static PartyDto ToDto(Party p) => new(
         p.Id, p.PartyCode, p.Name, p.TradeName, p.Phone, p.AltPhone, p.Email, p.Address, p.City, p.StateCode,
         p.IsCustomer, p.IsSupplier, p.IsLabour, p.IsHallmarkCenter, p.Gstin, p.PanLast4,
@@ -200,12 +197,6 @@ public sealed partial class PartyService(
     // [GeneratedRegex]: the regex is compiled to C# at build time (source generator), no runtime parsing.
     [GeneratedRegex("^[A-Z0-9][A-Z0-9/_-]*$")]
     private static partial Regex CodePattern();
-
-    [GeneratedRegex(@"^\+?[0-9]{6,15}$")]
-    private static partial Regex PhonePattern();
-
-    [GeneratedRegex(@"[\s\-()]")]
-    private static partial Regex PhoneSeparators();
 
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();

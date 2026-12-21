@@ -1,0 +1,62 @@
+using CaratFlow.Api.Common.Data;
+using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Security;
+using CaratFlow.Api.Common.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CaratFlow.Api.Sales.Invoices;
+
+/// <summary>
+/// The billing counter: price a bill, hold it as a draft, reopen it, delete it. No posting and no void yet (D18).
+/// Everything is limited to the signed-in branch (D2).
+/// </summary>
+[ApiController]
+[Route("api/sales/invoices")]
+public sealed class InvoicesController(InvoiceService invoices, MessageService messages) : ControllerBase
+{
+    /// <summary>Prices the bill and writes nothing. POST because the bill is a JSON body.</summary>
+    [HttpPost("calculate")]
+    [RequirePermission(Permissions.SalesBill)]
+    public async Task<ActionResult<ApiResponse<InvoiceResponse>>> Calculate([FromBody] InvoiceRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<InvoiceResponse>.Ok(await ToResponseAsync(await invoices.CalculateAsync(request, ct), ct), HttpContext.TraceIdentifier));
+
+    [HttpPost("save")]
+    [RequirePermission(Permissions.SalesBill)]
+    public async Task<ActionResult<ApiResponse<InvoiceResponse>>> Save([FromBody] InvoiceRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<InvoiceResponse>.Ok(await ToResponseAsync(await invoices.SaveAsync(request, ct), ct), HttpContext.TraceIdentifier));
+
+    /// <summary>The bill as stored. To price a reopened draft at the current rate, send it to calculate.</summary>
+    [HttpGet("{id:long}")]
+    [RequirePermission(Permissions.SalesView)]
+    public async Task<ActionResult<ApiResponse<InvoiceDto>>> Get(long id, CancellationToken ct) =>
+        Ok(ApiResponse<InvoiceDto>.Ok(await invoices.GetAsync(id, ct), HttpContext.TraceIdentifier));
+
+    [HttpPost("drafts/list")]
+    [RequirePermission(Permissions.SalesView)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<DraftListItem>>>> ListDrafts([FromBody] GridQueryRequest query, CancellationToken ct)
+    {
+        var page = await invoices.ListDraftsAsync(query, ct);
+        return Ok(ApiResponse<IReadOnlyList<DraftListItem>>.Ok(page.Rows, HttpContext.TraceIdentifier, pagination: page.Meta));
+    }
+
+    [HttpDelete("{id:long}")]
+    [RequirePermission(Permissions.SalesBill)]
+    public async Task<ActionResult<ApiResponse<object?>>> Delete(long id, [FromQuery] int? rowVersion, CancellationToken ct)
+    {
+        await invoices.DeleteDraftAsync(id, rowVersion, ct);
+        return Ok(ApiResponse<object?>.Ok(null, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>The legal problems' messages are errors (posting will refuse them); on a draft they are only warnings.</summary>
+    private async Task<InvoiceResponse> ToResponseAsync(PricedInvoice priced, CancellationToken ct)
+    {
+        var lang = Request.Headers.AcceptLanguage.FirstOrDefault() ?? "en";
+        var warnings = new List<ApiMessage>(priced.Problems.Count);
+        foreach (var p in priced.Problems)
+        {
+            var message = await messages.GetAsync(p.MessageCode, lang, p.Field, p.Parameters, ct);
+            warnings.Add(message with { Severity = "WARNING" });
+        }
+        return new InvoiceResponse(priced.Bill, priced.StateAssumed, warnings);
+    }
+}

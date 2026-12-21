@@ -39,6 +39,8 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Void posted documents (`documents.void`, D6) | ✓ | | | | |
 | Manage staff users, reset passwords (`users.manage`) | ✓ | ✓ | | | |
 | Read the change history (`audit.view`, D15) | ✓ | ✓ | | | ✓ |
+| View bills and held drafts (`sales.view`, D18) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Price a bill, hold and delete drafts (`sales.bill`, D18) | ✓ | ✓ | ✓ | ✓ | |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -218,6 +220,18 @@ Everything else is a copy, a sum or a difference. Rounding fine weight to 1 mg b
 - One consecutive series per branch and financial year. The counter row is locked inside the POST transaction, so a post that fails, even at COMMIT, gives its number back and leaves no gap.
 - Only POST takes a number. A held DRAFT never uses one up. A void keeps its number.
 
+### Drafts (`Sales/Invoices`, `api/sales/invoices`)
+- The client sends only tag ids with the scanned `row_version`, a discount per line, old gold, payments and the customer. The server reads everything else; a rate or total in the request has no effect.
+- Rate: the newest `effective_from` that is not in the future, for this branch or all branches. No rate → `RATE_NOT_SET`. A rate that did not start today (IST) only sets a flag (`rateNotToday`).
+- Old gold: the buy rate of the metal's one active `is_fine_reference` purity, gold and silver only.
+- Tax rule: named once, in `BillingSettings.TaxRuleCode` (config section `Billing`).
+- Tax type: `PlaceOfSupply` (CA Q6 open): customer state ≠ branch state is inter-state. No customer state → the branch's state, and the answer says so (`stateAssumed`). A party without a state still gets `BUYER_DETAILS_REQUIRED` for `custStateCode` at the rule 46 limit; a walk-in does not.
+- A walk-in has no GSTIN: a registered buyer must be picked as a party.
+- Legal problems are warnings here (cash counts this bill only). POST must refuse them.
+- Every save re-prices the bill, sets `invoice_date` to today (IST) and replaces all lines, so each save adds change history: save on "Hold", never as autosave.
+- A draft claims no tag: two drafts can hold the same tag, and the first to post gets it.
+- The void endpoint does not know `sales.invoice` yet (see Void).
+
 ### Posting order
 One transaction:
 1. Write the header as DRAFT (the claim's stock movement needs its id).
@@ -241,4 +255,4 @@ A deferred trigger sees the final rows of a POSTED bill:
 `CFV03` compares weights only. A making charge or stone rate changed after the scan is caught by the claim's `row_version` check. The database does not compare a line's making with the tag's: whether the counter may negotiate making is an open jeweller question.
 
 ### Void
-Owner only, with a reason (D6). Putting the tags back in stock comes with the void migration.
+Owner only, with a reason (D6). Putting the tags back in stock comes with the void migration. Until then the invoice repository must not extend `DocumentRepository`: that alone would switch on the void endpoint and leave voided bills' tags SOLD.

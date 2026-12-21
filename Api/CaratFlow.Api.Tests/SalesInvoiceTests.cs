@@ -6,6 +6,7 @@ using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Inventory.Tags;
 using CaratFlow.Api.Tests.Infrastructure;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace CaratFlow.Api.Tests;
@@ -160,6 +161,52 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
         await AssertRefusedAsync(() => scope.Connection.ExecuteAsync(
                 "UPDATE sales.invoice SET status = 'VOID', void_reason = 'test' WHERE id = @id", new { id }, scope.Transaction),
             PostgresErrorMap.VoidOwnerOnly, MessageCodes.VoidOwnerOnly, 403);
+    }
+
+    /// <summary>
+    /// TRAP: a [Scoped] DocumentRepository for invoices would switch this endpoint on. It would void the bill and leave
+    /// its tag SOLD forever, because putting tags back needs the void migration. Change this test only together with it.
+    /// </summary>
+    [Fact]
+    public async Task The_void_endpoint_does_not_void_a_sales_invoice()
+    {
+        var tag = await NewTagAsync();
+        var (id, number) = await PostAsync(new Bill { Tag = tag });
+        await using var conn = db.OpenAppClient(Client);
+        var version = await conn.ExecuteScalarAsync<int>("SELECT row_version FROM sales.invoice WHERE id = @id", new { id });
+
+        // Everything else is right: the owner, a reason, the current version.
+        var response = await _http.SendJsonAsync($"/api/documents/{DocumentTypes.SalesInvoice}/{id}/void", new { reason = "test", rowVersion = version }, _token);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(("POSTED", number, version), await conn.QuerySingleAsync<(string, string, int)>(
+            "SELECT status, invoice_no, row_version FROM sales.invoice WHERE id = @id", new { id }));
+        Assert.Equal(TagStatus.Sold, await TagStatusAsync(tag.Id));
+        using var scope = db.App.Services.CreateScope();
+        Assert.DoesNotContain(scope.ServiceProvider.GetServices<IVoidableDocument>(), d => d.DocType == DocumentTypes.SalesInvoice);
+    }
+
+    [Fact]
+    public async Task A_posted_bill_can_be_opened_but_not_saved_or_deleted_as_a_draft()
+    {
+        var (id, number) = await PostAsync(new Bill { Tag = await NewTagAsync() });
+        var login = await _http.PostLoginAsync(Client.Code, RoleLogins.Owner, Client.Password, _branch);
+        var token = (await login.ReadAsync<Core.Auth.LoginResponse>()).Data!.AccessToken;
+        await using var conn = db.OpenAppClient(Client);
+        var version = await conn.ExecuteScalarAsync<int>("SELECT row_version FROM sales.invoice WHERE id = @id", new { id });
+        var other = await NewTagAsync();
+
+        var opened = await _http.SendJsonAsync($"/api/sales/invoices/{id}", null, token, HttpMethod.Get);
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        Assert.Contains(number, await opened.Content.ReadAsStringAsync());
+
+        var save = await _http.SendJsonAsync("/api/sales/invoices/save",
+            new { id, rowVersion = version, lines = new[] { new { tagId = other.Id, tagRowVersion = other.RowVersion } } }, token);
+        var delete = await _http.SendJsonAsync($"/api/sales/invoices/{id}?rowVersion={version}", null, token, HttpMethod.Delete);
+        foreach (var refused in new[] { save, delete })
+        {
+            Assert.Equal((HttpStatusCode.Conflict, MessageCodes.DocumentPosted), (refused.StatusCode, (await refused.ReadAsync<object>()).Messages[0].Code));
+        }
     }
 
     // ---- the claim's row_version check --------------------------------------------------------------------

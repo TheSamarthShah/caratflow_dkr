@@ -47,6 +47,11 @@ public static class Permissions
     public const string InventoryMasters = "inventory.masters";
     /// <summary>Add / edit metal purities. A wrong touch changes every fine weight, so only OWNER and ADMIN.</summary>
     public const string PuritiesEdit = "purities.edit";
+
+    /// <summary>Open a sales bill and list the branch's held drafts. Everyone.</summary>
+    public const string SalesView = "sales.view";
+    /// <summary>Price a bill, hold it as a draft and delete a draft.</summary>
+    public const string SalesBill = "sales.bill";
 }
 
 /// <summary>
@@ -56,7 +61,7 @@ public static class Permissions
 /// </summary>
 public static class RolePermissions
 {
-    private static readonly string[] ReadOnly = [Permissions.RatesView, Permissions.PartiesView, Permissions.StockView];
+    private static readonly string[] ReadOnly = [Permissions.RatesView, Permissions.PartiesView, Permissions.StockView, Permissions.SalesView];
 
     /// <summary>Stock work of OWNER, ADMIN and MANAGER.</summary>
     private static readonly string[] StockWork =
@@ -70,22 +75,22 @@ public static class RolePermissions
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.AuditView,
-            .. StockWork, Permissions.PuritiesEdit,
+            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.UsersManage, Permissions.AuditView,
-            .. StockWork, Permissions.PuritiesEdit,
+            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill,
         ],
         [Roles.Manager] =
         [
             .. ReadOnly, Permissions.RatesAdd,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            .. StockWork,
+            .. StockWork, Permissions.SalesBill,
         ],
-        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit],
+        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill],
         [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 

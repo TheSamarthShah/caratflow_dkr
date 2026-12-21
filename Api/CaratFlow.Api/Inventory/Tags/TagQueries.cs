@@ -117,6 +117,28 @@ public sealed class TagQueries(IClientDb db)
             stones.AsList(), huids.AsList(), movements.AsList());
     }
 
+    /// <summary>
+    /// This branch's tags among <paramref name="ids"/>, whatever their status, for pricing a bill. Reads only: a draft
+    /// claims nothing (D18). ONE statement for the tag and its stone total: each statement sees one snapshot, so a tag
+    /// edit committed meanwhile can't give the old row version with the new stone price.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<long, BillableTag>> ForBillingAsync(IReadOnlyCollection<long> ids, long branchId, CancellationToken ct)
+    {
+        if (ids.Count == 0) return new Dictionary<long, BillableTag>();
+
+        await using var conn = await db.OpenAsync(ct);
+        var tags = await conn.QueryAsync<BillableTag>(new CommandDefinition("""
+            SELECT t.id AS "Id", t.tag_no AS "TagNo", t.category_id AS "CategoryId", t.purity_id AS "PurityId", m.code AS "PurityCode",
+                   t.touch_percent AS "TouchPercent", t.gross_wt AS "GrossWt", t.stone_wt AS "StoneWt", t.net_wt AS "NetWt",
+                   t.fine_wt AS "FineWt", t.making_type AS "MakingType", t.making_value AS "MakingValue", t.status AS "Status",
+                   t.row_version AS "RowVersion",
+                   (SELECT COALESCE(sum(s.amount), 0) FROM inventory.tag_stone s WHERE s.tag_id = t.id) AS "StoneAmount"
+            FROM inventory.tag t JOIN core.metal_purities m ON m.id = t.purity_id
+            WHERE t.id = ANY(@Ids) AND t.branch_id = @Branch
+            """, new { Ids = ids.ToArray(), Branch = branchId }, cancellationToken: ct));
+        return tags.ToDictionary(t => t.Id);
+    }
+
     /// <summary>Dapper target for the header query (snake_case columns, MatchNamesWithUnderscores).</summary>
     private sealed class TagHead
     {

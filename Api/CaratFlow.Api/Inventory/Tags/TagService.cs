@@ -6,6 +6,7 @@ using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Security;
+using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Inventory.Masters;
 using Dapper;
@@ -220,7 +221,7 @@ public sealed partial class TagService(
             SupplierId = h.SupplierId,
             // Without stock.viewCost the user never saw the cost: keep the stored value, ignore what was sent.
             CostAmount = withCost ? h.CostAmount : stored?.CostAmount,
-            ReceivedOn = h.ReceivedOn ?? stored?.ReceivedOn ?? TodayIst(),
+            ReceivedOn = h.ReceivedOn ?? stored?.ReceivedOn ?? clock.TodayIst(),
             Remarks = FieldErrors.Clean(h.Remarks),
             RowVersion = h.RowVersion,
         };
@@ -355,9 +356,6 @@ public sealed partial class TagService(
     }
 
     private static string NormalizeHuid(string? huid) => FieldErrors.Clean(huid)?.ToUpperInvariant() ?? "";
-
-    private DateOnly TodayIst() => DateOnly.FromDateTime(
-        TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(GridQuerySql.BusinessTimeZone)).DateTime);
 
     /// <summary>Six letters or digits. Only the format: what the law requires of whom is not encoded here.</summary>
     [GeneratedRegex("^[A-Z0-9]{6}$")]

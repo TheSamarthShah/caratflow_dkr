@@ -17,6 +17,9 @@ public sealed class DailyRate : IHasRowVersion
     public int? RowVersion { get; set; }
 }
 
+/// <summary>The rate in force for a purity at one moment (<see cref="RateRepository.CurrentAsync"/>).</summary>
+public sealed record CurrentRate(long Id, long PurityId, decimal SellRatePerGram, decimal BuyRatePerGram, DateTimeOffset EffectiveFrom);
+
 /// <summary>A row of the rates list and of the rate history report.</summary>
 public sealed record RateListItem(
     long Id,

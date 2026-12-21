@@ -5,6 +5,7 @@ using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Security;
+using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 
 namespace CaratFlow.Api.Core.Rates;
@@ -24,10 +25,6 @@ public sealed class RateService(
     /// <summary>The longest history one report may span (keeps the report a quick indexed range read).</summary>
     private const int MaxHistoryDays = 366;
     private const int DefaultHistoryDays = 30;
-
-    /// <summary>Today's business date: the Indian calendar day (the server and PostgreSQL run in UTC).</summary>
-    private DateOnly TodayIst() => DateOnly.FromDateTime(
-        TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(GridQuerySql.BusinessTimeZone)).DateTime);
 
     public Task<PagedResult<RateListItem>> ListAsync(GridQueryRequest query, CancellationToken ct) =>
         repository.ListAsync(query, context.BranchId, ct);
@@ -77,7 +74,7 @@ public sealed class RateService(
     public async Task<(RateHistoryResponse Result, PaginationMeta Meta)> HistoryAsync(RateHistoryRequest request, CancellationToken ct)
     {
         // Blank dates: "to" = today on the Indian calendar, "from" = 30 days before "to" (DefaultHistoryDays).
-        var to = request.ToDate ?? TodayIst();
+        var to = request.ToDate ?? clock.TodayIst();
         var from = request.FromDate ?? to.AddDays(-(DefaultHistoryDays - 1));
 
         var errors = new FieldErrors();

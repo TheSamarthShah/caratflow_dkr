@@ -200,6 +200,19 @@ public sealed record TagMoveResponse(long Id, int RowVersion);
 /// </summary>
 public sealed record TagClaim(long TagId, int RowVersion);
 
+/// <summary>
+/// A tag as billing prices it before anything is claimed. <c>StoneAmount</c> is the sum of its stone lines' amounts
+/// (each already rounded).
+/// </summary>
+public sealed record BillableTag(
+    long Id, string TagNo, long CategoryId, long PurityId, string PurityCode, decimal TouchPercent, decimal GrossWt,
+    decimal StoneWt, decimal NetWt, decimal FineWt, string MakingType, decimal MakingValue, string Status, int RowVersion,
+    decimal StoneAmount)
+{
+    public ClaimedTag ToClaimed() => new(
+        Id, TagNo, CategoryId, PurityId, TouchPercent, GrossWt, StoneWt, NetWt, FineWt, MakingType, MakingValue);
+}
+
 /// <summary>What billing gets back for a claimed tag: the stored values the invoice line is built from.</summary>
 public sealed record ClaimedTag(
     long Id, string TagNo, long CategoryId, long PurityId, decimal TouchPercent, decimal GrossWt, decimal StoneWt,

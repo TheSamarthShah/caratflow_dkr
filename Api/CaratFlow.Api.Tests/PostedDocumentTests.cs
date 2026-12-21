@@ -234,7 +234,7 @@ public sealed class PostedDocumentTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(DocumentStatus.Posted, (await ReadAsync(posted))!.Status);
     }
 
-    // ---------------------------------------------------------------- endpoint stub
+    // ---------------------------------------------------------------- endpoint
 
     [Fact]
     public async Task Void_endpoint_validates_the_body_and_knows_no_document_types_yet()

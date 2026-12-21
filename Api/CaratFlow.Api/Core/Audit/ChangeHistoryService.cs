@@ -2,6 +2,7 @@ using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 
 namespace CaratFlow.Api.Core.Audit;
@@ -14,13 +15,9 @@ public sealed class ChangeHistoryService(ChangeHistoryRepository repository, Tim
     private const int MaxDays = 366;
     private const int DefaultDays = 30;
 
-    /// <summary>Today's business date: the Indian calendar day (the server and PostgreSQL run in UTC).</summary>
-    private DateOnly TodayIst() => DateOnly.FromDateTime(
-        TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(GridQuerySql.BusinessTimeZone)).DateTime);
-
     public async Task<(IReadOnlyList<ChangeHistoryRow> Rows, PaginationMeta Meta)> QueryAsync(ChangeHistoryRequest request, CancellationToken ct)
     {
-        var to = request.ToDate ?? TodayIst();
+        var to = request.ToDate ?? clock.TodayIst();
         var from = request.FromDate ?? to.AddDays(-(DefaultDays - 1));
         var table = Blank(request.TableName);
 

@@ -10,6 +10,11 @@ public static class PaymentModes
     public const string Upi = "UPI";
     public const string Bank = "BANK";
     public const string Cheque = "CHEQUE";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Cash, Card, Upi, Bank, Cheque };
+
+    /// <summary>These are traced by their reference, so they can't be stored without one (CHECK in migration 112).</summary>
+    public static bool NeedsReference(string mode) => mode is Upi or Bank or Cheque;
 }
 
 // ---- Input ---------------------------------------------------------------------------------------------------
@@ -53,8 +58,8 @@ public sealed record BillTotals(
     decimal TaxableTotal, decimal CgstTotal, decimal SgstTotal, decimal IgstTotal, decimal InvoiceTotal,
     decimal OldGoldTotal, decimal RoundOff, decimal NetPayable, decimal PaidTotal);
 
-/// <summary>A row of <c>sales.invoice_line</c>.</summary>
-public sealed record BillLine(
+/// <summary>A row of <c>sales.invoice_line</c>. Not sealed: the invoice API adds display fields (InvoiceLineDto).</summary>
+public record BillLine(
     short LineNo, long TagId, int TagRowVersion, long PurityId, decimal TouchPercent, string HsnCode,
     decimal GrossWt, decimal StoneWt, decimal NetWt, decimal FineWt,
     long DailyRateId, decimal RatePerGram, decimal MetalValue,
@@ -63,7 +68,7 @@ public sealed record BillLine(
     long TaxRuleId, decimal CgstPercent, decimal SgstPercent, decimal IgstPercent,
     decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal LineTotal);
 
-/// <summary>A row of <c>sales.invoice_old_gold</c>.</summary>
-public sealed record OldGoldLine(
+/// <summary>A row of <c>sales.invoice_old_gold</c>. Not sealed, as <see cref="BillLine"/>.</summary>
+public record OldGoldLine(
     short LineNo, string Description, string MetalType, decimal GrossWt, decimal LessWt, decimal NetWt,
     decimal TouchPercent, decimal FineWt, long? DailyRateId, decimal RatePerGram, decimal Amount);

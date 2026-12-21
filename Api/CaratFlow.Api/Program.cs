@@ -9,6 +9,7 @@ using CaratFlow.Api.Common.Services;
 using CaratFlow.Api.Core.Auth;
 using CaratFlow.Api.Core.Clients;
 using CaratFlow.Api.Core.Clients.Cli;
+using CaratFlow.Api.Sales.Billing;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -111,6 +112,9 @@ try
         .Bind(builder.Configuration.GetSection(PanOptions.Section))
         .ValidateOnStart();
     builder.Services.AddSingleton<IValidateOptions<PanOptions>, PanOptionsValidator>();
+
+    // Billing: the tax rule's name and the legal limits, from the optional "Billing" section.
+    builder.Services.AddSingleton(builder.Configuration.GetSection(BillingSettings.Section).Get<BillingSettings>() ?? new BillingSettings());
 
     // 6. Caching, DI Auto-Registration & Global Exception Handling
     builder.Services.AddMemoryCache();

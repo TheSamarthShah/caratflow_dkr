@@ -1,0 +1,125 @@
+using CaratFlow.Api.Common.Data;
+using CaratFlow.Api.Common.Exceptions;
+using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Sales.Billing;
+
+namespace CaratFlow.Api.Sales.Invoices;
+
+/// <summary>
+/// Header row of <c>sales.invoice</c>. <see cref="IPostedDocument"/> only makes BaseRepository refuse changes to a
+/// POSTED or VOID row; it does not register the document for voiding (see <see cref="InvoiceRepository"/>).
+/// </summary>
+public sealed class Invoice : IPostedDocument
+{
+    public long Id { get; set; }
+    public long BranchId { get; set; }
+    public string Status { get; set; } = DocumentStatus.Draft;
+    public string? InvoiceNo { get; set; }
+    public DateOnly InvoiceDate { get; set; }
+    public long? PartyId { get; set; }
+    public string? CustName { get; set; }
+    public string? CustPhone { get; set; }
+    public string? CustAddress { get; set; }
+    public string CustStateCode { get; set; } = "";
+    public string? CustGstin { get; set; }
+    public bool IsInterState { get; set; }
+    public string TaxRuleVersion { get; set; } = "";
+    public decimal TaxableTotal { get; set; }
+    public decimal CgstTotal { get; set; }
+    public decimal SgstTotal { get; set; }
+    public decimal IgstTotal { get; set; }
+    public decimal InvoiceTotal { get; set; }
+    public decimal OldGoldTotal { get; set; }
+    public decimal RoundOff { get; set; }
+    public decimal NetPayable { get; set; }
+    public decimal PaidTotal { get; set; }
+    public int? RowVersion { get; set; }
+}
+
+// ---- Request -----------------------------------------------------------------------------------------------
+
+/// <summary>
+/// Everything the counter may send, for both calculate and save. There is no field for a rate, weight, making, GST or
+/// total: the server reads or calculates those, and JSON properties without a field here have no effect.
+/// </summary>
+/// <param name="Id">Save only. Null = a new draft; otherwise the draft to replace, with its <c>RowVersion</c> (D4).</param>
+/// <param name="PartyId">Set: name, phone, address, state and GSTIN come from the party, and the Cust fields are ignored.</param>
+/// <param name="Lines">In scan order.</param>
+public sealed record InvoiceRequest(
+    long? Id,
+    int? RowVersion,
+    long? PartyId,
+    string? CustName,
+    string? CustPhone,
+    string? CustAddress,
+    string? CustStateCode,
+    IReadOnlyList<InvoiceLineInput?>? Lines,
+    IReadOnlyList<InvoiceOldGoldInput?>? OldGold,
+    IReadOnlyList<InvoicePaymentInput?>? Payments);
+
+/// <param name="TagRowVersion">The tag's row_version as scanned.</param>
+public sealed record InvoiceLineInput(long? TagId, int? TagRowVersion, decimal? DiscountAmount);
+
+/// <param name="TouchPercent">What the shop tested.</param>
+public sealed record InvoiceOldGoldInput(string? Description, string? MetalType, decimal? GrossWt, decimal? LessWt, decimal? TouchPercent);
+
+public sealed record InvoicePaymentInput(string? Mode, decimal? Amount, string? Reference);
+
+// ---- Response ----------------------------------------------------------------------------------------------
+
+/// <summary>A bill: calculated now (<c>Id</c> null until saved) or as stored.</summary>
+/// <param name="RateNotToday">At least one rate did not start today (IST): the counter warns, nothing is refused.</param>
+public sealed record InvoiceDto(
+    long? Id,
+    int? RowVersion,
+    string Status,
+    string? InvoiceNo,
+    DateOnly InvoiceDate,
+    long? PartyId,
+    string? CustName,
+    string? CustPhone,
+    string? CustAddress,
+    string CustStateCode,
+    string? CustGstin,
+    BillTotals Totals,
+    IReadOnlyList<InvoiceLineDto> Lines,
+    IReadOnlyList<InvoiceOldGoldDto> OldGold,
+    IReadOnlyList<BillPayment> Payments,
+    bool RateNotToday);
+
+/// <summary>A bill line plus what the screen shows. <c>base(line)</c> is the record's copy constructor: it copies every field.</summary>
+public sealed record InvoiceLineDto : BillLine
+{
+    public InvoiceLineDto(BillLine line) : base(line) { }
+
+    public required string TagNo { get; init; }
+    public required string PurityCode { get; init; }
+    public required bool RateNotToday { get; init; }
+}
+
+public sealed record InvoiceOldGoldDto : OldGoldLine
+{
+    public InvoiceOldGoldDto(OldGoldLine line) : base(line) { }
+
+    public required bool RateNotToday { get; init; }
+}
+
+/// <summary>What the service hands the controller; the warnings still need their texts.</summary>
+public sealed record PricedInvoice(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<AppErrorDetail> Problems);
+
+/// <summary>Answer of calculate and save.</summary>
+/// <param name="StateAssumed">The customer has no state, so GST uses the branch's state.</param>
+/// <param name="Warnings">Legal problems (cash limit, PAN, buyer details). A draft may be held with them.</param>
+public sealed record InvoiceResponse(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<ApiMessage> Warnings);
+
+/// <summary>One held draft in the list.</summary>
+public sealed record DraftListItem(
+    long Id, int RowVersion, DateOnly InvoiceDate, long? PartyId, string? CustName, string? CustPhone, int Items,
+    decimal NetPayable, DateTimeOffset UpdatedAt, string? UpdatedBy);
+
+// ---- Masters pricing reads ---------------------------------------------------------------------------------
+
+public sealed record BranchState(string Name, string? StateCode);
+
+/// <summary>A purity marked as its metal's fine reference: its buy rate values old gold.</summary>
+public sealed record FinePurity(long Id, string Code, string MetalType);

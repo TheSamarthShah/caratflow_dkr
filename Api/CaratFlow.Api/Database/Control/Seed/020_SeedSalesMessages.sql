@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Sales invoices (client migration 112, D18): server messages of the POST check, the billing claim,
--- the bill maths and the legal limits (Sales/Billing).
+-- the bill maths, the legal limits (Sales/Billing) and pricing a bill (Sales/Invoices).
 -- Idempotent (DbUp RunAlways): ON CONFLICT DO NOTHING.
 -- ============================================================================
 
@@ -13,7 +13,12 @@ VALUES
     ('DISCOUNT_EXCEEDS_MAKING',  'SALES',     'SERVER', 'ERROR', 'INLINE'),
     ('CASH_LIMIT_REACHED',       'SALES',     'SERVER', 'ERROR', 'DIALOG'),
     ('PAN_REQUIRED',             'SALES',     'SERVER', 'ERROR', 'INLINE'),
-    ('BUYER_DETAILS_REQUIRED',   'SALES',     'SERVER', 'ERROR', 'INLINE')
+    ('BUYER_DETAILS_REQUIRED',   'SALES',     'SERVER', 'ERROR', 'INLINE'),
+    ('RATE_NOT_SET',             'SALES',     'SERVER', 'ERROR', 'DIALOG'),
+    ('BRANCH_STATE_INVALID',     'SALES',     'SERVER', 'ERROR', 'DIALOG'),
+    ('TAX_RULE_NOT_AVAILABLE',   'SALES',     'SERVER', 'ERROR', 'DIALOG'),
+    ('FINE_PURITY_NOT_SET',      'SALES',     'SERVER', 'ERROR', 'DIALOG'),
+    ('OLD_METAL_NOT_ACCEPTED',   'SALES',     'SERVER', 'ERROR', 'INLINE')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO core.app_message_translations (message_code, lang_code, title, message_text)
@@ -25,5 +30,10 @@ VALUES
     ('DISCOUNT_EXCEEDS_MAKING',  'en', NULL, 'The discount can''t be more than the making charge (₹{{max}}).'),
     ('CASH_LIMIT_REACHED',       'en', 'Too much cash', 'Cash from one customer in a day must stay below ₹{{limit}}. Already taken today: ₹{{earlier}}; on this bill: ₹{{cash}}. Take the rest by card, UPI, bank or cheque.'),
     ('PAN_REQUIRED',             'en', NULL, 'PAN is required on bills above ₹{{limit}}.'),
-    ('BUYER_DETAILS_REQUIRED',   'en', NULL, 'Required on bills of ₹{{limit}} or more before GST.')
+    ('BUYER_DETAILS_REQUIRED',   'en', NULL, 'Required on bills of ₹{{limit}} or more before GST.'),
+    ('RATE_NOT_SET',             'en', 'No rate', 'No rate is set for {{purity}}. Enter today''s rate, then try again.'),
+    ('BRANCH_STATE_INVALID',     'en', 'Branch state missing', 'Branch {{branch}} has no valid GST state code (2 digits), so GST can''t be worked out. Set the branch''s state first.'),
+    ('TAX_RULE_NOT_AVAILABLE',   'en', 'GST rule missing', 'The GST rule {{code}} is missing, inactive or has no valid HSN code. Bills can''t be priced until it is fixed.'),
+    ('FINE_PURITY_NOT_SET',      'en', 'Fine purity not set', 'Old {{metal}} can''t be valued: exactly one active purity of this metal must be marked as the fine reference.'),
+    ('OLD_METAL_NOT_ACCEPTED',   'en', NULL, 'Only old gold and silver can be taken in exchange.')
 ON CONFLICT (message_code, lang_code) DO NOTHING;

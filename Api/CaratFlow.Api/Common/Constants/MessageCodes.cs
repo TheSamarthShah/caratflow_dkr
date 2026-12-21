@@ -244,4 +244,16 @@ public static class MessageCodes
     public const string PanRequired = "PAN_REQUIRED";
     /// <summary>GST rule 46: an unregistered buyer's name, address or state is missing (field names it, param <c>limit</c>).</summary>
     public const string BuyerDetailsRequired = "BUYER_DETAILS_REQUIRED";
+
+    // Billing: what the server needs to price a bill (Sales/Invoices)
+    /// <summary>No rate in force for a purity at this branch (HTTP 422, param <c>purity</c>).</summary>
+    public const string RateNotSet = "RATE_NOT_SET";
+    /// <summary>The branch has no 2-digit GST state code, so the tax type can't be decided (HTTP 422, param <c>branch</c>).</summary>
+    public const string BranchStateInvalid = "BRANCH_STATE_INVALID";
+    /// <summary>The tax rule named in the billing setting is missing, inactive or has no usable HSN (HTTP 422, param <c>code</c>).</summary>
+    public const string TaxRuleNotAvailable = "TAX_RULE_NOT_AVAILABLE";
+    /// <summary>Old gold needs exactly one active fine-reference purity for its metal (HTTP 422, param <c>metal</c>).</summary>
+    public const string FinePurityNotSet = "FINE_PURITY_NOT_SET";
+    /// <summary>Old metal other than gold or silver (field <c>oldGold[i].metalType</c>, param <c>metal</c>).</summary>
+    public const string OldMetalNotAccepted = "OLD_METAL_NOT_ACCEPTED";
 }

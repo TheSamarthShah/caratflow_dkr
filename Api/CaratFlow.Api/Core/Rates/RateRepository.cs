@@ -88,6 +88,29 @@ public sealed class RateRepository(IClientDb db) : BaseRepository<DailyRate, lon
             """, new { Id = id, cf_branch = branchId }, cancellationToken: ct));
     }
 
+    /// <summary>
+    /// The rate in force at <paramref name="at"/> for each purity: the newest <c>effective_from</c> that is not in the
+    /// future, among this branch's rates and those for all branches. A purity without one is missing from the result.
+    /// Whichever was entered to start later wins, so a newer all-branches rate replaces the branch's own.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<long, CurrentRate>> CurrentAsync(
+        IReadOnlyCollection<long> purityIds, long branchId, DateTimeOffset at, CancellationToken ct)
+    {
+        if (purityIds.Count == 0) return new Dictionary<long, CurrentRate>();
+
+        await using var conn = await Db.OpenAsync(ct);
+        // DISTINCT ON (PostgreSQL): keeps the first row of each purity in the ORDER BY.
+        var rates = await conn.QueryAsync<CurrentRate>(new CommandDefinition($"""
+            SELECT DISTINCT ON (r.purity_id)
+                   r.id AS "Id", r.purity_id AS "PurityId", r.sell_rate_per_gram AS "SellRatePerGram",
+                   r.buy_rate_per_gram AS "BuyRatePerGram", r.effective_from AS "EffectiveFrom"
+            FROM core.daily_rates r
+            WHERE r.purity_id = ANY(@Ids) AND r.effective_from <= @At AND {Visible}
+            ORDER BY r.purity_id, r.effective_from DESC, r.id DESC
+            """, new { Ids = purityIds.ToArray(), At = at, cf_branch = branchId }, cancellationToken: ct));
+        return rates.ToDictionary(r => r.PurityId);
+    }
+
     /// <summary>True when the purity exists and is active: a discontinued purity gets no new rates.</summary>
     public async Task<bool> PurityIsActiveAsync(long purityId, ClientWriteScope scope, CancellationToken ct) =>
         await scope.Transaction.Connection!.ExecuteScalarAsync<bool>(new CommandDefinition(

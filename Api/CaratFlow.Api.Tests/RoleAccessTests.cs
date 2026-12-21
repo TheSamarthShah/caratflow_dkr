@@ -23,15 +23,19 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         UsersList, UsersGet,
         AuditHistory,
         StockList, StockGet, StockSave, StockRemove, PurityList, PuritySave, CategorySave, StoneTypeSave,
+        SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete,
     }
 
     private static readonly Act[] ReadOnly =
         [Act.SessionMe, Act.Lookup, Act.RatesList, Act.RatesGet, Act.RatesHistory, Act.PartiesList, Act.PartiesGet,
-         Act.StockList, Act.StockGet, Act.PurityList];
+         Act.StockList, Act.StockGet, Act.PurityList, Act.SalesGet, Act.SalesDrafts];
+
+    /// <summary>Everyone at the counter, but not AUDITOR.</summary>
+    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete];
 
     private static readonly Act[] ManagerWrites =
         [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate,
-         Act.StockSave, Act.StockRemove, Act.CategorySave, Act.StoneTypeSave];
+         Act.StockSave, Act.StockRemove, Act.CategorySave, Act.StoneTypeSave, .. Billing];
 
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
@@ -42,7 +46,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites],
-        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit],
+        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing],
         [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
@@ -88,9 +92,13 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                                        making_type, making_value, received_on)
             VALUES (@No, @B, @Cat, @P, 91.6, 5, 0, 5, 4.58, 'FIXED', 100, CURRENT_DATE) RETURNING id
             """, new { No = $"RT{suffix}", B = Client.HomeBranchId, Cat = _category, P = _purity });
+        _draft = await conn.ExecuteScalarAsync<long>("""
+            INSERT INTO sales.invoice (branch_id, invoice_date, cust_state_code, is_inter_state, tax_rule_version)
+            VALUES (@B, CURRENT_DATE, '24', FALSE, 'test') RETURNING id
+            """, new { B = Client.HomeBranchId });
     }
 
-    private long _category, _tag;
+    private long _category, _tag, _draft;
 
     public Task DisposeAsync() => Task.CompletedTask;
 
@@ -102,8 +110,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
 
         if (Allowed[login].Contains(act))
         {
-            // The void endpoint is a stub until billing registers document types: the owner passes the
-            // permission check and then gets 404 for the unknown type.
+            // No document type can be voided yet: the owner passes the permission check and then gets 404.
             var expected = act == Act.Void ? HttpStatusCode.NotFound : HttpStatusCode.OK;
             Assert.True(response.StatusCode == expected, $"{login} {act}: expected {expected}, got {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         }
@@ -145,7 +152,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(login.Permissions, me.Permissions);
 
         var staff = await _http.LoginAsAsync(Client, RoleLogins.Staff);
-        Assert.Equal(["parties.view", "rates.view", "stock.view"], staff.Permissions);
+        Assert.Equal(["parties.view", "rates.view", "sales.view", "stock.view"], staff.Permissions);
     }
 
     private async Task<string> TokenAsync(string login)
@@ -202,6 +209,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Add(new { code, name = "Role cat", metalType = "GOLD", tagPrefix = "RC" }), token),
             Act.StoneTypeSave => _http.SendJsonAsync("/api/inventory/stone-types/save",
                 Add(new { code, name = "Role stone", defaultUnit = "CT" }), token),
+            Act.SalesGet => _http.SendJsonAsync($"/api/sales/invoices/{_draft}", null, token, HttpMethod.Get),
+            Act.SalesDrafts => _http.SendJsonAsync("/api/sales/invoices/drafts/list", new { }, token),
+            Act.SalesCalculate => _http.SendJsonAsync("/api/sales/invoices/calculate", new { lines = new[] { new { tagId = _tag, tagRowVersion = 1 } } }, token),
+            Act.SalesSave => _http.SendJsonAsync("/api/sales/invoices/save", new { lines = new[] { new { tagId = _tag, tagRowVersion = 1 } } }, token),
+            Act.SalesDelete => _http.SendJsonAsync($"/api/sales/invoices/{_draft}?rowVersion=1", null, token, HttpMethod.Delete),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

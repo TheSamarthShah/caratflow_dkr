@@ -48,7 +48,7 @@ public sealed class GoldenBillTests
     }
 
     /// <summary>Every value in <paramref name="expected"/> must be in <paramref name="actual"/>. Numbers compare as decimals: 0 = 0.00.</summary>
-    private static void Compare(string path, JsonNode expected, JsonNode? actual, List<string> mismatches)
+    internal static void Compare(string path, JsonNode expected, JsonNode? actual, List<string> mismatches)
     {
         switch (expected)
         {
