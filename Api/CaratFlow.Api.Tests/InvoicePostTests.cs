@@ -502,7 +502,7 @@ public sealed class InvoicePostTests(PostgresFixture db) : InvoiceTestBase(db)
         Assert.True(response.StatusCode == status, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         var message = Assert.Single((await response.ReadAsync<object>()).Messages);
         Assert.Equal(code, message.Code);
-        if (code != MessageCodes.NotFound) Assert.NotEqual(code, message.Text); // NOT_FOUND has no seeded text yet
+        Assert.NotEqual(code, message.Text);
         Assert.DoesNotContain("{{", message.Text);
         return message;
     }

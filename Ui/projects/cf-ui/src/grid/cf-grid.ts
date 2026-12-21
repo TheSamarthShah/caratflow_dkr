@@ -256,15 +256,25 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
   }
 
   acceptSaved(rows: readonly T[]) { this.editing.load(rows); }
-  /** Screen-supplied rows (e.g. a batch lookup) enter through the same write path as an editor. */
+  /**
+   * Screen-supplied rows (e.g. a batch lookup) enter through the same write path as an editor.
+   * `allowAdd: false` stops the USER (no blank row, no Ctrl+Insert) and every other source; only the screen itself
+   * ('system') may still add, e.g. a line for a scanned tag.
+   */
   addRow(patch: Partial<T>, source: InputSource = 'user') {
     const tracker = this.editing.tracker();
-    if (!tracker || this.def().allowAdd === false) return undefined;
+    if (!tracker || (this.def().allowAdd === false && source !== 'system')) return undefined;
     const key = tracker.addRow({}, tracker.rows().length, true);
     tracker.updateRow(key, patch, source);
     if (tracker.commitDraft(key)) return key;
     tracker.deleteRows([key]);
     return undefined;
+  }
+  /** The screen removes a row, exactly as Ctrl+Delete does: Ctrl+Z in the grid brings it back. */
+  deleteRow(key: RowKey): boolean {
+    if (this.def().allowDelete === false) return false;
+    this.editing.finish(); // an open editor freezes the row order, which would still name the removed row
+    return this.editing.remove(key);
   }
   setCell(key: RowKey, field: string, value: unknown, source: InputSource = 'user') {
     return this.editing.setCell(key, field, value, source);

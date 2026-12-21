@@ -25,6 +25,8 @@ export interface ApiResponse<T> {
   pagination?: PaginationMeta | null;
   traceId: string;
   timestamp: string;
+  /** HTTP status of a FAILED call, added by the API interceptor (0 = no answer). Not sent by the server. */
+  status?: number;
 }
 
 export interface ClientMessageItem {

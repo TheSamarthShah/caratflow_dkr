@@ -33,7 +33,6 @@
 .cf-th__filter--on { color: var(--cf-primary); }
 .cf-table tbody tr:nth-child(even) td { background: var(--cf-surface-zebra); }
 .cf-table tbody tr:hover td:not(.is-dirty):not(.cf-col--calc):not(.is-editing) { background: var(--cf-surface-sunken); }
-.cf-table tbody tr.cf-row--selected td { background: var(--cf-primary-soft); }
 .cf-table td.cf-col--rownum { width: 40px; color: var(--cf-ink-subtle); text-align: end; font-variant-numeric: tabular-nums; }
 .cf-table td.cf-col--calc { background: var(--cf-surface-sunken); font-weight: 600; }
 .cf-table tbody tr:nth-child(even) td.cf-col--calc { background: var(--cf-surface-sunken); }
@@ -41,6 +40,8 @@
 // Cell states (they win over zebra and hover).
 .cf-table td.is-dirty,
 .cf-table tbody tr:nth-child(even) td.is-dirty { background: var(--cf-dirty-bg); }
+// :nth-child(n) matches every row; it only makes this rule as strong as the even-row rules above, so that even rows show too.
+.cf-table tbody tr.cf-row--selected:nth-child(n) td { background: var(--cf-primary-soft); }
 .cf-table td.is-machine { box-shadow: inset 3px 0 0 var(--cf-ai-marker); }
 .cf-table td.is-error { box-shadow: inset 0 0 0 2px var(--cf-error); }
 .cf-table td.is-error::after {

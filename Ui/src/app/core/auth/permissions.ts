@@ -19,6 +19,8 @@ export const Permission = {
   stockViewCost: 'stock.viewCost',
   inventoryMasters: 'inventory.masters',
   puritiesEdit: 'purities.edit',
+  salesView: 'sales.view',
+  salesBill: 'sales.bill',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

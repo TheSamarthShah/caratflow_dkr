@@ -1,0 +1,15 @@
+<h2 class="held-title">{{ 'HELD_TITLE' | msg }}</h2>
+@if (error(); as text) {
+  <cf-banner kind="error" data-cf-field="heldError">{{ text }}</cf-banner>
+}
+<div class="held-grid">
+  <cf-grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
+    (rowActivated)="open($event)" />
+</div>
+<div class="held-foot">
+  <span><kbd class="cf-kbd">Enter</kbd> {{ 'HELD_OPEN' | msg }}</span>
+  @if (data.canDelete) {
+    <span><kbd class="cf-kbd">{{ keys.deleteRow[0] }}</kbd> {{ 'HELD_DELETE' | msg }}</span>
+  }
+  <button type="button" class="cf-btn cf-btn--secondary" mat-dialog-close data-cf-action="closeHeld">{{ 'HELD_CLOSE' | msg }}</button>
+</div>

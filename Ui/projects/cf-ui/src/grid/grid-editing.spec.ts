@@ -240,3 +240,34 @@ describe('editable CfGrid', () => {
     expect(grid.setCell(7, 'qty', 6).ok).toBe(false);
   });
 });
+
+describe('rows added and removed by the screen', () => {
+  it('allowAdd: false still takes a row from the screen itself, but from no one else', async () => {
+    const { f, grid, body, press, render } = await setup();
+    f.componentRef.setInput('def', { ...def, allowAdd: false });
+    await render();
+    expect(body()).toHaveLength(2); // no trailing blank row
+
+    expect(grid.addRow({ code: 'C', qty: 1 })).toBeUndefined();
+    expect(grid.addRow({ code: 'C', qty: 1 }, 'barcode')).toBeUndefined();
+    grid.focusFirst();
+    await press('Insert', { ctrlKey: true });
+    expect(grid.rows()).toHaveLength(2);
+
+    const key = grid.addRow({ code: 'C', qty: 1 }, 'system');
+    await render();
+    expect(key).toBeDefined();
+    expect(grid.rows().map((r) => r['code'])).toEqual(['B', 'A', 'C']);
+  });
+
+  it('deleteRow ends an open edit, removes the row, and Ctrl+Z brings it back', async () => {
+    const { grid, press, render } = await setup();
+    await press('Enter'); // editing row 7
+    expect(grid.deleteRow(7)).toBe(true);
+    await render();
+    expect(grid.rows().map((r) => r['id'])).toEqual([2]);
+    grid.focusFirst();
+    await press('z', { ctrlKey: true, code: 'KeyZ' });
+    expect(grid.rows().map((r) => r['id'])).toEqual([7, 2]);
+  });
+});

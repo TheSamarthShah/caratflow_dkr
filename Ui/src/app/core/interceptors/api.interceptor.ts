@@ -5,6 +5,7 @@ import { SessionService } from '../auth/session.service';
 import { ApiResponse } from '../models/api.model';
 import { LoadingService } from '../services/loading.service';
 import { MessageService } from '../services/message.service';
+import { HANDLES_OWN_MESSAGES } from './handles-own-messages';
 import { SKIP_GLOBAL_ERROR } from './skip-global-error';
 
 export { SKIP_GLOBAL_ERROR } from './skip-global-error';
@@ -85,8 +86,9 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         };
       }
 
-      messageService.dispatchMany(apiError.messages);
-      return throwError(() => apiError);
+      // A screen that shows its own messages opts out of the global ones, and of nothing else.
+      if (!req.context.get(HANDLES_OWN_MESSAGES)) messageService.dispatchMany(apiError.messages);
+      return throwError(() => ({ ...apiError, status: err.status }));
     }),
     finalize(() => loadingService.stop())
   );

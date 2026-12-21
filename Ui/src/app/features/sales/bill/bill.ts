@@ -1,0 +1,955 @@
+import {
+  afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, untracked, viewChild,
+} from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
+import {
+  CF_KEYMAP, cellKey, CfPart, CfScreenError, CfScreenParts, CfScreenTemplate, Decimal, FieldMessage, formatNumber, Mode, RowKey,
+} from '@cf/ui/core';
+import { CfBanner, CfErrorItem, CfErrorSummary } from '@cf/ui/feedback';
+import { CfForm } from '@cf/ui/form';
+import { CfGrid } from '@cf/ui/grid';
+import { CfStatusBar } from '@cf/ui/shell';
+import { CfConfirm, CfDirtyAware } from '@cf/ui/templates';
+import { firstValueFrom } from 'rxjs';
+import { Permission } from '../../../core/auth/permissions';
+import { SessionService } from '../../../core/auth/session.service';
+import { ApiMessage } from '../../../core/models/api.model';
+import { MessageService } from '../../../core/services/message.service';
+import { MsgPipe } from '../../../shared/pipes/msg.pipe';
+import { HeldBills, HeldBillsData } from '../held-bills/held-bills';
+import { ApiFailure, failureOf, SalesApi } from '../sales-api';
+import {
+  BillContent, billContent, contentOf, InvoiceDto, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
+  samePrice, ScannedTag,
+} from './bill-model';
+import { BillPricer } from './bill-pricer';
+import { BILL_CASH, BILL_CUSTOMER, BILL_CUSTOMER_LAYOUT, BILL_LINES, BILL_OLD_GOLD, BILL_PAYMENTS } from './bill.entity';
+import { ScanQueue, ScanResult } from './scan-queue';
+
+type Part = 'scan' | 'customer' | 'lines' | 'oldGold' | 'payments';
+type SummaryError = CfScreenError & CfErrorItem;
+type CellErrors = ReadonlyMap<string, FieldMessage>;
+
+/** A save whose answer never came, for a draft that already exists: what we sent, to compare with what is stored. */
+interface SentSave { id: number; rowVersion: number; content: BillContent }
+
+/** A write we don't know the result of. The bill stays locked until it is known. */
+type Unknown = { kind: 'saveNew' } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number };
+
+/** Keys of this screen only; the rest comes from CF_KEYMAP. None of them belongs to the browser. */
+export const BILL_KEYS = { fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', notThere: 'Alt+Y' };
+
+const NO_ERRORS: CellErrors = new Map();
+const LINE_VALUES = ['purityCode', 'grossWt', 'stoneWt', 'netWt', 'ratePerGram', 'makingAmount', 'stoneAmount', 'lineTotal'];
+const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
+
+/**
+ * The billing counter: scan, customer, old gold, payment, post. A hand-built screen TEMPLATE (D8, docs §6a).
+ *
+ * Every price comes from the server (BillPricer). The browser does two exact subtractions and no rounding:
+ * still due = net payable − paid, and change = cash received − cash on the bill.
+ *
+ * Writes that may have happened are never guessed at: see save(), checkSave() and send().
+ */
+@Component({
+  selector: 'app-bill',
+  imports: [CfForm, CfGrid, CfErrorSummary, CfBanner, CfStatusBar, MatIcon, MsgPipe],
+  templateUrl: './bill.html',
+  styleUrl: './bill.scss',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+})
+export class Bill implements CfScreenTemplate, CfDirtyAware {
+  /** Route parameter: 'new' or a bill id. */
+  readonly id = input.required<string>();
+
+  private readonly api = inject(SalesApi);
+  private readonly messages = inject(MessageService);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly confirm = inject(CfConfirm);
+  private readonly dialog = inject(MatDialog);
+  private readonly document = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.ownerDocument;
+  readonly registry = inject(ScreenActionRegistry);
+  readonly keys = inject(CF_KEYMAP);
+  readonly billKeys = BILL_KEYS;
+  readonly canBill = inject(SessionService).can(Permission.salesBill);
+  /** Confirming a post takes a second F9: Ctrl+Enter is left out, because a scanner sends Enter. */
+  readonly confirmKeys = this.keys.run.filter((k) => !/enter/i.test(k));
+
+  /** F-keys first: the first shortcut is the one shown on the button and in the status bar. */
+  private readonly holdKeys = fKeysFirst(this.keys.save);
+  readonly holdKey = this.holdKeys[0];
+
+  readonly customerDef = BILL_CUSTOMER;
+  readonly customerLayout = BILL_CUSTOMER_LAYOUT;
+  readonly lineDef = BILL_LINES;
+  readonly goldDef = BILL_OLD_GOLD;
+  readonly paymentDef = BILL_PAYMENTS;
+  readonly cashDef = BILL_CASH;
+
+  readonly customer = viewChild.required<CfForm>('customer');
+  readonly lines = viewChild.required<CfGrid>('lines');
+  readonly gold = viewChild.required<CfGrid>('gold');
+  readonly payments = viewChild.required<CfGrid>('payments');
+  private readonly cash = viewChild<CfForm>('cash');
+  private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scan');
+  private readonly promptPanel = viewChild<ElementRef<HTMLElement>>('promptPanel');
+  private readonly postedPanel = viewChild<ElementRef<HTMLElement>>('postedPanel');
+  private readonly postButton = viewChild<ElementRef<HTMLButtonElement>>('postButton');
+
+  /** F6 order. Empty lines and closed old gold are skipped; Alt+4 opens old gold. */
+  readonly parts = new CfScreenParts<Part>({
+    scan: () => this.scanPart,
+    customer: this.customer,
+    lines: () => this.linesPart,
+    oldGold: () => this.goldPart,
+    payments: this.payments,
+  });
+  readonly current = signal<Part | null>(null);
+
+  // ---- the bill on the screen (loaded together in load())
+  readonly mode = signal<Mode>('Detail');
+  readonly billId = signal<number | null>(null);
+  private readonly rowVersion = signal<number | null>(null);
+  /** The bill as stored: what a posted bill and a user without sales.bill see. */
+  readonly stored = signal<InvoiceDto | null>(null);
+  readonly customerInitial = signal<Row>({});
+  readonly customerValue = signal<Row>({});
+  readonly lineRows = signal<readonly Row[]>([]);
+  readonly goldRows = signal<readonly Row[]>([]);
+  readonly paymentRows = signal<readonly Row[]>([]);
+  readonly cashInitial = signal<Row>({});
+  readonly cashValue = signal<Row>({});
+  readonly goldOpen = signal(false);
+  /** Content as last saved (or empty): anything else is unsaved work. */
+  private readonly savedKey = signal('');
+  /** Raised for every bill shown: an answer meant for the previous bill is dropped. */
+  private shown = 0;
+
+  // ---- state
+  readonly ready = signal(false);
+  readonly busy = signal<'opening' | 'saving' | 'posting' | null>(null);
+  readonly unknown = signal<Unknown | null>(null);
+  /** The cashier has looked at the held bills since the save went missing. */
+  readonly heldSeen = signal(false);
+  readonly openFailed = signal(false);
+  readonly prompt = signal<{ net: string; customer: string; modes: string } | null>(null);
+  readonly priceChange = signal<{ oldNet: number; newNet: number } | null>(null);
+  /** Net payable a reopened bill was held at. */
+  private readonly heldNet = signal<number | null>(null);
+  readonly given = signal<{ received: string; change: string } | null>(null);
+  readonly editable = computed(() => this.mode() !== 'Detail');
+  readonly gridMode = computed<Mode>(() => (this.editable() ? 'Edit' : 'Detail'));
+  readonly locked = computed(() => !!this.busy() || !!this.unknown() || !!this.prompt());
+  private ownNavigation = false;
+  private closePrompt: (() => void) | null = null;
+  /** Waits between the automatic repeats of a post without an answer. */
+  retryDelays: readonly number[] = [1000, 2000, 4000];
+
+  // ---- messages
+  readonly customerMessages = signal<readonly FieldMessage[]>([]);
+  readonly lineErrors = signal<CellErrors>(NO_ERRORS);
+  readonly goldErrors = signal<CellErrors>(NO_ERRORS);
+  readonly paymentErrors = signal<CellErrors>(NO_ERRORS);
+  readonly screenMessages = signal<readonly string[]>([]);
+  readonly notices = signal<readonly string[]>([]);
+  readonly scanMessage = signal<string | null>(null);
+  readonly unavailable = signal<readonly RowKey[]>([]);
+  /** Lines to look at: scanned twice, or repriced because their tag changed. */
+  readonly highlight = signal<readonly RowKey[]>([]);
+  private readonly attempted = signal(false);
+
+  // ---- content and price
+  private readonly content = computed(() => billContent(
+    this.customerValue(), this.lines().rows(), this.gold().rows(), this.payments().rows()));
+  private readonly index = computed<RowIndex>(() => ({
+    lines: keysOf(this.lines()), oldGold: keysOf(this.gold()), payments: keysOf(this.payments()),
+  }));
+  readonly hasContent = computed(() => this.ready() && this.content().lines.length + this.content().oldGold.length > 0);
+  private readonly dirty = computed(() =>
+    this.ready() && this.editable() && this.busy() !== 'opening' && JSON.stringify(this.content()) !== this.savedKey());
+
+  readonly pricer = new BillPricer({
+    input: () => (this.ready() && this.editable() && this.busy() !== 'opening'
+      ? priceInput(this.content(), this.index(), this.lines().rows(), this.gold().rows()) : null),
+    calculate: (body) => this.api.calculate(body),
+    onPriced: (response, index) => this.showPrices(response, index),
+    onFailed: (failure, index) => this.priceRefused(failure, index),
+  });
+  readonly scans = new ScanQueue((tagNo) => this.scan(tagNo));
+
+  /** Totals to show: the last answer while billing, the stored ones otherwise. */
+  readonly bill = computed(() => (this.editable() ? (this.hasContent() ? this.pricer.answer()?.response.bill : null) : this.stored()) ?? null);
+  readonly updating = computed(() => this.editable() && this.pricer.pending());
+  readonly stale = computed(() => this.editable() && this.hasContent() && !this.pricer.fresh());
+  readonly totals = computed(() => {
+    const t = this.bill()?.totals;
+    if (!t) return null;
+    const due = this.due();
+    return {
+      interState: t.isInterState, hasOldGold: t.oldGoldTotal !== 0,
+      taxable: money(t.taxableTotal), cgst: money(t.cgstTotal), sgst: money(t.sgstTotal), igst: money(t.igstTotal),
+      invoice: money(t.invoiceTotal), oldGold: money(t.oldGoldTotal), roundOff: money(t.roundOff),
+      net: money(t.netPayable), paid: money(t.paidTotal),
+      due: due && !due.isZero() ? { over: due.compare(Decimal.ZERO) < 0, text: money(due.abs().toNumber()) } : null,
+    };
+  });
+  /** Subtraction 1 of 2: both numbers come from the same server answer. */
+  private readonly due = computed(() => {
+    const t = this.bill()?.totals;
+    return t ? Decimal.from(t.netPayable)!.minus(Decimal.from(t.paidTotal)!) : null;
+  });
+  /** Subtraction 2 of 2: what to hand back. Too little cash is "short by", never a negative change. */
+  readonly change = computed(() => {
+    const cash = this.cashOnBill();
+    const received = Decimal.from(num(this.cashValue()['cashReceived']));
+    if (!cash || !received) return null;
+    const change = received.minus(cash);
+    return { short: change.compare(Decimal.ZERO) < 0, text: money(change.abs().toNumber()), received: money(received.toNumber()) };
+  });
+  readonly cashOnBill = computed(() => {
+    if (!this.ready()) return null;
+    const cash = this.content().payments.filter((p) => p.mode === 'CASH' && p.amount !== null);
+    return cash.length ? cash.reduce((sum, p) => sum.plus(Decimal.from(p.amount)!), Decimal.ZERO) : null;
+  });
+
+  // ---- banners
+  readonly warnings = computed(() => {
+    const answer = this.editable() && this.hasContent() ? this.pricer.answer()?.response : null;
+    if (!answer) return [];
+    return [
+      ...answer.warnings.map((m) => this.warningText(m)),
+      ...(answer.bill.rateNotToday ? [this.text('BILL_RATE_NOT_TODAY')] : []),
+      ...(answer.stateAssumed ? [this.text('BILL_STATE_ASSUMED')] : []),
+    ];
+  });
+  readonly heldPrice = computed(() => {
+    const held = this.heldNet();
+    const now = this.pricer.answer()?.response.bill.totals.netPayable;
+    return held !== null && now !== undefined && held !== now ? { held: money(held), now: money(now) } : null;
+  });
+  readonly changedPrice = computed(() => {
+    const change = this.priceChange();
+    if (!change) return null;
+    const now = this.pricer.fresh() ? this.pricer.answer()!.response.bill.totals.netPayable : change.newNet;
+    return { oldNet: money(change.oldNet), newNet: money(now) };
+  });
+  readonly noPrice = computed(() => this.pricer.failure()?.unknown ?? false);
+
+  readonly summaryErrors = computed<readonly SummaryError[]>(() => {
+    if (!this.ready()) return [];
+    // Before Hold or Post only the server's messages are listed: a half-typed payment is not a mistake yet.
+    const fromServer = new Set([
+      ...this.customerMessages().map((m) => m.field), ...this.lineErrors().keys(), ...this.goldErrors().keys(), ...this.paymentErrors().keys(),
+    ]);
+    return this.parts.errors()
+      .filter((e) => this.attempted() || fromServer.has(e.rowKey === undefined ? e.field : cellKey(e.rowKey, e.field)))
+      .map((e) => ({ ...e, context: this.where(e) }));
+  });
+
+  // ---- actions
+  private readonly idle = computed(() => this.ready() && !this.locked());
+  readonly canHold = computed(() => this.idle() && this.editable() && this.hasContent() && !this.scans.busy());
+  readonly canPost = computed(() => this.canHold() && this.pricer.fresh() && !this.priceChange());
+  readonly canFillDue = computed(() => {
+    const due = this.due();
+    return this.idle() && this.editable() && this.pricer.fresh() && !!due && due.compare(Decimal.ZERO) > 0;
+  });
+  readonly canRetry = computed(() => !this.busy() && !this.prompt() &&
+    (this.scans.stopped() || this.noPrice() || this.openFailed() || ['post', 'saveCheck'].includes(this.unknown()?.kind ?? '')));
+  readonly actions = [
+    'post', 'hold', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable', 'notThere',
+  ];
+  readonly statusKeys = computed(() => keyHints(this.registry.actions(), [
+    ...(this.prompt() ? ['confirmPost', 'cancelPost'] : []),
+    'retry', 'post', 'hold', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []), 'nextPart', 'heldBills', 'nextBill',
+  ]));
+  readonly statusText = computed(() => {
+    if (this.busy() === 'saving') return [this.text('BILL_SAVING')];
+    if (this.busy() === 'posting') return [this.text('BILL_POSTING')];
+    return this.ready() && this.dirty() ? [this.text('BILL_UNSAVED')] : [];
+  });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    const always = computed(() => this.ready() && !this.busy() && !this.prompt());
+    this.registry.register([
+      { id: 'post', label: 'BILL_POST', enabled: this.canPost, shortcut: fKeysFirst(this.keys.run), run: () => this.askPost() },
+      { id: 'hold', label: 'BILL_HOLD', enabled: this.canHold, shortcut: this.holdKeys, run: () => this.hold() },
+      { id: 'fillDue', label: 'BILL_FILL_DUE', enabled: this.canFillDue, shortcut: BILL_KEYS.fillDue, run: () => this.fillDue() },
+      { id: 'nextBill', label: 'BILL_NEXT', enabled: always, shortcut: this.keys.newRecord, run: () => this.nextBill() },
+      { id: 'heldBills', label: 'HELD_TITLE', enabled: always, shortcut: BILL_KEYS.held, run: () => this.openHeld() },
+      { id: 'nextPart', label: 'ACTION_NEXT_PART', enabled: this.idle, shortcut: this.keys.nextPart,
+        run: () => { this.parts.focusNext(this.current()); } },
+      { id: 'prevPart', label: 'ACTION_PREV_PART', enabled: this.idle, shortcut: this.keys.prevPart,
+        run: () => { this.parts.focusPrev(this.current()); } },
+      ...this.parts.names.map((name, i) => ({
+        id: `part${i + 1}`, label: PART_LABEL[name], enabled: this.idle, shortcut: this.keys.parts[i], run: () => this.goTo(name),
+      })),
+      // The grid handles this key itself while its cursor is in a row; listed here so the status bar can show it.
+      { id: 'removeLine', label: 'BILL_REMOVE_LINE', enabled: computed(() => this.idle() && this.editable()), shortcut: this.keys.deleteRow,
+        run: () => undefined },
+      { id: 'retry', label: 'BILL_RETRY', enabled: this.canRetry, shortcut: BILL_KEYS.retry, run: () => this.retry() },
+      { id: 'acceptPrice', label: 'BILL_ACCEPT_PRICE', shortcut: BILL_KEYS.acceptPrice,
+        enabled: computed(() => this.idle() && !!this.priceChange() && this.pricer.fresh()), run: () => this.acceptPrice() },
+      { id: 'removeUnavailable', label: 'BILL_REMOVE_UNAVAILABLE', shortcut: BILL_KEYS.removeUnavailable,
+        enabled: computed(() => this.idle() && this.editable() && this.unavailable().length > 0), run: () => this.removeUnavailable() },
+      { id: 'notThere', label: 'BILL_NOT_THERE', shortcut: BILL_KEYS.notThere,
+        enabled: computed(() => this.unknown()?.kind === 'saveNew' && this.heldSeen() && !this.busy()), run: () => this.unknown.set(null) },
+    ], { destroyRef });
+    destroyRef.onDestroy(() => {
+      this.shown++;
+      this.scans.clear();
+      this.closePrompt?.();
+    });
+
+    afterNextRender(() => this.ready.set(true));
+    effect(() => {
+      const id = this.id();
+      untracked(() => this.route(id));
+    });
+    // A party that was forgotten (its text edited) takes its address along; the lookup clears the mapped fields only.
+    let hadParty = false;
+    effect(() => {
+      const partyId = this.customerValue()['partyId'] ?? null;
+      untracked(() => {
+        if (hadParty && partyId === null && this.editable()) this.customer().set({ custAddress: null }, 'system');
+        hadParty = partyId !== null;
+      });
+    });
+  }
+
+  describe() {
+    return { mode: this.mode(), id: this.billId(), totals: this.bill()?.totals ?? null, parts: this.parts.describe(), actions: this.actions };
+  }
+
+  hasUnsavedChanges(): boolean {
+    return !this.ownNavigation && (!!this.unknown() || this.busy() === 'posting' || this.busy() === 'saving' || this.dirty());
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent) {
+    if (this.hasUnsavedChanges()) event.preventDefault();
+  }
+
+  // ------------------------------------------------------------------------------------------------ open a bill
+
+  private route(id: string) {
+    if (id === 'new') this.startNew();
+    else if (Number(id) !== this.billId()) void this.open(Number(id)); // equal: our own move after a save
+  }
+
+  private startNew() {
+    this.load(null, this.canBill ? 'Add' : 'Detail');
+    this.busy.set(null);
+    this.focusLater(() => this.scanInput()?.nativeElement.focus());
+  }
+
+  private async open(id: number) {
+    this.load(null, 'Detail');
+    this.busy.set('opening');
+    const mine = this.shown;
+    try {
+      const bill = await this.api.get(id);
+      if (mine !== this.shown) return;
+      this.showStored(bill);
+      // Until the grids hold the new rows nothing may be priced: the request would mix two bills.
+      await this.rendered();
+    } catch (error) {
+      if (mine !== this.shown) return;
+      const failure = failureOf(error);
+      this.openFailed.set(failure.unknown);
+      this.screenMessages.set(this.textsOf(failure));
+    } finally {
+      if (this.busy() === 'opening') this.busy.set(null);
+    }
+    this.focusLater(() => this.scanInput()?.nativeElement.focus());
+  }
+
+  /** A draft opens for billing (at today's rate); a posted bill, or any bill without sales.bill, is read-only. */
+  private showStored(bill: InvoiceDto) {
+    const draft = bill.status === 'DRAFT' && this.canBill;
+    this.load(bill, draft ? 'Add' : 'Detail');
+    if (draft) this.heldNet.set(bill.totals.netPayable);
+  }
+
+  /** The one place that puts a bill (or a blank one) on the screen: mode, initial values and rows change together. */
+  private load(bill: InvoiceDto | null, mode: Mode) {
+    this.shown++;
+    this.scans.clear();
+    this.pricer.reset();
+    this.clearMessages();
+    this.scanMessage.set(null);
+    this.notices.set([]);
+    this.highlight.set([]);
+    this.unknown.set(null);
+    this.heldSeen.set(false);
+    this.openFailed.set(false);
+    this.priceChange.set(null);
+    this.heldNet.set(null);
+    this.given.set(null);
+
+    this.billId.set(bill?.id ?? null);
+    this.rowVersion.set(bill?.rowVersion ?? null);
+    this.stored.set(bill);
+    this.mode.set(mode);
+    const { partyId, custName, custPhone, custAddress, custStateCode, custGstin } = bill ?? ({} as Partial<InvoiceDto>);
+    this.customerInitial.set(bill ? { partyId, partyName: partyId ? custName : null, custName, custPhone, custAddress, custStateCode, custGstin } : {});
+    this.lineRows.set([...(bill?.lines ?? [])]);
+    this.goldRows.set([...(bill?.oldGold ?? [])]);
+    this.paymentRows.set((bill?.payments ?? []).map((p, i) => ({ ...p, lineNo: i + 1 })));
+    this.goldOpen.set(!!bill?.oldGold.length);
+    this.cashInitial.set({});
+    this.savedKey.set(JSON.stringify(bill ? contentOf(bill) : billContent({}, [], [], [])));
+  }
+
+  // ------------------------------------------------------------------------------------------------ scan
+
+  /** Enter ends a scan. The box is emptied at once and keeps the focus, ready for the next tag. */
+  onScanEnter(event: Event) {
+    event.preventDefault();
+    const box = event.target as HTMLInputElement;
+    const tagNo = box.value.trim();
+    box.value = '';
+    // Some scanners send Enter twice, so an empty box never moves the focus; it only tries waiting scans again.
+    if (!tagNo) {
+      if (this.scans.stopped()) void this.scans.retry();
+      return;
+    }
+    this.scanMessage.set(null);
+    this.highlight.set([]);
+    void this.scans.push(tagNo);
+  }
+
+  private async scan(tagNo: string): Promise<ScanResult> {
+    const mine = this.shown;
+    if (this.isOnBill(this.lineOf(tagNo), tagNo)) return 'done';
+    let tag: ScannedTag;
+    try {
+      tag = await this.api.tagByNo(tagNo);
+    } catch (error) {
+      if (mine !== this.shown) return 'done';
+      const failure = failureOf(error);
+      // Signed out or throttled: the tag itself was not refused, so the scan is kept too.
+      if (failure.unknown || failure.status === 401 || failure.status === 429) {
+        this.scanMessage.set(this.text('BILL_SCAN_NO_ANSWER', { n: this.scans.waiting().length }));
+        return 'keep';
+      }
+      this.scanMessage.set(`${tagNo}: ${this.textsOf(failure).join(' ')}`);
+      return 'done';
+    }
+    if (mine !== this.shown || this.isOnBill(this.lineOf(String(tag.id)), tag.tagNo)) return 'done';
+    if (tag.status !== 'IN_STOCK') {
+      this.scanMessage.set(this.text('BILL_TAG_NOT_IN_STOCK', { tagNo: tag.tagNo, status: this.text(`TAG_STATUS_${tag.status}`) }));
+      return 'done';
+    }
+    this.lines().addRow({ tagId: tag.id, tagNo: tag.tagNo, tagRowVersion: tag.rowVersion }, 'system');
+    this.pricer.now();
+    return 'done';
+  }
+
+  private isOnBill(line: RowKey | undefined, tagNo: string): boolean {
+    if (line === undefined) return false;
+    this.highlight.set([line]);
+    this.scanMessage.set(this.text('BILL_ALREADY_ON_BILL', { tagNo }));
+    return true;
+  }
+
+  /** The line of a tag, by number (any case) or id. */
+  private lineOf(tag: string): RowKey | undefined {
+    const row = this.lines().rows().find((r) =>
+      String(r['tagNo']).toLowerCase() === tag.toLowerCase() || String(r['tagId']) === tag);
+    return row && this.lines().keyOf(row);
+  }
+
+  // ------------------------------------------------------------------------------------------------ prices
+
+  /** Writes the server's numbers into the rows the request was made from. */
+  private showPrices({ bill }: InvoiceResponse, index: RowIndex) {
+    this.write(this.lines(), index.lines, bill.lines, LINE_VALUES);
+    this.write(this.gold(), index.oldGold, bill.oldGold, GOLD_VALUES);
+    if (bill.partyId !== null) this.customer().set({ custAddress: bill.custAddress }, 'system');
+    this.clearMessages();
+  }
+
+  private write(grid: CfGrid, keys: readonly RowKey[], values: readonly Row[], fields: readonly string[]) {
+    for (const row of grid.rows()) {
+      const key = grid.keyOf(row)!;
+      const at = keys.indexOf(key); // −1: a half-typed row that was not priced shows no numbers
+      for (const field of fields) {
+        const value = values[at]?.[field] ?? null;
+        if ((row[field] ?? null) !== value) grid.setCell(key, field, value, 'system');
+      }
+    }
+  }
+
+  private priceRefused(failure: ApiFailure, index: RowIndex) {
+    if (failure.unknown) return; // the "no price" banner offers to try again
+    void this.refused(failure, index);
+  }
+
+  // ------------------------------------------------------------------------------------------------ server messages
+
+  private clearMessages() {
+    this.attempted.set(false);
+    this.customerMessages.set([]);
+    this.lineErrors.set(NO_ERRORS);
+    this.goldErrors.set(NO_ERRORS);
+    this.paymentErrors.set(NO_ERRORS);
+    this.screenMessages.set([]);
+    this.unavailable.set([]);
+  }
+
+  /** Each message to its field, the rest to the summary. A tag that changed is read again and its line repriced. */
+  private async refused(failure: ApiFailure, index: RowIndex) {
+    const routed = routeBillMessages(failure.messages, index, (tag) => this.lineOf(tag));
+    this.customerMessages.set(routed.customer);
+    this.lineErrors.set(routed.lines);
+    this.goldErrors.set(routed.oldGold);
+    this.paymentErrors.set(routed.payments);
+    this.unavailable.set(routed.unavailable);
+    this.screenMessages.set(routed.screen.map((m) => this.warningText(m)));
+    if (routed.oldGold.size) this.goldOpen.set(true);
+    if (routed.changed.length) await this.readAgain(routed.changed);
+  }
+
+  private async readAgain(keys: readonly RowKey[]) {
+    const mine = this.shown;
+    for (const key of keys) {
+      const row = this.lines().rows().find((r) => this.lines().keyOf(r) === key);
+      if (!row) continue;
+      try {
+        const tag = await this.api.tag(row['tagId'] as number);
+        if (mine !== this.shown) return;
+        if (tag.status === 'IN_STOCK' && tag.rowVersion !== row['tagRowVersion']) {
+          this.lines().setCell(key, 'tagRowVersion', tag.rowVersion, 'system');
+          this.highlight.update((list) => [...new Set([...list, key])]);
+          this.notices.update((list) => [...list, this.text('BILL_TAG_REPRICED', { tagNo: tag.tagNo })]);
+          this.pricer.now();
+        } else if (tag.status !== 'IN_STOCK') {
+          this.pricer.refresh(); // pricing now names it as not available
+        }
+      } catch {
+        if (mine !== this.shown) return;
+        // The line keeps its "tag changed" mark; the next price or post asks again.
+      }
+    }
+  }
+
+  removeUnavailable() {
+    for (const key of this.unavailable()) this.lines().deleteRow(key);
+    this.clearMessages();
+    this.pricer.now();
+    this.scanInput()?.nativeElement.focus();
+  }
+
+  // ------------------------------------------------------------------------------------------------ payment
+
+  /** The row of the payments grid that has the cursor (a key as text), kept for F8. */
+  private paymentRow: string | null = null;
+
+  onPaymentsFocus(event: FocusEvent) {
+    this.current.set('payments');
+    this.paymentRow = (event.target as HTMLElement).closest<HTMLElement>('[data-cf-row]')?.dataset['cfRow'] ?? null;
+  }
+
+  /**
+   * F8: puts what is still due on the payment under the cursor, else on the first one without an amount, else on a
+   * new cash payment. A row that already has an amount gets the due amount ADDED (exact, no rounding).
+   */
+  fillDue() {
+    const due = this.due();
+    if (!due || due.compare(Decimal.ZERO) <= 0) return;
+    const priced = this.pricer.answer()!.index.payments;
+    const grid = this.payments();
+    grid.submit(); // ends an open cell edit
+    const rows = grid.rows();
+    const at = this.current() === 'payments' ? this.paymentRow : null;
+    const row = at !== null ? rows.find((r) => String(grid.keyOf(r)) === at) : rows.find((r) => num(r['amount']) === null);
+    let key = row ? grid.keyOf(row) : (at ?? undefined); // a key without a row: the blank last line
+    if (key === undefined) {
+      key = grid.addRow({ mode: 'CASH', amount: due.toNumber() })!;
+    } else {
+      // Only an amount that was part of this price is already taken off "still due".
+      const paid = row && priced.includes(key) ? Decimal.from(num(row['amount'])) : null;
+      grid.setCell(key, 'amount', (paid ? paid.plus(due) : due).toNumber());
+    }
+    this.pricer.now();
+    const target = key;
+    this.focusLater(() => {
+      const mode = grid.rows().find((r) => grid.keyOf(r) === target)?.['mode'];
+      if (mode === 'CASH') this.leavePayments();
+      else grid.focusCell(target, 'reference');
+    });
+  }
+
+  /** After the last payment: cash received when there is cash, else the Post button. */
+  leavePayments() {
+    if (!this.cashOnBill() || !this.cash()?.focusFirst()) void this.focusPost();
+  }
+
+  /** Post is disabled (and can't take the focus) until the bill is priced, so wait, unless the cashier moved on. */
+  async focusPost() {
+    const before = this.document.activeElement;
+    await this.pricer.settled();
+    await this.rendered();
+    if (this.document.activeElement === before) this.postButton()?.nativeElement.focus();
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold
+
+  private async hold() {
+    if (!(await this.checked())) return;
+    await this.whileBusy('saving', async () => {
+      if (await this.save()) this.notices.set([this.text('BILL_HELD')]);
+    });
+  }
+
+  /** Shows what is missing (reference, description, unresolved customer). Server messages of the last try go first. */
+  private async checked(): Promise<boolean> {
+    this.clearMessages();
+    this.notices.set([]);
+    await this.rendered(); // an old server message would still count as an error of its grid
+    this.attempted.set(true);
+    if (this.parts.submitAll()) return true;
+    if (!this.gold().valid()) this.goldOpen.set(true);
+    await this.rendered();
+    const first = this.summaryErrors()[0];
+    if (first) this.jump(first);
+    return false;
+  }
+
+  /** Saves what is on the screen. Null: not saved, or not known (then `unknown` says so and the bill is locked). */
+  private async save(): Promise<InvoiceDto | null> {
+    const content = this.content();
+    const index = this.index();
+    const id = this.billId();
+    const rowVersion = this.rowVersion();
+    let bill: InvoiceDto;
+    try {
+      bill = (await this.api.save({ ...content, id, rowVersion })).bill;
+    } catch (error) {
+      const failure = failureOf(error);
+      if (!failure.unknown) {
+        void this.refused(failure, index);
+        return null;
+      }
+      // A new bill has no id to look up. Sending it again could hold it twice, so the cashier looks first.
+      if (id === null) {
+        this.heldSeen.set(false);
+        this.unknown.set({ kind: 'saveNew' });
+        return null;
+      }
+      return this.checkSave({ id, rowVersion: rowVersion!, content });
+    }
+    await this.adopt(bill, content);
+    return bill;
+  }
+
+  /**
+   * No answer for a draft that exists: not sent again, because if the first save did arrive its version has moved and
+   * the repeat would fail with a conflict against ourselves. Read the bill instead and compare.
+   */
+  private async checkSave(sent: SentSave): Promise<InvoiceDto | null> {
+    let stored: InvoiceDto;
+    try {
+      stored = await this.api.get(sent.id);
+    } catch (error) {
+      const failure = failureOf(error);
+      if (failure.unknown) {
+        this.unknown.set({ kind: 'saveCheck', sent });
+        return null;
+      }
+      this.unknown.set(null);
+      this.screenMessages.set(this.textsOf(failure));
+      return null;
+    }
+    this.unknown.set(null);
+    if (stored.status !== 'DRAFT') {
+      this.showStored(stored);
+      return null;
+    }
+    if (stored.rowVersion !== sent.rowVersion && isWhatWeSent(sent.content, contentOf(stored))) {
+      await this.adopt(stored, sent.content);
+      return stored;
+    }
+    // Same version: our save never arrived. Another version with other content: someone else changed the bill.
+    this.screenMessages.set([this.text(stored.rowVersion === sent.rowVersion ? 'BILL_NOT_SAVED' : 'BILL_CHANGED_ELSEWHERE')]);
+    return null;
+  }
+
+  /** The saved bill's id and version, and its URL: from now on a browser refresh opens the real bill. */
+  private async adopt(bill: InvoiceDto, content: BillContent) {
+    this.billId.set(bill.id);
+    this.rowVersion.set(bill.rowVersion);
+    this.savedKey.set(JSON.stringify(content));
+    this.attempted.set(false);
+    this.heldNet.set(null);
+    if (this.id() === String(bill.id)) return;
+    this.ownNavigation = true;
+    try {
+      await this.router.navigate(['/sales/bill', bill.id], { replaceUrl: true });
+    } finally {
+      this.ownNavigation = false;
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------ post
+
+  /** First F9: shows what will be posted. There is no void yet, and F9 sits between F8 and F10. */
+  private async askPost() {
+    if (!(await this.checked())) return;
+    await this.pricer.settled(); // ending an open cell edit may have changed the bill
+    if (!this.canPost()) return;
+    const bill = this.bill()!;
+    this.prompt.set({
+      net: money(bill.totals.netPayable),
+      customer: bill.custName ?? this.text('BILL_WALK_IN'),
+      modes: this.content().payments.map((p) => `${this.text(`PAY_MODE_${p.mode}`)} ₹${money(p.amount)}`).join(' · ') || this.text('BILL_NO_PAYMENT'),
+    });
+    // A modal scope hides every other shortcut: only F9 posts and only Esc goes back.
+    const unregister = this.registry.register([
+      { id: 'confirmPost', label: 'BILL_POST', enabled: signal(true), shortcut: this.confirmKeys, run: () => this.confirmPost() },
+      { id: 'cancelPost', label: 'BILL_BACK', enabled: signal(true), shortcut: this.keys.cancel, run: () => this.cancelPost() },
+    ], { modal: true });
+    this.closePrompt = () => {
+      unregister();
+      this.closePrompt = null;
+      this.prompt.set(null);
+    };
+    this.focusLater(() => this.promptPanel()?.nativeElement.focus());
+  }
+
+  cancelPost() {
+    this.closePrompt?.();
+    this.focusLater(() => this.focusPost());
+  }
+
+  /** Second F9: save, compare with what the cashier saw, post. */
+  async confirmPost() {
+    if (!this.closePrompt) return;
+    const seen = this.bill()!;
+    this.closePrompt();
+    await this.whileBusy('posting', async () => {
+      const saved = await this.save(); // moves the URL to the bill's id before anything is posted
+      if (!saved) return;
+      // Saving prices again, and posting compares only with that price: a change in between would go unseen.
+      if (!samePrice(seen, saved)) {
+        this.priceChanged(seen.totals.netPayable, saved.totals.netPayable);
+        return;
+      }
+      await this.send(saved.id!, saved.rowVersion!, false);
+    });
+  }
+
+  /**
+   * Posts the draft. Without a clear answer the SAME post is sent again: the server posts a bill once and answers
+   * `alreadyPosted` after that, which is a success here.
+   * @param doubt An earlier post had no answer: then only an answer about this bill counts as a refusal.
+   */
+  private async send(id: number, rowVersion: number, doubt: boolean) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const { bill } = await this.api.post(id, rowVersion);
+        this.showPosted(bill);
+        return;
+      } catch (error) {
+        const failure = failureOf(error);
+        if (!failure.unknown && (!doubt || [404, 409, 422].includes(failure.status))) {
+          this.unknown.set(null);
+          this.postRefused(failure);
+          return;
+        }
+        doubt = true;
+        if (attempt >= this.retryDelays.length) {
+          this.unknown.set({ kind: 'post', id, rowVersion });
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, this.retryDelays[attempt]));
+      }
+    }
+  }
+
+  private showPosted(bill: InvoiceDto) {
+    const change = this.change();
+    this.load(bill, 'Detail');
+    if (change && !change.short) this.given.set({ received: change.received, change: change.text });
+    // The heading, not a button: a second Enter from the scanner must not clear the invoice number.
+    this.focusLater(() => this.postedPanel()?.nativeElement.focus());
+  }
+
+  private postRefused(failure: ApiFailure) {
+    const change = failure.messages.find((m) => m.code === 'BILL_PRICE_CHANGED');
+    if (change) {
+      this.priceChanged(Number(change.params?.['oldNet']), Number(change.params?.['newNet']));
+      return;
+    }
+    void this.refused(failure, this.index());
+    // Posting stops at the first bad tag; pricing names them all.
+    if (failure.messages.some((m) => m.code === 'TAG_NOT_AVAILABLE')) this.pricer.refresh();
+    if (failure.messages.some((m) => m.field === 'payments')) this.focusLater(() => this.payments().focusFirst());
+  }
+
+  /** Never posts again by itself: the cashier tells the customer, accepts and corrects the payment. */
+  private priceChanged(oldNet: number, newNet: number) {
+    this.priceChange.set({ oldNet, newNet });
+    this.pricer.refresh();
+  }
+
+  private acceptPrice() {
+    this.priceChange.set(null);
+    this.heldNet.set(null);
+    this.focusLater(() => this.payments().focusFirst());
+  }
+
+  // ------------------------------------------------------------------------------------------------ other actions
+
+  /** One key for everything that got no answer. */
+  private async retry() {
+    const unknown = this.unknown();
+    if (unknown?.kind === 'post') {
+      await this.whileBusy('posting', () => this.send(unknown.id, unknown.rowVersion, true));
+    } else if (unknown?.kind === 'saveCheck') {
+      await this.whileBusy('saving', async () => {
+        if (await this.checkSave(unknown.sent)) this.notices.set([this.text('BILL_HELD')]);
+      });
+    } else if (this.openFailed()) {
+      await this.open(Number(this.id()));
+    } else {
+      if (this.noPrice()) this.pricer.refresh();
+      if (this.scans.stopped()) await this.scans.retry();
+    }
+  }
+
+  private async nextBill() {
+    if (this.id() !== 'new') {
+      await this.router.navigate(['/sales/bill', 'new']); // the unsaved-changes guard asks
+      return;
+    }
+    if (this.hasUnsavedChanges() && !(await this.confirm.discardChanges())) return;
+    this.startNew();
+  }
+
+  private async openHeld() {
+    const ref = this.dialog.open<HeldBills, HeldBillsData, number>(HeldBills, {
+      data: { currentId: this.billId(), canDelete: this.canBill },
+      width: '900px', maxWidth: '95vw', autoFocus: false, restoreFocus: true, ariaLabel: this.text('HELD_TITLE'),
+    });
+    const id = await firstValueFrom(ref.afterClosed());
+    this.heldSeen.set(true);
+    if (id === undefined) return;
+    if (this.id() !== String(id)) await this.router.navigate(['/sales/bill', id]); // the guard asks
+    else if (!this.hasUnsavedChanges() || (await this.confirm.discardChanges())) await this.open(id);
+  }
+
+  async goTo(part: Part) {
+    if (part === 'oldGold' && !this.goldOpen()) {
+      this.goldOpen.set(true);
+      await this.rendered();
+    }
+    this.parts.focusPart(this.parts.names.indexOf(part));
+  }
+
+  afterCustomer() {
+    if (!this.linesPart.focusFirst()) this.payments().focusFirst();
+  }
+
+  jump(error: SummaryError) {
+    if (error.part === 'customer') this.customer().focusField(error.field);
+    else if (error.rowKey !== undefined) {
+      const grid = error.part === 'lines' ? this.lines() : error.part === 'oldGold' ? this.gold() : this.payments();
+      grid.focusCell(error.rowKey, error.field);
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------ helpers
+
+  private readonly scanPart: CfPart = {
+    valid: signal(true), dirty: signal(false), errors: signal([]),
+    describe: () => ({ waiting: this.scans.waiting() }),
+    submit: () => true,
+    focusFirst: () => this.focusScan(),
+    focusLast: () => this.focusScan(),
+  };
+  private readonly linesPart = this.skipUnless(this.lines, () => this.lines().rows().length > 0);
+  private readonly goldPart = this.skipUnless(this.gold, () => this.goldOpen());
+
+  private focusScan(): boolean {
+    const box = this.scanInput()?.nativeElement;
+    box?.focus();
+    return !!box;
+  }
+
+  /** The grid as a screen part that F6 passes over while there is nothing to go to. */
+  private skipUnless(grid: () => CfGrid, usable: () => boolean): CfPart {
+    return {
+      valid: computed(() => grid().valid()), dirty: computed(() => grid().dirty()), errors: computed(() => grid().errors()),
+      describe: () => grid().describe(),
+      submit: () => grid().submit(),
+      focusFirst: () => usable() && grid().focusFirst(),
+      focusLast: () => usable() && grid().focusLast(),
+    };
+  }
+
+  /** Locks the bill while it is being saved or posted, then gives the focus back if nothing else took it. */
+  private async whileBusy(kind: 'saving' | 'posting', work: () => Promise<void>) {
+    const before = this.document.activeElement as HTMLElement | null;
+    this.busy.set(kind);
+    try {
+      await work();
+    } finally {
+      this.busy.set(null);
+    }
+    this.focusLater(() => {
+      const now = this.document.activeElement;
+      if (now && now !== this.document.body) return;
+      // The confirm panel is gone after a refused post: the scan box then, so that no scan is typed into nowhere.
+      if (before?.isConnected) before.focus();
+      else this.focusScan();
+    });
+  }
+
+  private text(code: string, params?: Record<string, unknown>): string {
+    return this.messages.resolve(code, params).text;
+  }
+
+  private textsOf(failure: ApiFailure): string[] {
+    return failure.unknown || !failure.messages.length ? [this.text('BILL_NO_ANSWER')] : failure.messages.map((m) => m.text);
+  }
+
+  /** A message without its own place on the screen: with its field's name, and for PAN what to do about it. */
+  private warningText(m: ApiMessage): string {
+    if (m.code === 'PAN_REQUIRED') {
+      return `${m.text} ${this.text(this.customerValue()['partyId'] == null ? 'BILL_PAN_WALK_IN' : 'BILL_PAN_PARTY')}`;
+    }
+    const field = BILL_CUSTOMER.fields.find((f) => f.name === m.field);
+    return field ? `${this.text(field.label)}: ${m.text}` : m.text;
+  }
+
+  /** "Line 2" for a row, else the part's name. */
+  private where(error: SummaryError): string {
+    const label = this.text(PART_LABEL[error.part as Part]);
+    if (error.rowKey === undefined) return label;
+    const grid = error.part === 'lines' ? this.lines() : error.part === 'oldGold' ? this.gold() : this.payments();
+    return `${label} ${keysOf(grid).indexOf(error.rowKey) + 1}`;
+  }
+
+  private rendered(): Promise<void> {
+    return new Promise((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
+  }
+
+  private focusLater(focus: () => void) {
+    afterNextRender(focus, { injector: this.injector });
+  }
+}
+
+const PART_LABEL: Record<Part, string> = {
+  scan: 'BILL_SCAN', customer: 'BILL_CUSTOMER', lines: 'BILL_LINES', oldGold: 'BILL_OLD_GOLD', payments: 'BILL_PAYMENTS',
+};
+
+const isFKey = (key: string) => /^F\d+$/.test(key);
+const fKeysFirst = (keys: readonly string[]) => [...keys.filter(isFKey), ...keys.filter((k) => !isFKey(k))];
+const keysOf = (grid: CfGrid): RowKey[] => grid.rows().map((row) => grid.keyOf(row)!);
+const money = (value: unknown): string => formatNumber(value, 2);

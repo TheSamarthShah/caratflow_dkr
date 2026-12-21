@@ -1,0 +1,43 @@
+// Layout only: every look comes from the global cf-* classes (docs/design-system DocumentTemplate).
+:host { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+
+.bill-work { overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.bill-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--cf-rail-width); gap: var(--cf-space-2); align-items: start; }
+.bill-main { display: flex; flex-direction: column; gap: var(--cf-space-2); min-width: 0; }
+
+.bill-scan { display: flex; align-items: center; gap: var(--cf-space-3); padding: var(--cf-space-2) var(--cf-space-3); }
+.bill-scan__label { font: 600 13px/18px var(--font-sans); }
+.bill-scan__box { width: 260px; }
+.bill-scan__waiting { font: 500 12px/16px var(--font-sans); color: var(--cf-ink-muted); }
+.bill-scan__message { flex: 1; font: 500 13px/18px var(--font-sans); color: var(--cf-error); }
+
+// Every row is "new" to the grid until the bill is held: the edited-cell colour would say nothing here.
+.bill-main { --cf-dirty-bg: var(--cf-surface); }
+
+.bill-toggle { display: flex; align-items: center; gap: var(--cf-space-1); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+
+.bill-cash { display: flex; align-items: flex-end; gap: var(--cf-space-5); padding: var(--cf-space-3) var(--cf-space-4); }
+.bill-cash[hidden] { display: none; }
+.bill-cash cf-form { flex: 0 0 240px; } // the form is as wide as its container: without a basis it shrinks to nothing
+.bill-cash__change { display: flex; align-items: baseline; gap: var(--cf-space-3); font: 500 13px/18px var(--font-sans); }
+.bill-cash__change strong { font: 700 22px/28px var(--font-sans); font-variant-numeric: tabular-nums; }
+.bill-cash__change--short { color: var(--cf-error); }
+
+// The rail stays in view while the lines scroll.
+.bill-rail { position: sticky; top: 0; }
+.bill-rail__updating { margin-left: auto; font: 500 12px/16px var(--font-sans); color: var(--cf-ink-muted); }
+.bill-rail--stale { opacity: 0.45; }
+.bill-rail__due { font-weight: 600; color: var(--cf-error); }
+.bill-rail__empty { margin: 0; color: var(--cf-ink-muted); }
+
+.bill-prompt { padding: var(--cf-space-4); border-color: var(--cf-primary); outline: none; }
+.bill-prompt__title { margin: 0 0 var(--cf-space-2); font: 700 22px/28px var(--font-sans); }
+.bill-prompt__detail { margin: 0 0 var(--cf-space-1); font: 500 14px/20px var(--font-sans); }
+.bill-prompt__keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
+
+.bill-posted { display: flex; align-items: center; gap: var(--cf-space-5); padding: var(--cf-space-4); outline: none; }
+.bill-posted__label { font: 500 13px/18px var(--font-sans); color: var(--cf-ink-muted); }
+.bill-posted__no { font: 700 32px/40px var(--font-sans); font-variant-numeric: tabular-nums; }
+.bill-posted__change { font: 600 16px/22px var(--font-sans); }
+.bill-posted__print { margin-left: auto; }
+.bill-posted__next { font: 500 13px/18px var(--font-sans); color: var(--cf-ink-muted); }

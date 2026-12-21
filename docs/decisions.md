@@ -248,7 +248,7 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 
 **Lock order**, the same for every post, so two posts can't deadlock: draft → branch (shared) → cash party → cash phone → tags by id → number series. The series comes last because every counter of the branch waits for it. The shared branch lock makes `client set-branch-state` wait for a running post; posts don't block each other with it.
 
-**Price changed.** The customer pays what they were shown. If any weight, rate, percentage, amount or total differs from the draft, or CGST + SGST became IGST, the post is refused with 409 `BILL_PRICE_CHANGED` (`oldNet`, `newNet`) and nothing changes. The counter saves the draft again, shows the new total, then posts. Not compared: the ids of the rate and tax rule rows, the HSN, and the rules version's name. A shop that enters the same rate every morning can still post yesterday's drafts.
+**Price changed.** The customer pays what they were shown. If any weight, rate, percentage, amount or total differs from the draft, or CGST + SGST became IGST, the post is refused with 409 `BILL_PRICE_CHANGED` (`oldNet`, `newNet`) and nothing changes. The counter prices the bill again and shows both totals; the cashier accepts, corrects the payment and posts (see The billing counter). Not compared: the ids of the rate and tax rule rows, the HSN, and the rules version's name. A shop that enters the same rate every morning can still post yesterday's drafts.
 
 **Full payment only, for now.** Paid must equal net payable, else `BILL_NOT_FULLY_PAID`. There are no receipts and no customer ledger, so a balance could never be collected or checked against `credit_limit_inr`. The database still allows a balance against a party (CFV02), ready for the ledger. Old gold worth more than the bill (net payable below 0 after round-off) → `OLD_GOLD_EXCEEDS_BILL`.
 
@@ -258,6 +258,21 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 - Phones are compared by number, not by text: 98765 43210, 09876543210 and +919876543210 are one phone (`PhoneNumbers.Canonical`).
 - `CashNeedsPhoneFrom` (`Billing:Compliance`, default 50,000): cash of this much or more on one bill needs a phone or a party, else `CASH_NEEDS_PHONE`. This is our policy, not law: without either, the person can't be recognised on their next bill. Smaller cash bills without a phone are not added up.
 - A draft counts only its own cash and shows all of this as warnings.
+
+### The billing counter (`Ui/src/app/features/sales`)
+- **No money or weight maths in the browser.** Every value comes from `calculate`. Two exact `Decimal` subtractions are the only exception, without rounding: still due = net payable − paid (both from the same answer), and change = cash received − the bill's cash payments. Too little cash shows "short by", never a negative change. F8 adds the due amount to a payment that already has one.
+- **A price belongs to one exact request.** It is out of date from the change itself, not from the next request; an answer to an older request is dropped. Post needs an up-to-date price.
+- **"Complete row" has two meanings.** To be priced, a payment needs mode and amount, and old gold needs metal, weights and touch. The payment reference and the old gold description are needed only for Hold and Post; otherwise "still due" would be wrong while a UPI reference is typed.
+- **Post takes a second F9.** The first shows the amount, customer and payment modes. Enter never confirms, because a scanner sends Enter. Reason: there is no void yet, and F9 sits between F8 and F10.
+- **Post = save, compare, post.** Save prices the bill again, and the server compares a post only with that saved price. So the counter first compares the saved bill with what the cashier saw, every line and total, not only net payable. The URL moves to `sales/bill/:id` before the post, so a browser refresh opens the real bill.
+- **No answer.** No connection, a timeout (20 s) and ANY 5xx, also one with our error envelope, mean "unknown": the write may be committed and only the read after it failed.
+  - Post: the same post is sent again (3 times, then on Alt+R). `alreadyPosted` is a success. The bill stays locked until there is an answer.
+  - Save of a new bill: never repeated by itself, as that could hold the bill twice. The cashier looks in the held bills first.
+  - Save of an existing draft: not repeated, as it could fail with a conflict against itself. The counter reads the bill: a new version with our content → go on; the same version → it was not saved; other content → someone else changed it.
+- **Refused posts are never repeated by the screen.** `BILL_PRICE_CHANGED`: accept first. `TAG_CHANGED_SINCE_SCAN`: the tag is read again and its line repriced and marked. `TAG_NOT_AVAILABLE`: the line is marked and can be removed. Post names only the first bad tag, so the bill is priced again to mark them all.
+- **PAN.** A walk-in has no PAN field: the banner says to hold the bill, add the customer with PAN, then reopen it. Hold works with every warning.
+- **Own messages.** The counter shows its messages itself, so its calls set `HANDLES_OWN_MESSAGES` (an `HttpContextToken`) and the interceptor skips the global toast and dialog. `SKIP_GLOBAL_ERROR` would also skip the sign-in token.
+- **Known limit.** A walk-in's draft without a state is stored with the branch's state, so the "no state given" banner doesn't come back after reopening it.
 
 ### Branch state and prefix
 - The branch's state decides CGST + SGST or IGST. `client create --state-code NN` (required, the same rule as a party's state) sets it on the MAIN branch; the seed's 24 is only a placeholder. Creating an existing client again never changes it.

@@ -1,0 +1,216 @@
+import { cellKey, FieldMessage, RowKey } from '@cf/ui/core';
+import { ApiMessage } from '../../../core/models/api.model';
+
+/**
+ * The billing counter's data, apart from the screen: what the API takes and returns (C# InvoiceModels), which rows
+ * may be priced, and which row a server message belongs to. Pure functions; no maths on money or weights here.
+ */
+export type Row = Record<string, unknown>;
+
+export interface LineInput { tagId: number; tagRowVersion: number; discountAmount: number }
+export interface OldGoldInput {
+  description: string | null;
+  metalType: string | null;
+  grossWt: number | null;
+  lessWt: number;
+  touchPercent: number | null;
+}
+export interface PaymentInput { mode: string | null; amount: number | null; reference: string | null }
+
+/** Everything the cashier enters. A party's own details are not sent: the server reads them. */
+export interface BillContent {
+  partyId: number | null;
+  custName: string | null;
+  custPhone: string | null;
+  custAddress: string | null;
+  custStateCode: string | null;
+  lines: LineInput[];
+  oldGold: OldGoldInput[];
+  payments: PaymentInput[];
+}
+export type InvoiceRequest = BillContent & { id: number | null; rowVersion: number | null };
+
+export interface BillTotals {
+  isInterState: boolean;
+  taxRuleVersion: string;
+  taxableTotal: number;
+  cgstTotal: number;
+  sgstTotal: number;
+  igstTotal: number;
+  invoiceTotal: number;
+  oldGoldTotal: number;
+  roundOff: number;
+  netPayable: number;
+  paidTotal: number;
+}
+
+export interface InvoiceDto {
+  id: number | null;
+  rowVersion: number | null;
+  status: 'DRAFT' | 'POSTED' | 'VOID';
+  invoiceNo: string | null;
+  invoiceDate: string;
+  partyId: number | null;
+  custName: string | null;
+  custPhone: string | null;
+  custAddress: string | null;
+  custStateCode: string;
+  custGstin: string | null;
+  totals: BillTotals;
+  lines: Row[];
+  oldGold: Row[];
+  payments: Row[];
+  rateNotToday: boolean;
+}
+export interface InvoiceResponse { bill: InvoiceDto; stateAssumed: boolean; warnings: ApiMessage[] }
+
+export interface DraftListItem extends Row {
+  id: number;
+  rowVersion: number;
+  custName: string | null;
+  items: number;
+  netPayable: number;
+  updatedAt: string;
+}
+
+/** What the counter needs of a TagDto. */
+export interface ScannedTag { id: number; tagNo: string; status: 'IN_STOCK' | 'SOLD' | 'REMOVED'; rowVersion: number }
+
+/** Row keys in request order: message `lines[2].x` belongs to `lines[2]` here, whatever was added or removed since. */
+export interface RowIndex { lines: RowKey[]; oldGold: RowKey[]; payments: RowKey[] }
+export interface PriceInput { body: InvoiceRequest; index: RowIndex }
+
+const text = (v: unknown): string | null => (typeof v === 'string' ? v.trim() || null : null);
+/** A typed number that parsed; text that is not a number stays text in the grid and counts as missing here. */
+export const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+export function billContent(header: Row, lines: readonly Row[], oldGold: readonly Row[], payments: readonly Row[]): BillContent {
+  const partyId = num(header['partyId']);
+  const own = (field: string) => (partyId === null ? text(header[field]) : null);
+  return {
+    partyId,
+    custName: own('custName'),
+    custPhone: own('custPhone'),
+    custAddress: own('custAddress'),
+    custStateCode: own('custStateCode'),
+    lines: lines.map((l) => ({
+      tagId: l['tagId'] as number, tagRowVersion: l['tagRowVersion'] as number, discountAmount: num(l['discountAmount']) ?? 0,
+    })),
+    oldGold: oldGold.map((o) => ({
+      description: text(o['description']), metalType: text(o['metalType']), grossWt: num(o['grossWt']),
+      lessWt: num(o['lessWt']) ?? 0, touchPercent: num(o['touchPercent']),
+    })),
+    payments: payments.map((p) => ({ mode: text(p['mode']), amount: num(p['amount']), reference: text(p['reference']) })),
+  };
+}
+
+export const contentOf = (bill: InvoiceDto) => billContent({ ...bill }, bill.lines, bill.oldGold, bill.payments);
+
+/** Text in a number cell ("12x"): nothing may be priced until it is corrected. Empty is fine. */
+const notANumber = (v: unknown) => v !== null && v !== undefined && v !== '' && num(v) === null;
+
+/**
+ * What to price. A half-typed payment or old gold row is left out, so the rest of the bill still gets its total.
+ * Complete HERE means: payment = mode + amount; old gold = metal, gross and touch. The reference and the description
+ * are not needed (nor sent) for a price, only for Hold and Post; otherwise "still due" would be wrong while the
+ * cashier types a UPI reference.
+ * Null = nothing to price (an empty bill) or a value that is not a number.
+ */
+export function priceInput(content: BillContent, keys: RowIndex, lines: readonly Row[], oldGold: readonly Row[]): PriceInput | null {
+  if (!content.lines.length && !content.oldGold.length) return null;
+  if (lines.some((l) => notANumber(l['discountAmount'])) || oldGold.some((o) => notANumber(o['lessWt']))) return null;
+  const gold = content.oldGold.map((row, i) => ({ row, key: keys.oldGold[i] }))
+    .filter(({ row }) => row.metalType !== null && row.grossWt !== null && row.touchPercent !== null);
+  const paid = content.payments.map((row, i) => ({ row, key: keys.payments[i] }))
+    .filter(({ row }) => row.mode !== null && row.amount !== null);
+  return {
+    body: {
+      ...content, id: null, rowVersion: null,
+      oldGold: gold.map(({ row }) => ({ ...row, description: null })),
+      payments: paid.map(({ row }) => ({ ...row, reference: null })),
+    },
+    index: { lines: keys.lines, oldGold: gold.map((g) => g.key), payments: paid.map((p) => p.key) },
+  };
+}
+
+// ---- comparing two bills -----------------------------------------------------------------------------------------
+
+const same = (a: Row, b: Row, ignore: readonly string[]) => {
+  const fields = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...fields].every((f) => ignore.includes(f) || (a[f] ?? null) === (b[f] ?? null));
+};
+const sameRows = (a: readonly Row[], b: readonly Row[], ignore: readonly string[]) =>
+  a.length === b.length && a.every((row, i) => same(row, b[i], ignore));
+
+/**
+ * Every weight, rate, percentage, amount and total of both bills, like the server's own check when it posts
+ * (InvoicePostService.SamePrice): ids of rate and tax rows, HSN and display texts don't count. Not just net payable:
+ * round-off can hide a changed line, and CGST + SGST can turn into IGST at the same total.
+ */
+export function samePrice(shown: InvoiceDto, now: InvoiceDto): boolean {
+  return same({ ...shown.totals }, { ...now.totals }, ['taxRuleVersion'])
+    && sameRows(shown.lines, now.lines, ['dailyRateId', 'taxRuleId', 'hsnCode', 'tagNo', 'purityCode', 'rateNotToday'])
+    && sameRows(shown.oldGold, now.oldGold, ['dailyRateId', 'rateNotToday', 'description']);
+}
+
+/** Is the stored bill the one we sent? The server cleans the phone, and fills in the branch's state when none was given. */
+export function isWhatWeSent(sent: BillContent, stored: BillContent): boolean {
+  const plain = (c: BillContent) => JSON.stringify({
+    ...c, custPhone: c.custPhone?.replace(/[^\d+]/g, '') ?? null, custStateCode: sent.custStateCode === null ? null : c.custStateCode,
+  });
+  return plain(sent) === plain(stored);
+}
+
+// ---- server messages ---------------------------------------------------------------------------------------------
+
+export interface RoutedBillMessages {
+  customer: FieldMessage[];
+  lines: Map<string, FieldMessage>;
+  oldGold: Map<string, FieldMessage>;
+  payments: Map<string, FieldMessage>;
+  /** Everything without a field on this screen. */
+  screen: ApiMessage[];
+  /** Lines whose tag changed since the scan / is no longer for sale. */
+  changed: RowKey[];
+  unavailable: RowKey[];
+}
+
+const CUSTOMER_FIELDS = ['partyId', 'custName', 'custPhone', 'custAddress', 'custStateCode'];
+/** Errors about the tag itself belong to its number, the first cell of the line. */
+const LINE_FIELD: Record<string, string> = { tagId: 'tagNo', tagRowVersion: 'tagNo' };
+
+/**
+ * `lines[2].discountAmount` → the cell of the row that was third when the request was sent.
+ * Posting names a bad tag only by number (no field), so `lineOf` finds its line.
+ */
+export function routeBillMessages(
+  messages: readonly ApiMessage[], index: RowIndex, lineOf: (tagNoOrId: string) => RowKey | undefined,
+): RoutedBillMessages {
+  const out: RoutedBillMessages = {
+    customer: [], lines: new Map(), oldGold: new Map(), payments: new Map(), screen: [], changed: [], unavailable: [],
+  };
+  for (const m of messages) {
+    // The field decides where a message goes, not its display type: this screen shows TOAST and DIALOG texts too.
+    const inline = (field: string): FieldMessage => ({ code: m.code, text: m.text, displayType: 'INLINE', field });
+    const path = /^(lines|oldGold|payments)\[(\d+)\]\.(\w+)$/.exec(m.field ?? '');
+    let part = path?.[1] as keyof RowIndex | undefined;
+    let key = part && index[part][Number(path![2])];
+    let field = path?.[3] ?? '';
+    if (!m.field && m.code.startsWith('TAG_') && m.params?.['tagNo'] !== undefined) {
+      part = 'lines';
+      key = lineOf(String(m.params['tagNo']));
+      field = 'tagId';
+    }
+    if (part && key !== undefined) {
+      const cell = cellKey(key, part === 'lines' ? (LINE_FIELD[field] ?? field) : field);
+      if (!out[part].has(cell)) out[part].set(cell, inline(cell));
+      if (m.code === 'TAG_CHANGED_SINCE_SCAN') out.changed.push(key);
+      if (m.code === 'TAG_NOT_AVAILABLE') out.unavailable.push(key);
+    } else if (m.field && CUSTOMER_FIELDS.includes(m.field)) {
+      out.customer.push(inline(m.field));
+    } else {
+      out.screen.push(m);
+    }
+  }
+  return out;
+}

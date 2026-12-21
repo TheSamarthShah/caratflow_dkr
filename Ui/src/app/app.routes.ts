@@ -39,6 +39,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/stock/stock.routes').then((m) => m.STOCK_ROUTES),
       },
       {
+        path: 'sales',
+        canActivate: [signedInGuard],
+        loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
+      },
+      {
         path: 'account/password',
         canActivate: [signedInGuard],
         loadComponent: () => import('./features/account/change-password/change-password').then((m) => m.ChangePassword),

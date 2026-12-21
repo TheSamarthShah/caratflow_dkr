@@ -37,6 +37,12 @@ export const APP_MENU: readonly AppMenuGroup[] = [
     ],
   },
   {
+    label: 'MENU_GROUP_SALES',
+    items: [
+      { label: 'BILL_TITLE', hint: 'MENU_BILL_HINT', icon: 'point_of_sale', link: '/sales/bill/new', permission: Permission.salesView },
+    ],
+  },
+  {
     label: 'MENU_GROUP_STOCK',
     items: [
       { label: 'STOCK_TITLE', hint: 'MENU_STOCK_HINT', icon: 'inventory_2', link: '/stock', permission: Permission.stockView },

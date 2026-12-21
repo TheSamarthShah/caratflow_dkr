@@ -1,0 +1,245 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'BILL_TITLE' | msg }}</h2>
+  @if (stored()?.invoiceNo; as no) { <span class="cf-screenbar__doc">{{ no }}</span> }
+  <span class="cf-badge" [class.cf-badge--edit]="editable()" data-cf-field="status">
+    {{ (stored()?.status === 'POSTED' ? 'BILL_STATUS_POSTED' : stored()?.status === 'VOID' ? 'BILL_STATUS_VOID'
+      : billId() ? 'BILL_STATUS_HELD' : 'BILL_STATUS_NEW') | msg }}
+  </span>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="heldBills" [disabled]="!!busy()" (click)="registry.run('heldBills')">
+      {{ 'HELD_TITLE' | msg }}<kbd class="cf-kbd">{{ billKeys.held }}</kbd>
+    </button>
+    @if (canBill) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="nextBill" [disabled]="!!busy()" (click)="registry.run('nextBill')">
+        {{ 'BILL_NEXT' | msg }}<kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
+      </button>
+    }
+    @if (editable()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="hold" [disabled]="!canHold()" (click)="registry.run('hold')">
+        {{ 'BILL_HOLD' | msg }}<kbd class="cf-kbd">{{ holdKey }}</kbd>
+      </button>
+      <button #postButton type="button" class="cf-btn cf-btn--primary" data-cf-action="post" [disabled]="!canPost()"
+        (click)="registry.run('post')">
+        {{ 'BILL_POST' | msg }}<kbd class="cf-kbd">{{ confirmKeys[0] }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="bill-work">
+  <!-- Messages stay outside the locked area: their buttons must work while a post has no answer. -->
+  @if (!canBill && !stored()) {
+    <cf-banner kind="info">{{ 'BILL_READ_ONLY' | msg }}</cf-banner>
+  }
+  @switch (unknown()?.kind) {
+    @case ('saveNew') {
+      <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_SAVE_UNKNOWN_TITLE' | msg">
+        {{ 'BILL_SAVE_UNKNOWN' | msg }}
+        <ng-container cfBannerActions>
+          <button type="button" class="cf-btn cf-btn--secondary" (click)="registry.run('heldBills')">
+            {{ 'HELD_TITLE' | msg }}<kbd class="cf-kbd">{{ billKeys.held }}</kbd>
+          </button>
+          @if (heldSeen()) {
+            <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="notThere" (click)="registry.run('notThere')">
+              {{ 'BILL_NOT_THERE' | msg }}<kbd class="cf-kbd">{{ billKeys.notThere }}</kbd>
+            </button>
+          }
+        </ng-container>
+      </cf-banner>
+    }
+    @case ('saveCheck') {
+      <cf-banner kind="error" data-cf-field="unknown">{{ 'BILL_SAVE_CHECK' | msg }}</cf-banner>
+    }
+    @case ('post') {
+      <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_POST_UNKNOWN_TITLE' | msg">{{ 'BILL_POST_UNKNOWN' | msg }}</cf-banner>
+    }
+  }
+  @if (changedPrice(); as p) {
+    <cf-banner kind="error" icon="currency_rupee" data-cf-field="priceChanged" [heading]="'BILL_PRICE_CHANGED_TITLE' | msg">
+      {{ 'BILL_PRICE_CHANGED_BODY' | msg: p }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="acceptPrice" (click)="registry.run('acceptPrice')">
+          {{ 'BILL_ACCEPT_PRICE' | msg }}<kbd class="cf-kbd">{{ billKeys.acceptPrice }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else {
+    @if (heldPrice(); as p) {
+      <cf-banner kind="info" icon="currency_rupee" data-cf-field="heldPrice">{{ 'BILL_HELD_PRICE' | msg: p }}</cf-banner>
+    }
+  }
+  @if (noPrice()) {
+    <cf-banner kind="error" data-cf-field="noPrice">{{ 'BILL_NO_PRICE' | msg }}</cf-banner>
+  }
+  @if (canRetry()) {
+    <div>
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="retry" (click)="registry.run('retry')">
+        {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ billKeys.retry }}</kbd>
+      </button>
+    </div>
+  }
+  @if (summaryErrors().length || screenMessages().length) {
+    <cf-error-summary [errors]="summaryErrors()" [messages]="screenMessages()" (jump)="jump($event)" />
+  }
+  @if (unavailable().length) {
+    <div>
+      <button type="button" class="cf-btn cf-btn--danger" data-cf-action="removeUnavailable" (click)="registry.run('removeUnavailable')">
+        {{ 'BILL_REMOVE_UNAVAILABLE' | msg }}<kbd class="cf-kbd">{{ billKeys.removeUnavailable }}</kbd>
+      </button>
+    </div>
+  }
+  @if (warnings().length) {
+    <cf-banner kind="info" icon="warning" data-cf-field="warnings">
+      @for (w of warnings(); track $index) { <div>{{ w }}</div> }
+    </cf-banner>
+  }
+  @for (n of notices(); track $index) {
+    <cf-banner kind="info" data-cf-field="notice">{{ n }}</cf-banner>
+  }
+
+  @if (prompt(); as p) {
+    <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 posts, Esc goes back. -->
+    <section #promptPanel class="cf-panel bill-prompt" role="alertdialog" aria-labelledby="bill-prompt-title" tabindex="-1"
+      data-cf-part="confirmPost" (keydown.enter)="$event.preventDefault()">
+      <h3 id="bill-prompt-title" class="bill-prompt__title">{{ 'BILL_POST_ASK' | msg: { net: p.net } }}</h3>
+      <p class="bill-prompt__detail" data-cf-field="promptCustomer">{{ p.customer }}</p>
+      <p class="bill-prompt__detail" data-cf-field="promptModes">{{ p.modes }}</p>
+      <div class="bill-prompt__keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmPost" tabindex="-1" (click)="registry.run('confirmPost')">
+          {{ 'BILL_POST_AGAIN' | msg }}<kbd class="cf-kbd">{{ confirmKeys[0] }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelPost" tabindex="-1" (click)="registry.run('cancelPost')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (stored(); as s) {
+    @if (s.status === 'POSTED') {
+      <section #postedPanel class="cf-panel bill-posted" tabindex="-1" role="status" data-cf-part="posted">
+        <div>
+          <div class="bill-posted__label">{{ 'BILL_POSTED' | msg }}</div>
+          <div class="bill-posted__no" data-cf-field="invoiceNo">{{ s.invoiceNo }}</div>
+        </div>
+        @if (given(); as g) {
+          <div class="bill-posted__change" data-cf-field="changeGiven">{{ 'BILL_CHANGE_GIVEN' | msg: g }}</div>
+        }
+        <!-- Print goes here (its own task). -->
+        <div class="bill-posted__print" data-cf-slot="print"></div>
+        @if (canBill) {
+          <div class="bill-posted__next">{{ 'BILL_NEXT' | msg }} <kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd></div>
+        }
+      </section>
+    }
+  }
+
+  <!-- inert: no focus, typing or clicks while the bill is being saved or posted, or a post is being confirmed. -->
+  <div class="bill-layout" [attr.inert]="locked() ? '' : null" [attr.aria-busy]="!!busy()">
+    <div class="bill-main">
+      @if (editable()) {
+        <section class="cf-panel bill-scan" data-cf-part="scan" [class.cf-panel--focused]="current() === 'scan'" (focusin)="current.set('scan')">
+          <label class="bill-scan__label" for="bill-scan">{{ 'BILL_SCAN' | msg }}</label>
+          <span class="cf-input bill-scan__box">
+            <input #scan id="bill-scan" type="text" autocomplete="off" spellcheck="false" data-cf-field="scan"
+              [placeholder]="'BILL_SCAN_HINT' | msg" (keydown.enter)="onScanEnter($event)" />
+          </span>
+          @if (scans.waiting().length) {
+            <span class="bill-scan__waiting" data-cf-field="scansWaiting">{{ 'BILL_SCANS_WAITING' | msg: { n: scans.waiting().length } }}</span>
+          }
+          <span class="bill-scan__message" role="alert" data-cf-field="scanMessage">{{ scanMessage() }}</span>
+          <kbd class="cf-kbd">{{ keys.parts[0] }}</kbd>
+        </section>
+      }
+
+      <section class="cf-panel" data-cf-part="customer" [class.cf-panel--focused]="current() === 'customer'" (focusin)="current.set('customer')">
+        <header class="cf-panel__head">
+          <h3 class="cf-panel__title">{{ 'BILL_CUSTOMER' | msg }}</h3><kbd class="cf-kbd">{{ keys.parts[1] }}</kbd>
+        </header>
+        <div class="cf-panel__body">
+          <cf-form #customer [entity]="customerDef" [layout]="customerLayout" [mode]="mode()" [initial]="customerInitial()"
+            [(value)]="customerValue" [messages]="customerMessages()" (exitEnd)="afterCustomer()" />
+        </div>
+      </section>
+
+      <section class="cf-panel" data-cf-part="lines" [class.cf-panel--focused]="current() === 'lines'" (focusin)="current.set('lines')">
+        <header class="cf-panel__head">
+          <h3 class="cf-panel__title">{{ 'BILL_LINES' | msg }}</h3><kbd class="cf-kbd">{{ keys.parts[2] }}</kbd>
+        </header>
+        <cf-grid #lines [def]="lineDef" [mode]="gridMode()" [rows]="lineRows()" [serverErrors]="lineErrors()" [selected]="highlight()"
+          (exitStart)="customer.focusLast()" (exitEnd)="payments.focusFirst()" (keydown.enter)="pricer.now()" />
+      </section>
+
+      <section class="cf-panel" data-cf-part="oldGold" [class.cf-panel--focused]="current() === 'oldGold'" (focusin)="current.set('oldGold')">
+        <header class="cf-panel__head">
+          <button type="button" class="bill-toggle" data-cf-action="toggleOldGold" [attr.aria-expanded]="goldOpen()"
+            (click)="goldOpen() ? goldOpen.set(false) : goTo('oldGold')">
+            <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">{{ goldOpen() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+            <span class="cf-panel__title">{{ 'BILL_OLD_GOLD' | msg }}</span>
+          </button>
+          <kbd class="cf-kbd">{{ keys.parts[3] }}</kbd>
+        </header>
+        <div [hidden]="!goldOpen()">
+          <cf-grid #gold [def]="goldDef" [mode]="gridMode()" [rows]="goldRows()" [serverErrors]="goldErrors()"
+            (exitStart)="customer.focusLast()" (exitEnd)="payments.focusFirst()" (keydown.enter)="pricer.now()" />
+        </div>
+      </section>
+
+      <section class="cf-panel" data-cf-part="payments" [class.cf-panel--focused]="current() === 'payments'" (focusin)="onPaymentsFocus($event)">
+        <header class="cf-panel__head">
+          <h3 class="cf-panel__title">{{ 'BILL_PAYMENTS' | msg }}</h3><kbd class="cf-kbd">{{ keys.parts[4] }}</kbd>
+        </header>
+        <cf-grid #payments [def]="paymentDef" [mode]="gridMode()" [rows]="paymentRows()" [serverErrors]="paymentErrors()"
+          (exitStart)="customer.focusLast()" (exitEnd)="leavePayments()" (keydown.enter)="pricer.now()" />
+        @if (editable()) {
+          <!-- Hidden, not removed: its editor is then loaded before F8 needs to focus it. -->
+          <div class="bill-cash" [hidden]="!cashOnBill()">
+            <cf-form #cash [entity]="cashDef" mode="Add" [initial]="cashInitial()" [(value)]="cashValue"
+              (exitStart)="payments.focusLast()" (exitEnd)="focusPost()" />
+            @if (change(); as c) {
+              <div class="bill-cash__change" [class.bill-cash__change--short]="c.short" aria-live="polite" data-cf-field="change">
+                <span>{{ (c.short ? 'BILL_SHORT_BY' : 'BILL_CHANGE') | msg }}</span><strong>₹ {{ c.text }}</strong>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    <aside class="cf-panel bill-rail" data-cf-part="totals" [attr.aria-busy]="updating()">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'BILL_TOTALS' | msg }}</h3>
+        @if (updating()) { <span class="bill-rail__updating" role="status" data-cf-field="updating">{{ 'BILL_UPDATING' | msg }}</span> }
+      </header>
+      <div class="cf-panel__body cf-totals" [class.bill-rail--stale]="stale()">
+        @if (totals(); as t) {
+          <div class="cf-totals__row"><span>{{ 'BILL_TAXABLE' | msg }}</span><span>{{ t.taxable }}</span></div>
+          @if (t.interState) {
+            <div class="cf-totals__row"><span>{{ 'BILL_IGST' | msg }}</span><span>{{ t.igst }}</span></div>
+          } @else {
+            <div class="cf-totals__row"><span>{{ 'BILL_CGST' | msg }}</span><span>{{ t.cgst }}</span></div>
+            <div class="cf-totals__row"><span>{{ 'BILL_SGST' | msg }}</span><span>{{ t.sgst }}</span></div>
+          }
+          <div class="cf-totals__row"><span>{{ 'BILL_INVOICE_TOTAL' | msg }}</span><span>{{ t.invoice }}</span></div>
+          @if (t.hasOldGold) {
+            <div class="cf-totals__row cf-totals__row--less"><span>{{ 'BILL_LESS_OLD_GOLD' | msg }}</span><span>− {{ t.oldGold }}</span></div>
+          }
+          <div class="cf-totals__row"><span>{{ 'BILL_ROUND_OFF' | msg }}</span><span>{{ t.roundOff }}</span></div>
+          <div class="cf-totals__sep"></div>
+          <div class="cf-totals__grand"><span>{{ 'BILL_NET_PAYABLE' | msg }}</span><span data-cf-field="netPayable">₹ {{ t.net }}</span></div>
+          <div class="cf-totals__sep"></div>
+          <div class="cf-totals__row"><span>{{ 'BILL_PAID' | msg }}</span><span data-cf-field="paid">{{ t.paid }}</span></div>
+          @if (t.due; as d) {
+            <div class="cf-totals__row bill-rail__due">
+              <span>{{ (d.over ? 'BILL_OVERPAID' : 'BILL_DUE') | msg }}</span><span data-cf-field="due">{{ d.text }}</span>
+            </div>
+          }
+        } @else {
+          <p class="bill-rail__empty">{{ 'BILL_EMPTY' | msg }}</p>
+        }
+      </div>
+    </aside>
+  </div>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="statusText()" [max]="8" />

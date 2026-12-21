@@ -1,0 +1,622 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { CfConfirm } from '@cf/ui/templates';
+import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideCfUi } from '../../../cf-ui.providers';
+import { Permission, PermissionName } from '../../../core/auth/permissions';
+import { SessionService } from '../../../core/auth/session.service';
+import { SalesApi } from '../sales-api';
+import { SALES_ROUTES } from '../sales.routes';
+import { Bill } from './bill';
+import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag } from './bill-model';
+
+/** A tiny server: every piece costs `price[tagId]` with GST, old gold pays 100 per gram. */
+const price: Record<number, number> = {};
+const tags: Record<string, ScannedTag> = {};
+let stored: InvoiceDto | null;
+let warnings: Row[];
+let version: number;
+
+function priced(body: InvoiceRequest, over: Partial<InvoiceDto> = {}): InvoiceDto {
+  const lines = body.lines.map((l) => ({
+    ...l, tagNo: `R${l.tagId}`, purityCode: '22K', grossWt: 5, stoneWt: 0, netWt: 5, ratePerGram: 100, makingAmount: 0, stoneAmount: 0,
+    lineTotal: price[l.tagId] - l.discountAmount,
+  }));
+  const oldGold = body.oldGold.map((o) => ({ ...o, netWt: o.grossWt, fineWt: o.grossWt, ratePerGram: 100, amount: (o.grossWt ?? 0) * 100 }));
+  const invoiceTotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+  const oldGoldTotal = oldGold.reduce((sum, o) => sum + o.amount, 0);
+  return {
+    id: body.id, rowVersion: body.rowVersion, status: 'DRAFT', invoiceNo: null, invoiceDate: '2026-12-21', partyId: body.partyId,
+    custName: body.custName, custPhone: body.custPhone, custAddress: body.custAddress, custStateCode: body.custStateCode ?? '24', custGstin: null,
+    totals: {
+      isInterState: false, taxRuleVersion: 'v1', taxableTotal: invoiceTotal, cgstTotal: 0, sgstTotal: 0, igstTotal: 0, invoiceTotal,
+      oldGoldTotal, roundOff: 0, netPayable: invoiceTotal - oldGoldTotal, paidTotal: body.payments.reduce((sum, p) => sum + (p.amount ?? 0), 0),
+    },
+    lines, oldGold, payments: body.payments.map((p) => ({ ...p })), rateNotToday: false, ...over,
+  };
+}
+const answer = (body: InvoiceRequest): InvoiceResponse => ({ bill: priced(body), stateAssumed: false, warnings: warnings as never });
+const store = (body: InvoiceRequest): InvoiceResponse => {
+  stored = priced(body, { id: body.id ?? 42, rowVersion: ++version });
+  return { ...answer(body), bill: stored };
+};
+const posted = () => (stored = { ...stored!, status: 'POSTED', invoiceNo: 'MAIN/2627/000123' });
+
+const api = {
+  calculate: vi.fn<(body: InvoiceRequest) => Observable<InvoiceResponse>>(),
+  save: vi.fn<(body: InvoiceRequest) => Promise<InvoiceResponse>>(),
+  post: vi.fn<(id: number, rowVersion: number) => Promise<{ bill: InvoiceDto; alreadyPosted: boolean }>>(),
+  get: vi.fn<(id: number) => Promise<InvoiceDto>>(),
+  tagByNo: vi.fn<(tagNo: string) => Promise<ScannedTag>>(),
+  tag: vi.fn<(id: number) => Promise<ScannedTag>>(),
+};
+
+/** A refused call as the interceptor rethrows it. */
+const refusal = (status: number, code: string, field?: string, params?: Row) => ({
+  success: false, data: null, traceId: 't', timestamp: '', status,
+  messages: [{ code, field, params, text: code, displayType: 'DIALOG', severity: 'ERROR' }],
+});
+const LOST = { success: false, data: null, traceId: 't', timestamp: '', status: 0, messages: [] };
+
+let permissions: Set<PermissionName>;
+const ask = vi.fn();
+const discardChanges = vi.fn();
+
+beforeEach(() => {
+  permissions = new Set<PermissionName>([Permission.salesView, Permission.salesBill]);
+  Object.assign(price, { 1: 1000, 2: 2000, 3: 3000 });
+  for (const id of [1, 2, 3]) tags[`R${id}`] = { id, tagNo: `R${id}`, status: 'IN_STOCK', rowVersion: 1 };
+  stored = null;
+  warnings = [];
+  version = 0;
+  for (const f of [...Object.values(api), ask, discardChanges]) f.mockReset();
+  api.calculate.mockImplementation((body) => of(answer(body)));
+  api.save.mockImplementation(async (body) => store(body));
+  api.post.mockImplementation(async () => ({ bill: posted(), alreadyPosted: false }));
+  api.get.mockImplementation(async () => stored!);
+  api.tagByNo.mockImplementation(async (no) => tags[no]);
+  api.tag.mockImplementation(async (id) => tags[`R${id}`]);
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(), provideHttpClientTesting(), provideCfUi(),
+      provideRouter([{ path: 'sales', children: SALES_ROUTES }], withComponentInputBinding()),
+      { provide: SalesApi, useValue: api },
+      { provide: CfConfirm, useValue: { ask, discardChanges } },
+      { provide: SessionService, useValue: { can: (p: PermissionName) => permissions.has(p) } },
+    ],
+  });
+});
+
+async function render(id: string | number = 'new') {
+  const harness = await RouterTestingHarness.create();
+  const bill = await harness.navigateByUrl(`/sales/bill/${id}`, Bill);
+  bill.retryDelays = [0, 0, 0];
+  const root = harness.routeNativeElement!;
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await new Promise((r) => setTimeout(r));
+      await harness.fixture.whenStable();
+    }
+  };
+  await settle();
+  const at = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector);
+  const field = (name: string) => at(`[data-cf-field="${name}"]`)?.textContent?.trim();
+  /** A key where the focus is, exactly like the keyboard. */
+  const key = (name: string, init: KeyboardEventInit = {}) =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+  const press = async (name: string, init: KeyboardEventInit = {}) => {
+    key(name, init);
+    await settle();
+  };
+  const type = async (value: string) => {
+    const box = document.activeElement as HTMLInputElement;
+    box.value = value;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  };
+  const scanBox = () => at<HTMLInputElement>('#bill-scan')!;
+  /** What a scanner does: the number, then Enter, without waiting for anything. */
+  const scanFast = (tagNo: string) => {
+    scanBox().focus();
+    scanBox().value = tagNo;
+    key('Enter');
+  };
+  const scan = async (tagNo: string) => {
+    scanFast(tagNo);
+    await settle();
+  };
+  /** Scan one piece and pay it in cash. */
+  const paidBill = async () => {
+    await scan('R1');
+    await press('F8');
+  };
+  const post = async () => {
+    await press('F9');
+    await press('F9');
+  };
+  return { bill, settle, at, field, key, press, type, scan, scanFast, scanBox, paidBill, post, url: () => TestBed.inject(Router).url };
+}
+
+/** The grid's own key of a line (a scanned line is new, so its key is not the tag id). */
+const keyOf = (bill: Bill, tagId: number) => bill.lines().keyOf(bill.lines().rows().find((r) => r['tagId'] === tagId)!)!;
+const tagNos = (bill: Bill) => bill.lines().rows().map((r) => r['tagNo']);
+
+describe('scanning', () => {
+  it('starts in the scan box, adds the line, prices it at once and keeps the focus', async () => {
+    const { bill, scan, scanBox, field } = await render();
+    expect(document.activeElement).toBe(scanBox());
+    await scan('R1');
+    expect(bill.lines().rows()[0]).toMatchObject({ tagId: 1, tagRowVersion: 1, netWt: 5, lineTotal: 1000 });
+    expect(field('netPayable')).toBe('₹ 1,000.00');
+    expect(scanBox().value).toBe('');
+    expect(document.activeElement).toBe(scanBox());
+  });
+
+  it('two fast scans give two lines in their order, though the first answer comes last', async () => {
+    let first!: (tag: ScannedTag) => void;
+    api.tagByNo.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
+    const { bill, scanFast, settle } = await render();
+    scanFast('R2');
+    scanFast('R1');
+    await settle();
+    expect(bill.scans.waiting()).toEqual(['R2', 'R1']);
+    expect(bill.canHold()).toBe(false);
+    first(tags['R2']);
+    await settle();
+    expect(tagNos(bill)).toEqual(['R2', 'R1']);
+  });
+
+  it('a duplicate scan says so and highlights its line', async () => {
+    const { bill, scan, field } = await render();
+    await scan('R1');
+    await scan('R2');
+    await scan('r1');
+    expect(tagNos(bill)).toEqual(['R1', 'R2']);
+    expect(field('scanMessage')).toBe('BILL_ALREADY_ON_BILL');
+    expect(bill.highlight()).toEqual([keyOf(bill, 1)]);
+    expect(api.tagByNo).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds no line for a sold or unknown tag, and keeps a scan that got no answer', async () => {
+    tags['R3'] = { ...tags['R3'], status: 'SOLD' };
+    const { bill, scan, press, field } = await render();
+    await scan('R3');
+    expect(field('scanMessage')).toBe('BILL_TAG_NOT_IN_STOCK');
+    api.tagByNo.mockRejectedValueOnce(refusal(404, 'TAG_NOT_FOUND'));
+    await scan('R9');
+    expect(field('scanMessage')).toBe('R9: TAG_NOT_FOUND');
+    expect(tagNos(bill)).toEqual([]);
+
+    api.tagByNo.mockRejectedValueOnce(LOST);
+    await scan('R1');
+    expect(bill.scans.waiting()).toEqual(['R1']);
+    await press('Enter'); // empty box: try the waiting scans again
+    expect(tagNos(bill)).toEqual(['R1']);
+  });
+});
+
+describe('prices', () => {
+  it('disables Post and shows "updating" while a price is on its way', async () => {
+    const { bill, paidBill, settle, field, scanFast } = await render();
+    await paidBill();
+    expect(bill.canPost()).toBe(true);
+    let resolve!: () => void;
+    api.calculate.mockImplementationOnce((body) => new Observable((o) => {
+      resolve = () => { o.next(answer(body)); o.complete(); };
+    }));
+    scanFast('R2');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(bill.pricer.pending()).toBe(true);
+    expect(bill.canPost()).toBe(false);
+    expect(bill.canFillDue()).toBe(false);
+    expect(field('updating')).toBe('BILL_UPDATING');
+    resolve();
+    await settle();
+    expect(bill.pricer.fresh()).toBe(true);
+    expect(field('due')).toBe('2,000.00');
+  });
+
+  it('F8 adds what is due to a row that has an amount, exactly, and is off when nothing is due', async () => {
+    const { bill, scan, settle, press } = await render();
+    await scan('R1');
+    bill.payments().addRow({ mode: 'CARD', amount: 100.1 });
+    await settle();
+    bill.payments().focusFirst();
+    await press('F8');
+    expect(bill.payments().rows().map((r) => [r['mode'], r['amount']])).toEqual([['CARD', 1000]]);
+    expect(bill.canFillDue()).toBe(false);
+  });
+
+  it('too little cash is "short by", never a negative change', async () => {
+    const { bill, paidBill, type, at } = await render();
+    await paidBill();
+    expect(document.activeElement!.closest('.bill-cash')).toBeTruthy(); // F8 went on to cash received
+    await type('900');
+    expect(bill.change()).toMatchObject({ short: true, text: '100.00' });
+    expect(at('[data-cf-field="change"]')!.textContent).toContain('BILL_SHORT_BY');
+    await type('1200');
+    expect(bill.change()).toMatchObject({ short: false, text: '200.00' });
+    expect(bill.payments().rows()[0]['amount']).toBe(1000); // cash received is never the amount sent
+  });
+
+  it('a UPI payment counts before its reference is typed, but Hold asks for it', async () => {
+    const { bill, scan, settle, press } = await render();
+    await scan('R1');
+    bill.payments().addRow({ mode: 'UPI', amount: 1000 });
+    await settle();
+    expect(bill.totals()?.due).toBeNull();
+    await press('F10');
+    expect(api.save).not.toHaveBeenCalled();
+    expect(bill.summaryErrors().map((e) => e.field)).toEqual(['reference']);
+  });
+});
+
+describe('posting', () => {
+  it('F9 asks first, Enter does not confirm, Esc goes back, a second F9 posts', async () => {
+    const { bill, paidBill, press, at, field } = await render();
+    await paidBill();
+    await press('F9');
+    expect(at('[data-cf-part="confirmPost"]')).toBeTruthy();
+    expect(bill.prompt()).toMatchObject({ net: '1,000.00', customer: 'BILL_WALK_IN', modes: 'PAY_MODE_CASH ₹1,000.00' });
+    await press('Enter');
+    await press('Enter', { ctrlKey: true });
+    expect(api.save).not.toHaveBeenCalled();
+    await press('Escape');
+    expect(bill.prompt()).toBeNull();
+    await press('F9');
+    await press('F9');
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 1);
+    expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+    expect(bill.mode()).toBe('Detail');
+  });
+
+  it('moves the URL to the saved bill before it posts', async () => {
+    const { paidBill, post, url } = await render();
+    let at = '';
+    api.post.mockImplementationOnce(async () => {
+      at = url();
+      return { bill: posted(), alreadyPosted: false };
+    });
+    await paidBill();
+    await post();
+    expect(at).toBe('/sales/bill/42');
+    expect(discardChanges).not.toHaveBeenCalled();
+    expect(api.get).not.toHaveBeenCalled(); // the screen kept its bill
+  });
+
+  it('a double press sends one save and one post', async () => {
+    const { paidBill, press, key, settle } = await render();
+    await paidBill();
+    await press('F9');
+    key('F9');
+    key('F9');
+    key('Enter');
+    await settle();
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('a lost answer sends the same post again; alreadyPosted is a success (also after an enveloped 500)', async () => {
+    const { bill, paidBill, post, field } = await render();
+    api.post.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(500, 'INTERNAL_ERROR'))
+      .mockImplementationOnce(async () => ({ bill: posted(), alreadyPosted: true }));
+    await paidBill();
+    await post();
+    expect(api.post.mock.calls).toEqual([[42, 1], [42, 1], [42, 1]]);
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+    expect(bill.screenMessages()).toEqual([]);
+  });
+
+  it('stays locked when no repeat is answered, until Alt+R gets one', async () => {
+    const { bill, paidBill, post, press, field } = await render();
+    api.post.mockRejectedValue(LOST);
+    await paidBill();
+    await post();
+    expect(api.post).toHaveBeenCalledTimes(4);
+    expect(bill.unknown()?.kind).toBe('post');
+    expect(bill.canPost()).toBe(false);
+    expect(bill.canHold()).toBe(false);
+    expect(bill.hasUnsavedChanges()).toBe(true);
+    api.post.mockImplementation(async () => ({ bill: posted(), alreadyPosted: true }));
+    await press('r', { altKey: true });
+    expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+  });
+
+  it('BILL_PRICE_CHANGED shows both totals and never posts by itself', async () => {
+    const { bill, paidBill, post, press } = await render();
+    api.post.mockImplementationOnce(async () => {
+      price[1] = 1100;
+      throw refusal(409, 'BILL_PRICE_CHANGED', undefined, { oldNet: 1000, newNet: 1100 });
+    });
+    await paidBill();
+    await post();
+    expect(api.post).toHaveBeenCalledOnce();
+    expect(bill.changedPrice()).toEqual({ oldNet: '1,000.00', newNet: '1,100.00' });
+    expect(bill.canPost()).toBe(false); // not before the cashier accepts
+    await press('a', { altKey: true });
+    expect(bill.changedPrice()).toBeNull();
+    expect(bill.totals()?.due?.text).toBe('100.00');
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('stops before posting when saving priced a line differently, even at the same net payable', async () => {
+    const { bill, paidBill, post, scanBox } = await render();
+    api.save.mockImplementationOnce(async (body) => {
+      const response = store(body);
+      response.bill.lines[0]['makingAmount'] = 7;
+      return response;
+    });
+    await paidBill();
+    await post();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(bill.changedPrice()).not.toBeNull();
+    expect(document.activeElement).toBe(scanBox()); // the confirm panel is gone; no scan may be lost
+  });
+
+  it('reads a changed tag again, updates and marks its line, and does not post again', async () => {
+    const { bill, scan, press, post } = await render();
+    await scan('R1');
+    await scan('R2');
+    await press('F8');
+    api.post.mockImplementationOnce(async () => {
+      tags['R2'] = { ...tags['R2'], rowVersion: 5 };
+      throw refusal(409, 'TAG_CHANGED_SINCE_SCAN', undefined, { tagNo: 'R2' });
+    });
+    await post();
+    expect(api.tag).toHaveBeenCalledExactlyOnceWith(2);
+    expect(bill.lines().rows().map((r) => r['tagRowVersion'])).toEqual([1, 5]);
+    expect(bill.highlight()).toEqual([keyOf(bill, 2)]);
+    expect(api.calculate.mock.lastCall![0].lines[1].tagRowVersion).toBe(5);
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('marks the line of a tag that was sold elsewhere and removes it on Alt+X', async () => {
+    const { bill, scan, press, post } = await render();
+    await scan('R1');
+    await scan('R2');
+    await press('F8');
+    const gone = refusal(422, 'TAG_NOT_AVAILABLE', 'lines[1].tagId', { tagNo: 'R2' });
+    api.post.mockImplementationOnce(async () => {
+      api.calculate.mockImplementation((body) => (body.lines.some((l) => l.tagId === 2) ? throwError(() => gone) : of(answer(body))));
+      throw refusal(409, 'TAG_NOT_AVAILABLE', undefined, { tagNo: 'R2' });
+    });
+    await post();
+    expect(bill.summaryErrors().map((e) => [e.rowKey, e.field])).toEqual([[keyOf(bill, 2), 'tagNo']]);
+    expect(bill.unavailable()).toEqual([keyOf(bill, 2)]);
+    await press('x', { altKey: true });
+    expect(tagNos(bill)).toEqual(['R1']);
+    expect(bill.summaryErrors()).toEqual([]);
+    expect(bill.pricer.fresh()).toBe(true);
+  });
+
+  it('sends a field message to its cell', async () => {
+    const { bill, scan, settle } = await render();
+    await scan('R1');
+    api.calculate.mockImplementation(() => throwError(() => refusal(422, 'DISCOUNT_TOO_HIGH', 'lines[0].discountAmount')));
+    bill.lines().setCell(keyOf(bill, 1), 'discountAmount', 99999);
+    await settle();
+    expect(bill.summaryErrors().map((e) => [e.rowKey, e.field])).toEqual([[keyOf(bill, 1), 'discountAmount']]);
+    expect(bill.canPost()).toBe(false);
+  });
+});
+
+describe('holding', () => {
+  it('saves, and posting later uses the version the last save returned', async () => {
+    const { bill, paidBill, press, post, url } = await render();
+    await paidBill();
+    await press('F10');
+    expect(api.save.mock.calls[0][0]).toMatchObject({ id: null, rowVersion: null, payments: [{ mode: 'CASH', amount: 1000 }] });
+    expect(url()).toBe('/sales/bill/42');
+    expect(bill.hasUnsavedChanges()).toBe(false);
+    await post();
+    expect(api.save.mock.calls[1][0]).toMatchObject({ id: 42, rowVersion: 1 });
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 2);
+  });
+
+  it('a lost answer on a NEW bill is not repeated: it points to the held bills', async () => {
+    api.save.mockRejectedValue(LOST);
+    const { bill, paidBill, press } = await render();
+    await paidBill();
+    await press('F10');
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(bill.unknown()).toEqual({ kind: 'saveNew' });
+    await press('F10');
+    await press('F9');
+    await press('r', { altKey: true });
+    await press('y', { altKey: true }); // only after the held bills were looked at
+    expect(bill.unknown()).toEqual({ kind: 'saveNew' });
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  describe('a lost answer on an existing draft reads the bill instead of saving again', () => {
+    const lostSave = async (arrived: boolean, changedElsewhere = false) => {
+      const screen = await render();
+      await screen.paidBill();
+      await screen.press('F10');
+      api.save.mockImplementationOnce(async (body) => {
+        if (arrived) store(body);
+        if (changedElsewhere) store({ ...body, custName: 'Someone else' });
+        throw LOST;
+      });
+      return screen;
+    };
+
+    it('goes on with the stored version when the save did arrive', async () => {
+      const { post, field } = await lostSave(true);
+      await post();
+      expect(api.save).toHaveBeenCalledTimes(2);
+      expect(api.get).toHaveBeenCalledExactlyOnceWith(42);
+      expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 2);
+      expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+    });
+
+    it('says it was not saved when it did not, and posts nothing', async () => {
+      const { bill, post } = await lostSave(false);
+      await post();
+      expect(bill.screenMessages()).toEqual(['BILL_NOT_SAVED']);
+      expect(bill.unknown()).toBeNull();
+      expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it('says so when someone else changed the bill', async () => {
+      const { bill, post } = await lostSave(false, true);
+      await post();
+      expect(bill.screenMessages()).toEqual(['BILL_CHANGED_ELSEWHERE']);
+      expect(api.post).not.toHaveBeenCalled();
+    });
+  });
+
+  it('a PAN warning for a walk-in says what to do, and Hold works with it', async () => {
+    warnings = [{ code: 'PAN_REQUIRED', field: 'pan', text: 'PAN needed', displayType: 'INLINE', severity: 'WARNING' }];
+    const { bill, paidBill, press } = await render();
+    await paidBill();
+    expect(bill.warnings()).toEqual(['PAN needed BILL_PAN_WALK_IN']);
+    await press('F10');
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(bill.billId()).toBe(42);
+  });
+});
+
+describe('stored bills', () => {
+  const BODY: InvoiceRequest = {
+    id: null, rowVersion: null, partyId: null, custName: 'Asha', custPhone: null, custAddress: null, custStateCode: '24',
+    lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [],
+  };
+
+  it("opens a held bill at today's price and shows both totals", async () => {
+    store(BODY);
+    price[1] = 1200;
+    const { bill, field } = await render(42);
+    expect(bill.mode()).toBe('Add');
+    expect(field('netPayable')).toBe('₹ 1,200.00');
+    expect(bill.heldPrice()).toEqual({ held: '1,000.00', now: '1,200.00' });
+    expect(bill.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('is read-only without sales.bill: no scan box, no Hold or Post, no pricing', async () => {
+    permissions = new Set<PermissionName>([Permission.salesView]);
+    store(BODY);
+    const { bill, at, press, field } = await render(42);
+    expect(bill.mode()).toBe('Detail');
+    expect(at('#bill-scan')).toBeNull();
+    expect(at('[data-cf-action="post"]')).toBeNull();
+    await press('F10');
+    await press('F9');
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.calculate).not.toHaveBeenCalled();
+    expect(field('netPayable')).toBe('₹ 1,000.00');
+  });
+
+  it('shows a posted bill read-only, and Alt+N starts the next one in the scan box', async () => {
+    store(BODY);
+    posted();
+    const { bill, press, field, scanBox, url } = await render(42);
+    expect(bill.editable()).toBe(false);
+    expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+    await press('n', { altKey: true });
+    expect(url()).toBe('/sales/bill/new');
+    expect(tagNos(bill)).toEqual([]);
+    expect(document.activeElement).toBe(scanBox());
+  });
+});
+
+describe('customer', () => {
+  it('a party picked by its code fills and locks the details; clearing it frees them again', async () => {
+    const { bill, scan, press, type } = await render();
+    await scan('R1');
+    await press('2', { altKey: true });
+    const http = TestBed.inject(HttpTestingController);
+    const box = document.activeElement as HTMLInputElement;
+    box.value = 'P001';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    const row = { id: 5, partyCode: 'P001', name: 'Meena Shah', phone: '9876543210', stateCode: '27', gstin: null };
+    for (const call of http.match((r) => r.url.includes('lookup/party.customer'))) {
+      if (!call.cancelled) call.flush({ success: true, data: { rows: [row], total: 1 }, messages: [], traceId: 't', timestamp: '' });
+    }
+    await new Promise((r) => setTimeout(r, 20));
+    await press('F10');
+
+    expect(bill.customerValue()).toMatchObject({ partyId: 5, partyName: 'Meena Shah', custName: 'Meena Shah', custStateCode: '27' });
+    // Only the id is sent: the server reads the party itself.
+    expect(api.save.mock.lastCall![0]).toMatchObject({ partyId: 5, custName: null, custPhone: null, custStateCode: null });
+    expect(bill.customer().engine.stateOf('custName')?.editable).toBe(false);
+
+    bill.customer().focusFirst();
+    await type('');
+    expect(bill.customerValue()).toMatchObject({ partyId: null, custName: null, custAddress: null });
+    expect(bill.customer().engine.stateOf('custName')?.editable).toBe(true);
+  });
+
+  it('a walk-in on a stored bill is not shown as a party', async () => {
+    store({ id: null, rowVersion: null, partyId: null, custName: 'Asha', custPhone: null, custAddress: null, custStateCode: '24',
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [] });
+    posted();
+    const { field } = await render(42);
+    expect(field('partyId')).not.toContain('Asha');
+    expect(field('custName')).toContain('Asha');
+  });
+});
+
+it('makes a full bill with the keyboard only', async () => {
+  const { bill, scan, press, type, field, scanBox } = await render();
+  const focused = () => document.activeElement!.closest<HTMLElement>('td')?.dataset['cfField'];
+  /** Enter until the cursor is in this cell (a select or a skipped cell takes a different number of presses). */
+  const enterTo = async (cell: string) => {
+    for (let i = 0; i < 6 && focused() !== cell; i++) await press('Enter');
+    expect(focused()).toBe(cell);
+  };
+  await scan('R1');
+  await scan('R2');
+
+  await press('2', { altKey: true }); // customer: a walk-in, so the party stays empty
+  await press('Enter');
+  await type('Asha Patel');
+  await press('Enter');
+  await type('9876543210');
+
+  await press('3', { altKey: true }); // discount on the first line
+  await press('5');
+  await type('50');
+  await press('Enter');
+
+  await press('4', { altKey: true }); // opens old gold
+  expect(bill.goldOpen()).toBe(true);
+  await press('c');
+  await type('old chain');
+  await enterTo('grossWt');
+  await press('4');
+  await enterTo('touchPercent');
+  await press('9');
+  await type('90');
+  await press('Enter');
+  expect(bill.gold().rows()[0]).toMatchObject({ description: 'old chain', metalType: 'GOLD', grossWt: 4, touchPercent: 90, amount: 400 });
+  expect(field('netPayable')).toBe('₹ 2,550.00');
+
+  await press('F8');
+  await type('3000');
+  expect(bill.change()).toMatchObject({ short: false, text: '450.00' });
+  await press('F9');
+  await press('F9');
+
+  expect(api.save.mock.calls[0][0]).toMatchObject({
+    custName: 'Asha Patel', custPhone: '9876543210',
+    lines: [{ tagId: 1, discountAmount: 50 }, { tagId: 2, discountAmount: 0 }],
+    oldGold: [{ description: 'old chain', grossWt: 4 }], payments: [{ mode: 'CASH', amount: 2550 }],
+  });
+  expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+  expect(bill.given()).toEqual({ received: '3,000.00', change: '450.00' });
+  await press('Enter'); // a late scanner Enter must not clear the number
+  expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+
+  await press('n', { altKey: true });
+  expect(document.activeElement).toBe(scanBox());
+  expect(tagNos(bill)).toEqual([]);
+});

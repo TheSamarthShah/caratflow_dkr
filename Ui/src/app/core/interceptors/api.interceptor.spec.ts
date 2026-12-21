@@ -1,4 +1,4 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -7,6 +7,7 @@ import { environment } from '../../../environments/environment';
 import { SessionService } from '../auth/session.service';
 import { MessageService } from '../services/message.service';
 import { apiInterceptor } from './api.interceptor';
+import { HANDLES_OWN_MESSAGES } from './handles-own-messages';
 
 const base = environment.apiBaseUrl;
 const ok = <T>(data: T) => ({ success: true, messages: [], traceId: 't', timestamp: '', data });
@@ -79,6 +80,30 @@ describe('apiInterceptor', () => {
     http.expectOne(`${base}/a`).flush(ok(1));
     http.expectOne(`${base}/b`).flush(ok(2));
     expect([(await a as { data: number }).data, (await b as { data: number }).data]).toEqual([1, 2]);
+  });
+
+  it('HANDLES_OWN_MESSAGES: no global toast or dialog, but the token and the 401 refresh stay, and the status is known', async () => {
+    const dispatch = vi.mocked(TestBed.inject(MessageService).dispatchMany);
+    const send = (own: boolean) => firstValueFrom(client.post(`${base}/bill`, {}, {
+      context: new HttpContext().set(HANDLES_OWN_MESSAGES, own),
+    })).catch((e: unknown) => e);
+    const failed = { success: false, data: null, traceId: 't', timestamp: '', messages: [{ code: 'INTERNAL_ERROR' }] };
+
+    const own = send(true);
+    const first = http.expectOne(`${base}/bill`);
+    expect(first.request.headers.get('Authorization')).toBe('Bearer old');
+    first.flush(null, unauthorized);
+    await settle();
+    refreshWith('new');
+    await settle();
+    http.expectOne(`${base}/bill`).flush(failed, { status: 500, statusText: 'Error' });
+    expect(await own).toMatchObject({ status: 500, messages: [{ code: 'INTERNAL_ERROR' }] });
+    expect(dispatch).not.toHaveBeenCalled();
+
+    const other = send(false);
+    http.expectOne(`${base}/bill`).flush(failed, { status: 500, statusText: 'Error' });
+    await other;
+    expect(dispatch).toHaveBeenCalledOnce();
   });
 
   it('a refused refresh ends the session and the call fails (no endless retry)', async () => {
