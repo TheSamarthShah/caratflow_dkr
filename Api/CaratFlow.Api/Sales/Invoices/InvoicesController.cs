@@ -75,6 +75,6 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePostServi
             var message = await messages.GetAsync(p.MessageCode, lang, p.Field, p.Parameters, ct);
             warnings.Add(message with { Severity = "WARNING" });
         }
-        return new InvoiceResponse(priced.Bill, priced.StateAssumed, warnings);
+        return new InvoiceResponse(priced.Bill, priced.StateAssumed, warnings, priced.AlreadySaved);
     }
 }

@@ -117,8 +117,8 @@ public sealed class InvoicePostService(
     /// <summary>
     /// Every weight, rate, percentage, amount and total as the counter saved it, and the same kind of tax. Not compared:
     /// which rate or tax rule ROW they came from, the rules version's name, and display texts (names, the seller: a new
-    /// shop name is not a new price). The shop enters its rate
-    /// every morning; the same rate again must not refuse the drafts held overnight.
+    /// shop name is not a new price). The shop enters its rate every morning; the same rate again must not refuse the
+    /// drafts held overnight. KEEP IN STEP with the counter's samePrice (bill-model.ts): both ignore exactly the same fields.
     /// </summary>
     private static bool SamePrice(InvoiceDto shown, InvoiceDto now) =>
         shown.Totals with { TaxRuleVersion = "" } == now.Totals with { TaxRuleVersion = "" }
@@ -133,7 +133,7 @@ public sealed class InvoicePostService(
             ItemName = null, PurityName = null, Huids = null, // a renamed category or purity is not a new price
         };
 
-    private static InvoiceOldGoldDto PriceOfOld(InvoiceOldGoldDto line) => line with { DailyRateId = null, RateNotToday = false };
+    private static InvoiceOldGoldDto PriceOfOld(InvoiceOldGoldDto line) => line with { DailyRateId = null, RateNotToday = false, Description = "" };
 
     /// <summary>
     /// Reports everything at once. Full payment only, for now: there are no receipts and no customer ledger, so a balance

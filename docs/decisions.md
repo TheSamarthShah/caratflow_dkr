@@ -173,7 +173,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - Trade-off for one VPS per client (D13): `.env` on the VPS still holds both passwords, so this protects against a compromised API process, not against root on the host. One more compose service, and the existing rule that a migration must keep the previous API version working (the API may run on a schema one script ahead).
 - Development: `Database:MigrateOnStartup` (appsettings.Development.json only; refused outside Development) migrates at `dotnet run` with the owner strings, then runs the same startup check on the app login.
 
-## D18 in detail: sales invoices (migrations 112, 113)
+## D18 in detail: sales invoices (migrations 112, 113, 114)
 
 ### Tables
 | Table (`sales.`) | Holds |
@@ -247,6 +247,12 @@ Everything else is a copy, a sum or a difference. Rounding fine weight to 1 mg b
 - Legal problems are warnings here (cash counts this bill only). POST refuses them.
 - Every save re-prices the bill, sets `invoice_date` to today (IST) and replaces all lines, so each save adds change history: save on "Hold", never as autosave.
 - A draft claims no tag: two drafts can hold the same tag, and the first to post gets it.
+- **Save key (migration 114).** A save of a NEW bill (no id) may carry `saveKey`, a random UUID the counter makes per bill; `sales.invoice.save_key` is unique where not null (`ux_invoice_save_key`). Not `client_key`: "client" is the shop's database (D1).
+  - The key is looked up FIRST, before checking and pricing. Found at this branch: the answer is that bill AS STORED, with `alreadySaved = true` and no warnings, and nothing is written. So a repeat can't fail with `RATE_NOT_SET` or `TAG_NOT_AVAILABLE` while the bill is held, and a POSTED bill is answered unchanged. The stored bill is never updated from the repeat.
+  - Two equal saves at once both miss the lookup; the unique index stops the second. Its transaction is aborted, so the bill is read on a new connection. Only that constraint, matched by name, is treated so; any other unique violation stays an error.
+  - Found at another branch: `INVOICE_SAVE_KEY_OTHER_BRANCH` (409), without that bill.
+  - Gone again before it could be read (deleted in between): `CONCURRENCY_CONFLICT`, never a null or a 500. The key is free again, so the next save stores the bill.
+  - No key: as before (one release of backward compatibility). With an id the key is ignored; it never changes after the insert (not in the update columns). An all-zero key is refused.
 - The void endpoint does not know `sales.invoice` yet (see Void).
 
 ### Posting (`InvoicePostService`, `POST api/sales/invoices/{id}/post`)
@@ -265,7 +271,7 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 
 **Lock order**, the same for every post, so two posts can't deadlock: draft → branch (shared) → cash party → cash phone → tags by id → number series. The series comes last because every counter of the branch waits for it. The shared branch lock makes `client set-branch-state` wait for a running post; posts don't block each other with it.
 
-**Price changed.** The customer pays what they were shown. If any weight, rate, percentage, amount or total differs from the draft, or CGST + SGST became IGST, the post is refused with 409 `BILL_PRICE_CHANGED` (`oldNet`, `newNet`) and nothing changes. The counter prices the bill again and shows both totals; the cashier accepts, corrects the payment and posts (see The billing counter). Not compared: the ids of the rate and tax rule rows, the HSN, and the rules version's name. A shop that enters the same rate every morning can still post yesterday's drafts.
+**Price changed.** The customer pays what they were shown. If any weight, rate, percentage, amount or total differs from the draft, or CGST + SGST became IGST, the post is refused with 409 `BILL_PRICE_CHANGED` (`oldNet`, `newNet`) and nothing changes. The counter prices the bill again and shows both totals; the cashier accepts, corrects the payment and posts (see The billing counter). Not compared: the ids of the rate and tax rule rows, the HSN, the rules version's name, the tag number and purity code, the names a line shows (category, purity, HUIDs: a renamed category is not a new price) and the old gold description. The counter's own check (`samePrice` in `bill-model.ts`) ignores exactly the same fields; both say so, and change together. A shop that enters the same rate every morning can still post yesterday's drafts.
 
 **Full payment only, for now.** Paid must equal net payable, else `BILL_NOT_FULLY_PAID`. There are no receipts and no customer ledger, so a balance could never be collected or checked against `credit_limit_inr`. The database still allows a balance against a party (CFV02), ready for the ledger. Old gold worth more than the bill (net payable below 0 after round-off) → `OLD_GOLD_EXCEEDS_BILL`.
 
@@ -287,13 +293,15 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 - **Post = save, compare, post.** Save prices the bill again, and the server compares a post only with that saved price. So the counter first compares the saved bill with what the cashier saw, every line and total, not only net payable. The URL moves to `sales/bill/:id` before the post, so a browser refresh opens the real bill.
 - **No answer.** No connection, a timeout (20 s) and ANY 5xx, also one with our error envelope, mean "unknown": the write may be committed and only the read after it failed.
   - Post: the same post is sent again (3 times, then on Alt+R). `alreadyPosted` is a success. The bill stays locked until there is an answer.
-  - Save of a new bill: never repeated by itself, as that could hold the bill twice. The cashier looks in the held bills first; "It isn't there" unlocks only after that list really loaded.
+  - Save of a new bill: the same save, with the same save key, is sent again in the same way (3 times, then Alt+R). The key is made when the blank bill is shown (from `crypto.getRandomValues`: `crypto.randomUUID` exists only on HTTPS or localhost, and a shop PC may open `http://192.168.x.x`), stays the same for every save until the bill has an id, and a new blank bill gets a new one. A refused save keeps the key, so the next Hold is just as safe. `alreadySaved` is compared with what was sent (`isWhatWeSent`): equal → go on (after F9 the stored bill still passes the "same as what the cashier saw" check before it posts); other content → the stored bill is shown, and a notice says the last changes were not saved; POSTED → it is shown. `CONCURRENCY_CONFLICT` (the held copy was deleted meanwhile) says to hold again.
+  - Alt+R after an F9 whose save got no answer only repeats the save: the confirm panel is closed, so it never posts by itself. It says "Bill held. Press F9 to post it."
+  - From the first lost answer the status bar says "No answer, trying again (2 of 4)", for a save and for a post: four tries of 20 s plus the waits can lock the bill for 87 s, and a cashier who sees nothing presses refresh.
   - Save of an existing draft: not repeated, as it could fail with a conflict against itself. The counter reads the bill: a new version with our content → go on; the same version → it was not saved; other content → someone else changed it.
 - **Leaving with a write under way.** Leaving the bill doesn't take a sent post or save back, so the question is not "discard changes?" but "this bill may still be posted (or held)". The repeats stop, and a late answer changes nothing on the next bill (`shown` in `bill.ts`). The next bill can be posted at once: Hold, the second F9 and Try again are not awaited by the action registry. Against a double post stand `busy`, set before those actions return, and the confirm panel, closed by the first confirm.
 - **Refused posts are never repeated by the screen.** `BILL_PRICE_CHANGED`: accept first. `TAG_CHANGED_SINCE_SCAN`: the tag is read again and its line repriced and marked. `TAG_NOT_AVAILABLE`: the line is marked and can be removed. Post names only the first bad tag, so the bill is priced again to mark them all.
 - **PAN.** A walk-in has no PAN field: the banner says to hold the bill, add the customer with PAN, then reopen it. Hold works with every warning.
 - **Own messages.** The counter shows its messages itself, so its calls set `HANDLES_OWN_MESSAGES` (an `HttpContextToken`) and the interceptor skips the global toast and dialog. `SKIP_GLOBAL_ERROR` would also skip the sign-in token.
-- **Known limit: a slow save can arrive after the look.** A save without an answer can still reach the server after the held bills were listed without it. "It isn't there" and a second save then hold the bill twice. Closing this needs a unique key per bill, sent with the save and checked by the server (its own task).
+- **Known limit: a save that arrives after its held bill was deleted creates it again.** The key is free once its bill is gone. The same for a save still on its way when the cashier leaves the bill: the next bill has a new key, so that save can still hold the old one. The leave question says so ("This bill may still be held").
 - **Known limit.** A walk-in's draft without a state is stored with the branch's state, so the "no state given" banner doesn't come back after reopening it.
 
 ### Global messages (`Ui/src/app/layout/message-host`)
@@ -312,7 +320,8 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 
 ### Posted bills list (`Ui/src/app/features/sales/posted-bills`, `POST api/sales/invoices/list`)
 - This branch only (D2), POSTED and VOID, newest first (`invoice_date DESC, id DESC`); permission `sales.view`, so an AUDITOR can look. Route `sales/bills`, menu Sales, `Alt+P` from the counter; its own lazy chunk.
-- Filters: dates (blank = today, IST, on the server; at most 366 days), bill number, customer (contains), phone (any spelling), status, tag, HUID. A number, tag or HUID names one bill, so it ignores the dates.
+- Filters: dates (blank = today, IST, on the server; at most 366 days), bill number, customer (contains), phone (any spelling), status, tag, HUID. A number, tag or HUID names one bill, so it ignores the dates. A customer or phone with BOTH dates blank searches the last 366 days (today − 365 to today): a customer who comes back with last month's bill would otherwise get "No bills match". One blank date is still today. The sums strip shows the dates used.
+- **Clear filters** (button and `Alt+C`) empties every filter and searches today from the first page; the cursor goes to the bill number.
 - **Number.** Digits only = the end of the number, so `123` finds `MAIN/2627/000123`, in every financial year (both shown, newest first). More than 6 digits is refused (`INVOICE_NUMBER_TOO_LONG`, under the field): PostgreSQL's `lpad` cuts a longer text and would find another bill. Anything else must be the whole number.
 - **HUID** matches the line's snapshot; a line posted before 113 has none stored and falls back to the tag's HUIDs. No `tag_huid(huid)` index: EXPLAIN showed the snapshot path can't use it, and the fallback ran as a hashed subplan once per query, with or without it.
 - **Sums strip.** Bill count, net payable and the received amount per payment mode, over the WHOLE filter, POSTED only (a void bill's money was handed back). Bills and payments are added up in separate subqueries, so a bill paid cash + UPI + card is counted once. The count, the page and the sums run in ONE `REPEATABLE READ READ ONLY` transaction: a bill posted meanwhile is in all of them or in none.

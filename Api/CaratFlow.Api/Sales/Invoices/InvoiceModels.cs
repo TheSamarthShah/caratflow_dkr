@@ -45,6 +45,8 @@ public sealed class Invoice : IPostedDocument
     public string? PostedBy { get; set; }
     public string? UpdatedBy { get; set; }
     public int? RowVersion { get; set; }
+    /// <summary>The counter's key for a new bill (migration 114). Written by the insert only.</summary>
+    public Guid? SaveKey { get; set; }
 }
 
 // ---- Request -----------------------------------------------------------------------------------------------
@@ -56,6 +58,11 @@ public sealed class Invoice : IPostedDocument
 /// <param name="Id">Save only. Null = a new draft; otherwise the draft to replace, with its <c>RowVersion</c> (D4).</param>
 /// <param name="PartyId">Set: name, phone, address, state and GSTIN come from the party, and the Cust fields are ignored.</param>
 /// <param name="Lines">In scan order.</param>
+/// <param name="SaveKey">
+/// Save of a NEW bill only (no <c>Id</c>): the counter's random key for this bill, the same for every save of it until it
+/// has an id. A repeat of a save that already arrived answers the stored bill (<c>alreadySaved</c>) and writes nothing.
+/// Ignored with an <c>Id</c>; never changed after the insert. Null: no repeat protection (the previous counter).
+/// </param>
 public sealed record InvoiceRequest(
     long? Id,
     int? RowVersion,
@@ -66,7 +73,8 @@ public sealed record InvoiceRequest(
     string? CustStateCode,
     IReadOnlyList<InvoiceLineInput?>? Lines,
     IReadOnlyList<InvoiceOldGoldInput?>? OldGold,
-    IReadOnlyList<InvoicePaymentInput?>? Payments);
+    IReadOnlyList<InvoicePaymentInput?>? Payments,
+    Guid? SaveKey = null);
 
 /// <param name="TagRowVersion">The tag's row_version as scanned.</param>
 public sealed record InvoiceLineInput(long? TagId, int? TagRowVersion, decimal? DiscountAmount);
@@ -134,12 +142,16 @@ public sealed record InvoiceOldGoldDto : OldGoldLine
 }
 
 /// <summary>What the service hands the controller; the warnings still need their texts.</summary>
-public sealed record PricedInvoice(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<AppErrorDetail> Problems);
+public sealed record PricedInvoice(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<AppErrorDetail> Problems, bool AlreadySaved = false);
 
 /// <summary>Answer of calculate and save.</summary>
 /// <param name="StateAssumed">The customer has no state, so GST uses the branch's state.</param>
 /// <param name="Warnings">Legal problems (cash limit, PAN, buyer details). A draft may be held with them.</param>
-public sealed record InvoiceResponse(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<ApiMessage> Warnings);
+/// <param name="AlreadySaved">
+/// Save only: a bill with this save key existed before this request. <c>Bill</c> is that bill AS STORED (it may be
+/// POSTED, or hold other content), nothing was written now, and there are no warnings.
+/// </param>
+public sealed record InvoiceResponse(InvoiceDto Bill, bool StateAssumed, IReadOnlyList<ApiMessage> Warnings, bool AlreadySaved);
 
 /// <param name="RowVersion">The draft's version as the counter shows it (D4).</param>
 public sealed record PostInvoiceRequest(int? RowVersion);

@@ -14,12 +14,17 @@ import { SALES_ROUTES } from '../sales.routes';
 import { Bill } from './bill';
 import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag } from './bill-model';
 
+/** The browser's own crypto, kept before a test replaces the global one. */
+const realCrypto = globalThis.crypto;
+
 /** A tiny server: every piece costs `price[tagId]` with GST, old gold pays 100 per gram. */
 const price: Record<number, number> = {};
 const tags: Record<string, ScannedTag> = {};
 let stored: InvoiceDto | null;
 let warnings: Row[];
 let version: number;
+/** The fake server's save keys: key → the id of the bill it holds. */
+let keys: Map<string, number>;
 
 function priced(body: InvoiceRequest, over: Partial<InvoiceDto> = {}): InvoiceDto {
   const lines = body.lines.map((l) => ({
@@ -40,9 +45,18 @@ function priced(body: InvoiceRequest, over: Partial<InvoiceDto> = {}): InvoiceDt
   };
 }
 const answer = (body: InvoiceRequest): InvoiceResponse => ({ bill: priced(body), stateAssumed: false, warnings: warnings as never });
+/** Save, like the server: a new bill whose key is already held gets that bill as stored, and nothing is written. */
 const store = (body: InvoiceRequest): InvoiceResponse => {
+  const held = body.id === null && body.saveKey ? keys.get(body.saveKey) : undefined;
+  if (held !== undefined && stored?.id === held) return { bill: stored, stateAssumed: false, warnings: [], alreadySaved: true };
   stored = priced(body, { id: body.id ?? 42, rowVersion: ++version });
+  if (body.id === null && body.saveKey) keys.set(body.saveKey, stored.id!);
   return { ...answer(body), bill: stored };
+};
+/** A save that arrives (and holds the bill) but whose answer is lost on the way back. */
+const arrivesButLost = async (body: InvoiceRequest): Promise<InvoiceResponse> => {
+  store(body);
+  throw LOST;
 };
 const posted = () => (stored = { ...stored!, status: 'POSTED', invoiceNo: 'MAIN/2627/000123' });
 
@@ -74,6 +88,7 @@ beforeEach(() => {
   stored = null;
   warnings = [];
   version = 0;
+  keys = new Map();
   for (const f of [...Object.values(api), ask, discardChanges]) f.mockReset();
   api.calculate.mockImplementation((body) => of(answer(body)));
   api.save.mockImplementation(async (body) => store(body));
@@ -143,6 +158,14 @@ async function render(id: string | number = 'new') {
   return { bill, settle, at, field, key, press, type, scan, scanFast, scanBox, paidBill, post, goTo: (url: string) => harness.navigateByUrl(url).then(settle),
     destroy: () => harness.fixture.destroy(), url: () => TestBed.inject(Router).url };
 }
+
+/** An answer the test gives when it wants to. */
+const later = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => ((resolve = yes), (reject = no)));
+  return { promise, resolve, reject };
+};
 
 /** The grid's own key of a line (a scanned line is new, so its key is not the tag id). */
 const keyOf = (bill: Bill, tagId: number) => bill.lines().keyOf(bill.lines().rows().find((r) => r['tagId'] === tagId)!)!;
@@ -353,6 +376,19 @@ describe('posting', () => {
     expect(bill.screenMessages()).toEqual([]);
   });
 
+  it('says in the status bar which try of a post is under way', async () => {
+    const { bill, paidBill, post, settle } = await render();
+    const third = later<{ bill: InvoiceDto; alreadyPosted: boolean }>();
+    api.post.mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST).mockImplementationOnce(() => third.promise);
+    await paidBill();
+    await post();
+    expect(bill.tries()).toEqual({ n: 3, of: 4 });
+    expect(bill.statusText()).toEqual(['BILL_TRYING_AGAIN']);
+    third.resolve({ bill: posted(), alreadyPosted: true });
+    await settle();
+    expect(bill.tries()).toBeNull();
+  });
+
   it('stays locked when no repeat is answered, until Alt+R gets one', async () => {
     const { bill, paidBill, post, press, field } = await render();
     api.post.mockRejectedValue(LOST);
@@ -475,19 +511,149 @@ describe('holding', () => {
     expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 2);
   });
 
-  it('a lost answer on a NEW bill is not repeated: it points to the held bills', async () => {
+  it('a lost answer on a NEW bill sends the same save again, with the SAME key; the bill is held once', async () => {
+    api.save.mockImplementationOnce(arrivesButLost);
+    const { bill, paidBill, press, url } = await render();
+    await paidBill();
+    await press('F10');
+    expect(api.save).toHaveBeenCalledTimes(2);
+    const [first, second] = api.save.mock.calls.map(([body]) => body);
+    expect(first.saveKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(second).toEqual(first);
+    expect(keys.size).toBe(1);
+    expect(bill.unknown()).toBeNull();
+    expect(bill.notices()).toEqual(['BILL_HELD']);
+    expect(url()).toBe('/sales/bill/42');
+    expect(bill.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('every blank bill gets its own key, and a save with an id sends none', async () => {
+    const { paidBill, press } = await render();
+    await paidBill();
+    await press('F10');
+    await press('F10'); // the same bill again: it has an id now
+    await press('n', { altKey: true });
+    await paidBill();
+    await press('F10');
+    const [a, b, c] = api.save.mock.calls.map(([body]) => body);
+    expect(b.id).toBe(42);
+    expect(b.saveKey).toBeUndefined();
+    expect(c.id).toBeNull();
+    expect(c.saveKey).toBeTruthy();
+    expect(c.saveKey).not.toBe(a.saveKey);
+  });
+
+  it('builds the key without crypto.randomUUID (missing on http://192.168.x.x)', async () => {
+    vi.stubGlobal('crypto', { getRandomValues: (x: Uint8Array<ArrayBuffer>) => realCrypto.getRandomValues(x) });
+    try {
+      const { bill, paidBill, press } = await render();
+      await paidBill();
+      await press('F10');
+      expect(api.save.mock.calls[0][0].saveKey).toMatch(/^[0-9a-f-]{36}$/);
+      expect(bill.billId()).toBe(42);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('says in the status bar which try is under way, from the first lost answer on', async () => {
+    const { bill, paidBill, press, settle } = await render();
+    const second = later<InvoiceResponse>();
+    api.save.mockRejectedValueOnce(LOST).mockImplementationOnce(() => second.promise);
+    await paidBill();
+    await press('F10');
+    expect(bill.tries()).toEqual({ n: 2, of: 4 });
+    expect(bill.statusText()).toEqual(['BILL_TRYING_AGAIN']);
+    second.resolve(store(api.save.mock.calls[1][0]));
+    await settle();
+    expect(bill.tries()).toBeNull();
+    expect(bill.statusText()).toEqual([]);
+  });
+
+  it('stays locked when no repeat of a new save is answered; Alt+R sends the same save again', async () => {
     api.save.mockRejectedValue(LOST);
+    const { bill, paidBill, press, field } = await render();
+    await paidBill();
+    await press('F10');
+    expect(api.save).toHaveBeenCalledTimes(4);
+    expect(bill.unknown()?.kind).toBe('saveNew');
+    expect(field('unknown')).toContain('BILL_SAVE_NEW_UNKNOWN');
+    expect(bill.tries()).toBeNull(); // the banner says it now
+    expect(bill.canHold()).toBe(false);
+    api.save.mockImplementation(async (body) => store(body));
+    await press('r', { altKey: true });
+    expect(new Set(api.save.mock.calls.map(([body]) => body.saveKey)).size).toBe(1);
+    expect(bill.unknown()).toBeNull();
+    expect(bill.notices()).toEqual(['BILL_HELD']);
+  });
+
+  it('a held copy deleted meanwhile: says to hold again, and the next F10 holds it with the same key', async () => {
+    api.save.mockRejectedValueOnce(refusal(409, 'CONCURRENCY_CONFLICT'));
     const { bill, paidBill, press } = await render();
     await paidBill();
     await press('F10');
-    expect(api.save).toHaveBeenCalledOnce();
-    expect(bill.unknown()).toEqual({ kind: 'saveNew' });
+    expect(bill.screenMessages()).toEqual(['BILL_SAVE_AGAIN']);
+    expect(bill.billId()).toBeNull();
     await press('F10');
+    const [first, second] = api.save.mock.calls.map(([body]) => body);
+    expect(second.saveKey).toBe(first.saveKey);
+    expect(bill.billId()).toBe(42);
+  });
+
+  it('the stored bill is not what was sent: shows it as stored and says the last changes were not saved', async () => {
+    api.save.mockImplementationOnce(async (body) => {
+      store({ ...body, custName: 'Held before' });
+      throw LOST;
+    });
+    const { bill, paidBill, press, url } = await render();
+    await paidBill();
     await press('F9');
+    await press('F9');
+    expect(bill.notices()).toEqual(['BILL_SAVED_DIFFERENT']);
+    expect(bill.customerValue()['custName']).toBe('Held before');
+    expect(url()).toBe('/sales/bill/42');
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('the stored bill was posted meanwhile: shows it, posts nothing', async () => {
+    api.save.mockImplementationOnce(async (body) => {
+      store(body);
+      posted();
+      throw LOST;
+    });
+    const { bill, paidBill, press, field, url } = await render();
+    await paidBill();
+    await press('F9');
+    await press('F9');
+    expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+    expect(bill.notices()).toEqual(['BILL_ALREADY_POSTED']);
+    expect(url()).toBe('/sales/bill/42');
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('F9 whose save lost its answer: the repeat passes the price check and the bill is posted once', async () => {
+    api.save.mockImplementationOnce(arrivesButLost);
+    const { bill, paidBill, post, field } = await render();
+    await paidBill();
+    await post();
+    expect(api.save).toHaveBeenCalledTimes(2);
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 1);
+    expect(field('invoiceNo')).toBe('MAIN/2627/000123');
+    expect(bill.priceChange()).toBeNull();
+  });
+
+  it('Alt+R after an F9 whose save got no answer only holds the bill: no post, "press F9"', async () => {
+    api.save.mockRejectedValue(LOST);
+    const { bill, paidBill, post, press } = await render();
+    await paidBill();
+    await post();
+    expect(bill.unknown()?.kind).toBe('saveNew');
+    api.save.mockImplementation(async (body) => store(body));
     await press('r', { altKey: true });
-    await press('y', { altKey: true }); // only after the held bills were looked at
-    expect(bill.unknown()).toEqual({ kind: 'saveNew' });
-    expect(api.save).toHaveBeenCalledOnce();
+    expect(bill.billId()).toBe(42);
+    expect(stored!.status).toBe('DRAFT');
+    expect(bill.mode()).toBe('Add');
+    expect(bill.notices()).toEqual(['BILL_HELD_POST_NOW']);
     expect(api.post).not.toHaveBeenCalled();
   });
 
@@ -500,24 +666,6 @@ describe('holding', () => {
     expect(url()).toBe('/sales/bill/42');
     expect(api.get).not.toHaveBeenCalled();
     expect(tagNos(bill)).toEqual(['R1']);
-  });
-
-  it('"It isn\'t there" unlocks only after the held bills really loaded', async () => {
-    api.save.mockRejectedValue(LOST);
-    const { bill, paidBill, press, settle } = await render();
-    await paidBill();
-    await press('F10');
-    const lookAtHeld = async () => {
-      await press('l', { altKey: true });
-      await closeHeld(settle);
-      await press('y', { altKey: true });
-    };
-    api.drafts.mockRejectedValue(LOST);
-    await lookAtHeld();
-    expect(bill.unknown()).toEqual({ kind: 'saveNew' });
-    api.drafts.mockResolvedValue({ rows: [], total: 0 });
-    await lookAtHeld();
-    expect(bill.unknown()).toBeNull();
   });
 
   describe('a lost answer on an existing draft reads the bill instead of saving again', () => {
@@ -683,12 +831,6 @@ describe('customer', () => {
 
 describe('leaving while an answer is on its way', () => {
   interface Posted { bill: InvoiceDto; alreadyPosted: boolean }
-  const later = <T>() => {
-    let resolve!: (value: T) => void;
-    let reject!: (error: unknown) => void;
-    const promise = new Promise<T>((yes, no) => ((resolve = yes), (reject = no)));
-    return { promise, resolve, reject };
-  };
   beforeEach(() => {
     ask.mockResolvedValue(true);
     discardChanges.mockResolvedValue(true);
@@ -706,12 +848,13 @@ describe('leaving while an answer is on its way', () => {
 
     await goTo('/sales/bill/new');
     await paidBill();
-    api.save.mockRejectedValueOnce(LOST);
+    api.save.mockRejectedValue(LOST);
     await press('F10');
     expect(bill.unknown()?.kind).toBe('saveNew');
     await press('n', { altKey: true });
     expect(ask).toHaveBeenLastCalledWith(question('BILL_LEAVE_SAVE'));
     expect(bill.unknown()?.kind).toBe('saveNew'); // stayed
+    api.save.mockImplementation(async (body) => store(body));
     bill.unknown.set(null);
 
     api.post.mockRejectedValue(LOST);
@@ -782,6 +925,21 @@ describe('leaving while an answer is on its way', () => {
     await settle();
     expect(bill.stored()).toBeNull();
     expect(tagNos(bill)).toEqual(['R2']);
+  });
+
+  it.each(['another bill', 'another screen'] as const)('stops repeating a new save after moving to %s', async (to) => {
+    const { bill, paidBill, press, goTo, destroy } = await render();
+    bill.retryDelays = [300, 300, 300];
+    api.save.mockRejectedValue(LOST);
+    await paidBill();
+    await press('F10');
+    expect(bill.tries()).toEqual({ n: 2, of: 4 });
+    if (to === 'another bill') await goTo('/sales/bill/77');
+    else destroy();
+    const sent = api.save.mock.calls.length;
+    expect(sent).toBe(1);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(api.save.mock.calls.length).toBe(sent);
   });
 
   it.each(['another bill', 'another screen'] as const)('stops repeating a post after moving to %s', async (to) => {

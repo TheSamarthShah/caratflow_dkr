@@ -14,8 +14,9 @@ namespace CaratFlow.Api.Sales.Invoices;
 // ---- Request and response -------------------------------------------------------------------------------------
 
 /// <summary>
-/// The posted bills list's filters, plus the grid's sort and page. Blank dates mean today (IST). A bill number, tag or
-/// HUID finds a bill whatever its date: the dates are then ignored.
+/// The posted bills list's filters, plus the grid's sort and page. Blank dates mean today (IST), except with a customer
+/// or phone and BOTH dates blank: then the last 366 days (a customer back with last month's bill). A bill number, tag
+/// or HUID finds a bill whatever its date: the dates are then ignored.
 /// </summary>
 /// <param name="Number">Digits only (at most 6): the end of the number, so 123 finds MAIN/2627/000123. Otherwise the whole number.</param>
 /// <param name="Phone">The whole number, in any spelling (98765 43210, +919876543210, …).</param>
@@ -172,7 +173,10 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         if (number is null && tagNo is null && huid is null)
         {
             var today = clock.TodayIst();
-            from = r.From ?? today;
+            // Only "today" would answer "No bills match" to a customer who brings last month's bill. The longest range
+            // allowed, ending today; the answer names the dates, and the screen shows them.
+            var person = customer is not null || phone is not null;
+            from = r.From ?? (person && r.To is null ? today.AddDays(1 - MaxDays) : today);
             to = r.To ?? today;
             if (to < from) errors.Add(MessageCodes.DateRangeInvalid, "to");
             else if (to.Value.DayNumber - from.Value.DayNumber >= MaxDays) errors.Add(MessageCodes.DateRangeTooLong, "to", new { days = MaxDays });

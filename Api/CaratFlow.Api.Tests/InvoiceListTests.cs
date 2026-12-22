@@ -184,6 +184,49 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
         Assert.Equal([Id(bill)], Rows(await ListAsync(new { huid })).Select(r => (long)r["id"]!));
     }
 
+    /// <summary>
+    /// A customer back with last month's bill: a name or phone with BOTH dates blank searches the last 366 days, not
+    /// only today. Without a name or phone, or with one date given, a blank date is still today.
+    /// </summary>
+    [Fact]
+    public async Task A_name_or_phone_with_blank_dates_searches_the_last_366_days()
+    {
+        var name = $"Kiran {Guid.NewGuid():N}";
+        var phone = $"9{Random.Shared.NextInt64(100_000_000, 1_000_000_000)}";
+        var customer = new { custName = name, custPhone = phone };
+        async Task<JsonNode> PostDaysAgoAsync(int days)
+        {
+            var at = DateTimeOffset.UtcNow.AddDays(-days);
+            await NewRateAsync(_purity, 6000m, 5900m, at.AddHours(-1));
+            await using var app = Db.CreateClockedApp(new FakeTimeProvider(at));
+            return await PostBillAsync([await NewTagAsync(2m)], customer: customer, http: app.CreateClient());
+        }
+        var tooOld = await PostDaysAgoAsync(400);
+        var lastMonth = await PostDaysAgoAsync(300);
+        var today = await PostBillAsync([await NewTagAsync(2m)], customer: customer);
+        var day = (DateOnly d) => d.ToString("yyyy-MM-dd");
+
+        foreach (var filter in new object[] { new { customer = name }, new { phone }, new { customer = name, from = (string?)null, to = (string?)null } })
+        {
+            var list = await ListAsync(filter);
+            Assert.Equal([Id(today), Id(lastMonth)], Rows(list).Select(r => (long)r["id"]!));
+            Assert.Equal((day(TodayIst.AddDays(-365)), day(TodayIst)), ((string)list["from"]!, (string)list["to"]!));
+        }
+        Assert.DoesNotContain(Id(tooOld), Rows(await ListAsync(new { customer = name })).Select(r => (long)r["id"]!));
+
+        // Without a name or phone, blank dates are today.
+        var all = await ListAsync(new { });
+        Assert.DoesNotContain(Id(lastMonth), Rows(all).Select(r => (long)r["id"]!));
+        Assert.Equal((day(TodayIst), day(TodayIst)), ((string)all["from"]!, (string)all["to"]!));
+        // One date given: the blank one is still today.
+        var onlyTo = await ListAsync(new { customer = name, to = day(TodayIst) });
+        Assert.Equal([Id(today)], Rows(onlyTo).Select(r => (long)r["id"]!));
+        Assert.Equal(day(TodayIst), (string)onlyTo["from"]!);
+        var onlyFrom = await ListAsync(new { customer = name, from = day(TodayIst.AddDays(-310)) });
+        Assert.Equal([Id(today), Id(lastMonth)], Rows(onlyFrom).Select(r => (long)r["id"]!));
+        Assert.Equal(day(TodayIst), (string)onlyFrom["to"]!);
+    }
+
     [Fact]
     public async Task Bad_dates_are_refused()
     {

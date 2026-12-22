@@ -61,8 +61,6 @@ export class HeldBills {
   readonly total = signal(0);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  /** The last answer to a list request was a list: the counter may trust that a bill missing here isn't held. */
-  readonly listed = signal(false);
   private readonly grid = viewChild.required(CfGrid);
   /** Only the latest list request may fill the grid. */
   private request = 0;
@@ -116,11 +114,9 @@ export class HeldBills {
       const walkIn = this.messages.resolve('BILL_WALK_IN').text;
       this.rows.set(rows.map((r) => ({ ...r, custName: r.custName ?? walkIn })));
       this.total.set(total);
-      this.listed.set(true);
       afterNextRender(() => this.grid().focusFirst(), { injector: this.injector });
     } catch (error) {
       if (mine !== this.request) return;
-      this.listed.set(false);
       this.fail(error);
     } finally {
       if (mine === this.request) this.loading.set(false);

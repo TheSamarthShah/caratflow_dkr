@@ -43,6 +43,9 @@ export interface PostedBillsResponse {
 
 const FIRST_PAGE: GridQuery = { sort: [], filters: {}, match: 'all', page: { index: 0, size: 50 } };
 
+/** Keys of this screen only; the rest comes from CF_KEYMAP. */
+export const BILLS_KEYS = { clear: 'Alt+C' };
+
 /**
  * Posted bills of this branch: a filter form, a strip of sums and a server-mode grid. A hand-built template, like the
  * stock list, because of that strip: the server adds up bills and payments over the whole filter, from the same
@@ -63,6 +66,7 @@ export class PostedBills {
   private readonly injector = inject(Injector);
   readonly registry = inject(ScreenActionRegistry);
   readonly keys = inject(CF_KEYMAP);
+  readonly billsKeys = BILLS_KEYS;
 
   readonly filterEntity = BILLS_FILTERS;
   readonly filterLayout = BILLS_FILTER_LAYOUT;
@@ -102,7 +106,7 @@ export class PostedBills {
   });
   readonly allDates = computed(() => this.answer()?.allDates ?? false);
 
-  readonly statusKeys = computed(() => keyHints(this.registry.actions(), ['search']));
+  readonly statusKeys = computed(() => keyHints(this.registry.actions(), ['search', 'clear']));
   readonly status = computed(() => [this.messages.resolve('CF_RECORD_COUNT', { count: this.total() }).text]);
 
   readonly form = viewChild.required<CfForm>('filters');
@@ -118,6 +122,7 @@ export class PostedBills {
     const destroyRef = inject(DestroyRef);
     this.registry.register([
       { id: 'search', label: 'BILLS_SEARCH', shortcut: this.keys.run, enabled: computed(() => !this.loading()), run: () => this.search() },
+      { id: 'clear', label: 'BILLS_CLEAR', shortcut: BILLS_KEYS.clear, enabled: computed(() => !this.loading()), run: () => this.clear() },
       { id: 'reload', label: 'BILLS_RELOAD', enabled: computed(() => !this.loading()),
         run: () => void this.load(this.applied(), this.query()) },
     ], { destroyRef });
@@ -142,6 +147,18 @@ export class PostedBills {
     }
     this.applied.set({ ...this.filterValue() });
     this.query.update((q) => ({ ...q, page: q.page ? { ...q.page, index: 0 } : q.page }));
+  }
+
+  /**
+   * Empties every filter and searches again: today's bills, from the first page (page size and sort stay). A new
+   * `initial` object makes cf-form start over from it; the cursor goes to the bill number, the usual errand.
+   */
+  clear(): void {
+    this.filterInitial.set({});
+    this.filterMessages.set([]);
+    this.applied.set({});
+    this.query.update((q) => ({ ...q, page: q.page ? { ...q.page, index: 0 } : q.page }));
+    afterNextRender(() => this.form().focusField('number'), { injector: this.injector });
   }
 
   /** Enter past the last filter searches. */

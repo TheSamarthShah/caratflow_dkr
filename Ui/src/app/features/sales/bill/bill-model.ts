@@ -28,7 +28,8 @@ export interface BillContent {
   oldGold: OldGoldInput[];
   payments: PaymentInput[];
 }
-export type InvoiceRequest = BillContent & { id: number | null; rowVersion: number | null };
+/** `saveKey`: a new bill's key (save only, while `id` is null): the server holds one bill per key, so a repeat is safe. */
+export type InvoiceRequest = BillContent & { id: number | null; rowVersion: number | null; saveKey?: string | null };
 
 export interface BillTotals {
   isInterState: boolean;
@@ -62,7 +63,8 @@ export interface InvoiceDto {
   payments: Row[];
   rateNotToday: boolean;
 }
-export interface InvoiceResponse { bill: InvoiceDto; stateAssumed: boolean; warnings: ApiMessage[] }
+/** `alreadySaved` (save only): the key was already used; `bill` is that bill AS STORED, maybe POSTED or with other content. */
+export interface InvoiceResponse { bill: InvoiceDto; stateAssumed: boolean; warnings: ApiMessage[]; alreadySaved?: boolean }
 
 export interface DraftListItem extends Row {
   id: number;
@@ -143,13 +145,17 @@ const sameRows = (a: readonly Row[], b: readonly Row[], ignore: readonly string[
   a.length === b.length && a.every((row, i) => same(row, b[i], ignore));
 
 /**
- * Every weight, rate, percentage, amount and total of both bills, like the server's own check when it posts
- * (InvoicePostService.SamePrice): ids of rate and tax rows, HSN and display texts don't count. Not just net payable:
- * round-off can hide a changed line, and CGST + SGST can turn into IGST at the same total.
+ * Every weight, rate, percentage, amount and total of both bills. Not just net payable: round-off can hide a changed
+ * line, and CGST + SGST can turn into IGST at the same total.
+ * KEEP IN STEP with the server's check when it posts (InvoicePostService.SamePrice): both ignore exactly the same
+ * fields, else a bill passes one check and fails the other. Ignored: the rules version's name; per line the rate and
+ * tax rule ids, HSN, tag number, purity code, "rate not today" and the names shown (category, purity, HUIDs: a renamed
+ * category is not a new price); per old gold row the rate id, "rate not today" and the description.
  */
 export function samePrice(shown: InvoiceDto, now: InvoiceDto): boolean {
   return same({ ...shown.totals }, { ...now.totals }, ['taxRuleVersion'])
-    && sameRows(shown.lines, now.lines, ['dailyRateId', 'taxRuleId', 'hsnCode', 'tagNo', 'purityCode', 'rateNotToday'])
+    && sameRows(shown.lines, now.lines,
+      ['dailyRateId', 'taxRuleId', 'hsnCode', 'tagNo', 'purityCode', 'rateNotToday', 'itemName', 'purityName', 'huids'])
     && sameRows(shown.oldGold, now.oldGold, ['dailyRateId', 'rateNotToday', 'description']);
 }
 

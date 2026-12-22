@@ -5,6 +5,10 @@
       <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">search</mat-icon>{{ 'BILLS_SEARCH' | msg }}
       <kbd class="cf-kbd">{{ keys.run[0] }}</kbd>
     </button>
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="clear" [disabled]="loading()" (click)="registry.run('clear')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">filter_alt_off</mat-icon>{{ 'BILLS_CLEAR' | msg }}
+      <kbd class="cf-kbd">{{ billsKeys.clear }}</kbd>
+    </button>
   </div>
 </div>
 

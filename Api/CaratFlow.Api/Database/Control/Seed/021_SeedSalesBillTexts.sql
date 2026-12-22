@@ -5,11 +5,13 @@
 
 -- 1. Server messages
 INSERT INTO core.app_messages (code, module, scope, severity, display_type)
-VALUES ('NOT_FOUND', 'COMMON', 'SERVER', 'ERROR', 'TOAST')
+VALUES ('NOT_FOUND', 'COMMON', 'SERVER', 'ERROR', 'TOAST'),
+       ('INVOICE_SAVE_KEY_OTHER_BRANCH', 'SALES', 'SERVER', 'ERROR', 'INLINE')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO core.app_message_translations (message_code, lang_code, title, message_text)
-VALUES ('NOT_FOUND', 'en', NULL, 'This record doesn''t exist, or it belongs to another branch.')
+VALUES ('NOT_FOUND', 'en', NULL, 'This record doesn''t exist, or it belongs to another branch.'),
+       ('INVOICE_SAVE_KEY_OTHER_BRANCH', 'en', NULL, 'This bill was already saved at another branch. Start the next bill and scan the items again.')
 ON CONFLICT (message_code, lang_code) DO NOTHING;
 
 -- 2. UI texts
@@ -122,6 +124,9 @@ INSERT INTO tmp_bill_texts (code, caption) VALUES
     ('BILL_POSTED',                 'Posted. Invoice number'),
     ('BILL_CHANGE_GIVEN',           'Received ₹{{received}}. Give back ₹{{change}}.'),
     ('BILL_HELD',                   'Bill held. You can open it again from the held bills.'),
+    ('BILL_HELD_POST_NOW',          'Bill held. Press {{key}} to post it.'),
+    ('BILL_ALREADY_POSTED',         'This bill was already posted, as shown.'),
+    ('BILL_SAVED_DIFFERENT',        'This bill had already been held as shown here. Your last changes were not saved: make them again.'),
     ('BILL_STOP_DUE',               '₹{{amount}} is still due. Enter the payment, then post.'),
     ('BILL_STOP_OVERPAID',          'Overpaid by ₹{{amount}}. Correct the payments, then post.'),
     ('BILL_STOP_OLD_GOLD',          'The old gold is worth ₹{{amount}} more than the bill. Add items or take less old gold.'),
@@ -135,8 +140,9 @@ INSERT INTO tmp_bill_texts (code, caption) VALUES
     ('BILL_NO_ANSWER',              'No answer from the server. Check the connection and try again.'),
     ('BILL_NO_PRICE',               'No answer from the server, so the totals may be old. The bill can''t be posted until it is priced.'),
     ('BILL_SAVE_UNKNOWN_TITLE',     'This bill may have been saved'),
-    ('BILL_SAVE_UNKNOWN',           'The connection was lost while saving. Look in the held bills first: if the bill is there, open it. Saving it again could hold it twice.'),
-    ('BILL_NOT_THERE',              'It isn''t there: go on with this bill'),
+    ('BILL_SAVE_NEW_UNKNOWN',       'No answer from the server. Try again: a bill is never held twice.'),
+    ('BILL_TRYING_AGAIN',           'No answer, trying again ({{n}} of {{of}})'),
+    ('BILL_SAVE_AGAIN',             'The held copy of this bill was deleted meanwhile. Press {{key}} to hold it again.'),
     ('BILL_SAVE_CHECK',             'The connection was lost while saving. Try again to see whether the bill was saved.'),
     ('BILL_NOT_SAVED',              'The bill was not saved: the connection was lost. Save it again.'),
     ('BILL_CHANGED_ELSEWHERE',      'Your changes were not saved: someone else changed this bill meanwhile. Open it again from the held bills.'),

@@ -7,7 +7,9 @@ const STATUS_OPTIONS = [
 
 /**
  * The list's filters (C# InvoiceListRequest). Blank dates mean "today" on the server, and stay blank in the saved
- * state, so a list left open overnight shows the new day. A bill number, tag or HUID searches every date.
+ * state, so a list left open overnight shows the new day. With a customer or phone and BOTH dates blank, the server
+ * searches the last 366 days instead (a customer back with last month's bill); the sums strip shows the dates used.
+ * A bill number, tag or HUID searches every date.
  */
 export const BILLS_FILTERS: EntityDef = {
   name: 'postedBillsFilter',

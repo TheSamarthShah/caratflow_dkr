@@ -276,6 +276,10 @@ public static class MessageCodes
     /// <summary>The branch used all 999999 numbers of the financial year (HTTP 422, param <c>branch</c>).</summary>
     public const string InvoiceSeriesFull = "INVOICE_SERIES_FULL";
 
+    // Billing: saving a new draft with its save key (InvoiceService)
+    /// <summary>The save key belongs to a bill of another branch; that bill is not shown (HTTP 409, field <c>saveKey</c>).</summary>
+    public const string InvoiceSaveKeyOtherBranch = "INVOICE_SAVE_KEY_OTHER_BRANCH";
+
     // Branch master (Core/Branches)
     /// <summary>Another branch has this code (field <c>code</c>, param <c>code</c>).</summary>
     public const string BranchCodeExists = "BRANCH_CODE_EXISTS";

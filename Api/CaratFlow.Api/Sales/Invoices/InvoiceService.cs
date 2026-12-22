@@ -9,6 +9,7 @@ using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Core.Purities;
 using CaratFlow.Api.Inventory.Tags;
 using CaratFlow.Api.Sales.Billing;
+using Npgsql;
 
 namespace CaratFlow.Api.Sales.Invoices;
 
@@ -32,37 +33,84 @@ public sealed class InvoiceService(
     /// meanwhile. A tag or rate that changes in between is harmless on a draft: the line keeps the scanned row_version,
     /// and posting claims the tag at that version and prices the bill again.
     /// </summary>
+    /// <para>
+    /// A NEW bill with a save key is safe to send again (D18 "No answer"). The key is looked up FIRST, before pricing:
+    /// a repeat of a save that did arrive answers that bill as stored and writes nothing, so it can't fail with
+    /// RATE_NOT_SET or TAG_NOT_AVAILABLE although the bill is held. Two equal saves at the same moment both miss the
+    /// lookup; the unique index then stops the second, whose answer is the first one's bill.
+    /// </para>
     public async Task<PricedInvoice> SaveAsync(InvoiceRequest request, CancellationToken ct)
     {
         if (request.Id is not null && request.RowVersion is null) AppErrors.Validation(MessageCodes.ValidationError, field: "rowVersion");
+        // With an id the key is ignored: it was fixed when the bill was inserted.
+        var saveKey = request.Id is null ? request.SaveKey : null;
+        // All zeros is what a broken client sends; as a key it would make every such bill "the same bill".
+        if (saveKey == Guid.Empty) AppErrors.Validation(MessageCodes.ValidationError, field: "saveKey");
+
+        if (saveKey is { } key && await AlreadySavedAsync(key, ct) is { } stored) return stored;
 
         var priced = await PriceAsync(request, forSave: true, ct);
         var header = priced.Header;
         header.Id = request.Id ?? 0;
         header.RowVersion = request.RowVersion;
+        header.SaveKey = saveKey;
 
-        var (id, version) = await transactions.ExecuteAsync(async (scope, token) =>
+        long id;
+        int version;
+        try
         {
-            var changes = new SaveObj<Invoice>();
-            if (request.Id is null)
+            (id, version) = await transactions.ExecuteAsync(async (scope, token) =>
             {
-                changes.Add.Add(header);
-            }
-            else
-            {
-                await RequireThisBranchAsync(header.Id, scope, token);
-                changes.Update.Add(header);
-            }
-            // Always writes the header, also when only a line changed: that moves row_version, so of two users saving
-            // one draft the second gets CONCURRENCY_CONFLICT. A posted bill is refused here (DOCUMENT_POSTED).
-            var saved = await invoices.SaveAsync(changes, scope, token);
-            var invoiceId = request.Id ?? saved.InsertedKeys[0];
-            await InvoiceRepository.ReplaceChildrenAsync(invoiceId, priced.Result, priced.Bill.Payments, scope, token);
-            return (invoiceId, saved.RowVersions![invoiceId]);
-        }, ct);
+                var changes = new SaveObj<Invoice>();
+                if (request.Id is null)
+                {
+                    changes.Add.Add(header);
+                }
+                else
+                {
+                    await RequireThisBranchAsync(header.Id, scope, token);
+                    changes.Update.Add(header);
+                }
+                // Always writes the header, also when only a line changed: that moves row_version, so of two users saving
+                // one draft the second gets CONCURRENCY_CONFLICT. A posted bill is refused here (DOCUMENT_POSTED).
+                var saved = await invoices.SaveAsync(changes, scope, token);
+                var invoiceId = request.Id ?? saved.InsertedKeys[0];
+                await InvoiceRepository.ReplaceChildrenAsync(invoiceId, priced.Result, priced.Bill.Payments, scope, token);
+                return (invoiceId, saved.RowVersions![invoiceId]);
+            }, ct);
+        }
+        // The same save arrived twice at once, and the other one committed first. This transaction is aborted (and
+        // rolled back by the runner), so the bill is read on a new connection. Any other unique violation stays an error.
+        catch (PostgresException pg) when (saveKey is not null && pg.SqlState == PostgresErrorCodes.UniqueViolation
+                                           && pg.ConstraintName == SaveKeyIndex)
+        {
+            return await AlreadySavedAsync(saveKey.Value, ct)
+                   // Gone again in between (the other save's bill was deleted): the key is free, so the next save works.
+                   ?? throw Conflict();
+        }
 
         return ToResult(priced with { Bill = priced.Bill with { Id = id, RowVersion = version } });
     }
+
+    /// <summary>The unique index of migration 114.</summary>
+    private const string SaveKeyIndex = "ux_invoice_save_key";
+
+    /// <summary>
+    /// The bill this key was saved with, as stored and with <c>AlreadySaved</c>; null when there is none. Another
+    /// branch's bill is refused without a word about it (D2).
+    /// </summary>
+    private async Task<PricedInvoice?> AlreadySavedAsync(Guid key, CancellationToken ct)
+    {
+        var found = await invoices.FindBySaveKeyAsync(key, ct);
+        if (found is null) return null;
+        if (found.BranchId != context.BranchId) AppErrors.Conflict(MessageCodes.InvoiceSaveKeyOtherBranch);
+        // Deleted between the two reads: not a 404 for a bill the counter never had, nor a 500. The counter keeps the
+        // bill and its key on the screen, and the next save stores it.
+        var bill = await invoices.GetStoredAsync(found.Id, context.BranchId, clock.TodayIst(), ct) ?? throw Conflict();
+        return new PricedInvoice(bill, StateAssumed: false, Problems: [], AlreadySaved: true);
+    }
+
+    private static AppException Conflict() => new(MessageCodes.ConcurrencyConflict, StatusCodes.Status409Conflict);
 
     private static PricedInvoice ToResult(PricedBill priced) => new(priced.Bill, priced.StateAssumed, priced.Problems);
 

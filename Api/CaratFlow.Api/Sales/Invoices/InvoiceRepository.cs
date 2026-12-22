@@ -33,9 +33,9 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     protected override string KeyColumn => "id";
 
     /// <summary>No status (the column default is DRAFT), number or financial year: only posting sets those.</summary>
-    protected override IReadOnlyList<string> InsertColumns { get; } = ["branch_id", .. Editable];
+    protected override IReadOnlyList<string> InsertColumns { get; } = ["branch_id", "save_key", .. Editable];
 
-    /// <summary>No branch_id: a bill never moves to another branch.</summary>
+    /// <summary>No branch_id: a bill never moves to another branch. No save_key: a bill keeps the key it was inserted with.</summary>
     protected override IReadOnlyList<string> UpdateColumns { get; } = Editable;
 
     protected override long GetKey(Invoice entity) => entity.Id;
@@ -44,6 +44,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     {
         id = i.Id,
         branch_id = i.BranchId,
+        save_key = i.SaveKey,
         invoice_date = i.InvoiceDate,
         party_id = i.PartyId,
         cust_name = i.CustName,
@@ -132,6 +133,20 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             return scope.Connection.ExecuteAsync(new CommandDefinition(sql, parameters, scope.Transaction, cancellationToken: ct));
         }
     }
+
+    /// <summary>
+    /// The bill a save key was inserted with, of ANY branch (the caller refuses another branch's), or null. Its own
+    /// connection: after the unique violation the save's transaction is aborted and can't be used for this.
+    /// </summary>
+    public async Task<SavedKey?> FindBySaveKeyAsync(Guid saveKey, CancellationToken ct)
+    {
+        await using var conn = await Db.OpenAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<SavedKey>(new CommandDefinition(
+            """SELECT id AS "Id", branch_id AS "BranchId" FROM sales.invoice WHERE save_key = @Key""",
+            new { Key = saveKey }, cancellationToken: ct));
+    }
+
+    public sealed record SavedKey(long Id, long BranchId);
 
     // ---- posting (inside the post's transaction) ---------------------------------------------------------------
 

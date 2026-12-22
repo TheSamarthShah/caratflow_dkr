@@ -65,6 +65,29 @@ async function open() {
 }
 
 describe('PostedBills', () => {
+  it('Alt+C clears every filter, searches today from page 1 and puts the cursor in the bill number', async () => {
+    const fixture = await open();
+    const list = fixture.componentInstance;
+    answer(pending()[0], [bill(1)]);
+    await settle(fixture);
+    list.form().set({ number: '123', customer: 'Ravi', from: '2026-11-01' });
+    list.search();
+    list.query.update((q) => ({ ...q, page: { index: 2, size: 50 } }));
+    await settle(fixture);
+    for (const call of pending()) answer(call, []);
+    await settle(fixture);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', altKey: true, bubbles: true, cancelable: true }));
+    await settle(fixture);
+    const sent = pending();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].request.body).toEqual({ sort: [], page: { index: 0, size: 50 } });
+    expect(Object.values(list.filterValue()).filter((v) => v !== null && v !== undefined && v !== '')).toEqual([]);
+    answer(sent[0], [bill(1)]);
+    await settle(fixture);
+    expect(document.activeElement?.closest('[data-cf-field]')?.getAttribute('data-cf-field')).toBe('number');
+  });
+
   it('back from a bill on page 2: same filters, page, size and sort, and the cursor on that bill', async () => {
     const focus = vi.spyOn(CfGrid.prototype, 'focusCell');
     const first = await open();

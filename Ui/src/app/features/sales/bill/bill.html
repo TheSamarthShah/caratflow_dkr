@@ -34,18 +34,9 @@
   }
   @switch (unknown()?.kind) {
     @case ('saveNew') {
+      <!-- Try again (Alt+R) sends the same save with the same key: the server never holds the bill twice. -->
       <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_SAVE_UNKNOWN_TITLE' | msg">
-        {{ 'BILL_SAVE_UNKNOWN' | msg }} {{ unknownDetail() }}
-        <ng-container cfBannerActions>
-          <button type="button" class="cf-btn cf-btn--secondary" (click)="registry.run('heldBills')">
-            {{ 'HELD_TITLE' | msg }}<kbd class="cf-kbd">{{ billKeys.held }}</kbd>
-          </button>
-          @if (heldSeen()) {
-            <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="notThere" (click)="registry.run('notThere')">
-              {{ 'BILL_NOT_THERE' | msg }}<kbd class="cf-kbd">{{ billKeys.notThere }}</kbd>
-            </button>
-          }
-        </ng-container>
+        {{ 'BILL_SAVE_NEW_UNKNOWN' | msg }} {{ unknownDetail() }}
       </cf-banner>
     }
     @case ('saveCheck') {

@@ -21,9 +21,10 @@ import { ApiMessage } from '../../../core/models/api.model';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { HeldBills, HeldBillsData } from '../held-bills/held-bills';
+import { newUuid } from '../../../core/data/uuid';
 import { ApiFailure, failureOf, SalesApi, serverErrorText } from '../sales-api';
 import {
-  BillContent, billContent, contentOf, InvoiceDto, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
+  BillContent, billContent, contentOf, InvoiceDto, InvoiceRequest, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
   samePrice, ScannedTag,
 } from './bill-model';
 import { BillPricer } from './bill-pricer';
@@ -34,14 +35,22 @@ type Part = 'scan' | 'customer' | 'lines' | 'oldGold' | 'payments';
 type SummaryError = CfScreenError & CfErrorItem;
 type CellErrors = ReadonlyMap<string, FieldMessage>;
 
-/** A save whose answer never came, for a draft that already exists: what we sent, to compare with what is stored. */
-interface SentSave { id: number; rowVersion: number; content: BillContent }
+/**
+ * A save whose answer never came, for a draft that already exists: what we sent, to compare with what is stored.
+ * `forPost`: it was the save of an F9, so after Try again the cashier is told to press F9 (the confirm panel is gone).
+ */
+interface SentSave { id: number; rowVersion: number; content: BillContent; forPost: boolean }
+/** The save of a NEW bill, sent again as it was: the same body, so the same save key. */
+interface NewSave { body: InvoiceRequest; content: BillContent; index: RowIndex; forPost: boolean }
 
 /** A write we don't know the result of. The bill stays locked until it is known. */
-type Unknown = { kind: 'saveNew' } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number };
+type Unknown = { kind: 'saveNew'; sent: NewSave } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number };
+
+/** The result of tryAgain(): an answer, or the last failure (`refused`: a real refusal, not "no answer"). Null: the bill was left. */
+type Tried<T> = { value: T } | { failure: ApiFailure; refused: boolean } | null;
 
 /** Keys of this screen only; the rest comes from CF_KEYMAP. None of them belongs to the browser. */
-export const BILL_KEYS = { fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', notThere: 'Alt+Y', postedBills: 'Alt+P' };
+export const BILL_KEYS = { fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', postedBills: 'Alt+P' };
 
 const NO_ERRORS: CellErrors = new Map();
 const LINE_VALUES = ['purityCode', 'grossWt', 'stoneWt', 'netWt', 'ratePerGram', 'makingAmount', 'stoneAmount', 'lineTotal'];
@@ -83,6 +92,7 @@ export class Bill implements CfScreenTemplate {
   /** F-keys first: the first shortcut is the one shown on the button and in the status bar. */
   private readonly holdKeys = fKeysFirst(this.keys.save);
   readonly holdKey = this.holdKeys[0];
+  private readonly postKey = fKeysFirst(this.keys.run)[0];
 
   readonly customerDef = BILL_CUSTOMER;
   readonly customerLayout = BILL_CUSTOMER_LAYOUT;
@@ -128,6 +138,11 @@ export class Bill implements CfScreenTemplate {
   readonly goldOpen = signal(false);
   /** Content as last saved (or empty): anything else is unsaved work. */
   private readonly savedKey = signal('');
+  /**
+   * The key every save of this NEW bill carries, made when the blank bill is shown; null once the bill has an id. A
+   * repeated save with the same key gets the bill the server already stored (`alreadySaved`), never a second one.
+   */
+  private saveKey: string | null = null;
   /** Raised for every bill shown, and on leaving: an answer meant for the previous bill is dropped. */
   private shown = 0;
   /** The work that set `busy`: work left behind on the previous bill must not unlock this one. */
@@ -139,8 +154,11 @@ export class Bill implements CfScreenTemplate {
   readonly unknown = signal<Unknown | null>(null);
   /** The server's own words for that write, with the trace id to read out on the phone. */
   readonly unknownDetail = signal<string | null>(null);
-  /** The held bills really loaded, and the cashier saw them, since the save went missing. */
-  readonly heldSeen = signal(false);
+  /**
+   * A save or post without an answer is being sent again by itself: which try is under way, out of how many. Shown in
+   * the status bar from the first lost answer on: a bill locked for over a minute with no word makes a cashier press F5.
+   */
+  readonly tries = signal<{ n: number; of: number } | null>(null);
   readonly openFailed = signal(false);
   readonly prompt = signal<{ net: string; customer: string; modes: string } | null>(null);
   readonly priceChange = signal<{ oldNet: number; newNet: number } | null>(null);
@@ -267,15 +285,17 @@ export class Bill implements CfScreenTemplate {
     return this.idle() && this.editable() && this.pricer.fresh() && !!due && due.compare(Decimal.ZERO) > 0;
   });
   readonly canRetry = computed(() => !this.busy() && !this.prompt() &&
-    (this.scans.stopped() || this.noPrice() || this.openFailed() || ['post', 'saveCheck'].includes(this.unknown()?.kind ?? '')));
+    (this.scans.stopped() || this.noPrice() || this.openFailed() || !!this.unknown()));
   readonly actions = [
-    'post', 'hold', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable', 'notThere',
+    'post', 'hold', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable',
   ];
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), [
     ...(this.prompt() ? ['confirmPost', 'cancelPost'] : []),
     'retry', 'post', 'hold', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []), 'nextPart', 'heldBills', 'nextBill',
   ]));
   readonly statusText = computed(() => {
+    const tries = this.tries();
+    if (tries) return [this.text('BILL_TRYING_AGAIN', tries)];
     if (this.busy() === 'saving') return [this.text('BILL_SAVING')];
     if (this.busy() === 'posting') return [this.text('BILL_POSTING')];
     return this.ready() && this.dirty() ? [this.text('BILL_UNSAVED')] : [];
@@ -308,8 +328,6 @@ export class Bill implements CfScreenTemplate {
         enabled: computed(() => this.idle() && !!this.priceChange() && this.pricer.fresh()), run: () => this.acceptPrice() },
       { id: 'removeUnavailable', label: 'BILL_REMOVE_UNAVAILABLE', shortcut: BILL_KEYS.removeUnavailable,
         enabled: computed(() => this.idle() && this.editable() && this.unavailable().length > 0), run: () => this.removeUnavailable() },
-      { id: 'notThere', label: 'BILL_NOT_THERE', shortcut: BILL_KEYS.notThere,
-        enabled: computed(() => this.unknown()?.kind === 'saveNew' && this.heldSeen() && !this.busy()), run: () => this.unknown.set(null) },
     ], { destroyRef });
     destroyRef.onDestroy(() => {
       this.shown++;
@@ -424,12 +442,14 @@ export class Bill implements CfScreenTemplate {
     this.notices.set([]);
     this.highlight.set([]);
     this.unknown.set(null);
-    this.heldSeen.set(false);
+    this.tries.set(null);
     this.openFailed.set(false);
     this.priceChange.set(null);
     this.forgetHeldPrice();
     this.given.set(null);
 
+    // A blank bill gets its own key; a stored one has an id and needs none.
+    this.saveKey = bill ? null : newUuid();
     this.billId.set(bill?.id ?? null);
     this.rowVersion.set(bill?.rowVersion ?? null);
     this.stored.set(bill);
@@ -648,7 +668,7 @@ export class Bill implements CfScreenTemplate {
     // Not awaited: the action registry would refuse the NEXT bill's F10 until this answer came. `busy` is set before
     // whileBusy returns, so a second F10 on this bill finds Hold disabled.
     void this.whileBusy('saving', async () => {
-      if (await this.save()) this.notices.set([this.text('BILL_HELD')]);
+      if (await this.save(false)) this.notices.set([this.text('BILL_HELD')]);
     });
   }
 
@@ -669,13 +689,15 @@ export class Bill implements CfScreenTemplate {
   /**
    * Saves what is on the screen. Null: not saved, not known (then `unknown` says so and the bill is locked), or the
    * cashier left the bill meanwhile (then nothing on the screen may change).
+   * @param forPost The save of an F9: a later Try again only holds the bill and says to press F9.
    */
-  private async save(): Promise<InvoiceDto | null> {
+  private async save(forPost: boolean): Promise<InvoiceDto | null> {
     const mine = this.shown;
     const content = this.content();
     const index = this.index();
     const id = this.billId();
     const rowVersion = this.rowVersion();
+    if (id === null) return this.saveNew({ body: { ...content, id, rowVersion, saveKey: this.saveKey }, content, index, forPost });
     let bill: InvoiceDto;
     try {
       bill = (await this.api.save({ ...content, id, rowVersion })).bill;
@@ -686,17 +708,61 @@ export class Bill implements CfScreenTemplate {
         void this.refused(failure, index);
         return null;
       }
-      // A new bill has no id to look up. Sending it again could hold it twice, so the cashier looks first.
-      if (id === null) {
-        this.heldSeen.set(false);
-        this.setUnknown({ kind: 'saveNew' }, failure);
-        return null;
-      }
-      return this.checkSave({ id, rowVersion: rowVersion!, content });
+      return this.checkSave({ id, rowVersion: rowVersion!, content, forPost });
     }
     if (mine !== this.shown) return null;
     await this.adopt(bill, content);
     return mine === this.shown ? bill : null;
+  }
+
+  /**
+   * A NEW bill. Without an answer the SAME save, with the same key, is sent again by itself, like a post: the server
+   * holds one bill per key and answers a repeat with that bill (`alreadySaved`). A refused save writes nothing; the bill
+   * keeps its key, so the next Hold is just as safe.
+   */
+  private async saveNew(sent: NewSave): Promise<InvoiceDto | null> {
+    const mine = this.shown;
+    const tried = await this.tryAgain(() => this.api.save(sent.body), (failure) => !failure.unknown);
+    if (!tried) return null;
+    if ('failure' in tried) {
+      if (!tried.refused) {
+        this.setUnknown({ kind: 'saveNew', sent }, tried.failure);
+        return null;
+      }
+      this.unknown.set(null);
+      // The bill an earlier save of this key held was deleted while this one waited: the key is free again.
+      if (tried.failure.messages.some((m) => m.code === 'CONCURRENCY_CONFLICT')) {
+        this.clearMessages();
+        this.screenMessages.set([this.text('BILL_SAVE_AGAIN', { key: this.holdKey })]);
+      } else {
+        void this.refused(tried.failure, sent.index);
+      }
+      return null;
+    }
+    this.unknown.set(null);
+    const { bill, alreadySaved } = tried.value;
+    if (alreadySaved) return this.adoptStored(bill, sent.content);
+    await this.adopt(bill, sent.content);
+    return mine === this.shown ? bill : null;
+  }
+
+  /**
+   * An earlier save of this bill had arrived, and the server answers the bill AS STORED. Ours → go on (an F9 still
+   * compares its price with what the cashier saw). Anything else is shown as stored, and the screen says so: a posted
+   * bill, or other content (the last changes are dropped).
+   */
+  private async adoptStored(stored: InvoiceDto, content: BillContent): Promise<InvoiceDto | null> {
+    const mine = this.shown;
+    if (stored.status === 'DRAFT' && isWhatWeSent(content, contentOf(stored))) {
+      await this.adopt(stored, content);
+      return mine === this.shown ? stored : null;
+    }
+    this.showStored(stored);
+    // A notice, not a server message: the stored draft is priced at once, and a price clears those.
+    this.notices.set([this.text(stored.status === 'DRAFT' ? 'BILL_SAVED_DIFFERENT' : 'BILL_ALREADY_POSTED')]);
+    this.scrollToTop();
+    await this.moveUrl(stored.id!);
+    return null;
   }
 
   /**
@@ -738,13 +804,19 @@ export class Bill implements CfScreenTemplate {
   private async adopt(bill: InvoiceDto, content: BillContent) {
     this.billId.set(bill.id);
     this.rowVersion.set(bill.rowVersion);
+    this.saveKey = null; // it has an id now; the key stays with it on the server
     this.savedKey.set(JSON.stringify(content));
     this.attempted.set(false);
     this.forgetHeldPrice();
-    if (this.id() === String(bill.id)) return;
+    await this.moveUrl(bill.id!);
+  }
+
+  /** The URL of the bill on the screen (route() sees its own id and opens nothing). */
+  private async moveUrl(id: number) {
+    if (this.id() === String(id)) return;
     this.ownNavigation = true;
     try {
-      await this.router.navigate(['/sales/bill', bill.id], { replaceUrl: true });
+      await this.router.navigate(['/sales/bill', id], { replaceUrl: true });
     } finally {
       this.ownNavigation = false;
     }
@@ -806,7 +878,7 @@ export class Bill implements CfScreenTemplate {
     const seen = this.bill()!;
     this.closePrompt();
     await this.whileBusy('posting', async () => {
-      const saved = await this.save(); // moves the URL to the bill's id before anything is posted
+      const saved = await this.save(true); // moves the URL to the bill's id before anything is posted
       if (!saved) return;
       // Saving prices again, and posting compares only with that price: a change in between would go unseen.
       if (!samePrice(seen, saved)) {
@@ -823,28 +895,44 @@ export class Bill implements CfScreenTemplate {
    * @param doubt An earlier post had no answer: then only an answer about this bill counts as a refusal.
    */
   private async send(id: number, rowVersion: number, doubt: boolean) {
+    const tried = await this.tryAgain(() => this.api.post(id, rowVersion),
+      (failure, again) => !failure.unknown && (!(doubt || again) || [404, 409, 422].includes(failure.status)));
+    if (!tried) return;
+    if ('value' in tried) {
+      this.showPosted(tried.value.bill);
+    } else if (tried.refused) {
+      this.unknown.set(null);
+      this.postRefused(tried.failure);
+    } else {
+      this.setUnknown({ kind: 'post', id, rowVersion }, tried.failure);
+    }
+  }
+
+  /**
+   * Sends a write until it is answered, refused, or the last of `retryDelays` has passed. Between the tries the status
+   * bar says which try is under way. Leaving the bill ends the tries (not a request already sent) and gives null.
+   * @param refused Whether a failure is a real refusal; `again` = an earlier try of this write got no answer.
+   */
+  private async tryAgain<T>(call: () => Promise<T>, refused: (failure: ApiFailure, again: boolean) => boolean): Promise<Tried<T>> {
     const mine = this.shown;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const { bill } = await this.api.post(id, rowVersion);
-        if (mine === this.shown) this.showPosted(bill);
-        return;
-      } catch (error) {
-        if (mine !== this.shown) return;
-        const failure = failureOf(error);
-        if (!failure.unknown && (!doubt || [404, 409, 422].includes(failure.status))) {
-          this.unknown.set(null);
-          this.postRefused(failure);
-          return;
+    const of = this.retryDelays.length + 1;
+    try {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const value = await call();
+          return mine === this.shown ? { value } : null;
+        } catch (error) {
+          if (mine !== this.shown) return null;
+          const failure = failureOf(error);
+          const no = refused(failure, attempt > 0);
+          if (no || attempt >= this.retryDelays.length) return { failure, refused: no };
+          this.tries.set({ n: attempt + 2, of });
+          await new Promise((resolve) => setTimeout(resolve, this.retryDelays[attempt]));
+          if (mine !== this.shown) return null;
         }
-        doubt = true;
-        if (attempt >= this.retryDelays.length) {
-          this.setUnknown({ kind: 'post', id, rowVersion }, failure);
-          return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, this.retryDelays[attempt]));
-        if (mine !== this.shown) return;
       }
+    } finally {
+      if (mine === this.shown) this.tries.set(null);
     }
   }
 
@@ -888,9 +976,11 @@ export class Bill implements CfScreenTemplate {
     const unknown = this.unknown();
     if (unknown?.kind === 'post') {
       void this.whileBusy('posting', () => this.send(unknown.id, unknown.rowVersion, true));
-    } else if (unknown?.kind === 'saveCheck') {
+    } else if (unknown?.kind === 'saveNew' || unknown?.kind === 'saveCheck') {
+      // Only the save is repeated, also after an F9: its confirm panel is closed, so posting is the cashier's next F9.
       void this.whileBusy('saving', async () => {
-        if (await this.checkSave(unknown.sent)) this.notices.set([this.text('BILL_HELD')]);
+        const held = unknown.kind === 'saveNew' ? await this.saveNew(unknown.sent) : await this.checkSave(unknown.sent);
+        if (held) this.notices.set([unknown.sent.forPost ? this.text('BILL_HELD_POST_NOW', { key: this.postKey }) : this.text('BILL_HELD')]);
       });
     } else if (this.openFailed()) {
       void this.open(Number(this.id()));
@@ -913,9 +1003,7 @@ export class Bill implements CfScreenTemplate {
       data: { currentId: this.billId(), canDelete: this.canBill },
       width: '900px', maxWidth: '95vw', autoFocus: false, restoreFocus: true, ariaLabel: this.text('HELD_TITLE'),
     });
-    const held = ref.componentInstance; // the ref lets go of it when the dialog closes
     const id = await firstValueFrom(ref.afterClosed());
-    if (held.listed()) this.heldSeen.set(true);
     if (id === undefined) return;
     if (this.id() !== String(id)) await this.router.navigate(['/sales/bill', id]); // the guard asks
     else if (await this.mayLeave()) void this.open(id);

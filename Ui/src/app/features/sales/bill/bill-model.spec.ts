@@ -64,6 +64,12 @@ describe('comparing two bills', () => {
     expect(samePrice(bill(), bill({ lines: [] }))).toBe(false);
   });
 
+  it('ignores the names a line shows, like the server since migration 113: a renamed category is not a new price', () => {
+    const named = (itemName: string, purityName: string, huids: string) =>
+      bill({ lines: [{ ...bill().lines[0], itemName, purityName, huids }] });
+    expect(samePrice(named('Ring', '22K', 'ABC123'), named('Finger ring', '22 carat', 'ABC123, DEF456'))).toBe(true);
+  });
+
   it('recognises our own save by its content', () => {
     const sent = billContent({ custName: 'Asha', custPhone: '98765 43210' }, [LINE], [], []);
     const stored = { ...sent, custPhone: '9876543210', custStateCode: '24' }; // cleaned and filled in by the server
