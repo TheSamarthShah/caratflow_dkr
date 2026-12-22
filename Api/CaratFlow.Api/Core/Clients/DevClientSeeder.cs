@@ -38,6 +38,7 @@ public static class DevClientSeeder
     /// <summary>Step 2, after client migrations: the OWNER user in the client DB and its login.</summary>
     public static async Task EnsureAdminAsync(ControlDb controlDb, IDbConnectionFactory factory, DevClientOptions options)
     {
+        await EnsureShopDetailsAsync(factory, options);
         if (string.IsNullOrWhiteSpace(options.Password)) return;
 
         const string userId = "admin";
@@ -69,5 +70,25 @@ public static class DevClientSeeder
                 UserId = userId,
                 Hash = LoginService.HashPassword(options.Password),
             });
+    }
+
+    /// <summary>
+    /// The default branch gets made-up shop details where it has none, so local bills can be posted (posting refuses
+    /// a branch without them: SHOP_DETAILS_MISSING). The GSTIN is fake and matches the branch's state. A value already
+    /// there, typed on the Branches master, is never overwritten.
+    /// </summary>
+    private static async Task EnsureShopDetailsAsync(IDbConnectionFactory factory, DevClientOptions options)
+    {
+        await using var conn = await factory.DataSourceFor(options.DbName).OpenConnectionAsync();
+        await conn.ExecuteAsync("""
+            UPDATE core.branches
+            SET legal_name = COALESCE(legal_name, 'Development Jewellers Pvt Ltd'),
+                address    = COALESCE(address, '1 Test Bazaar'),
+                city       = COALESCE(city, 'Ahmedabad'),
+                pincode    = COALESCE(pincode, '380001'),
+                gstin      = COALESCE(gstin, state_code || 'AAAAA0000A1Z5')
+            WHERE is_default AND state_code IS NOT NULL
+              AND (legal_name IS NULL OR address IS NULL OR city IS NULL OR pincode IS NULL OR gstin IS NULL)
+            """);
     }
 }

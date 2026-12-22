@@ -109,7 +109,10 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
     [Fact]
     public async Task A_bill_posted_at_20_00_utc_is_in_the_next_days_list()
     {
-        var evening = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-1).AddHours(20), TimeSpan.Zero); // 01:30 IST today
+        // 01:30 IST today = 20:00 UTC the day before. Built from TODAY IN IST, not from the UTC date: between 18:30 and
+        // 24:00 UTC those are different days.
+        var evening = new DateTimeOffset(TodayIst.ToDateTime(new TimeOnly(1, 30)), TimeSpan.FromMinutes(330)).ToUniversalTime();
+        Assert.Equal(20, evening.Hour);
         var clock = new FakeTimeProvider(evening);
         await NewRateAsync(_purity, 6000m, 5900m, evening.AddHours(-1));
         await using var app = Db.CreateClockedApp(clock);

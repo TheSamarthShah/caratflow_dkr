@@ -21,7 +21,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
-| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. Legal limits are C# settings, not DB rules. |
+| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -38,6 +38,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Deactivate parties (`parties.deactivate`) | ✓ | ✓ | ✓ | | |
 | Void posted documents (`documents.void`, D6) | ✓ | | | | |
 | Manage staff users, reset passwords (`users.manage`) | ✓ | ✓ | | | |
+| Add / edit branches: shop details, GSTIN, invoice prefix (`branches.manage`, D18) | ✓ | ✓ | | | |
 | Read the change history (`audit.view`, D15) | ✓ | ✓ | | | ✓ |
 | View bills and held drafts (`sales.view`, D18) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Price a bill, hold and delete drafts (`sales.bill`, D18) | ✓ | ✓ | ✓ | ✓ | |
@@ -172,7 +173,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - Trade-off for one VPS per client (D13): `.env` on the VPS still holds both passwords, so this protects against a compromised API process, not against root on the host. One more compose service, and the existing rule that a migration must keep the previous API version working (the API may run on a schema one script ahead).
 - Development: `Database:MigrateOnStartup` (appsettings.Development.json only; refused outside Development) migrates at `dotnet run` with the owner strings, then runs the same startup check on the app login.
 
-## D18 in detail: sales invoices (migration 112)
+## D18 in detail: sales invoices (migrations 112, 113)
 
 ### Tables
 | Table (`sales.`) | Holds |
@@ -184,6 +185,22 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 | `invoice_payment` | payments; a bill can be split across modes |
 
 The customer is copied onto the bill: a party edited later must not change a posted invoice.
+
+### Seller snapshot (migration 113)
+A printed tax invoice must show the seller as they were on the day of the bill, so POST copies them onto it, the same way as the customer:
+- `sales.invoice`: `seller_name`, `seller_legal_name`, `seller_address` (address, then "city - PIN" on a second line), `seller_phone`, `seller_state_code`, `seller_gstin`, `seller_bis_no`, plus `posted_at` and `posted_by`.
+- `sales.invoice_line`: `item_name` (the category), `purity_name` and `huids` (comma-separated, as printed).
+- `core.branches`: `legal_name` and `pincode` (6 digits, not starting with 0).
+
+All columns are nullable (one release of backward compatibility); bills posted before 113 have none of them. The D6 guard compares whole rows and the change history records whole rows, so both cover the new columns without changes (tested).
+
+- **Read with the lock.** POST reads the seller in the same statement that takes the branch row `FOR SHARE` (step 2), and writes the snapshot while the bill is still DRAFT; the status stays the last statement. A branch edit waits for a running post (`FOR UPDATE` on the branch row) and the post sees all old details or, if the edit committed first, all new ones; never a mix (tested both ways).
+- **A draft stores no seller.** Calculate and save don't write it, and `GET` of a DRAFT reads names live. `GET` of a POSTED or VOID bill returns only the snapshot, never today's branch or category.
+- **Not a price change.** A shop renamed between save and post posts at the saved price: the seller is not part of `SamePrice`.
+- `posted_at` and `invoice_date` come from the same `now`, read once. `posted_by` is the posting user. For a bill posted before 113 the API answers `updated_by` (no void exists yet, so the last writer is the poster).
+
+### Shop details
+POST refuses a branch whose shop details are incomplete, with ONE message, `SHOP_DETAILS_MISSING` (422), listing everything missing: legal name, address, GSTIN, invoice prefix. A blank or invalid value counts as missing. The text says to ask the owner or an admin to complete the branch under Masters > Branches. It is checked before any lock or claim, so a refused post takes no number and leaves its tags IN_STOCK. A GSTIN whose first two digits are not the branch's state is `GSTIN_STATE_MISMATCH`. An inactive branch is `BRANCH_INACTIVE`, at calculate, save and post. Calculate and save return the first two as WARNINGs, so the counter sees them before F9.
 
 ### What the database checks, and what it doesn't
 - Checked: net = gross − stone; fine = round(net × touch / 100, 3); metal value = round(net × rate, 2); each GST amount = round(taxable × percent / 100, 2); CGST + SGST or IGST, never both; invoice total = taxable + taxes.
@@ -235,14 +252,14 @@ Everything else is a copy, a sum or a difference. Rounding fine weight to 1 mg b
 ### Posting (`InvoicePostService`, `POST api/sales/invoices/{id}/post`)
 The request holds only the draft's id and `row_version`. One transaction:
 1. Lock the draft row (`FOR UPDATE`). Another branch's draft → `NOT_FOUND`. Already POSTED → that bill with `alreadyPosted = true`, whatever version was sent (a lost answer, a double Enter): never a second bill. An old version → `CONCURRENCY_CONFLICT`.
-2. Lock the branch row (`FOR SHARE`) and read its state and prefix. No prefix → `INVOICE_PREFIX_MISSING`. Then read the party, once: the phone locked in step 3 must be the phone stored on the bill.
+2. Lock the branch row (`FOR SHARE`) and read its state, prefix and shop details in the same statement. Incomplete → `SHOP_DETAILS_MISSING`, another state's GSTIN → `GSTIN_STATE_MISMATCH`, inactive → `BRANCH_INACTIVE` (see Shop details). Then read the party, once: the phone locked in step 3 must be the phone stored on the bill.
 3. If the bill has cash: the cash locks, then the cash already taken today (below).
 4. Claim the tags (`TagStockService.ClaimAsync`, document type `sales.invoice`), each at the `row_version` the counter scanned.
 5. Price the bill again from the claimed tags with `InvoicePricer`, the same code that priced the draft. All reads run inside this transaction: a second connection taken while holding locks could empty the pool.
 6. Refuse a changed price, then every other problem together: not fully paid, old gold, cash limit, phone, PAN, buyer details.
-7. Write the totals, lines, old gold and payments while the header is still DRAFT. `tag_row_version` is the scanned version, not the one after the claim.
+7. Write the seller snapshot, then the totals, lines (with their names and HUIDs), old gold and payments while the header is still DRAFT. `tag_row_version` is the scanned version, not the one after the claim.
 8. Take the number. No number left (999999) → `INVOICE_SERIES_FULL`.
-9. Set status, number and financial year in the LAST statement. `invoice_date` is today (IST), read once.
+9. Set status, number, financial year, `posted_at` and `posted_by` in the LAST statement. `invoice_date` is today (IST) of the same `now`, read once.
 
 The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete → Update → Add batch must never write the status.
 
@@ -286,9 +303,23 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 - `INTERNAL_ERROR` says its trace id, also in the counter's "no answer" banners: a shop reads it out on the phone, and it is in the server's log.
 
 ### Branch state and prefix
-- The branch's state decides CGST + SGST or IGST. `client create --state-code NN` (required, the same rule as a party's state) sets it on the MAIN branch; the seed's 24 is only a placeholder. Creating an existing client again never changes it.
-- `client set-branch-state --client X --branch MAIN --state-code NN` corrects it later. Refused once the branch has a posted (or void) bill: those were taxed for the old state. Refused while it has held drafts too: a walk-in's draft stores the branch's state as the customer's, so after a change it would look like an out-of-state sale and be charged IGST.
-- The seed gives the MAIN branch the prefix `MAIN` where it has none. There is no screen for another branch's prefix yet, so such a branch can't post.
+- **Branches master** (`Masters > Branches`, `api/branches`, permission `branches.manage`, OWNER and ADMIN). Add and edit; `row_version` checked (D4). A branch is never deleted.
+- **State.** Decides CGST + SGST or IGST. Chosen when the branch is added, read-only afterwards: the screen shows it, the API never updates it. `client create --state-code NN` sets it on the MAIN branch; creating an existing client again never changes it. `client set-branch-state --client X --branch MAIN --state-code NN` corrects it, refused once the branch has a POSTED or VOID bill (taxed for the old state), while it has held drafts (a walk-in's draft stores the branch's state as the customer's), and when it contradicts the branch's GSTIN.
+- **GSTIN.** The shared format rule (`Common/Validation/Gstin`, also used for parties), and its first two digits must be the branch's state (`GSTIN_STATE_MISMATCH`).
+- **Invoice prefix.** 1 to 4 capital letters, unique across branches (`INVOICE_PREFIX_EXISTS`, also caught from the unique index). Locked once the branch has a POSTED or VOID bill in the current financial year (`INVOICE_PREFIX_LOCKED`): one financial year's series keeps one prefix. The save locks the branch row `FOR UPDATE`; a post holds it `FOR SHARE`, so a prefix can't change under a running post.
+- **Deactivation** is refused for the default branch (`BRANCH_DEFAULT_ACTIVE`), a branch with IN_STOCK tags (`BRANCH_HAS_STOCK`), held drafts (`BRANCH_HAS_DRAFTS`) or active users whose home branch it is (`BRANCH_HAS_USERS`).
+- The seed gives the MAIN branch the prefix `MAIN` where it has none. The development seeder (`DevClientSeeder`, Development only) fills the default branch's missing shop details with made-up ones and a fake GSTIN of its state; test fixtures do the same (`PostgresFixture.FakeGstin`).
+
+### Posted bills list (`Ui/src/app/features/sales/posted-bills`, `POST api/sales/invoices/list`)
+- This branch only (D2), POSTED and VOID, newest first (`invoice_date DESC, id DESC`); permission `sales.view`, so an AUDITOR can look. Route `sales/bills`, menu Sales, `Alt+P` from the counter; its own lazy chunk.
+- Filters: dates (blank = today, IST, on the server; at most 366 days), bill number, customer (contains), phone (any spelling), status, tag, HUID. A number, tag or HUID names one bill, so it ignores the dates.
+- **Number.** Digits only = the end of the number, so `123` finds `MAIN/2627/000123`, in every financial year (both shown, newest first). More than 6 digits is refused (`INVOICE_NUMBER_TOO_LONG`, under the field): PostgreSQL's `lpad` cuts a longer text and would find another bill. Anything else must be the whole number.
+- **HUID** matches the line's snapshot; a line posted before 113 has none stored and falls back to the tag's HUIDs. No `tag_huid(huid)` index: EXPLAIN showed the snapshot path can't use it, and the fallback ran as a hashed subplan once per query, with or without it.
+- **Sums strip.** Bill count, net payable and the received amount per payment mode, over the WHOLE filter, POSTED only (a void bill's money was handed back). Bills and payments are added up in separate subqueries, so a bill paid cash + UPI + card is counted once. The count, the page and the sums run in ONE `REPEATABLE READ READ ONLY` transaction: a bill posted meanwhile is in all of them or in none.
+- **Back keeps the list.** Enter or a double click opens `sales/bill/:id`. `PostedBillsState` (root, memory only) keeps the applied filters, the grid's page, page size and sort, and the opened bill; back puts the cursor on that bill if it is still on the page, else selects nothing. An untouched date stays null ("today"), never a fixed day. The state belongs to one client, user and branch (the token's `cid`, `uid`, `bid`): sign-out, an expired session or another token drops it.
+
+### Release note (migration 113)
+After this release **posting stops at every branch whose shop details are incomplete**, with `SHOP_DETAILS_MISSING`. Before updating a shop, the owner (or an admin) completes each branch under Masters > Branches: legal name, address, GSTIN of the branch's state, invoice prefix (City, PIN code, phone and BIS licence are printed when given). Drafts can still be priced and held meanwhile; the counter shows the missing details as a warning. Bills posted before 113 keep no seller snapshot.
 
 ### The check at COMMIT
 It fails outside every repository; `GlobalExceptionHandler` maps it to these codes (tested through the endpoint). A deferred trigger sees the final rows of a POSTED bill:
