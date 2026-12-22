@@ -13,5 +13,8 @@ export const SALES_ROUTES: Routes = [
     // Not cfUnsavedChangesGuard: "discard changes?" is the wrong question while a post or save has no answer.
     canDeactivate: [(bill: Bill | null) => bill?.mayLeave() ?? true],
   },
+  // Posted bills list: its own lazy chunk. Its filters, page and row live in PostedBillsState (root), so back from a bill
+  // finds the list as it was.
+  { path: 'bills', loadComponent: () => import('./posted-bills/posted-bills').then((m) => m.PostedBills) },
   { path: '', pathMatch: 'full', redirectTo: 'bill/new' },
 ];

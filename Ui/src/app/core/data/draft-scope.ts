@@ -7,14 +7,19 @@
  * The server verifies the token on every request.
  */
 export function draftScopeFromToken(token: string | null): string | null {
+  const claims = claimsOf(token);
+  return claims?.cid && claims.uid ? `${String(claims.cid)}:${String(claims.uid)}` : null;
+}
+
+/** The token's claims, decoded (not verified). null for no token or a broken one. */
+export function claimsOf(token: string | null): { cid?: unknown; uid?: unknown; bid?: unknown } | null {
   if (!token) return null;
   try {
     const payload = token.split('.')[1];
     if (!payload) return null;
     // JWT uses base64url: '-' and '_' instead of '+' and '/', and no padding.
     const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '='));
-    const claims = JSON.parse(json) as { cid?: unknown; uid?: unknown };
-    return claims.cid && claims.uid ? `${String(claims.cid)}:${String(claims.uid)}` : null;
+    return JSON.parse(json) as { cid?: unknown; uid?: unknown; bid?: unknown };
   } catch {
     return null;
   }

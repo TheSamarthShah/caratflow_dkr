@@ -1,0 +1,55 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'BILLS_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="search" [disabled]="loading()" (click)="registry.run('search')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">search</mat-icon>{{ 'BILLS_SEARCH' | msg }}
+      <kbd class="cf-kbd">{{ keys.run[0] }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="bills-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [initial]="filterInitial()"
+        [(value)]="filterValue" [messages]="filterMessages()" (exitEnd)="filtersDone()" />
+      @if (allDates()) {
+        <p class="bills-hint" data-cf-field="allDates">{{ 'BILLS_ALL_DATES' | msg }}</p>
+      }
+    </div>
+  </section>
+
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner>
+  }
+
+  @if (sums(); as s) {
+    <section class="cf-panel bills-sums" data-cf-part="sums" aria-live="polite">
+      @if (range(); as r) {
+        <div class="bills-sum" data-cf-field="sum.dates"><span class="bills-sum__label">{{ 'BILLS_DATE' | msg }}</span><span>{{ r }}</span></div>
+      }
+      <div class="bills-sum" data-cf-field="sum.bills">
+        <span class="bills-sum__label">{{ 'BILLS_COUNT' | msg }}</span><span>{{ s.bills }}</span>
+      </div>
+      <div class="bills-sum bills-sum--main" data-cf-field="sum.netPayable">
+        <span class="bills-sum__label">{{ 'BILLS_NET' | msg }}</span><span>₹{{ s.net }}</span>
+      </div>
+      @for (m of s.received; track m.mode) {
+        <div class="bills-sum" [attr.data-cf-field]="'sum.' + m.mode">
+          <span class="bills-sum__label">{{ m.label | msg }}</span><span>₹{{ m.amount }}</span>
+        </div>
+      }
+      <p class="bills-sums__note">{{ 'BILLS_SUMS_NOTE' | msg }}</p>
+    </section>
+  }
+
+  <section class="cf-panel bills-grid" data-cf-part="bills">
+    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
+      (rowActivated)="open($event)" (exitStart)="form().focusLast()" />
+    @if (!loading() && !rows().length && !error()) {
+      <p class="bills-hint">{{ 'BILLS_EMPTY' | msg }}</p>
+    }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

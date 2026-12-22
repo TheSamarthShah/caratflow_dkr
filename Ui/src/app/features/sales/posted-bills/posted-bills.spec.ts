@@ -1,0 +1,203 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { CfGrid } from '@cf/ui/grid';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { environment } from '../../../../environments/environment';
+import { provideCfUi } from '../../../cf-ui.providers';
+import { SessionService } from '../../../core/auth/session.service';
+import { PostedBills, PostedBillRow } from './posted-bills';
+import { PostedBillsState } from './posted-bills.state';
+
+const URL = `${environment.apiBaseUrl}/sales/invoices/list`;
+const jwt = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`;
+const CASHIER = jwt({ cid: '1', uid: 'cashier', bid: '1' });
+
+const bill = (id: number): PostedBillRow => ({
+  id, invoiceNo: `MAIN/2627/${String(id).padStart(6, '0')}`, invoiceDate: '2026-12-23', custName: null, custPhone: null,
+  items: 1, netPayable: 1000, paymentModes: 'CASH', status: 'POSTED', postedBy: 'Cashier',
+});
+
+let token: ReturnType<typeof signal<string | null>>;
+let http: HttpTestingController;
+
+beforeEach(() => {
+  token = signal<string | null>(CASHIER);
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(), provideHttpClientTesting(), provideCfUi(), provideRouter([]),
+      { provide: SessionService, useValue: { accessToken: token, can: () => true } },
+    ],
+  });
+  http = TestBed.inject(HttpTestingController);
+  vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+/** Lets the effect send its request (and afterNextRender run) in this zoneless test. */
+async function settle(fixture?: { detectChanges(): void; whenStable(): Promise<unknown> }) {
+  fixture?.detectChanges();
+  await new Promise((r) => setTimeout(r));
+  await fixture?.whenStable();
+}
+
+/** The requests not answered yet. `match` takes them off the queue: call once per request. */
+function pending(): TestRequest[] {
+  return http.match(URL).filter((r) => !r.cancelled);
+}
+
+function answer(call: TestRequest, rows: PostedBillRow[], total = rows.length) {
+  call.flush({
+    success: true, traceId: 'T', timestamp: '', messages: [],
+    data: { rows, sums: { bills: total, netPayable: 1000 * total, received: [{ mode: 'CASH', amount: 1000 * total }] },
+      from: '2026-12-23', to: '2026-12-23', allDates: false },
+    pagination: { totalCount: total, pageIndex: 0, pageSize: 50 },
+  });
+}
+
+async function open() {
+  const fixture = TestBed.createComponent(PostedBills);
+  await settle(fixture);
+  return fixture;
+}
+
+describe('PostedBills', () => {
+  it('back from a bill on page 2: same filters, page, size and sort, and the cursor on that bill', async () => {
+    const focus = vi.spyOn(CfGrid.prototype, 'focusCell');
+    const first = await open();
+    const list = first.componentInstance;
+    answer(pending()[0], [bill(1)], 120);
+    await settle(first);
+
+    list.applied.set({ customer: 'Ravi', from: null, to: null });
+    list.query.set({ sort: [{ field: 'netPayable', dir: 'desc' }], filters: {}, match: 'all', page: { index: 1, size: 100 } });
+    await settle(first);
+    const sent = pending()[0];
+    expect(sent.request.body).toMatchObject({ customer: 'Ravi', page: { index: 1, size: 100 }, sort: [{ field: 'netPayable', dir: 'desc' }] });
+    answer(sent, [bill(141), bill(142)], 120);
+    await settle(first);
+
+    list.open({ id: 142 });
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/sales/bill', 142]);
+    first.destroy();
+
+    const back = await open();
+    const again = pending()[0];
+    expect(again.request.body).toEqual(sent.request.body);
+    expect(back.componentInstance.filterInitial()).toEqual({ customer: 'Ravi', from: null, to: null });
+    answer(again, [bill(141), bill(142)], 120);
+    await settle(back);
+    expect(focus).toHaveBeenCalledWith(142, 'invoiceNo');
+  });
+
+  it('back when that bill is no longer on the page: nothing selected, no error', async () => {
+    const focus = vi.spyOn(CfGrid.prototype, 'focusCell');
+    const first = await open();
+    answer(pending()[0], [bill(7)]);
+    await settle(first);
+    first.componentInstance.open({ id: 7 });
+    first.destroy();
+
+    const back = await open();
+    answer(pending()[0], [bill(8)]);
+    await settle(back);
+    expect(focus).not.toHaveBeenCalled();
+    expect(back.componentInstance.error()).toBeNull();
+    expect(back.componentInstance.rows().map((r) => r['id'])).toEqual([8]);
+  });
+
+  it('an untouched date stays "today": sent and kept as null, never as a fixed day', async () => {
+    const first = await open();
+    const call = pending()[0];
+    expect(call.request.body).toMatchObject({ page: { index: 0, size: 50 } });
+    expect((call.request.body as Record<string, unknown>)['from'] ?? null).toBeNull();
+    answer(call, [bill(1)]);
+    await settle(first);
+    first.componentInstance.search(); // Search with the form untouched
+    await settle(first);
+    answer(pending()[0], [bill(1)]);
+    first.destroy();
+
+    const back = await open();
+    const call2 = pending()[0];
+    const body = call2.request.body as Record<string, unknown>;
+    expect(body['from'] ?? null).toBeNull();
+    expect(body['to'] ?? null).toBeNull();
+    // The day shown comes from the server's answer, not from the saved state.
+    answer(call2, []);
+    await settle(back);
+    expect(back.componentInstance.range()).toBe('23/12/2026');
+  });
+
+  it('an older answer never replaces a newer one', async () => {
+    const fixture = await open();
+    const list = fixture.componentInstance;
+    answer(pending()[0], []);
+    await settle(fixture);
+    list.applied.set({ customer: 'A' });
+    await settle(fixture);
+    list.applied.set({ customer: 'B' });
+    await settle(fixture);
+    const [older, newer] = pending();
+    answer(newer, [bill(2)]);
+    await settle(fixture);
+    answer(older, [bill(1)]);
+    await settle(fixture);
+    expect(list.rows().map((r) => r['id'])).toEqual([2]);
+  });
+
+  it('a refused bill number shows under its field, not in the banner', async () => {
+    const fixture = await open();
+    pending()[0].flush({ success: false, data: null, traceId: 'T', timestamp: '', messages: [
+      { code: 'INVOICE_NUMBER_TOO_LONG', field: 'number', text: 'At most 6 digits', severity: 'ERROR', displayType: 'INLINE' },
+    ] }, { status: 422, statusText: 'Refused' });
+    await settle(fixture);
+    expect(fixture.componentInstance.filterMessages()).toMatchObject([{ field: 'number', text: 'At most 6 digits' }]);
+    expect(fixture.componentInstance.error()).toBeNull();
+  });
+});
+
+describe('PostedBillsState', () => {
+  const snapshot = { filters: { number: '12' }, query: { sort: [], filters: {}, match: 'all' as const, page: { index: 1, size: 50 } }, openedId: 5 };
+
+  it.each([
+    ['sign-out or an expired session', null],
+    ['another user', jwt({ cid: '1', uid: 'owner', bid: '1' })],
+    ['another client', jwt({ cid: '2', uid: 'cashier', bid: '1' })],
+    ['another branch', jwt({ cid: '1', uid: 'cashier', bid: '2' })],
+  ])('is dropped on %s', (_, next) => {
+    const state = TestBed.inject(PostedBillsState);
+    state.save(snapshot);
+    token.set(next);
+    TestBed.tick(); // runs the effect
+    token.set(CASHIER); // even back to the same person, nothing comes back
+    TestBed.tick();
+    expect(state.restore()).toBeNull();
+  });
+
+  it('is dropped by restore() too, before the effect has run', () => {
+    const state = TestBed.inject(PostedBillsState);
+    state.save(snapshot);
+    token.set(jwt({ cid: '1', uid: 'cashier', bid: '2' }));
+    expect(state.restore()).toBeNull();
+  });
+
+  it('survives a renewed token for the same client, user and branch', () => {
+    const state = TestBed.inject(PostedBillsState);
+    state.save(snapshot);
+    token.set(jwt({ cid: '1', uid: 'cashier', bid: '1', exp: 999 }));
+    TestBed.tick();
+    expect(state.restore()).toEqual(snapshot);
+  });
+
+  it('saves nothing while signed out', () => {
+    const state = TestBed.inject(PostedBillsState);
+    token.set(null);
+    state.save(snapshot);
+    token.set(CASHIER);
+    expect(state.restore()).toBeNull();
+  });
+});

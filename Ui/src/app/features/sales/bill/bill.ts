@@ -41,7 +41,7 @@ interface SentSave { id: number; rowVersion: number; content: BillContent }
 type Unknown = { kind: 'saveNew' } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number };
 
 /** Keys of this screen only; the rest comes from CF_KEYMAP. None of them belongs to the browser. */
-export const BILL_KEYS = { fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', notThere: 'Alt+Y' };
+export const BILL_KEYS = { fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', notThere: 'Alt+Y', postedBills: 'Alt+P' };
 
 const NO_ERRORS: CellErrors = new Map();
 const LINE_VALUES = ['purityCode', 'grossWt', 'stoneWt', 'netWt', 'ratePerGram', 'makingAmount', 'stoneAmount', 'lineTotal'];
@@ -290,6 +290,9 @@ export class Bill implements CfScreenTemplate {
       { id: 'fillDue', label: 'BILL_FILL_DUE', enabled: this.canFillDue, shortcut: BILL_KEYS.fillDue, run: () => this.fillDue() },
       { id: 'nextBill', label: 'BILL_NEXT', enabled: always, shortcut: this.keys.newRecord, run: () => this.nextBill() },
       { id: 'heldBills', label: 'HELD_TITLE', enabled: always, shortcut: BILL_KEYS.held, run: () => this.openHeld() },
+      // Leaving asks through the route's mayLeave(), like F7 (next bill).
+      { id: 'postedBills', label: 'BILLS_TITLE', enabled: always, shortcut: BILL_KEYS.postedBills,
+        run: () => { void this.router.navigate(['/sales/bills']); } },
       { id: 'nextPart', label: 'ACTION_NEXT_PART', enabled: this.idle, shortcut: this.keys.nextPart,
         run: () => { this.parts.focusNext(this.current()); } },
       { id: 'prevPart', label: 'ACTION_PREV_PART', enabled: this.idle, shortcut: this.keys.prevPart,

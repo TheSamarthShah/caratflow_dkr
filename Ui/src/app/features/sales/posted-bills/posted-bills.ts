@@ -1,0 +1,200 @@
+import { afterNextRender, Component, computed, DestroyRef, effect, inject, Injector, signal, untracked, viewChild } from '@angular/core';
+import { MatIcon } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
+import { CF_KEYMAP, FieldMessage, formatNumber, GridQuery } from '@cf/ui/core';
+import { formatDateOnly } from '@cf/ui/editors';
+import { CfBanner } from '@cf/ui/feedback';
+import { CfForm } from '@cf/ui/form';
+import { CfGrid } from '@cf/ui/grid';
+import { CfStatusBar } from '@cf/ui/shell';
+import { firstValueFrom } from 'rxjs';
+import { apiResponseOf } from '../../../core/data/api-error';
+import { ApiService } from '../../../core/services/api.service';
+import { MessageService } from '../../../core/services/message.service';
+import { MsgPipe } from '../../../shared/pipes/msg.pipe';
+import { BILLS_FILTER_LAYOUT, BILLS_FILTERS, BILLS_GRID } from './posted-bills.defs';
+import { PostedBillsState } from './posted-bills.state';
+
+type Row = Record<string, unknown>;
+
+/** C# InvoiceListItem. */
+export interface PostedBillRow {
+  id: number;
+  invoiceNo: string;
+  invoiceDate: string;
+  custName: string | null;
+  custPhone: string | null;
+  items: number;
+  netPayable: number;
+  paymentModes: string | null;
+  status: 'POSTED' | 'VOID';
+  postedBy: string | null;
+}
+
+/** C# InvoiceListResponse: the page, the sums of the WHOLE filter (POSTED only) and the dates the server used. */
+export interface PostedBillsResponse {
+  rows: PostedBillRow[];
+  sums: { bills: number; netPayable: number; received: { mode: string; amount: number }[] };
+  from: string | null;
+  to: string | null;
+  allDates: boolean;
+}
+
+const FIRST_PAGE: GridQuery = { sort: [], filters: {}, match: 'all', page: { index: 0, size: 50 } };
+
+/**
+ * Posted bills of this branch: a filter form, a strip of sums and a server-mode grid. A hand-built template, like the
+ * stock list, because of that strip: the server adds up bills and payments over the whole filter, from the same
+ * snapshot as the page. Enter or a double click opens the bill; filters, page, sort and the opened row survive the
+ * trip there and back (PostedBillsState).
+ */
+@Component({
+  selector: 'app-posted-bills',
+  imports: [CfBanner, CfForm, CfGrid, CfStatusBar, MatIcon, MsgPipe],
+  templateUrl: './posted-bills.html',
+  styleUrl: './posted-bills.scss',
+})
+export class PostedBills {
+  private readonly api = inject(ApiService);
+  private readonly messages = inject(MessageService);
+  private readonly router = inject(Router);
+  private readonly state = inject(PostedBillsState);
+  private readonly injector = inject(Injector);
+  readonly registry = inject(ScreenActionRegistry);
+  readonly keys = inject(CF_KEYMAP);
+
+  readonly filterEntity = BILLS_FILTERS;
+  readonly filterLayout = BILLS_FILTER_LAYOUT;
+  readonly def = BILLS_GRID;
+
+  private readonly saved = this.state.restore();
+  /** The form starts from the saved filters; `initial` is set once, so typing never fights it. */
+  readonly filterInitial = signal<Row>(this.saved?.filters ?? {});
+  readonly filterValue = signal<Row>({});
+  /** The filters the rows and sums were asked for. Search copies the form here; paging and sorting keep them. */
+  readonly applied = signal<Row>(this.saved?.filters ?? {});
+  readonly query = signal<GridQuery>(this.saved?.query ?? FIRST_PAGE);
+  readonly filterMessages = signal<readonly FieldMessage[]>([]);
+
+  readonly rows = signal<readonly Row[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  /** Why the list could not be loaded, when no toast, dialog or filter message says it. The old rows stay. */
+  readonly error = signal<string | null>(null);
+  private readonly answer = signal<PostedBillsResponse | null>(null);
+
+  /** The strip: bill count, net payable and each payment mode, en-IN with 2 decimals. */
+  readonly sums = computed(() => {
+    const sums = this.answer()?.sums;
+    if (!sums) return null;
+    return {
+      bills: sums.bills,
+      net: formatNumber(sums.netPayable, 2),
+      received: sums.received.map((r) => ({ mode: r.mode, label: `PAY_MODE_${r.mode}`, amount: formatNumber(r.amount, 2) })),
+    };
+  });
+  /** The server's day(s), not this PC's clock; null when a number, tag or HUID searched every date. */
+  readonly range = computed(() => {
+    const a = this.answer();
+    if (!a || a.allDates || !a.from || !a.to) return null;
+    return a.from === a.to ? formatDateOnly(a.from) : `${formatDateOnly(a.from)} – ${formatDateOnly(a.to)}`;
+  });
+  readonly allDates = computed(() => this.answer()?.allDates ?? false);
+
+  readonly statusKeys = computed(() => keyHints(this.registry.actions(), ['search']));
+  readonly status = computed(() => [this.messages.resolve('CF_RECORD_COUNT', { count: this.total() }).text]);
+
+  readonly form = viewChild.required<CfForm>('filters');
+  private readonly grid = viewChild<CfGrid>('grid');
+
+  /** Answers can arrive out of order (a quick second search): only the latest request may fill the screen. */
+  private request = 0;
+  /** The bill to select again once the restored page is back; null when there is none. */
+  private reselect: number | null = this.saved?.openedId ?? null;
+  private openedId: number | null = null;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    this.registry.register([
+      { id: 'search', label: 'BILLS_SEARCH', shortcut: this.keys.run, enabled: computed(() => !this.loading()), run: () => this.search() },
+      { id: 'reload', label: 'BILLS_RELOAD', enabled: computed(() => !this.loading()),
+        run: () => void this.load(this.applied(), this.query()) },
+    ], { destroyRef });
+
+    destroyRef.onDestroy(() => this.state.save({ filters: this.applied(), query: this.query(), openedId: this.openedId }));
+
+    effect(() => {
+      const filters = this.applied();
+      const query = this.query();
+      untracked(() => void this.load(filters, query));
+    });
+
+    // A fresh list: the cursor waits in the first filter. A restored one focuses its row after the load instead.
+    if (this.reselect === null) afterNextRender(() => this.form().focusFirst());
+  }
+
+  /** Search with the form as it is now, from the first page; the page size and sort stay. */
+  search(): void {
+    if (!this.form().submit()) {
+      this.form().focusFirstError();
+      return;
+    }
+    this.applied.set({ ...this.filterValue() });
+    this.query.update((q) => ({ ...q, page: q.page ? { ...q.page, index: 0 } : q.page }));
+  }
+
+  /** Enter past the last filter searches. */
+  filtersDone(): void {
+    this.search();
+  }
+
+  open(row: Row): void {
+    this.openedId = Number(row['id']);
+    void this.router.navigate(['/sales/bill', row['id']]);
+  }
+
+  private async load(filters: Row, query: GridQuery) {
+    const mine = ++this.request;
+    this.loading.set(true);
+    try {
+      const body = { ...filters, sort: query.sort, page: query.page };
+      const res = await firstValueFrom(this.api.post<PostedBillsResponse>('sales/invoices/list', body));
+      if (mine !== this.request) return;
+      const data = res.data;
+      this.answer.set(data ?? null);
+      this.rows.set((data?.rows ?? []).map((r) => ({ ...r, paymentModes: this.modes(r.paymentModes) })));
+      this.total.set(res.pagination?.totalCount ?? 0);
+      this.error.set(null);
+      this.filterMessages.set([]);
+      this.selectAgain();
+    } catch (error) {
+      if (mine !== this.request) return;
+      this.reselect = null;
+      const messages = apiResponseOf(error)?.messages ?? [];
+      const inline = messages.filter((m) => m.displayType === 'INLINE' && m.field);
+      const rest = messages.filter((m) => !inline.includes(m));
+      this.filterMessages.set(inline);
+      // A toast or dialog already said why; a refused filter shows under its field. Anything else: the banner.
+      if (this.messages.wasShown(error) || (inline.length && !rest.length)) this.error.set(null);
+      else this.error.set(rest.length ? rest.map((m) => m.text).join(' ') : this.messages.resolve('CF_LOAD_FAILED').text);
+      if (inline.length) afterNextRender(() => this.form().focusFirstError(), { injector: this.injector });
+    } finally {
+      if (mine === this.request) this.loading.set(false);
+    }
+  }
+
+  /** Back from a bill: put the cursor on it again if it is still on this page; if not, select nothing. */
+  private selectAgain(): void {
+    const id = this.reselect;
+    if (id === null) return;
+    this.reselect = null;
+    if (!this.rows().some((r) => r['id'] === id)) return;
+    afterNextRender(() => this.grid()?.focusCell(id, 'invoiceNo'), { injector: this.injector });
+  }
+
+  /** "CARD, CASH" → the captions of those modes, in the user's language. */
+  private modes(codes: string | null): string {
+    return (codes ?? '').split(', ').filter(Boolean).map((c) => this.messages.resolve(`PAY_MODE_${c}`).text).join(', ');
+  }
+}
