@@ -18,7 +18,7 @@ namespace CaratFlow.Api.Tests;
 /// waiting, so they always take the wait-then-look-again path, never a lucky one.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
-public sealed class InvoicePostTests(PostgresFixture db) : InvoiceTestBase(db)
+public sealed partial class InvoicePostTests(PostgresFixture db) : InvoiceTestBase(db)
 {
     // ---- one bill ----------------------------------------------------------------------------------------------
 
