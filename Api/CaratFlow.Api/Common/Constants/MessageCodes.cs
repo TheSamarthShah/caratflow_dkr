@@ -271,8 +271,6 @@ public static class MessageCodes
     /// listing them all (param <c>missing</c>, captions; param <c>branch</c>). Refused at post, a warning before.
     /// </summary>
     public const string ShopDetailsMissing = "SHOP_DETAILS_MISSING";
-    /// <summary>Replaced by <see cref="ShopDetailsMissing"/> (removed in step 3 of this change).</summary>
-    public const string InvoicePrefixMissing = "INVOICE_PREFIX_MISSING";
     /// <summary>The signed-in branch was deactivated; its open sessions end at the next refresh (HTTP 422, param <c>branch</c>).</summary>
     public const string BranchInactive = "BRANCH_INACTIVE";
     /// <summary>The branch used all 999999 numbers of the financial year (HTTP 422, param <c>branch</c>).</summary>

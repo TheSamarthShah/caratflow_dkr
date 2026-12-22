@@ -100,6 +100,7 @@ public sealed class InvoicePricer(
         var lines = bill.Lines.Select((line, i) => new InvoiceLineDto(line)
         {
             TagNo = scanned[i].TagNo, PurityCode = scanned[i].PurityCode, RateNotToday = NotToday(line.PurityId),
+            ItemName = scanned[i].CategoryName, PurityName = scanned[i].PurityName, Huids = scanned[i].Huids,
         }).ToList();
         var oldGold = bill.OldGold.Select(o => new InvoiceOldGoldDto(o) { RateNotToday = NotToday(fine[o.MetalType].Id) }).ToList();
 
@@ -108,7 +109,10 @@ public sealed class InvoicePricer(
         var buyer = new BillBuyer(customer.Name, customer.Address,
             customer.PartyId is null ? supply.StateCode : customer.StateCode, customer.Gstin, customer.HasPan,
             HasPartyOrPhone: customer.PartyId is not null || customer.Phone is not null);
-        var problems = BillComplianceChecker.Check(bill.Totals, input.Payments, buyer, earlierCashToday, settings.Compliance);
+        // The shop's own details first: they block every post of this branch, not just this bill. Posting refuses them
+        // before it claims anything (InvoicePostService step 2); here they are warnings.
+        IReadOnlyList<AppErrorDetail> problems =
+            [.. ShopDetails.Problems(branch), .. BillComplianceChecker.Check(bill.Totals, input.Payments, buyer, earlierCashToday, settings.Compliance)];
 
         var t = bill.Totals;
         var header = new Invoice

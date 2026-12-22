@@ -77,8 +77,10 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     /// save of the same draft waiting. Deleting first avoids clashes on (invoice_id, line_no) and (invoice_id, tag_id)
     /// when lines were removed or re-ordered.
     /// </summary>
+    /// <param name="names">Posting only, one per line in order: the names a posted line keeps. A draft passes null and stores none.</param>
     public static async Task ReplaceChildrenAsync(
-        long invoiceId, BillResult bill, IReadOnlyList<BillPayment> payments, ClientWriteScope scope, CancellationToken ct)
+        long invoiceId, BillResult bill, IReadOnlyList<BillPayment> payments, ClientWriteScope scope, CancellationToken ct,
+        IReadOnlyList<LineNames>? names = null)
     {
         await RunAsync("""
             DELETE FROM sales.invoice_line WHERE invoice_id = @InvoiceId;
@@ -86,18 +88,24 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             DELETE FROM sales.invoice_payment WHERE invoice_id = @InvoiceId;
             """, null);
 
-        foreach (var line in bill.Lines)
+        for (var i = 0; i < bill.Lines.Count; i++)
         {
+            var parameters = new DynamicParameters(bill.Lines[i]);
+            parameters.Add("ItemName", names?[i].ItemName);
+            parameters.Add("PurityName", names?[i].PurityName);
+            parameters.Add("Huids", names?[i].Huids);
             await RunAsync("""
                 INSERT INTO sales.invoice_line (invoice_id, line_no, tag_id, tag_row_version, purity_id, touch_percent, hsn_code,
                     gross_wt, stone_wt, net_wt, fine_wt, daily_rate_id, rate_per_gram, metal_value,
                     making_type, making_value, making_amount, stone_amount, discount_amount, taxable_value,
-                    tax_rule_id, cgst_percent, sgst_percent, igst_percent, cgst_amount, sgst_amount, igst_amount, line_total)
+                    tax_rule_id, cgst_percent, sgst_percent, igst_percent, cgst_amount, sgst_amount, igst_amount, line_total,
+                    item_name, purity_name, huids)
                 VALUES (@InvoiceId, @LineNo, @TagId, @TagRowVersion, @PurityId, @TouchPercent, @HsnCode,
                     @GrossWt, @StoneWt, @NetWt, @FineWt, @DailyRateId, @RatePerGram, @MetalValue,
                     @MakingType, @MakingValue, @MakingAmount, @StoneAmount, @DiscountAmount, @TaxableValue,
-                    @TaxRuleId, @CgstPercent, @SgstPercent, @IgstPercent, @CgstAmount, @SgstAmount, @IgstAmount, @LineTotal)
-                """, line);
+                    @TaxRuleId, @CgstPercent, @SgstPercent, @IgstPercent, @CgstAmount, @SgstAmount, @IgstAmount, @LineTotal,
+                    @ItemName, @PurityName, @Huids)
+                """, parameters);
         }
         foreach (var old in bill.OldGold)
         {
@@ -181,11 +189,28 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             RETURNING last_no
             """, new { Branch = branchId, Year = fiscalYear }, scope.Transaction, cancellationToken: ct));
 
-    /// <summary>The LAST statement of a post: afterwards the D6 guard refuses every change.</summary>
-    public static Task SetPostedAsync(long id, string invoiceNo, short fiscalYear, ClientWriteScope scope, CancellationToken ct) =>
-        scope.Connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE sales.invoice SET status = 'POSTED', invoice_no = @No, fiscal_year = @Year WHERE id = @Id",
-            new { Id = id, No = invoiceNo, Year = fiscalYear }, scope.Transaction, cancellationToken: ct));
+    /// <summary>
+    /// Copies the seller onto the header (D18 "Seller snapshot") while it is still DRAFT: the D6 guard refuses it later.
+    /// <paramref name="branch"/> is the row read under the post's FOR SHARE lock.
+    /// </summary>
+    public static Task WriteSellerAsync(long id, BillingBranch branch, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE sales.invoice SET seller_name = @Name, seller_legal_name = @LegalName, seller_address = @Address,
+                   seller_phone = @Phone, seller_state_code = @StateCode, seller_gstin = @Gstin, seller_bis_no = @BisNo
+            WHERE id = @Id AND status = 'DRAFT'
+            """, new
+        {
+            Id = id, branch.Name, branch.LegalName, Address = ShopDetails.PrintedAddress(branch), branch.Phone, branch.StateCode,
+            branch.Gstin, BisNo = branch.BisLicenseNo,
+        }, scope.Transaction, cancellationToken: ct));
+
+    /// <summary>The LAST statement of a post: afterwards the D6 guard refuses every change. Also records who posted it, and when.</summary>
+    public static Task SetPostedAsync(
+        long id, string invoiceNo, short fiscalYear, DateTimeOffset postedAt, string postedBy, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE sales.invoice SET status = 'POSTED', invoice_no = @No, fiscal_year = @Year, posted_at = @At, posted_by = @By
+            WHERE id = @Id
+            """, new { Id = id, No = invoiceNo, Year = fiscalYear, At = postedAt, By = postedBy }, scope.Transaction, cancellationToken: ct));
 
     // ---- reads: always one branch (D2) -----------------------------------------------------------------------
 
@@ -217,16 +242,24 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
                    l.taxable_value AS "TaxableValue", l.tax_rule_id AS "TaxRuleId", l.cgst_percent AS "CgstPercent",
                    l.sgst_percent AS "SgstPercent", l.igst_percent AS "IgstPercent", l.cgst_amount AS "CgstAmount",
                    l.sgst_amount AS "SgstAmount", l.igst_amount AS "IgstAmount", l.line_total AS "LineTotal",
-                   t.tag_no AS "TagNo", m.code AS "PurityCode", r.effective_from AS "RateFrom"
+                   t.tag_no AS "TagNo", m.code AS "PurityCode", r.effective_from AS "RateFrom",
+                   -- A posted (or void) bill shows only what it stored: never today's category or purity name.
+                   CASE WHEN @Draft THEN c.name ELSE l.item_name END AS "ItemName",
+                   CASE WHEN @Draft THEN m.name ELSE l.purity_name END AS "PurityName",
+                   CASE WHEN @Draft
+                        THEN (SELECT string_agg(hu.huid, ', ' ORDER BY hu.id) FROM inventory.tag_huid hu WHERE hu.tag_id = l.tag_id)
+                        ELSE l.huids END AS "Huids"
             FROM sales.invoice_line l
             JOIN inventory.tag t ON t.id = l.tag_id
+            JOIN inventory.item_category c ON c.id = t.category_id
             JOIN core.metal_purities m ON m.id = l.purity_id
             JOIN core.daily_rates r ON r.id = l.daily_rate_id
             WHERE l.invoice_id = @Id ORDER BY l.line_no
-            """, new { Id = id }, tx, cancellationToken: ct),
+            """, new { Id = id, Draft = h.Status == DocumentStatus.Draft }, tx, cancellationToken: ct),
             (line, extra) => new InvoiceLineDto(line)
             {
                 TagNo = extra.TagNo, PurityCode = extra.PurityCode, RateNotToday = extra.RateFrom.ToIstDate() != today,
+                ItemName = extra.ItemName, PurityName = extra.PurityName, Huids = extra.Huids,
             }, splitOn: "TagNo")).AsList();
 
         var oldGold = (await conn.QueryAsync<OldGoldLine, OldGoldExtra?, InvoiceOldGoldDto>(new CommandDefinition("""
@@ -249,9 +282,19 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
 
         var totals = new BillTotals(h.IsInterState, h.TaxRuleVersion, h.TaxableTotal, h.CgstTotal, h.SgstTotal, h.IgstTotal,
             h.InvoiceTotal, h.OldGoldTotal, h.RoundOff, h.NetPayable, h.PaidTotal);
+        var posted = h.Status != DocumentStatus.Draft;
         return new InvoiceDto(h.Id, h.RowVersion, h.Status, h.InvoiceNo, h.InvoiceDate, h.PartyId, h.CustName, h.CustPhone,
             h.CustAddress, h.CustStateCode, h.CustGstin, totals, lines, oldGold, payments,
-            RateNotToday: lines.Any(l => l.RateNotToday) || oldGold.Any(o => o.RateNotToday));
+            RateNotToday: lines.Any(l => l.RateNotToday) || oldGold.Any(o => o.RateNotToday))
+        {
+            // The bill's own snapshot only; a bill posted before migration 113 has none and shows none.
+            Seller = posted && h.SellerName is not null
+                ? new InvoiceSeller(h.SellerName, h.SellerLegalName, h.SellerAddress, h.SellerPhone, h.SellerStateCode, h.SellerGstin, h.SellerBisNo)
+                : null,
+            PostedAt = posted ? h.PostedAt : null,
+            // Before 113 nothing stored the poster; no void exists yet, so the last writer of a POSTED row still is.
+            PostedBy = posted ? h.PostedBy ?? (h.Status == DocumentStatus.Posted ? h.UpdatedBy : null) : null,
+        };
     }
 
     private sealed class LineExtra
@@ -259,6 +302,9 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
         public string TagNo { get; set; } = "";
         public string PurityCode { get; set; } = "";
         public DateTimeOffset RateFrom { get; set; }
+        public string? ItemName { get; set; }
+        public string? PurityName { get; set; }
+        public string? Huids { get; set; }
     }
 
     private sealed class OldGoldExtra
@@ -328,3 +374,6 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             """, new { Metals = metals.ToArray() }, tx, cancellationToken: ct)), ct)).AsList();
     }
 }
+
+/// <summary>What a posted line keeps of its tag's names (migration 113).</summary>
+public sealed record LineNames(string? ItemName, string? PurityName, string? Huids);

@@ -225,13 +225,6 @@ public static class CaratFlowCli
             await ctx.Out.WriteLineAsync($"Branch {branchCode} ({branch.Name}) already has GST state {state}.");
             return ExitOk;
         }
-        // The first two digits of a GSTIN are its state: bills would show one state's GSTIN and be taxed for another.
-        if (branch.Gstin is { } gstin && Gstin.IsValid(gstin) && Gstin.ContradictsState(gstin, state))
-        {
-            await ctx.Error.WriteLineAsync($"REFUSED: branch {branchCode} has GSTIN {gstin}, which is registered in state {Gstin.StateOf(gstin)}, not {state}. If the GSTIN is right, use --state-code {Gstin.StateOf(gstin)}. If {state} is right, clear the GSTIN on the Branches screen, run this again, then enter the correct GSTIN.");
-            return ExitFailed;
-        }
-
         var (posted, drafts) = await conn.QuerySingleAsync<(int, int)>(new CommandDefinition("""
             SELECT count(*) FILTER (WHERE status <> 'DRAFT')::int, count(*) FILTER (WHERE status = 'DRAFT')::int
             FROM sales.invoice WHERE branch_id = @Id
@@ -244,6 +237,13 @@ public static class CaratFlowCli
         if (drafts > 0)
         {
             await ctx.Error.WriteLineAsync($"REFUSED: branch {branchCode} has {drafts} held draft bill(s), priced for state {branch.StateCode ?? "(none)"}. Delete them first, then run this again.");
+            return ExitFailed;
+        }
+
+        // The first two digits of a GSTIN are its state: bills would show one state's GSTIN and be taxed for another.
+        if (branch.Gstin is { } gstin && Gstin.IsValid(gstin) && Gstin.ContradictsState(gstin, state))
+        {
+            await ctx.Error.WriteLineAsync($"REFUSED: branch {branchCode} has GSTIN {gstin}, which is registered in state {Gstin.StateOf(gstin)}, not {state}. If the GSTIN is right, use --state-code {Gstin.StateOf(gstin)}. If {state} is right, clear the GSTIN on the Branches screen, run this again, then enter the correct GSTIN.");
             return ExitFailed;
         }
 

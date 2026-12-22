@@ -127,13 +127,15 @@ public sealed class TagQueries(IClientDb db)
     {
         if (ids.Count == 0) return new Dictionary<long, BillableTag>();
 
-        var tags = await db.ReadAsync(scope, (conn, tx) => conn.QueryAsync<BillableTag>(new CommandDefinition("""
+        var tags = await db.ReadAsync(scope, (conn, tx) => conn.QueryAsync<BillableTag>(new CommandDefinition($"""
             SELECT t.id AS "Id", t.tag_no AS "TagNo", t.category_id AS "CategoryId", t.purity_id AS "PurityId", m.code AS "PurityCode",
                    t.touch_percent AS "TouchPercent", t.gross_wt AS "GrossWt", t.stone_wt AS "StoneWt", t.net_wt AS "NetWt",
                    t.fine_wt AS "FineWt", t.making_type AS "MakingType", t.making_value AS "MakingValue", t.status AS "Status",
                    t.row_version AS "RowVersion",
-                   (SELECT COALESCE(sum(s.amount), 0) FROM inventory.tag_stone s WHERE s.tag_id = t.id) AS "StoneAmount"
+                   (SELECT COALESCE(sum(s.amount), 0) FROM inventory.tag_stone s WHERE s.tag_id = t.id) AS "StoneAmount",
+                   c.name AS "CategoryName", m.name AS "PurityName", {Columns["huids"].Sql} AS "Huids"
             FROM inventory.tag t JOIN core.metal_purities m ON m.id = t.purity_id
+            JOIN inventory.item_category c ON c.id = t.category_id
             WHERE t.id = ANY(@Ids) AND t.branch_id = @Branch
             """, new { Ids = ids.ToArray(), Branch = branchId }, tx, cancellationToken: ct)), ct);
         return tags.ToDictionary(t => t.Id);

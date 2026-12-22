@@ -33,7 +33,7 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _token = (await _http.LoginAsAsync(Client, RoleLogins.Owner)).AccessToken;
-        _invoicePrefix = Letters(4);
+        _invoicePrefix = InvoiceTestBase.NewPrefix();
         var code = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         await using var conn = db.OpenClient(Client);
         _branch = await conn.ExecuteScalarAsync<long>("""

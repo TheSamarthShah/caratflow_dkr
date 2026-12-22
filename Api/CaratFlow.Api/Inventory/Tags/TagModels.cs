@@ -202,12 +202,13 @@ public sealed record TagClaim(long TagId, int RowVersion);
 
 /// <summary>
 /// A tag as billing prices it before anything is claimed. <c>StoneAmount</c> is the sum of its stone lines' amounts
-/// (each already rounded).
+/// (each already rounded). <c>CategoryName</c>, <c>PurityName</c> and <c>Huids</c> ('ABC123, DEF456', null when none)
+/// are what a posted line copies (D18 "Seller snapshot").
 /// </summary>
 public sealed record BillableTag(
     long Id, string TagNo, long CategoryId, long PurityId, string PurityCode, decimal TouchPercent, decimal GrossWt,
     decimal StoneWt, decimal NetWt, decimal FineWt, string MakingType, decimal MakingValue, string Status, int RowVersion,
-    decimal StoneAmount)
+    decimal StoneAmount, string CategoryName, string PurityName, string? Huids)
 {
     public ClaimedTag ToClaimed() => new(
         Id, TagNo, CategoryId, PurityId, TouchPercent, GrossWt, StoneWt, NetWt, FineWt, MakingType, MakingValue);

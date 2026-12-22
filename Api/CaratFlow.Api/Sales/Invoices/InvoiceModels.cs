@@ -33,6 +33,17 @@ public sealed class Invoice : IPostedDocument
     public decimal RoundOff { get; set; }
     public decimal NetPayable { get; set; }
     public decimal PaidTotal { get; set; }
+    // The seller as it was at POST (migration 113). NULL on a draft and on bills posted before 113.
+    public string? SellerName { get; set; }
+    public string? SellerLegalName { get; set; }
+    public string? SellerAddress { get; set; }
+    public string? SellerPhone { get; set; }
+    public string? SellerStateCode { get; set; }
+    public string? SellerGstin { get; set; }
+    public string? SellerBisNo { get; set; }
+    public DateTimeOffset? PostedAt { get; set; }
+    public string? PostedBy { get; set; }
+    public string? UpdatedBy { get; set; }
     public int? RowVersion { get; set; }
 }
 
@@ -85,7 +96,18 @@ public sealed record InvoiceDto(
     IReadOnlyList<InvoiceLineDto> Lines,
     IReadOnlyList<InvoiceOldGoldDto> OldGold,
     IReadOnlyList<BillPayment> Payments,
-    bool RateNotToday);
+    bool RateNotToday)
+{
+    /// <summary>Who sold it, as printed: from the bill's own snapshot, never today's branch. Null on a draft and on bills posted before migration 113.</summary>
+    public InvoiceSeller? Seller { get; init; }
+    /// <summary>When it was posted and by whom. Before migration 113: no time, and the user is the last one who wrote the row (no void exists yet).</summary>
+    public DateTimeOffset? PostedAt { get; init; }
+    public string? PostedBy { get; init; }
+}
+
+/// <param name="Address">Address, city and PIN code as printed.</param>
+public sealed record InvoiceSeller(
+    string? Name, string? LegalName, string? Address, string? Phone, string? StateCode, string? Gstin, string? BisNo);
 
 /// <summary>A bill line plus what the screen shows. <c>base(line)</c> is the record's copy constructor: it copies every field.</summary>
 public sealed record InvoiceLineDto : BillLine
@@ -95,6 +117,13 @@ public sealed record InvoiceLineDto : BillLine
     public required string TagNo { get; init; }
     public required string PurityCode { get; init; }
     public required bool RateNotToday { get; init; }
+    /// <summary>
+    /// The category's name, the purity's name and the HUIDs ('ABC123, DEF456'). A POSTED or VOID bill shows what it stored
+    /// at POST (null before migration 113); a draft or a calculation shows them as they are now.
+    /// </summary>
+    public string? ItemName { get; init; }
+    public string? PurityName { get; init; }
+    public string? Huids { get; init; }
 }
 
 public sealed record InvoiceOldGoldDto : OldGoldLine

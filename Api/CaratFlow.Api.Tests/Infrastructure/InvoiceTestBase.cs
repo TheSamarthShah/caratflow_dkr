@@ -152,8 +152,23 @@ public abstract class InvoiceTestBase(PostgresFixture db) : IAsyncLifetime
             """, new { code, state, prefix, Legal = $"{code} Jewellers Pvt Ltd", Gstin = PostgresFixture.FakeGstin(state) });
     }
 
-    /// <summary>Four random capital letters: prefixes are unique in the shared database.</summary>
-    protected static string NewPrefix() => new(Enumerable.Range(0, 4).Select(_ => (char)('A' + Random.Shared.Next(26))).ToArray());
+    /// <summary>
+    /// Four capital letters, never the same twice in one test run (prefixes are unique in the shared database, and random
+    /// ones collided now and then): a counter from a random start, written in base 26.
+    /// </summary>
+    internal static string NewPrefix()
+    {
+        while (true)
+        {
+            var n = Interlocked.Increment(ref _prefixCounter) % (26 * 26 * 26 * 26);
+            var letters = new char[4];
+            for (var i = 3; i >= 0; i--, n /= 26) letters[i] = (char)('A' + n % 26);
+            var prefix = new string(letters);
+            if (prefix != "MAIN") return prefix; // the seeded branch's
+        }
+    }
+
+    private static int _prefixCounter = Random.Shared.Next(26 * 26 * 26 * 26);
 
     protected async Task<long> NewPurityAsync(decimal touch)
     {

@@ -53,9 +53,13 @@ public sealed class InvoicePostService(
         if (stored.RowVersion != rowVersion) AppErrors.Conflict(MessageCodes.ConcurrencyConflict, new { Key = id });
         var draft = (await InvoiceRepository.ReadStoredAsync(id, context.BranchId, clock.TodayIst(), scope.Connection, scope.Transaction, ct))!;
 
-        // 2. The branch: its state decides the tax type and its prefix the number.
+        // 2. The branch: its state decides the tax type, its prefix the number, and the rest is the seller the bill copies.
+        //    All read in ONE statement under the FOR SHARE lock this post already takes: a branch save (FOR UPDATE) waits
+        //    for this post or this post waits for it, so the bill gets all old or all new details, never a mix.
+        //    Refused before the cash locks and the claim: nothing is claimed and no number is taken.
         var branch = await pricer.BranchAsync(scope, ct);
-        if (branch.InvoicePrefix is null) AppErrors.BusinessRule(MessageCodes.InvoicePrefixMissing, new { branch = branch.Name });
+        var shop = ShopDetails.Problems(branch);
+        if (shop.Count > 0) throw new AppException(shop, StatusCodes.Status422UnprocessableEntity);
 
         // The party is read ONCE, before the cash locks: the phone that is locked must be the phone stored on the bill.
         var customer = draft.PartyId is { } partyId
@@ -96,20 +100,24 @@ public sealed class InvoicePostService(
         var changes = new SaveObj<Invoice>();
         changes.Update.Add(priced.Header);
         await invoices.SaveAsync(changes, scope, ct);
-        await InvoiceRepository.ReplaceChildrenAsync(id, priced.Result, draft.Payments, scope, ct);
+        await InvoiceRepository.WriteSellerAsync(id, branch, scope, ct);
+        await InvoiceRepository.ReplaceChildrenAsync(id, priced.Result, draft.Payments, scope, ct,
+            priced.Bill.Lines.Select(l => new LineNames(l.ItemName, l.PurityName, l.Huids)).ToList());
 
         // 7. The number, then the status in the LAST statement. A rollback, also at COMMIT, gives the number back.
         var year = today.FiscalYear();
         var number = await InvoiceRepository.NextNumberAsync(context.BranchId, year, scope, ct);
         if (number is null) AppErrors.BusinessRule(MessageCodes.InvoiceSeriesFull, new { branch = branch.Name });
         var invoiceNo = $"{branch.InvoicePrefix}/{year % 100:D2}{(year + 1) % 100:D2}/{number:D6}";
-        await InvoiceRepository.SetPostedAsync(id, invoiceNo, year, scope, ct);
+        // posted_at is the same instant as invoice_date and the rates: `now`, read once above.
+        await InvoiceRepository.SetPostedAsync(id, invoiceNo, year, now, context.UserId, scope, ct);
         return false;
     }
 
     /// <summary>
     /// Every weight, rate, percentage, amount and total as the counter saved it, and the same kind of tax. Not compared:
-    /// which rate or tax rule ROW they came from, the rules version's name, and display texts. The shop enters its rate
+    /// which rate or tax rule ROW they came from, the rules version's name, and display texts (names, the seller: a new
+    /// shop name is not a new price). The shop enters its rate
     /// every morning; the same rate again must not refuse the drafts held overnight.
     /// </summary>
     private static bool SamePrice(InvoiceDto shown, InvoiceDto now) =>
@@ -119,7 +127,11 @@ public sealed class InvoicePostService(
 
     // Records compare by value, and decimals by amount (1.5 = 1.50), so blanking the rest compares what is left.
     private static InvoiceLineDto Price(InvoiceLineDto line) =>
-        line with { DailyRateId = 0, TaxRuleId = 0, HsnCode = "", TagNo = "", PurityCode = "", RateNotToday = false };
+        line with
+        {
+            DailyRateId = 0, TaxRuleId = 0, HsnCode = "", TagNo = "", PurityCode = "", RateNotToday = false,
+            ItemName = null, PurityName = null, Huids = null, // a renamed category or purity is not a new price
+        };
 
     private static InvoiceOldGoldDto PriceOfOld(InvoiceOldGoldDto line) => line with { DailyRateId = null, RateNotToday = false };
 

@@ -218,25 +218,6 @@ public sealed partial class InvoicePostTests(PostgresFixture db) : InvoiceTestBa
     }
 
     [Fact]
-    public async Task A_branch_without_a_prefix_gets_a_clear_error()
-    {
-        await SetPrefixAsync(null);
-        var tag = await NewTagAsync(2m);
-        var draft = await PaidDraftAsync(tag);
-        await AssertRefusedAsync(await PostAsync(draft), HttpStatusCode.UnprocessableEntity, MessageCodes.InvoicePrefixMissing);
-        Assert.Equal(("IN_STOCK", 1), await TagAsync(tag));
-
-        await SetPrefixAsync(_prefix);
-        await PostOkAsync(draft);
-
-        async Task SetPrefixAsync(string? prefix)
-        {
-            await using var conn = Db.OpenClient(Client);
-            await conn.ExecuteAsync("UPDATE core.branches SET invoice_prefix = @prefix WHERE id = @_branch", new { prefix, _branch });
-        }
-    }
-
-    [Fact]
     public async Task Number_999999_is_the_last_one()
     {
         await PostOkAsync(await PaidDraftAsync(await NewTagAsync(2m)));
