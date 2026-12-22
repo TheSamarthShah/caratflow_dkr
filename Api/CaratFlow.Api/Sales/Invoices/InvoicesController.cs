@@ -12,7 +12,7 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// </summary>
 [ApiController]
 [Route("api/sales/invoices")]
-public sealed class InvoicesController(InvoiceService invoices, InvoicePostService posting, MessageService messages) : ControllerBase
+public sealed class InvoicesController(InvoiceService invoices, InvoicePostService posting, InvoiceList list, MessageService messages) : ControllerBase
 {
     /// <summary>Prices the bill and writes nothing. POST because the bill is a JSON body.</summary>
     [HttpPost("calculate")]
@@ -36,6 +36,18 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePostServi
     [RequirePermission(Permissions.SalesView)]
     public async Task<ActionResult<ApiResponse<InvoiceDto>>> Get(long id, CancellationToken ct) =>
         Ok(ApiResponse<InvoiceDto>.Ok(await invoices.GetAsync(id, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>
+    /// Posted and void bills of this branch, newest first, and the cash-drawer sums over the whole filter (posted bills
+    /// only). The page's rows are in <c>data.rows</c>, the paging in the envelope.
+    /// </summary>
+    [HttpPost("list")]
+    [RequirePermission(Permissions.SalesView)]
+    public async Task<ActionResult<ApiResponse<InvoiceListResponse>>> List([FromBody] InvoiceListRequest request, CancellationToken ct)
+    {
+        var (response, meta) = await list.QueryAsync(request, ct);
+        return Ok(ApiResponse<InvoiceListResponse>.Ok(response, HttpContext.TraceIdentifier, pagination: meta));
+    }
 
     [HttpPost("drafts/list")]
     [RequirePermission(Permissions.SalesView)]

@@ -19,23 +19,26 @@ public static class GridPaging
     /// </summary>
     /// <param name="baseWhere">The slice's own rule, e.g. branch isolation. Always ANDed, so a client
     /// filter with <c>match: "any"</c> can never widen it.</param>
+    /// <param name="transaction">Optional: run both statements in the caller's transaction, e.g. a REPEATABLE READ one so the
+    /// count, the page and any totals beside them see one snapshot.</param>
     public static async Task<PagedResult<T>> QueryPageAsync<T>(
         this NpgsqlConnection conn,
         string select,
         string from,
         string? baseWhere,
         GridSql grid,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        NpgsqlTransaction? transaction = null)
     {
         var where = baseWhere is null ? grid.Where : $"({baseWhere}) AND {grid.Where}";
         grid.Parameters.Add("gq_limit", grid.Limit);
         grid.Parameters.Add("gq_offset", grid.Offset);
 
         var total = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
-            $"SELECT count(*) FROM {from} WHERE {where}", grid.Parameters, cancellationToken: ct));
+            $"SELECT count(*) FROM {from} WHERE {where}", grid.Parameters, transaction, cancellationToken: ct));
         var rows = await conn.QueryAsync<T>(new CommandDefinition(
             $"SELECT {select} FROM {from} WHERE {where} ORDER BY {grid.OrderBy} LIMIT @gq_limit OFFSET @gq_offset",
-            grid.Parameters, cancellationToken: ct));
+            grid.Parameters, transaction, cancellationToken: ct));
 
         return new PagedResult<T>(rows.AsList(), total, grid.Offset / grid.Limit, grid.Limit);
     }
