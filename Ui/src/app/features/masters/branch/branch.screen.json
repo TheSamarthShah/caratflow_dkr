@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../projects/cf-ui/screen-config.schema.json",
+  "kind": "master",
+  "id": "branch",
+  "title": "BRANCH_TITLE",
+  "entity": "branch",
+  "dataSource": "branch",
+  "list": {
+    "columns": [
+      { "field": "code", "width": 100, "sortable": true, "filterable": true },
+      { "field": "name", "width": 200, "sortable": true, "filterable": true },
+      { "field": "city", "width": 130, "sortable": true, "filterable": true },
+      { "field": "stateCode", "width": 170, "sortable": true, "filterable": true },
+      { "field": "gstin", "width": 160, "filterable": true },
+      { "field": "invoicePrefix", "width": 110, "sortable": true, "filterable": true },
+      { "field": "isDefault", "width": 100 },
+      { "field": "isActive", "width": 80, "filterable": true }
+    ],
+    "pageSizes": [25, 50, 100],
+    "defaultSort": [{ "field": "name", "dir": "asc" }],
+    "defaultFilters": { "isActive": { "op": "eq", "value": true } }
+  },
+  "form": {
+    "sections": [
+      { "title": "BRANCH_SECTION_MAIN", "columns": 3, "fields": ["code", "name", "legalName", "phone", "isDefault", "isActive"] },
+      { "title": "BRANCH_SECTION_ADDRESS", "columns": 3, "fields": [{ "name": "address", "span": 3 }, "city", "pincode"] },
+      { "title": "BRANCH_SECTION_TAX", "columns": 2, "fields": ["stateCode", "gstin", "invoicePrefix", "bisLicenseNo"] }
+    ]
+  }
+}

@@ -31,6 +31,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       { label: 'PARTY_TITLE', hint: 'MENU_PARTY_HINT', icon: 'groups', link: '/s/party' },
       { label: 'RATE_TITLE', hint: 'MENU_RATE_HINT', icon: 'currency_rupee', link: '/s/rate' },
       { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
+      { label: 'BRANCH_TITLE', hint: 'MENU_BRANCH_HINT', icon: 'storefront', link: '/s/branch', permission: Permission.branchesManage },
       { label: 'PURITY_TITLE', hint: 'MENU_PURITY_HINT', icon: 'verified', link: '/s/purity' },
       { label: 'CATEGORY_TITLE', hint: 'MENU_CATEGORY_HINT', icon: 'category', link: '/s/item-category' },
       { label: 'STONE_TYPE_TITLE', hint: 'MENU_STONE_TYPE_HINT', icon: 'diamond', link: '/s/stone-type' },

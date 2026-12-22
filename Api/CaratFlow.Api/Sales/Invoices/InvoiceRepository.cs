@@ -296,12 +296,17 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
 
     /// <summary>
     /// With a scope (posting) the row is locked FOR SHARE until the commit: other posts can share it, but
-    /// <c>client set-branch-state</c> waits and then sees the posted bill; without it both could succeed at once.
+    /// <c>client set-branch-state</c> and a branch save (FOR UPDATE) wait and then see the posted bill; without it both
+    /// could succeed at once. The seller details come from this same row read, so a bill never mixes two versions.
     /// </summary>
     public Task<BillingBranch> BillingBranchAsync(long branchId, ClientWriteScope? scope, CancellationToken ct) =>
         Db.ReadAsync(scope, (conn, tx) => conn.QuerySingleAsync<BillingBranch>(new CommandDefinition(
-            """SELECT name AS "Name", state_code AS "StateCode", invoice_prefix AS "InvoicePrefix" FROM core.branches WHERE id = @Id"""
-            + (tx is null ? "" : " FOR SHARE"),
+            """
+            SELECT name AS "Name", state_code AS "StateCode", invoice_prefix AS "InvoicePrefix", is_active AS "IsActive",
+                   legal_name AS "LegalName", address AS "Address", city AS "City", pincode AS "Pincode", phone AS "Phone",
+                   gstin AS "Gstin", bis_license_no AS "BisLicenseNo"
+            FROM core.branches WHERE id = @Id
+            """ + (tx is null ? "" : " FOR SHARE"),
             new { Id = branchId }, tx, cancellationToken: ct)), ct);
 
     /// <summary>The ACTIVE tax rule with this code, or null.</summary>

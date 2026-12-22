@@ -141,11 +141,15 @@ public abstract class InvoiceTestBase(PostgresFixture db) : IAsyncLifetime
 
     // ---- helpers: data -----------------------------------------------------------------------------------------
 
+    /// <summary>A branch with every detail a tax invoice needs (D18), and a fake GSTIN of its state.</summary>
     protected async Task<long> NewBranchAsync(string code, string? state, string? prefix = null)
     {
         await using var conn = db.OpenClient(Client);
-        return await conn.ExecuteScalarAsync<long>(
-            "INSERT INTO core.branches (code, name, state_code, invoice_prefix) VALUES (@code, @code, @state, @prefix) RETURNING id", new { code, state, prefix });
+        return await conn.ExecuteScalarAsync<long>("""
+            INSERT INTO core.branches (code, name, legal_name, address, city, pincode, phone, gstin, bis_license_no, state_code, invoice_prefix)
+            VALUES (@code, @code, @Legal, '1 Test Bazaar', 'Ahmedabad', '380001', '07912345678', @Gstin, 'HM/C-0000000', @state, @prefix)
+            RETURNING id
+            """, new { code, state, prefix, Legal = $"{code} Jewellers Pvt Ltd", Gstin = PostgresFixture.FakeGstin(state) });
     }
 
     /// <summary>Four random capital letters: prefixes are unique in the shared database.</summary>

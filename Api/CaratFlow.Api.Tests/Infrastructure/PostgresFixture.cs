@@ -129,6 +129,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         return login;
     }
 
+    /// <summary>An obviously fake GSTIN that passes the format rule, in <paramref name="state"/> (null: none).</summary>
+    public static string? FakeGstin(string? state) => state is null ? null : $"{state}AAAAA0000A1Z5";
+
     public NpgsqlConnection OpenClient(TestClient client) =>
         new(new DbConnectionFactory(ClientTemplate).ConnectionStringFor(client.DbName));
 
@@ -155,11 +158,17 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         await using (var conn = new NpgsqlConnection(connectionString))
         {
-            homeBranch = await conn.ExecuteScalarAsync<long>("SELECT id FROM core.branches WHERE code = 'MAIN'");
+            // Complete shop details (D18): a branch without them can't post. The GSTIN is obviously fake but passes the format rule.
+            homeBranch = await conn.ExecuteScalarAsync<long>("""
+                UPDATE core.branches SET legal_name = 'Main Showroom Jewellers Pvt Ltd', address = '1 Test Bazaar', city = 'Ahmedabad',
+                       pincode = '380001', gstin = @Gstin
+                WHERE code = 'MAIN' RETURNING id
+                """, new { Gstin = FakeGstin("24") });
             otherBranch = await conn.ExecuteScalarAsync<long>("""
-                INSERT INTO core.branches (code, name, state_code) VALUES ('BR2', 'Second Branch', '24')
+                INSERT INTO core.branches (code, name, legal_name, address, city, pincode, gstin, state_code)
+                VALUES ('BR2', 'Second Branch', 'Second Branch Jewellers Pvt Ltd', '2 Test Bazaar', 'Ahmedabad', '380002', @Gstin, '24')
                 RETURNING id
-                """);
+                """, new { Gstin = FakeGstin("24") });
             await conn.ExecuteAsync("""
                 INSERT INTO core.users (id, branch_id, username, full_name, role)
                 VALUES (@U1, @B, @U1, 'Test Cashier', 'CASHIER'),

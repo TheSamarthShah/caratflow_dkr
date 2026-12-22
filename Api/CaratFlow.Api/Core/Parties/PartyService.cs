@@ -178,9 +178,9 @@ public sealed partial class PartyService(
         // (a wrong state decides CGST+SGST vs IGST on every bill to this party).
         if (p.Gstin is not null)
         {
-            if (!GstinPattern().IsMatch(p.Gstin)) errors.Add(MessageCodes.GstinInvalid, "gstin");
-            else if (p.StateCode is null) p.StateCode = p.Gstin[..2];
-            else if (p.StateCode != p.Gstin[..2]) errors.Add(MessageCodes.GstinStateMismatch, "stateCode", new { state = p.Gstin[..2] });
+            if (!Gstin.IsValid(p.Gstin)) errors.Add(MessageCodes.GstinInvalid, "gstin");
+            else if (p.StateCode is null) p.StateCode = Gstin.StateOf(p.Gstin);
+            else if (Gstin.ContradictsState(p.Gstin, p.StateCode)) errors.Add(MessageCodes.GstinStateMismatch, "stateCode", new { state = Gstin.StateOf(p.Gstin) });
         }
         if (p.StateCode is not null && !StateCodes.IsValid(p.StateCode)) errors.Add(MessageCodes.StateCodeInvalid, "stateCode");
 
@@ -200,8 +200,4 @@ public sealed partial class PartyService(
 
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();
-
-    /// <summary>2-digit state, 10-char PAN, entity number, 'Z', check character.</summary>
-    [GeneratedRegex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")]
-    private static partial Regex GstinPattern();
 }

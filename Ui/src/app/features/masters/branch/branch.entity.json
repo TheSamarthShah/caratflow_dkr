@@ -1,0 +1,38 @@
+{
+  "name": "branch",
+  "rowKey": "id",
+  "rowVersion": "rowVersion",
+  "fields": [
+    { "name": "id", "label": "BRANCH_ID", "type": "number", "key": "auto", "access": "hidden" },
+    { "name": "code", "label": "BRANCH_CODE", "type": "text", "key": "primary", "required": true, "maxLength": 20, "hint": "BRANCH_CODE_HINT" },
+    { "name": "name", "label": "BRANCH_NAME", "type": "text", "required": true, "maxLength": 150, "hint": "BRANCH_NAME_HINT" },
+    { "name": "legalName", "label": "BRANCH_LEGAL_NAME", "type": "text", "maxLength": 200, "hint": "BRANCH_LEGAL_NAME_HINT" },
+    { "name": "phone", "label": "BRANCH_PHONE", "type": "text", "maxLength": 20 },
+    { "name": "address", "label": "BRANCH_ADDRESS", "type": "textarea" },
+    { "name": "city", "label": "BRANCH_CITY", "type": "text", "maxLength": 100 },
+    { "name": "pincode", "label": "BRANCH_PINCODE", "type": "text", "maxLength": 6 },
+    { "name": "stateCode", "label": "BRANCH_STATE_CODE", "type": "select", "required": true, "hint": "BRANCH_STATE_HINT", "modes": { "Edit": "read" },
+      "options": [
+        { "code": "01", "label": "GST_STATE_01" }, { "code": "02", "label": "GST_STATE_02" }, { "code": "03", "label": "GST_STATE_03" },
+        { "code": "04", "label": "GST_STATE_04" }, { "code": "05", "label": "GST_STATE_05" }, { "code": "06", "label": "GST_STATE_06" },
+        { "code": "07", "label": "GST_STATE_07" }, { "code": "08", "label": "GST_STATE_08" }, { "code": "09", "label": "GST_STATE_09" },
+        { "code": "10", "label": "GST_STATE_10" }, { "code": "11", "label": "GST_STATE_11" }, { "code": "12", "label": "GST_STATE_12" },
+        { "code": "13", "label": "GST_STATE_13" }, { "code": "14", "label": "GST_STATE_14" }, { "code": "15", "label": "GST_STATE_15" },
+        { "code": "16", "label": "GST_STATE_16" }, { "code": "17", "label": "GST_STATE_17" }, { "code": "18", "label": "GST_STATE_18" },
+        { "code": "19", "label": "GST_STATE_19" }, { "code": "20", "label": "GST_STATE_20" }, { "code": "21", "label": "GST_STATE_21" },
+        { "code": "22", "label": "GST_STATE_22" }, { "code": "23", "label": "GST_STATE_23" }, { "code": "24", "label": "GST_STATE_24" },
+        { "code": "26", "label": "GST_STATE_26" }, { "code": "27", "label": "GST_STATE_27" }, { "code": "29", "label": "GST_STATE_29" },
+        { "code": "30", "label": "GST_STATE_30" }, { "code": "31", "label": "GST_STATE_31" }, { "code": "32", "label": "GST_STATE_32" },
+        { "code": "33", "label": "GST_STATE_33" }, { "code": "34", "label": "GST_STATE_34" }, { "code": "35", "label": "GST_STATE_35" },
+        { "code": "36", "label": "GST_STATE_36" }, { "code": "37", "label": "GST_STATE_37" }, { "code": "38", "label": "GST_STATE_38" },
+        { "code": "97", "label": "GST_STATE_97" }
+      ]
+    },
+    { "name": "gstin", "label": "BRANCH_GSTIN", "type": "text", "maxLength": 15, "validators": ["gstin"], "hint": "PARTY_GSTIN_HINT" },
+    { "name": "bisLicenseNo", "label": "BRANCH_BIS_LICENSE", "type": "text", "maxLength": 30 },
+    { "name": "invoicePrefix", "label": "BRANCH_INVOICE_PREFIX", "type": "text", "maxLength": 4, "hint": "BRANCH_PREFIX_HINT", "defaults": { "copy": "clear" } },
+    { "name": "isDefault", "label": "BRANCH_IS_DEFAULT", "type": "checkbox", "access": "read", "modes": { "Add": "hidden", "Copy": "hidden" } },
+    { "name": "isActive", "label": "BRANCH_IS_ACTIVE", "type": "checkbox", "defaults": { "add": true, "copy": { "value": true } } },
+    { "name": "rowVersion", "label": "ROW_VERSION", "type": "number", "access": "hidden" }
+  ]
+}

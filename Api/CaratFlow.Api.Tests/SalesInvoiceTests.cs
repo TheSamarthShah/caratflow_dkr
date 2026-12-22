@@ -37,8 +37,9 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
         var code = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         await using var conn = db.OpenClient(Client);
         _branch = await conn.ExecuteScalarAsync<long>("""
-            INSERT INTO core.branches (code, name, state_code, invoice_prefix) VALUES (@C, @C, '24', @P) RETURNING id
-            """, new { C = $"IB{code}", P = _invoicePrefix });
+            INSERT INTO core.branches (code, name, legal_name, address, gstin, state_code, invoice_prefix)
+            VALUES (@C, @C, 'Test Jewellers', '1 Test Bazaar', @G, '24', @P) RETURNING id
+            """, new { C = $"IB{code}", P = _invoicePrefix, G = PostgresFixture.FakeGstin("24") });
         _category = await conn.ExecuteScalarAsync<long>("""
             INSERT INTO inventory.item_category (code, name, metal_type, tag_prefix) VALUES (@C, 'Test ring', 'GOLD', @P) RETURNING id
             """, new { C = $"IC{code}", P = Letters(6) });

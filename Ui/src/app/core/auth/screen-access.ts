@@ -32,6 +32,9 @@ export function screenAccess(screenId: string, can: (permission: PermissionName)
       // OWNER / ADMIN only (D14). Who may change or reset WHICH user (owners, oneself) only the server knows
       // per record; it refuses with USER_OWNER_ONLY, USER_OWN_ROLE, … and the form shows why.
       return can(Permission.usersManage) ? {} : { actions: [], commands: [] };
+    case 'branch':
+      // OWNER / ADMIN only: these details go on every tax invoice. The API refuses everyone else, the list included.
+      return can(Permission.branchesManage) ? {} : { actions: [] };
     default:
       return {};
   }

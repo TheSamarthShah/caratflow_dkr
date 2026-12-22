@@ -32,6 +32,12 @@ public static class Permissions
     /// </summary>
     public const string UsersManage = "users.manage";
 
+    /// <summary>
+    /// Branches: list, add, edit (legal name, address, GSTIN, invoice prefix, active). What goes on every tax invoice, so
+    /// OWNER and ADMIN only. The state stays with the CLI once the branch exists (D18).
+    /// </summary>
+    public const string BranchesManage = "branches.manage";
+
     /// <summary>Read the change history report (D15): who changed which master value, from what to what.</summary>
     public const string AuditView = "audit.view";
 
@@ -74,14 +80,14 @@ public static class RolePermissions
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.AuditView,
+            Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            Permissions.UsersManage, Permissions.AuditView,
+            Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill,
         ],
         [Roles.Manager] =

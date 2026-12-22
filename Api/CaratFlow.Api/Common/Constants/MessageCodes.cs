@@ -266,8 +266,39 @@ public static class MessageCodes
     public const string OldGoldExceedsBill = "OLD_GOLD_EXCEEDS_BILL";
     /// <summary>Shop policy: this much cash needs a phone or a party (field <c>custPhone</c>, param <c>limit</c>).</summary>
     public const string CashNeedsPhone = "CASH_NEEDS_PHONE";
-    /// <summary>The branch has no invoice prefix, so it can't number a bill (HTTP 422, param <c>branch</c>).</summary>
+    /// <summary>
+    /// The branch lacks what a tax invoice must show: legal name, address, GSTIN or invoice prefix (D18). ONE message
+    /// listing them all (param <c>missing</c>, captions; param <c>branch</c>). Refused at post, a warning before.
+    /// </summary>
+    public const string ShopDetailsMissing = "SHOP_DETAILS_MISSING";
+    /// <summary>Replaced by <see cref="ShopDetailsMissing"/> (removed in step 3 of this change).</summary>
     public const string InvoicePrefixMissing = "INVOICE_PREFIX_MISSING";
+    /// <summary>The signed-in branch was deactivated; its open sessions end at the next refresh (HTTP 422, param <c>branch</c>).</summary>
+    public const string BranchInactive = "BRANCH_INACTIVE";
     /// <summary>The branch used all 999999 numbers of the financial year (HTTP 422, param <c>branch</c>).</summary>
     public const string InvoiceSeriesFull = "INVOICE_SERIES_FULL";
+
+    // Branch master (Core/Branches)
+    /// <summary>Another branch has this code (field <c>code</c>, param <c>code</c>).</summary>
+    public const string BranchCodeExists = "BRANCH_CODE_EXISTS";
+    /// <summary>Invoice prefix: 1 to 4 capital letters (field <c>invoicePrefix</c>).</summary>
+    public const string InvoicePrefixInvalid = "INVOICE_PREFIX_INVALID";
+    /// <summary>Another branch uses this invoice prefix (field <c>invoicePrefix</c>, param <c>prefix</c>).</summary>
+    public const string InvoicePrefixExists = "INVOICE_PREFIX_EXISTS";
+    /// <summary>The branch has a posted or void bill in this financial year: its number series keeps its prefix (field <c>invoicePrefix</c>, param <c>year</c>).</summary>
+    public const string InvoicePrefixLocked = "INVOICE_PREFIX_LOCKED";
+    /// <summary>A PIN code is 6 digits and does not start with 0 (field <c>pincode</c>).</summary>
+    public const string PincodeInvalid = "PINCODE_INVALID";
+    /// <summary>The default branch can't be deactivated (field <c>isActive</c>).</summary>
+    public const string BranchDefaultActive = "BRANCH_DEFAULT_ACTIVE";
+    /// <summary>A branch with IN_STOCK tags can't be deactivated (field <c>isActive</c>, param <c>count</c>).</summary>
+    public const string BranchHasStock = "BRANCH_HAS_STOCK";
+    /// <summary>A branch with held draft bills can't be deactivated (field <c>isActive</c>, param <c>count</c>).</summary>
+    public const string BranchHasDrafts = "BRANCH_HAS_DRAFTS";
+    /// <summary>Active users have this as their home branch (field <c>isActive</c>, params <c>count</c>, <c>users</c>: up to 5 logins).</summary>
+    public const string BranchHasUsers = "BRANCH_HAS_USERS";
+
+    // Posted bills list
+    /// <summary>A bill number search ends in at most 6 digits (field <c>number</c>).</summary>
+    public const string InvoiceNumberTooLong = "INVOICE_NUMBER_TOO_LONG";
 }

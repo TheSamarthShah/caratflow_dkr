@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Data;
+using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Core.Auth;
 using Dapper;
 
@@ -186,7 +187,7 @@ public static class CaratFlowCli
         return ExitOk;
     }
 
-    private sealed record BranchRow(long Id, string Name, string? StateCode);
+    private sealed record BranchRow(long Id, string Name, string? StateCode, string? Gstin);
 
     /// <summary>
     /// Corrects a branch's GST state. Refused once the branch has posted a bill (POSTED or VOID): those bills were taxed for
@@ -212,7 +213,7 @@ public static class CaratFlowCli
         await using var conn = await factory.DataSourceFor(client.DbName).OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct); // rolls back unless committed
         var branch = await conn.QuerySingleOrDefaultAsync<BranchRow>(new CommandDefinition(
-            """SELECT id AS "Id", name AS "Name", state_code AS "StateCode" FROM core.branches WHERE upper(code) = @Code FOR UPDATE""",
+            """SELECT id AS "Id", name AS "Name", state_code AS "StateCode", gstin AS "Gstin" FROM core.branches WHERE upper(code) = @Code FOR UPDATE""",
             new { Code = branchCode }, tx, cancellationToken: ct));
         if (branch is null)
         {
@@ -223,6 +224,12 @@ public static class CaratFlowCli
         {
             await ctx.Out.WriteLineAsync($"Branch {branchCode} ({branch.Name}) already has GST state {state}.");
             return ExitOk;
+        }
+        // The first two digits of a GSTIN are its state: bills would show one state's GSTIN and be taxed for another.
+        if (branch.Gstin is { } gstin && Gstin.IsValid(gstin) && Gstin.ContradictsState(gstin, state))
+        {
+            await ctx.Error.WriteLineAsync($"REFUSED: branch {branchCode} has GSTIN {gstin}, which is registered in state {Gstin.StateOf(gstin)}, not {state}. If the GSTIN is right, use --state-code {Gstin.StateOf(gstin)}. If {state} is right, clear the GSTIN on the Branches screen, run this again, then enter the correct GSTIN.");
+            return ExitFailed;
         }
 
         var (posted, drafts) = await conn.QuerySingleAsync<(int, int)>(new CommandDefinition("""

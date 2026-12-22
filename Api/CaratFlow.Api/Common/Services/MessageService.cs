@@ -55,6 +55,7 @@ public sealed class MessageService(
             return new ApiMessage(code, "ERROR", "TOAST", null, code, field, parameters);
         }
 
+        parameters = ResolveKeys(parameters, payload, normalizedLang);
         var formattedText = MessageUtil.Format(row.MessageText, parameters);
 
         return new ApiMessage(
@@ -65,6 +66,23 @@ public sealed class MessageService(
             formattedText,
             field,
             parameters);
+    }
+
+    /// <summary>
+    /// A <see cref="MessageKeys"/> parameter becomes its captions in the message's language, joined by ", ": a message can
+    /// name several fields ("Legal name, GSTIN") without English text in the code. The answer carries the joined text.
+    /// </summary>
+    private static IReadOnlyDictionary<string, object?>? ResolveKeys(
+        IReadOnlyDictionary<string, object?>? parameters, MessageCachePayload payload, string lang)
+    {
+        if (parameters is null || !parameters.Values.Any(v => v is MessageKeys)) return parameters;
+
+        return parameters.ToDictionary(kv => kv.Key, kv => kv.Value is MessageKeys keys
+            ? string.Join(", ", keys.Codes.Select(code =>
+                payload.Lookup.TryGetValue((code, lang), out var row) || payload.Lookup.TryGetValue((code, "en"), out row)
+                    ? row.MessageText
+                    : code))
+            : kv.Value);
     }
 
     public async Task<ClientMessageBundle> GetClientBundleAsync(string lang = "en", CancellationToken ct = default)

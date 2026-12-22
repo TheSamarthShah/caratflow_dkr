@@ -125,8 +125,12 @@ public sealed record DraftListItem(
 
 // ---- Masters pricing reads ---------------------------------------------------------------------------------
 
+/// <summary>The signed-in branch as pricing and posting read it, in ONE statement (posting: under its FOR SHARE lock).</summary>
 /// <param name="InvoicePrefix">First part of the branch's invoice numbers. Null: this branch can't post yet.</param>
-public sealed record BillingBranch(string Name, string? StateCode, string? InvoicePrefix);
+/// <param name="LegalName">The rest is the seller a posted bill copies (D18 "Seller snapshot").</param>
+public sealed record BillingBranch(
+    string Name, string? StateCode, string? InvoicePrefix, bool IsActive, string? LegalName, string? Address, string? City,
+    string? Pincode, string? Phone, string? Gstin, string? BisLicenseNo);
 
 /// <summary>A purity marked as its metal's fine reference: its buy rate values old gold.</summary>
 public sealed record FinePurity(long Id, string Code, string MetalType);

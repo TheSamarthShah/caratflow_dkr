@@ -12,6 +12,7 @@ export const Permission = {
   partiesDeactivate: 'parties.deactivate',
   documentsVoid: 'documents.void',
   usersManage: 'users.manage',
+  branchesManage: 'branches.manage',
   auditView: 'audit.view',
   stockView: 'stock.view',
   stockEdit: 'stock.edit',

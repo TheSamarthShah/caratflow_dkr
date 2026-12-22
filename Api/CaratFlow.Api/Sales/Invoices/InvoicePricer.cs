@@ -43,6 +43,9 @@ public sealed class InvoicePricer(
     public async Task<BillingBranch> BranchAsync(ClientWriteScope? scope, CancellationToken ct)
     {
         var branch = await invoices.BillingBranchAsync(context.BranchId, scope, ct);
+        // Deactivated after this session signed in: the refresh ends the session, but its access token still works for
+        // up to 30 minutes. Refused here, so neither a price nor a post comes from a closed branch.
+        if (!branch.IsActive) AppErrors.BusinessRule(MessageCodes.BranchInactive, new { branch = branch.Name });
         if (!StateCodes.IsValid(branch.StateCode)) AppErrors.BusinessRule(MessageCodes.BranchStateInvalid, new { branch = branch.Name });
         return branch;
     }
