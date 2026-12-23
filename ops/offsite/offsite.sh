@@ -83,8 +83,10 @@ fi
 # ------------------------------------------------------------------------------------------------ restic helpers
 # The repository exists and the password opens it; a missing one is created (restic init) once.
 # restic's exit codes (0.17+): 10 = repository does not exist, 11 = could not lock it, 12 = wrong password.
+# --no-lock: this only reads the config file. With a lock, a leftover EXCLUSIVE lock (a killed check or prune) would
+# fail it with exit 11, and the unlock_stale that follows it would never run (found in the drill).
 ensure_repo() {
-  restic cat config >/dev/null 2>"$STATE/last_error"
+  restic cat config --no-lock >/dev/null 2>"$STATE/last_error"
   rc=$?
   case $rc in
     0) return 0 ;;
@@ -92,6 +94,7 @@ ensure_repo() {
       log "no repository yet: creating it (restic init)"
       if restic init >/dev/null 2>"$STATE/last_error"; then log "repository created"; return 0; fi
       log "restic init FAILED: $(tail -n 3 "$STATE/last_error" | tr '\n' ' ')"; return 1 ;;
+    11) log "repository is LOCKED (exit 11): $LOCKED_HELP"; return 1 ;;
     12) log "WRONG restic password (OFFSITE_RESTIC_PASSWORD) for this repository: nothing uploaded"; return 1 ;;
     *) log "repository not reachable or refused (exit $rc): $(tail -n 3 "$STATE/last_error" | tr '\n' ' ')"; return 1 ;;
   esac
