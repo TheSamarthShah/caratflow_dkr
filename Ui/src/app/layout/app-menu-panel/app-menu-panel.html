@@ -1,0 +1,51 @@
+<div class="amp__head">
+  <mat-icon fontSet="material-symbols-outlined" class="amp__search-icon" aria-hidden="true">search</mat-icon>
+  <!-- combobox: the focus stays here; aria-activedescendant tells screen readers which entry is marked. -->
+  <input #search class="cf-input amp__search" type="text" autocomplete="off" spellcheck="false"
+    role="combobox" aria-autocomplete="list" aria-controls="app-menu-list" data-cf-field="menuSearch"
+    [attr.aria-expanded]="isOpen()" [attr.aria-activedescendant]="marked() ? optionId(marked()!) : null"
+    [attr.aria-label]="'MENU_SEARCH' | msg" [placeholder]="'MENU_SEARCH' | msg" [value]="text()"
+    (input)="onInput($event)" (keydown)="onKeydown($event)" />
+  <kbd class="cf-kbd">Esc</kbd>
+</div>
+
+<ng-template #entry let-item let-group="group">
+  <a class="amp__item" role="option" [id]="optionId(item.link)" [href]="href(item.link)" tabindex="-1"
+    [class.amp__item--marked]="item.link === marked()" [attr.aria-selected]="item.link === marked()"
+    [attr.aria-current]="item.link === currentUrl() ? 'page' : null" [attr.data-cf-action]="'open:' + item.link"
+    (mousedown)="$event.preventDefault()" (mousemove)="item.link !== marked() && mark(item.link)" (click)="onClick($event, item.link)">
+    <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">{{ item.icon }}</mat-icon>
+    <span class="amp__label">{{ item.label | msg }}</span>
+    @if (group) {
+      <span class="amp__group-tag">{{ group | msg }}</span>
+    }
+  </a>
+</ng-template>
+
+<div id="app-menu-list" role="listbox" [attr.aria-label]="'MENU_OPEN' | msg"
+  [class.amp__columns]="!hits()" [class.amp__hits]="!!hits()">
+  @if (hits(); as hits) {
+    @for (hit of hits; track hit.item.link) {
+      <ng-container *ngTemplateOutlet="entry; context: { $implicit: hit.item, group: hit.group }" />
+    }
+  } @else {
+    @for (group of groups(); track group.label; let g = $index) {
+      <div class="amp__column" role="group" [attr.aria-labelledby]="'app-menu-group-' + g">
+        <div class="amp__group" [id]="'app-menu-group-' + g">{{ group.label | msg }}</div>
+        @for (item of group.items; track item.link) {
+          <ng-container *ngTemplateOutlet="entry; context: { $implicit: item }" />
+        }
+      </div>
+    }
+  }
+</div>
+
+<p class="amp__line" aria-live="polite" [class.amp__line--warn]="noMatch()" data-cf-field="menuLine">
+  @if (noMatch()) {
+    {{ 'MENU_NO_MATCH_SCAN' | msg }}
+  } @else if (hits()?.length === 0) {
+    {{ 'MENU_NO_MATCH' | msg }}
+  } @else if (markedItem(); as item) {
+    {{ item.hint | msg }}
+  }
+</p>

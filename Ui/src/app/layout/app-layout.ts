@@ -1,20 +1,20 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { ScreenActionRegistry } from '@cf/ui/actions';
 import { SessionService } from '../core/auth/session.service';
 import { MsgPipe } from '../shared/pipes/msg.pipe';
+import { APP_MENU_PANEL_ID, AppMenuPanel } from './app-menu-panel/app-menu-panel';
 import { menuFor } from './app-menu';
 
 /**
  * The app frame: a top bar (brand → home, the screen menu, the user) above the routed screen.
  * The frame is exactly the window's height and never scrolls; each screen scrolls inside its own
- * panels. Alt+M opens the menu and Alt+H goes home, registered as ScreenActions like every shortcut.
+ * panels. Alt+M opens the menu panel and Alt+H goes home, registered as ScreenActions like every shortcut.
  */
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIcon, MatMenu, MatMenuItem, MatMenuTrigger, MsgPipe],
+  imports: [RouterOutlet, RouterLink, MatIcon, MsgPipe, AppMenuPanel],
   templateUrl: './app-layout.html',
   styleUrl: './app-layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,13 +23,15 @@ export class AppLayout {
   // computed: re-filtered when the signed-in user or their permissions change.
   protected readonly menu = computed(() => menuFor((p) => this.session.can(p)));
   protected readonly session = inject(SessionService);
+  protected readonly menuPanelId = APP_MENU_PANEL_ID;
   private readonly router = inject(Router);
-  private readonly trigger = viewChild.required(MatMenuTrigger);
+  private readonly panel = viewChild(AppMenuPanel);
 
   constructor() {
     inject(ScreenActionRegistry).register(
       [
-        { id: 'appMenu', label: 'MENU_OPEN', shortcut: 'Alt+M', enabled: this.session.signedIn, run: () => this.trigger().openMenu() },
+        // While the panel is open its own modal scope owns Alt+M (to close it); this one only opens it.
+        { id: 'appMenu', label: 'MENU_OPEN', shortcut: 'Alt+M', enabled: this.session.signedIn, run: () => this.panel()?.toggle() },
         { id: 'home', label: 'MENU_HOME', shortcut: 'Alt+H', enabled: signal(true), run: () => this.router.navigateByUrl('/') },
       ],
       { destroyRef: inject(DestroyRef) },

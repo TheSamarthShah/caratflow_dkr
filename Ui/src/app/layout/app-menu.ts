@@ -26,18 +26,6 @@ export interface AppMenuGroup {
  */
 export const APP_MENU: readonly AppMenuGroup[] = [
   {
-    label: 'MENU_GROUP_MASTERS',
-    items: [
-      { label: 'PARTY_TITLE', hint: 'MENU_PARTY_HINT', icon: 'groups', link: '/s/party' },
-      { label: 'RATE_TITLE', hint: 'MENU_RATE_HINT', icon: 'currency_rupee', link: '/s/rate' },
-      { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
-      { label: 'BRANCH_TITLE', hint: 'MENU_BRANCH_HINT', icon: 'storefront', link: '/s/branch', permission: Permission.branchesManage },
-      { label: 'PURITY_TITLE', hint: 'MENU_PURITY_HINT', icon: 'verified', link: '/s/purity' },
-      { label: 'CATEGORY_TITLE', hint: 'MENU_CATEGORY_HINT', icon: 'category', link: '/s/item-category' },
-      { label: 'STONE_TYPE_TITLE', hint: 'MENU_STONE_TYPE_HINT', icon: 'diamond', link: '/s/stone-type' },
-    ],
-  },
-  {
     label: 'MENU_GROUP_SALES',
     items: [
       { label: 'BILL_TITLE', hint: 'MENU_BILL_HINT', icon: 'point_of_sale', link: '/sales/bill/new', permission: Permission.salesView },
@@ -58,6 +46,23 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       { label: 'CHANGE_HISTORY_TITLE', hint: 'MENU_CHANGE_HISTORY_HINT', icon: 'history', link: '/s/change-history', permission: Permission.auditView },
     ],
   },
+  {
+    label: 'MENU_GROUP_MASTERS',
+    items: [
+      { label: 'PARTY_TITLE', hint: 'MENU_PARTY_HINT', icon: 'groups', link: '/s/party' },
+      { label: 'RATE_TITLE', hint: 'MENU_RATE_HINT', icon: 'currency_rupee', link: '/s/rate' },
+      { label: 'PURITY_TITLE', hint: 'MENU_PURITY_HINT', icon: 'verified', link: '/s/purity' },
+      { label: 'CATEGORY_TITLE', hint: 'MENU_CATEGORY_HINT', icon: 'category', link: '/s/item-category' },
+      { label: 'STONE_TYPE_TITLE', hint: 'MENU_STONE_TYPE_HINT', icon: 'diamond', link: '/s/stone-type' },
+    ],
+  },
+  {
+    label: 'MENU_GROUP_SETUP',
+    items: [
+      { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
+      { label: 'BRANCH_TITLE', hint: 'MENU_BRANCH_HINT', icon: 'storefront', link: '/s/branch', permission: Permission.branchesManage },
+    ],
+  },
   ...(isDevMode()
     ? [{
         label: 'MENU_GROUP_DEV',
@@ -75,4 +80,31 @@ export function menuFor(can: (permission: PermissionName) => boolean): AppMenuGr
   return APP_MENU
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || can(item.permission)) }))
     .filter((group) => group.items.length > 0);
+}
+
+/** One search hit: the screen and the group it belongs to (shown beside it in the flat result list). */
+export interface AppMenuHit {
+  item: AppMenuItem;
+  group: string;
+}
+
+/**
+ * The menu search: every screen whose label or hint contains the text (case ignored), as one flat list.
+ * Labels that START with the text come first; within each rank the APP_MENU order is kept.
+ * `resolve` turns a message key into the text the user reads, so the search works in every language.
+ * An empty text returns null: the panel then shows the groups as columns.
+ */
+export function searchMenu(groups: readonly AppMenuGroup[], text: string, resolve: (code: string) => string): AppMenuHit[] | null {
+  const needle = text.trim().toLocaleLowerCase();
+  if (!needle) return null;
+  const starts: AppMenuHit[] = [];
+  const contains: AppMenuHit[] = [];
+  for (const group of groups) {
+    for (const item of group.items) {
+      const label = resolve(item.label).toLocaleLowerCase();
+      if (label.startsWith(needle)) starts.push({ item, group: group.label });
+      else if (label.includes(needle) || resolve(item.hint).toLocaleLowerCase().includes(needle)) contains.push({ item, group: group.label });
+    }
+  }
+  return [...starts, ...contains];
 }

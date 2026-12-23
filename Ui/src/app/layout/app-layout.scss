@@ -48,15 +48,3 @@
   min-height: 0;
   overflow: hidden;
 }
-
-// Menu group headings (the menu panel renders in an overlay, but these elements come from our
-// template, so the component's emulated styles still reach them).
-.app-menu__group {
-  padding: var(--cf-space-2) var(--cf-space-4) var(--cf-space-1);
-  font: 600 11px/16px var(--font-sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--cf-ink-muted);
-}
-
-.app-menu__item--on { box-shadow: inset 3px 0 0 var(--cf-primary); }

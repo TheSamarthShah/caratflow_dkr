@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import { isTypingTarget } from '@cf/ui/actions';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SessionService } from '../../core/auth/session.service';
 import { apiResponseOf } from '../../core/data/api-error';
 import { MessageService } from '../../core/services/message.service';
 import { menuFor } from '../../layout/app-menu';
+import { AppMenuOpener } from '../../layout/app-menu-panel/app-menu-opener';
 import { MsgPipe } from '../../shared/pipes/msg.pipe';
 
 /**
@@ -17,6 +19,9 @@ import { MsgPipe } from '../../shared/pipes/msg.pipe';
   templateUrl: './home.html',
   styleUrl: './home.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // A document listener, not a ScreenAction: type-to-search reacts to ANY printable key, which the
+  // registry's fixed shortcuts cannot express. It only runs while Home is on screen.
+  host: { '(document:keydown)': 'typeToSearch($event)' },
 })
 export class Home {
   // computed: re-filtered when the signed-in user or their permissions change.
@@ -25,6 +30,7 @@ export class Home {
   private readonly messages = inject(MessageService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly menuOpener = inject(AppMenuOpener);
 
   // Plain signals for three inputs: no forms library (AGENTS.md "Signals only").
   private readonly last = this.session.lastLogin();
@@ -130,6 +136,18 @@ export class Home {
     this.repeatPassword.set('');
     this.error.set(null);
     afterNextRender(() => this.passwordInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /**
+   * Type-to-search: signed in, nothing typed into a field, and a printable key without Ctrl/Alt/Meta opens the
+   * menu panel with that character in its search box. The key is claimed (preventDefault) and handed over, so it
+   * is not typed twice; the next keys go straight into the box, which has the focus by then (also from a scanner).
+   */
+  protected typeToSearch(event: KeyboardEvent): void {
+    if (!this.session.signedIn() || event.defaultPrevented || event.isComposing) return;
+    if (event.ctrlKey || event.altKey || event.metaKey || event.key.length !== 1 || event.key === ' ') return;
+    if (isTypingTarget(event.target)) return;
+    if (this.menuOpener.open(event.key)) event.preventDefault();
   }
 
   protected text(event: Event): string {

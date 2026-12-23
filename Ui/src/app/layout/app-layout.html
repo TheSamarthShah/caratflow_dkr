@@ -4,7 +4,10 @@
   </a>
 
   @if (session.signedIn()) {
-    <button type="button" class="app-topbar__btn" data-cf-action="appMenu" [matMenuTriggerFor]="screens">
+    <!-- popovertarget: the browser opens/closes the panel. mousedown is prevented so the button never takes
+         the focus: closing the panel then gives it back to the screen (e.g. the scan box), not to this button. -->
+    <button type="button" class="app-topbar__btn" data-cf-action="appMenu" [attr.popovertarget]="menuPanelId"
+      [attr.aria-controls]="menuPanelId" (mousedown)="$event.preventDefault()">
       <mat-icon fontSet="material-symbols-outlined">apps</mat-icon>{{ 'MENU_OPEN' | msg }}
       <kbd class="cf-kbd app-topbar__kbd">Alt+M</kbd>
     </button>
@@ -27,16 +30,9 @@
   </div>
 </header>
 
-<mat-menu #screens="matMenu" class="app-menu">
-  @for (group of menu(); track group.label) {
-    <div class="app-menu__group" role="presentation">{{ group.label | msg }}</div>
-    @for (item of group.items; track item.link) {
-      <a mat-menu-item [routerLink]="item.link" routerLinkActive="app-menu__item--on" [attr.data-cf-action]="'open:' + item.link">
-        <mat-icon fontSet="material-symbols-outlined">{{ item.icon }}</mat-icon>{{ item.label | msg }}
-      </a>
-    }
-  }
-</mat-menu>
+@if (session.signedIn()) {
+  <app-menu-panel [groups]="menu()" />
+}
 
 <main class="app-main">
   <router-outlet />
