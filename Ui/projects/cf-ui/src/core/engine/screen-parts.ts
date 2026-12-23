@@ -52,6 +52,18 @@ export class CfScreenParts<N extends string = string> {
     return this.names.map((n) => this.part(n).submit()).every(Boolean);
   }
 
+  /**
+   * Before submitAll(): resolves typed lookup text part by part, in screen order. Stops at the first part that can't
+   * (it has put the cursor there, with its message): Save, Search and F9 go on only when this is true.
+   */
+  async flushAll(): Promise<boolean> {
+    for (const name of this.names) {
+      const part = this.part(name);
+      if (part.flush && !(await part.flush())) return false;
+    }
+    return true;
+  }
+
   /** Payload per part: a grid's saveObj(), a form's value(). Send it to ONE endpoint per document. */
   saveObj(): Record<N, unknown> {
     const out = {} as Record<N, unknown>;

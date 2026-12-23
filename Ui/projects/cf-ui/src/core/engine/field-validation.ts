@@ -22,6 +22,10 @@ export const ValidationCodes = {
   invalidOption: 'FIELD_INVALID_OPTION',
   /** Reported by cf-lookup (setError) for typed text that matched nothing. */
   lookupNotFound: 'LOOKUP_NOT_FOUND',
+  /** cf-lookup: typed text with matches but none certain (several, or one partial after a click elsewhere). */
+  lookupChoose: 'LOOKUP_CHOOSE',
+  /** cf-lookup: the search got no answer (offline, server error). Never shown as "no match". */
+  lookupNoAnswer: 'LOOKUP_NO_ANSWER',
 } as const;
 
 export interface ValidationError {

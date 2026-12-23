@@ -124,6 +124,46 @@ describe('editable CfGrid', () => {
     expect(grid.saveObj().update).toEqual([]);
   });
 
+  describe('a click on something that takes no focus (empty space): relatedTarget is null', () => {
+    it('ends the edit: a value typed on the blank line becomes a row and is counted', async () => {
+      const { grid, press, input, body, render } = await setup();
+      grid.focusLast();
+      await press('Home');
+      await press('Y');
+      expect(grid.rows()).toHaveLength(2); // still a draft while its editor is open
+      input().blur(); // focus goes to <body>: focusout with relatedTarget null
+      await render();
+      expect(input()).toBeNull();
+      expect(grid.rows()).toHaveLength(3);
+      expect(grid.saveObj().add[0]).toMatchObject({ code: 'Y' });
+      expect(body()).toHaveLength(4); // and a new blank line below it
+    });
+
+    it('ends the edit of an existing row too, keeping the value', async () => {
+      const { press, input, write, render, grid } = await setup();
+      await press('Enter');
+      await write('4');
+      input().blur();
+      await render();
+      expect(input()).toBeNull();
+      expect(grid.rows()[0]).toMatchObject({ qty: 4, total: 20 });
+    });
+
+    it('keeps the cell open when the window or tab lost the focus (the user comes back to it)', async () => {
+      const { grid, press, input, render } = await setup();
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        grid.focusLast();
+        await press('Home');
+        await press('Y');
+        input().blur();
+        await render();
+        expect(input()).not.toBeNull();
+        expect(grid.rows()).toHaveLength(2);
+      } finally { hasFocus.mockRestore(); }
+    });
+  });
+
   it('inserts below, deletes and restores both new and modified rows by key', async () => {
     const { grid, press, input, write } = await setup();
     const ctrlKey = true;

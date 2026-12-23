@@ -247,6 +247,23 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     return ({ delete: 'delete', edit: 'edit', copy: 'content_copy', open: 'open_in_new' } as Record<string, string>)[action]
       ?? 'arrow_forward';
   }
+  /**
+   * Save / Search / F9: resolves the open cell's typed lookup text first (flush 'submit'). False: it could not be
+   * resolved; the cell stays open with the typed text and its message, and gets the cursor.
+   */
+  async flush(): Promise<boolean> {
+    const session = this.editing.session();
+    if (!session?.ready || !session.inputs.ctx.pending()) return true;
+    const release = this.pending.add();
+    try {
+      if (await session.inputs.ctx.flush('submit')) return true;
+      if (this.editing.session() === session) {
+        this.table().nativeElement.querySelector<HTMLElement>('.cell-editor [data-cf-input]')?.focus();
+      }
+      return false;
+    } finally { release(); }
+  }
+
   submit() {
     const session = this.editing.session();
     // A pending scan has no stored id yet. Keep the editor alive until the lookup resolves.
@@ -456,11 +473,14 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
       control.setSelectionRange(end, end);
     }
     session.ready = true;
-    if (session.enter) void this.flushThenMove(session, 1);
+    if (session.enter) void this.flushThenMove(session, 1, 'enter');
   }
 
-  /** Commit the editor's pending text (a lookup resolving a scanned code), then move like Enter / Tab. */
-  private async flushThenMove(session: EditSession, direction: 1 | -1) {
+  /**
+   * Commit the editor's pending text, then move like Enter / Tab. 'enter': an Enter that ended a scan burst (a lookup
+   * resolving a scanned code, by Enter's rule). 'tab': Tab / Shift+Tab, by the stricter Tab rule (docs §6b).
+   */
+  private async flushThenMove(session: EditSession, direction: 1 | -1, reason: 'enter' | 'tab') {
     if (!session.inputs.ctx.pending()) {
       this.commit(direction); // nothing to resolve: move now, like a real Enter
       return;
@@ -468,7 +488,7 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     // PendingTasks: the app (and whenStable in specs) counts the lookup round-trip as work in flight.
     const release = this.pending.add();
     try {
-      const done = await session.inputs.ctx.flush();
+      const done = await session.inputs.ctx.flush(reason);
       if (done && this.editing.session() === session) this.commit(direction);
     } finally { release(); }
   }
@@ -478,10 +498,33 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     // Focus into an overlay (filter menu, lookup list, datepicker) still belongs to the grid.
     if (!(target instanceof Element) || (!this.table().nativeElement.contains(target) &&
         !target.closest('.cdk-overlay-container'))) this.hasFocus.set(false);
-    if (!this.editing.session()?.ready) return;
-    if (!(target instanceof Element) || target.closest('.cdk-overlay-container') ||
-        this.table().nativeElement.contains(target)) return;
-    this.editing.finish();
+    const session = this.editing.session();
+    if (!session?.ready) return;
+    if (target instanceof Element) {
+      if (!target.closest('.cdk-overlay-container') && !this.table().nativeElement.contains(target)) this.editing.finish();
+      return;
+    }
+    // relatedTarget null: a click on something that takes no focus (empty space), or the window / tab lost the focus.
+    // Decide once the browser has moved the focus: a value typed and left this way must still count (C11).
+    const release = this.pending.add();
+    setTimeout(() => void this.leftToNowhere(session).finally(release));
+  }
+
+  /** Ends the edit, unless the window lost the focus or the focus came back. A lookup's typed text is settled first. */
+  private async leftToNowhere(session: EditSession) {
+    const doc = this.table().nativeElement.ownerDocument;
+    const stays = () => {
+      // Another edit already, or the window lost the focus (the user comes back to this cell).
+      if (this.editing.session() !== session || !doc.hasFocus()) return true;
+      const active = doc.activeElement;
+      return !!active && active !== doc.body &&
+        (this.table().nativeElement.contains(active) || !!active.closest('.cdk-overlay-container'));
+    };
+    if (stays()) return;
+    // Unresolved lookup text: the strict background resolve. Not resolved → the editor stays open with the typed text
+    // and its message, instead of closing on an empty cell.
+    if (session.inputs.ctx.pending() && !(await session.inputs.ctx.settle())) return;
+    if (!stays()) this.editing.finish();
   }
 
   private command(event: KeyboardEvent, key: RowKey | undefined) {
@@ -517,7 +560,7 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
       if (event.key === 'Escape') session.inputs.ctx.cancel();
       else if (!session.ready && printable) session.typed += event.key;
       else if (!session.ready && event.key === 'Enter') session.enter = true;
-      else if (event.key === 'Tab' && session.inputs.ctx.pending()) void this.flushThenMove(session, event.shiftKey ? -1 : 1);
+      else if (event.key === 'Tab' && session.inputs.ctx.pending()) void this.flushThenMove(session, event.shiftKey ? -1 : 1, 'tab');
       else if (event.key === 'Enter' || event.key === 'Tab') session.inputs.ctx.next(event.shiftKey ? -1 : 1);
       else return; // Native caret movement and undo belong to the editor.
       event.preventDefault();

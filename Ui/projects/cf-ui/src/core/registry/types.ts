@@ -52,11 +52,23 @@ export interface CfFieldContext {
   readonly start?: CfEditStart;
   /** Uncommitted text the editor reported through claim() ('' = none). Hosts block Save and leave Enter to it. */
   pending: Signal<string>;
-  /** Commit the pending text now (Tab, an Enter queued during a scan), without moving. True once the value is final. */
-  flush(): Promise<boolean>;
+  /**
+   * Commit the pending text now, without moving (the host moves). `reason` picks the rule (docs §6b):
+   * 'enter' = an Enter queued during a scan burst, as Enter; 'tab' = Tab / Shift+Tab; 'submit' = Save, Search, F9.
+   * True = the host may go on: the value is final, or (Tab only) this was the second Tab on the same unresolved text.
+   */
+  flush(reason?: CfFlushReason): Promise<boolean>;
+  /**
+   * The focus went elsewhere (a click): resolve in the background with the strict rule (one exact code or exact full
+   * name only), never moving the focus. True once nothing is pending any more. Calls for the same text share one search.
+   */
+  settle(): Promise<boolean>;
   /** An editor with text that is not a value yet (cf-lookup) hands its pending text and its commit here, once. */
   claim(hooks: CfEditorHooks): void;
 }
+
+/** Why a host asks an editor to commit its pending text (see CfFieldContext.flush). */
+export type CfFlushReason = 'enter' | 'tab' | 'submit';
 
 export interface CfEditStart {
   key: string;
@@ -65,7 +77,8 @@ export interface CfEditStart {
 
 export interface CfEditorHooks {
   pending?: Signal<string>;
-  flush?: () => boolean | Promise<boolean>;
+  flush?: (reason: CfFlushReason) => boolean | Promise<boolean>;
+  settle?: () => boolean | Promise<boolean>;
 }
 
 /** Sources whose values stay marked until a person confirms them. */

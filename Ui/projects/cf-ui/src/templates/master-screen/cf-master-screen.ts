@@ -342,6 +342,8 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   private async save(andNew: boolean): Promise<void> {
     this.clearMessages();
     this.showSummary.set(true);
+    // Typed lookup text is resolved first; what can't be resolved keeps the cursor there with its message.
+    if (!(await this.form().flush())) return;
     if (!this.form().submit()) {
       this.parts.focusFirstInvalid();
       return;

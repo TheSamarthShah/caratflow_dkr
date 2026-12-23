@@ -35,6 +35,12 @@ export interface CfPart {
   describe(): unknown;
   /** Reveals every error; returns whether the part may be sent. The Save action calls it on every part. */
   submit(): boolean;
+  /**
+   * Resolves typed text that is not a value yet (a lookup, also inside an open grid cell) before Save, Search or F9.
+   * False: something could not be resolved; the part has put the cursor there, with its message. Optional: a part
+   * that never holds such text needs none (CfScreenParts.flushAll skips it).
+   */
+  flush?(): Promise<boolean>;
   focusFirst(): boolean;
   focusLast(): boolean;
 }

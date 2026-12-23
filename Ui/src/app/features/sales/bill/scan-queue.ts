@@ -1,15 +1,23 @@
 import { computed, signal } from '@angular/core';
 
-/** 'keep' = no answer: the scan stays first in the queue until retry() or the next scan. */
-export type ScanResult = 'done' | 'keep';
+/** 'added' / 'refused' (unknown, sold, already on the bill): done. 'keep' = no answer: it stays first in the queue. */
+export type ScanResult = 'added' | 'refused' | 'keep';
+/** What push() answers for its own tag: 'keep' = no answer yet (still waiting), 'cleared' = another bill came. */
+export type ScanOutcome = ScanResult | 'cleared';
+
+interface Item {
+  tagNo: string;
+  /** Settles push()'s promise for this tag, once: its first result. */
+  answer: (outcome: ScanOutcome) => void;
+}
 
 /**
  * Tag numbers waiting for their GET. A scanner can fire three tags before the first answer arrives, so scans are
  * handled strictly one after the other: never lost, and lines appear in scan order.
  */
 export class ScanQueue {
-  private readonly items = signal<readonly string[]>([]);
-  readonly waiting = this.items.asReadonly();
+  private readonly items = signal<readonly Item[]>([]);
+  readonly waiting = computed(() => this.items().map((i) => i.tagNo));
   readonly busy = computed(() => this.items().length > 0);
   /** Stopped by a lost connection, with scans still waiting. */
   readonly stopped = signal(false);
@@ -17,9 +25,21 @@ export class ScanQueue {
 
   constructor(private readonly handle: (tagNo: string) => Promise<ScanResult>) {}
 
-  push(tagNo: string): Promise<void> {
-    this.items.update((list) => [...list, tagNo]);
-    return this.pump();
+  /**
+   * Queues a tag. The promise answers THIS tag's first result (F8 / F9 / F10 wait for it); a scanner just fires and
+   * forgets. A tag that got no answer ('keep') stays queued for retry() although its promise has answered.
+   */
+  push(tagNo: string): Promise<ScanOutcome> {
+    const outcome = new Promise<ScanOutcome>((resolve) => {
+      let answered = false;
+      const answer = (o: ScanOutcome) => {
+        if (!answered) resolve(o);
+        answered = true;
+      };
+      this.items.update((list) => [...list, { tagNo, answer }]);
+    });
+    void this.pump();
+    return outcome;
   }
 
   retry(): Promise<void> {
@@ -29,6 +49,7 @@ export class ScanQueue {
   /** Another bill is on the screen: its predecessor's scans must not reach it. */
   clear(): void {
     this.running = null;
+    for (const item of this.items()) item.answer('cleared');
     this.items.set([]);
     this.stopped.set(false);
   }
@@ -38,9 +59,13 @@ export class ScanQueue {
     const run = (this.running = Symbol('scan'));
     this.stopped.set(false);
     while (this.items().length) {
-      const result = await this.handle(this.items()[0]);
+      const item = this.items()[0];
+      const result = await this.handle(item.tagNo);
       if (this.running !== run) return; // cleared meanwhile
+      item.answer(result);
       if (result === 'keep') {
+        // Tags behind it get no answer either until retry(): their push() must not wait forever (F9 would hang).
+        for (const behind of this.items()) behind.answer('keep');
         this.stopped.set(true);
         break;
       }

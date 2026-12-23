@@ -262,6 +262,57 @@ describe('cf-form', () => {
     expect(lookupSource.resolve).not.toHaveBeenCalled(); // records arrive with their display text
   });
 
+  describe('Tab on a lookup with typed text (docs §6b "Leaving a lookup")', () => {
+    const ACME = { id: 3, code: 'P3', name: 'Acme' };
+    const ACORN = { id: 4, code: 'P4', name: 'Acorn' };
+    beforeEach(() => {
+      lookupSource.search.mockImplementation(async (_id: string, q: { text: string; exact: boolean }) => {
+        const all = [ACME, ACORN];
+        const rows = q.exact ? all.filter((r) => r.code === q.text) : all.filter((r) => r.name.toLowerCase().includes(q.text.toLowerCase()));
+        return { rows, total: rows.length, columns: [] };
+      });
+    });
+
+    it('resolves an exact code, then moves on like Enter', async () => {
+      await type('partyId', 'P3');
+      const e = await press('Tab');
+      expect(e.defaultPrevented).toBe(true);
+      expect(host.value()).toMatchObject({ partyId: 3, partyName: 'Acme' });
+      expect(activeField()).toBe('grossWt');
+    });
+
+    it('Shift+Tab resolves and goes back', async () => {
+      await type('partyId', 'P3');
+      await press('Tab', { shiftKey: true });
+      expect(host.value()).toMatchObject({ partyId: 3 });
+      expect(activeField()).toBe('tagNo');
+    });
+
+    it('several matches keep the cursor in the field; a second Tab leaves, with the message', async () => {
+      await type('partyId', 'Ac');
+      await press('Tab');
+      expect(activeField()).toBe('partyId');
+      expect(host.value()['partyId'] ?? null).toBeNull();
+      await press('Tab');
+      expect(activeField()).toBe('grossWt');
+      expect(errorText('partyId')).toBe('LOOKUP_CHOOSE');
+      expect(input('partyId').value).toBe('Ac');
+    });
+
+    it('flush() (Save, Search, F9) resolves first; text it cannot resolve stops it with the cursor there', async () => {
+      await type('partyId', 'Ac');
+      input('grossWt').focus();
+      expect(await host.form().flush()).toBe(false);
+      await settle();
+      expect(activeField()).toBe('partyId');
+      expect(errorText('partyId')).toBe('LOOKUP_CHOOSE');
+
+      await type('partyId', 'P3');
+      expect(await host.form().flush()).toBe(true);
+      expect(host.value()).toMatchObject({ partyId: 3 });
+    });
+  });
+
   describe('number editor', () => {
     it('is raw while focused (select-all), formatted on blur, and recalculates live', async () => {
       await start('Edit', { ...record, grossWt: 1234.5 });

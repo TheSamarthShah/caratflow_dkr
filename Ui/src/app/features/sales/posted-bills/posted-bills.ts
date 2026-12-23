@@ -140,7 +140,9 @@ export class PostedBills {
   }
 
   /** Search with the form as it is now, from the first page; the page size and sort stay. */
-  search(): void {
+  async search(): Promise<void> {
+    // Typed lookup text is resolved first; what can't be resolved keeps the cursor there with its message.
+    if (!(await this.form().flush())) return;
     if (!this.form().submit()) {
       this.form().focusFirstError();
       return;
@@ -163,7 +165,7 @@ export class PostedBills {
 
   /** Enter past the last filter searches. */
   filtersDone(): void {
-    this.search();
+    void this.search();
   }
 
   open(row: Row): void {

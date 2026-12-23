@@ -168,3 +168,65 @@ describe('cf-grid: every built-in editor starts from ctx.start', () => {
     expect(grid.rows()[0]['side']).toBe('b');
   });
 });
+
+describe('cf-grid: a lookup cell with typed text (docs §6b "Leaving a lookup")', () => {
+  async function typed(keys: string[]) {
+    const s = await setup();
+    s.grid.focusCell(1, 'item');
+    s.burst(keys);
+    await s.render();
+    const editor = () => s.root.querySelector<HTMLInputElement>('.cell-editor [data-cf-input]');
+    const press = async (key: string, init: KeyboardEventInit = {}) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+      await s.render();
+    };
+    return { ...s, editor, press };
+  }
+
+  it('Tab with several matches keeps the cell open; a second Tab leaves, keeping the message', async () => {
+    const { grid, editor, press, cell } = await typed(['i', 'n']); // "in": Ring and Chain
+    await press('Tab');
+    expect(editor()?.value).toBe('in');
+    expect(grid.rows()[0]['item']).toBeNull();
+    await press('Tab');
+    expect(editor()).toBeNull();
+    expect(document.activeElement).toBe(cell('qty'));
+    expect(grid.rows()[0]['item']).toBeNull();
+    expect(grid.valid()).toBe(false); // LOOKUP_CHOOSE stays on the cell: Save is blocked
+  });
+
+  it('Tab with an exact code picks it and moves on', async () => {
+    const { grid, press, cell } = await typed(['P', '2']);
+    await press('Tab');
+    expect(grid.rows()[0]).toMatchObject({ item: 2, itemName: 'Chain' });
+    expect(document.activeElement).toBe(cell('qty'));
+  });
+
+  it('a click on empty space settles an exact code, then ends the edit', async () => {
+    const { grid, editor, render } = await typed(['P', '2']);
+    editor()!.blur();
+    await render();
+    expect(editor()).toBeNull();
+    expect(grid.rows()[0]).toMatchObject({ item: 2, itemName: 'Chain' });
+  });
+
+  it('a click on empty space with one partial match keeps the cell open with the typed text', async () => {
+    const { grid, editor, render } = await typed(['R', 'i', 'n']);
+    editor()!.blur();
+    await render();
+    expect(editor()?.value).toBe('Rin');
+    expect(grid.rows()[0]['item']).toBeNull();
+  });
+
+  it('flush() (Save, Search, F9) resolves the open cell first, and refuses what it cannot resolve', async () => {
+    const { grid, editor, render } = await typed(['i', 'n']);
+    expect(await grid.flush()).toBe(false);
+    await render();
+    expect(document.activeElement).toBe(editor());
+    editor()!.value = 'P1';
+    editor()!.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+    expect(await grid.flush()).toBe(true);
+    expect(grid.rows()[0]).toMatchObject({ item: 1 });
+  });
+});

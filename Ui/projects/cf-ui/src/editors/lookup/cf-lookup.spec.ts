@@ -25,15 +25,16 @@ const PARTIES: Row[] = [
 
 /** Fake app source: exact = code or phone; otherwise "name contains". Records every call. */
 const calls: CfLookupQuery[] = [];
+const defaultSearch = async (_id: string, q: CfLookupQuery) => {
+  calls.push(q);
+  const t = q.text.toLowerCase();
+  const rows = q.exact
+    ? PARTIES.filter((p) => p['code'] === q.text || p['phone'] === q.text)
+    : PARTIES.filter((p) => String(p['name']).toLowerCase().includes(t));
+  return { rows: rows.slice(0, q.page.size), total: rows.length, columns: [] };
+};
 const source: CfLookupSource = {
-  search: vi.fn(async (_id: string, q: CfLookupQuery) => {
-    calls.push(q);
-    const t = q.text.toLowerCase();
-    const rows = q.exact
-      ? PARTIES.filter((p) => p['code'] === q.text || p['phone'] === q.text)
-      : PARTIES.filter((p) => String(p['name']).toLowerCase().includes(t));
-    return { rows: rows.slice(0, q.page.size), total: rows.length, columns: [] };
-  }),
+  search: vi.fn(defaultSearch),
   resolve: vi.fn(async (_id: string, values: unknown[]) => PARTIES.filter((p) => values.includes(p['id']))),
 };
 
@@ -109,7 +110,7 @@ describe('cf-lookup', () => {
 
   beforeEach(async () => {
     calls.length = 0;
-    vi.mocked(source.search).mockClear();
+    vi.mocked(source.search).mockReset().mockImplementation(defaultSearch); // a test may have replaced it
     vi.mocked(source.resolve).mockClear();
     TestBed.configureTestingModule({
       providers: [
@@ -228,6 +229,183 @@ describe('cf-lookup', () => {
     expect(host.ctx().setMany).toHaveBeenCalledTimes(1);
     expect(host.row()).toMatchObject({ partyId: 2, stateCode: '24' });
     expect(host.ctx().next).toHaveBeenCalledWith(1);
+  });
+
+  /** An answer the test gives when it wants to. */
+  function later<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((yes, no) => ((resolve = yes), (reject = no)));
+    return { promise, resolve, reject };
+  }
+  const lastError = () => vi.mocked(host.ctx().setError).mock.lastCall?.[0] ?? null;
+  const status = () => (fixture.nativeElement as HTMLElement).querySelector('.cf-lookup__status')?.textContent?.trim() ?? null;
+
+  describe('Tab (ctx.flush("tab"), the host moves when it answers true)', () => {
+    it('an exact code picks it', async () => {
+      await type('P002');
+      expect(await host.ctx().flush('tab')).toBe(true);
+      expect(host.row()).toMatchObject({ partyId: 2, stateCode: '24' });
+      expect(host.ctx().next).not.toHaveBeenCalled(); // the host moves, not the editor
+    });
+
+    it('the only match of the list picks it', async () => {
+      await type('maha');
+      expect(await host.ctx().flush('tab')).toBe(true);
+      expect(host.row()).toMatchObject({ partyId: 3 });
+    });
+
+    it('several matches: row 0 is only highlighted by the type-ahead, so nothing is taken; the list stays open', async () => {
+      await type('shree');
+      expect(await host.ctx().flush('tab')).toBe(false);
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+      expect(options()).toHaveLength(2);
+      expect(lastError()).toEqual({ code: 'LOOKUP_CHOOSE', params: { text: 'shree' } });
+      // A second Tab on the same text never traps: the host may leave, with the message.
+      expect(await host.ctx().flush('tab')).toBe(true);
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+      expect(lastError()).toEqual({ code: 'LOOKUP_CHOOSE', params: { text: 'shree' } });
+      expect(input().value).toBe('shree');
+    });
+
+    it('a row the user moved to with the arrows is taken', async () => {
+      await type('shree');
+      await press('ArrowDown');
+      expect(await host.ctx().flush('tab')).toBe(true);
+      expect(host.row()).toMatchObject({ partyId: 2 });
+    });
+
+    it('no match: LOOKUP_NOT_FOUND and stays', async () => {
+      await type('zzz');
+      expect(await host.ctx().flush('tab')).toBe(false);
+      expect(lastError()).toEqual({ code: 'LOOKUP_NOT_FOUND', params: { text: 'zzz' } });
+    });
+
+    it('no answer from the server says so, never "no match"', async () => {
+      input().focus();
+      input().value = 'P009';
+      input().dispatchEvent(new Event('input', { bubbles: true }));
+      vi.mocked(source.search).mockRejectedValueOnce(new Error('offline'));
+      expect(await host.ctx().flush('tab')).toBe(false);
+      expect(lastError()).toEqual({ code: 'LOOKUP_NO_ANSWER', params: { text: 'P009' } });
+    });
+
+    it('submit uses the same rule (Save, Search, F9), and never lets unresolved text through', async () => {
+      await type('shree');
+      expect(await host.ctx().flush('submit')).toBe(false);
+      expect(await host.ctx().flush('submit')).toBe(false);
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a click elsewhere (blur): strict background resolve, the focus is not moved', () => {
+    const leave = async (text: string) => {
+      await type(text);
+      input().blur();
+      await settle();
+    };
+
+    it('an exact code is picked', async () => {
+      await leave('P003');
+      expect(host.row()).toMatchObject({ partyId: 3 });
+      expect(host.ctx().next).not.toHaveBeenCalled();
+    });
+
+    it('an exact full name, any case, with one match is picked', async () => {
+      await leave('mahalaxmi GOLD house');
+      expect(host.row()).toMatchObject({ partyId: 3 });
+    });
+
+    it('ONE partial match is not picked: "Choose one from the list", the text stays', async () => {
+      await leave('Maha');
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+      expect(lastError()).toEqual({ code: 'LOOKUP_CHOOSE', params: { text: 'Maha' } });
+      expect(input().value).toBe('Maha');
+    });
+
+    it('two matches: "Choose one from the list"', async () => {
+      await leave('shree');
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+      expect(lastError()).toEqual({ code: 'LOOKUP_CHOOSE', params: { text: 'shree' } });
+    });
+
+    it('none: LOOKUP_NOT_FOUND, as before', async () => {
+      await leave('nobody');
+      expect(lastError()).toEqual({ code: 'LOOKUP_NOT_FOUND', params: { text: 'nobody' } });
+    });
+
+    it('no answer: says so, never "no match"', async () => {
+      await type('Mahalaxmi Gold House');
+      vi.mocked(source.search).mockRejectedValue(new Error('offline'));
+      input().blur();
+      await settle();
+      expect(lastError()).toEqual({ code: 'LOOKUP_NO_ANSWER', params: { text: 'Mahalaxmi Gold House' } });
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+    });
+
+    it('an exact name, but the server has more rows than it returned: not a single match', async () => {
+      vi.mocked(source.search).mockImplementation(async (_id, q) => ({
+        rows: q.exact ? [] : [PARTIES[2]], total: q.exact ? 0 : 11, columns: [],
+      }));
+      await leave('Mahalaxmi Gold House');
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+      expect(lastError()).toEqual({ code: 'LOOKUP_CHOOSE', params: { text: 'Mahalaxmi Gold House' } });
+    });
+
+    it('shows "searching" (no error) while it searches; a late answer after new typing is dropped', async () => {
+      await type('P003');
+      const answer = later<{ rows: Row[]; total: number; columns: never[] }>();
+      vi.mocked(source.search).mockReturnValueOnce(answer.promise);
+      vi.mocked(host.ctx().setError).mockClear();
+      input().blur();
+      fixture.detectChanges();
+      expect(status()).toBe('CF_LOOKUP_SEARCHING');
+      expect(host.ctx().error()).toBeNull();
+      // The user came back and typed again (no whenStable here: the unanswered search is still pending work).
+      input().focus();
+      input().value = 'Maha';
+      input().dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      answer.resolve({ rows: [PARTIES[2]], total: 1, columns: [] });
+      await settle();
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+      expect(input().value).toBe('Maha');
+      expect(status()).toBeNull();
+    });
+
+    it('a late answer after the editor is gone (form closed) writes nothing', async () => {
+      await type('P003');
+      const answer = later<{ rows: Row[]; total: number; columns: never[] }>();
+      vi.mocked(source.search).mockReturnValueOnce(answer.promise);
+      input().blur();
+      fixture.destroy();
+      answer.resolve({ rows: [PARTIES[2]], total: 1, columns: [] });
+      await answer.promise;
+      await new Promise((r) => setTimeout(r));
+      expect(host.ctx().setMany).not.toHaveBeenCalled();
+    });
+
+    it('the window or tab losing the focus resolves nothing and shows no error', async () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        await type('Maha');
+        vi.mocked(source.search).mockClear();
+        input().blur();
+        await settle();
+      } finally { hasFocus.mockRestore(); }
+      expect(source.search).not.toHaveBeenCalled();
+      expect(host.ctx().error()).toBeNull();
+    });
+
+    it('a blur and a settle() from the host share one search', async () => {
+      await type('P003');
+      vi.mocked(source.search).mockClear();
+      input().blur();
+      await host.ctx().settle();
+      await settle();
+      expect(source.search).toHaveBeenCalledTimes(1);
+      expect(host.row()).toMatchObject({ partyId: 3 });
+    });
   });
 
   it('shows the display text of a stored id, asking the source only when no mapped field holds it', async () => {

@@ -49,6 +49,9 @@
 @if (!inCell && blockedHint(); as blocked) {
   <!-- "Select Metal first": the editor's own hint line, under the box (cf-form's hint follows it). -->
   <span class="cf-field__hint cf-lookup__blocked" [id]="listId + '-blocked'">{{ blocked }}</span>
+} @else if (!inCell && resolving()) {
+  <!-- Typed text being resolved (Enter, Tab, Save, a click elsewhere): say so instead of an error meanwhile. -->
+  <span class="cf-field__hint cf-lookup__status" role="status">{{ 'CF_LOOKUP_SEARCHING' | cfText }}</span>
 }
 
 <!-- Type-ahead list in a CDK overlay, so no container's overflow can clip it. -->

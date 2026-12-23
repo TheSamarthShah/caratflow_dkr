@@ -244,6 +244,197 @@ describe('scanning', () => {
   });
 });
 
+describe('a tag typed in the scan box is never silently ignored', () => {
+  /** Types into the scan box like a person: no Enter. */
+  const typeTag = async (r: Awaited<ReturnType<typeof render>>, text: string) => {
+    r.scanBox().focus();
+    r.scanBox().value = text;
+    r.scanBox().dispatchEvent(new Event('input', { bubbles: true }));
+    await r.settle();
+  };
+  const customerInput = (r: Awaited<ReturnType<typeof render>>) => r.at<HTMLInputElement>('[data-cf-part="customer"] [data-cf-input]')!;
+
+  it('the hint and an Add button with the Enter hint; the button adds and puts the focus back in the box', async () => {
+    const r = await render();
+    expect(r.scanBox().placeholder).toBe('BILL_SCAN_HINT');
+    const add = r.at<HTMLButtonElement>('[data-cf-action="addTag"]')!;
+    expect(add.textContent).toContain('BILL_SCAN_ADD');
+    expect(add.querySelector('kbd')?.textContent).toBe('Enter');
+    await typeTag(r, 'R1');
+    add.focus(); // a real click moves the focus to the button first: that blur must not add as well
+    add.click();
+    await r.settle();
+    expect(tagNos(r.bill)).toEqual(['R1']);
+    expect(api.tagByNo).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(r.scanBox());
+    expect(r.scanBox().value).toBe('');
+  });
+
+  it('Tab to the next field adds it, and the focus stays where the user went', async () => {
+    const r = await render();
+    await typeTag(r, 'R1');
+    customerInput(r).focus(); // what Tab does: the browser moves the focus, the box blurs
+    await r.settle();
+    expect(tagNos(r.bill)).toEqual(['R1']);
+    expect(document.activeElement).toBe(customerInput(r));
+  });
+
+  it('a click on empty space adds it', async () => {
+    const r = await render();
+    await typeTag(r, ' R1 ');
+    r.scanBox().blur();
+    await r.settle();
+    expect(tagNos(r.bill)).toEqual(['R1']);
+  });
+
+  it('Enter + blur sends it once', async () => {
+    const r = await render();
+    r.scanFast('R1');
+    r.scanBox().blur();
+    await r.settle();
+    expect(api.tagByNo).toHaveBeenCalledOnce();
+    expect(tagNos(r.bill)).toEqual(['R1']);
+  });
+
+  it('adds nothing when the window lost the focus, for spaces only, or on a typing pause; Esc empties the box', async () => {
+    const r = await render();
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    try {
+      await typeTag(r, 'R1');
+      r.scanBox().blur();
+      await r.settle();
+    } finally { hasFocus.mockRestore(); }
+    expect(api.tagByNo).not.toHaveBeenCalled();
+    expect(r.scanBox().value).toBe('R1'); // still there when the cashier comes back
+
+    await typeTag(r, 'R');
+    await new Promise((resolve) => setTimeout(resolve, 600)); // a pause in the middle of a number
+    await r.settle();
+    expect(api.tagByNo).not.toHaveBeenCalled();
+
+    await r.press('Escape');
+    expect(r.scanBox().value).toBe('');
+    await typeTag(r, '   ');
+    r.scanBox().blur();
+    await r.settle();
+    expect(api.tagByNo).not.toHaveBeenCalled();
+    expect(r.scanBox().value).toBe('');
+  });
+
+  it('adds nothing while the bill is locked (the post panel is open); the text stays', async () => {
+    const r = await render();
+    await r.paidBill();
+    await r.press('F9'); // the confirm panel
+    expect(r.bill.prompt()).not.toBeNull();
+    r.scanBox().value = 'R2';
+    r.scanBox().dispatchEvent(new Event('input', { bubbles: true }));
+    r.scanBox().blur();
+    await r.settle();
+    expect(api.tagByNo).toHaveBeenCalledOnce(); // only R1
+  });
+
+  it('paid bill, R2 typed, F9, F9: R2 is added and priced, the first F9 stops, the second never posts without R2', async () => {
+    const r = await render();
+    await r.paidBill();
+    await typeTag(r, 'R2');
+    expect(r.bill.canPost()).toBe(true);
+    await r.press('F9');
+    expect(tagNos(r.bill)).toEqual(['R1', 'R2']);
+    expect(r.bill.notices()).toEqual(['BILL_TAG_ADDED_CHECK']);
+    expect(r.bill.prompt()).toBeNull();
+    await r.press('F9');
+    expect(r.bill.screenMessages()).toEqual(['BILL_STOP_DUE']); // 2000 of R2 still due
+    expect(r.bill.prompt()).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it.each([['F9'], ['F10']])('an empty bill, a tag typed, %s: enabled, adds it and stops', async (key) => {
+    const r = await render();
+    await typeTag(r, 'R1');
+    expect(r.bill.canPost()).toBe(true);
+    expect(r.bill.canHold()).toBe(true);
+    await r.press(key);
+    expect(tagNos(r.bill)).toEqual(['R1']);
+    expect(r.bill.notices()).toEqual(['BILL_TAG_ADDED_CHECK']);
+    expect(api.save).not.toHaveBeenCalled();
+    expect(r.bill.prompt()).toBeNull();
+  });
+
+  it('F8 on a paid bill with a tag typed: adds it, waits for its price, then fills what is due', async () => {
+    const r = await render();
+    await r.paidBill();
+    await typeTag(r, 'R2');
+    expect(r.bill.canFillDue()).toBe(true);
+    await r.press('F8');
+    expect(tagNos(r.bill)).toEqual(['R1', 'R2']);
+    const paid = r.bill.payments().rows().reduce((sum, p) => sum + Number(p['amount'] ?? 0), 0);
+    expect(paid).toBe(3000);
+    expect(r.bill.notices()).toEqual([]);
+  });
+
+  it('a refused tag + F9: says why and stops', async () => {
+    const r = await render();
+    await r.paidBill();
+    api.tagByNo.mockRejectedValueOnce(refusal(404, 'TAG_NOT_FOUND'));
+    await typeTag(r, 'R9');
+    await r.press('F9');
+    expect(r.field('scanMessage')).toBe('R9: TAG_NOT_FOUND');
+    expect(r.bill.notices()).toEqual([]);
+    expect(r.bill.prompt()).toBeNull();
+  });
+
+  it('while one F-key is adding, the other two do nothing', async () => {
+    const r = await render();
+    let answer!: (tag: ScannedTag) => void;
+    api.tagByNo.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await typeTag(r, 'R1');
+    r.key('F9');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(r.bill.canHold()).toBe(false);
+    expect(r.bill.canFillDue()).toBe(false);
+    r.key('F10');
+    r.key('F8');
+    answer(tags['R1']);
+    await r.settle();
+    expect(api.tagByNo).toHaveBeenCalledOnce();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(r.bill.payments().rows()).toEqual([]);
+  });
+
+  it('a mouse click on Post with text in the box: the blur leaves it to Post, which adds it and stops like F9', async () => {
+    const r = await render();
+    await r.paidBill();
+    await typeTag(r, 'R2');
+    const post = r.at<HTMLButtonElement>('[data-cf-action="post"]')!;
+    expect(post.disabled).toBe(false);
+    post.focus(); // the blur on the way to the button
+    await r.settle();
+    expect(api.tagByNo).toHaveBeenCalledOnce(); // only R1: the blur did not add R2
+    post.click();
+    await r.settle();
+    expect(tagNos(r.bill)).toEqual(['R1', 'R2']);
+    expect(r.bill.notices()).toEqual(['BILL_TAG_ADDED_CHECK']);
+    expect(r.bill.prompt()).toBeNull();
+  });
+
+  it('text in the box, or a scan still in the queue, is unsaved work', async () => {
+    const r = await render();
+    expect(r.bill.hasUnsavedChanges()).toBe(false);
+    await typeTag(r, 'R1');
+    expect(r.bill.hasUnsavedChanges()).toBe(true);
+    await r.press('Escape');
+    expect(r.bill.hasUnsavedChanges()).toBe(false);
+
+    api.tagByNo.mockImplementationOnce(() => new Promise(() => undefined)); // never answers
+    await typeTag(r, 'R1');
+    r.scanBox().blur(); // e.g. a click on a menu link: the box is empty now, the line not on the bill yet
+    await r.settle();
+    expect(r.scanBox().value).toBe('');
+    expect(r.bill.hasUnsavedChanges()).toBe(true);
+  });
+});
+
 describe('prices', () => {
   it('disables Post and shows "updating" while a price is on its way', async () => {
     const { bill, paidBill, settle, field, scanFast } = await render();

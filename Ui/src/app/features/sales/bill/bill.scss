@@ -9,6 +9,9 @@
 .bill-scan { display: flex; align-items: center; gap: var(--cf-space-3); padding: var(--cf-space-2) var(--cf-space-3); }
 .bill-scan__label { font: 600 13px/18px var(--font-sans); }
 .bill-scan__box { width: 260px; }
+.bill-scan__add, .bill-fill-due { gap: var(--cf-space-2); }
+.bill-fill-due { margin-left: auto; }
+.bill-fill-due .cf-kbd, .bill-fill-due + .cf-kbd { margin-left: 0; }
 .bill-scan__waiting { font: 500 12px/16px var(--font-sans); color: var(--cf-ink-muted); }
 .bill-scan__message { flex: 1; font: 500 13px/18px var(--font-sans); color: var(--cf-error); }
 

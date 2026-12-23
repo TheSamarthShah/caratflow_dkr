@@ -61,6 +61,10 @@ export const BILL_KEYS = {
 };
 
 const NO_ERRORS: CellErrors = new Map();
+/** Buttons whose own action takes the text typed in the scan box: leaving the box for one of them must not add it too. */
+const SCAN_TAKERS = '[data-cf-action="addTag"], [data-cf-action="post"], [data-cf-action="hold"], [data-cf-action="fillDue"]';
+/** The keys that first add a tag typed in the scan box (B3e). */
+type TypedAction = 'post' | 'hold' | 'fillDue';
 const LINE_VALUES = ['purityCode', 'grossWt', 'stoneWt', 'netWt', 'ratePerGram', 'makingAmount', 'stoneAmount', 'lineTotal'];
 const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
 
@@ -102,6 +106,7 @@ export class Bill implements CfScreenTemplate {
   /** F-keys first: the first shortcut is the one shown on the button and in the status bar. */
   private readonly holdKeys = fKeysFirst(this.keys.save);
   readonly holdKey = this.holdKeys[0];
+  readonly fillDueKey = BILL_KEYS.fillDue;
   private readonly postKey = fKeysFirst(this.keys.run)[0];
 
   readonly customerDef = BILL_CUSTOMER;
@@ -199,6 +204,10 @@ export class Bill implements CfScreenTemplate {
   readonly screenMessages = signal<readonly string[]>([]);
   readonly notices = signal<readonly string[]>([]);
   readonly scanMessage = signal<string | null>(null);
+  /** What is typed in the scan box, not yet added (kept in step by its (input) event). */
+  readonly scanText = signal('');
+  /** F8 / F9 / F10 adding a typed tag: while one does, the other two do nothing. */
+  readonly adding = signal<TypedAction | null>(null);
   readonly unavailable = signal<readonly RowKey[]>([]);
   /** Lines to look at: scanned twice, or repriced because their tag changed. */
   readonly highlight = signal<readonly RowKey[]>([]);
@@ -294,9 +303,15 @@ export class Bill implements CfScreenTemplate {
 
   // ---- actions
   private readonly idle = computed(() => this.ready() && !this.locked());
-  readonly canHold = computed(() => this.idle() && this.editable() && this.hasContent() && !this.scans.busy());
-  readonly canPost = computed(() => this.canHold() && this.pricer.fresh() && !this.priceChange());
+  /** A tag typed in the box: F8 / F9 / F10 are enabled, but only to add it first (they stop or go on after). */
+  private readonly typedReady = computed(() => this.idle() && this.editable() && !!this.scanText().trim());
+  private readonly mayHold = computed(() => this.idle() && this.editable() && this.hasContent() && !this.scans.busy());
+  readonly canHold = computed(() => !this.adding() && (this.typedReady() || this.mayHold()));
+  readonly canPost = computed(() => !this.adding() &&
+    (this.typedReady() || (this.mayHold() && this.pricer.fresh() && !this.priceChange())));
   readonly canFillDue = computed(() => {
+    if (this.adding()) return false;
+    if (this.typedReady()) return true;
     const due = this.due();
     return this.idle() && this.editable() && this.pricer.fresh() && !!due && due.compare(Decimal.ZERO) > 0;
   });
@@ -404,7 +419,9 @@ export class Bill implements CfScreenTemplate {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.ownNavigation && (!!this.unanswered() || this.dirty());
+    // A tag typed but not added, or scans still waiting in the queue, are work too.
+    return !this.ownNavigation &&
+      (!!this.unanswered() || this.dirty() || !!this.scanText().trim() || this.scans.waiting().length > 0);
   }
 
   /** A write whose result is not known (yet). Leaving the bill does not take it back. */
@@ -480,6 +497,7 @@ export class Bill implements CfScreenTemplate {
   private load(bill: InvoiceDto | null, mode: Mode) {
     this.shown++;
     this.scans.clear();
+    this.takeScanText(); // a tag typed on the previous bill is not added to this one (leaving it asked first)
     this.pricer.reset();
     this.clearMessages();
     this.scanMessage.set(null);
@@ -513,27 +531,96 @@ export class Bill implements CfScreenTemplate {
   /** Enter ends a scan. The box is emptied at once and keeps the focus, ready for the next tag. */
   onScanEnter(event: Event) {
     event.preventDefault();
-    const box = event.target as HTMLInputElement;
-    const tagNo = box.value.trim();
-    box.value = '';
+    const tagNo = this.takeScanText();
     // Some scanners send Enter twice, so an empty box never moves the focus; it only tries waiting scans again.
     if (!tagNo) {
       if (this.scans.stopped()) void this.scans.retry();
       return;
     }
+    void this.queueScan(tagNo);
+  }
+
+  /** The Add button: the same as Enter, then the cursor goes back to the box for the next tag. */
+  addTyped() {
+    const tagNo = this.takeScanText();
+    this.scanInput()?.nativeElement.focus();
+    if (tagNo) void this.queueScan(tagNo);
+  }
+
+  /** Esc in the box: forget what was typed. */
+  onScanEscape(event: Event) {
+    if (!this.scanText()) return; // nothing typed: Esc keeps its screen meaning
+    event.preventDefault();
+    event.stopPropagation();
+    this.takeScanText();
+  }
+
+  /**
+   * Leaving the box with text in it (Tab, a click) adds that tag, through the same queue; the focus stays where the
+   * user went. Not when only the window or tab lost the focus (the user comes back to it), not while the bill is
+   * locked or closing, and not when the focus went to Add, Post, Hold or Fill due: their own action takes the text,
+   * exactly like their key. Never on a typing pause: a half-typed number would be looked up.
+   */
+  onScanBlur(event: FocusEvent) {
+    const box = event.target as HTMLInputElement;
+    if (!box.value.trim()) {
+      this.takeScanText(); // only spaces: nothing to add
+      return;
+    }
+    if (!this.document.hasFocus() || this.document.visibilityState === 'hidden') return;
+    if (this.locked() || this.ownNavigation || !this.editable()) return;
+    const to = event.relatedTarget;
+    if (to instanceof Element && to.closest(SCAN_TAKERS)) return;
+    void this.queueScan(this.takeScanText());
+  }
+
+  /** Empties the box and answers what was in it, trimmed. Taken once: the second of Enter + blur finds it empty. */
+  private takeScanText(): string {
+    const box = this.scanInput()?.nativeElement;
+    const text = (box?.value ?? this.scanText()).trim();
+    if (box) box.value = '';
+    this.scanText.set('');
+    return text;
+  }
+
+  private queueScan(tagNo: string) {
     this.scanMessage.set(null);
     this.highlight.set([]);
-    void this.scans.push(tagNo);
+    return this.scans.push(tagNo);
+  }
+
+  /**
+   * F8 / F9 / F10 with a tag typed in the box: add it and wait for its price. 'stop': the key ends here (F9 / F10
+   * always; F8 when the tag was refused or got no answer; the scan message or the notice says why). 'go': F8 goes on
+   * to fill what is due. 'none': nothing was typed. Never posts or holds in the same key press.
+   */
+  private async addTypedFirst(action: TypedAction): Promise<'none' | 'stop' | 'go'> {
+    const tagNo = this.takeScanText();
+    if (!tagNo) return 'none';
+    const mine = this.shown;
+    this.adding.set(action);
+    try {
+      const outcome = await this.queueScan(tagNo);
+      if (mine !== this.shown || outcome !== 'added') return 'stop';
+      await this.pricer.settled();
+      if (mine !== this.shown) return 'stop';
+      if (action === 'fillDue') return 'go';
+      const key = action === 'post' ? this.confirmKeys[0] : this.holdKey;
+      this.notices.set([this.text('BILL_TAG_ADDED_CHECK', { tagNo, key })]);
+      return 'stop';
+    } finally {
+      this.adding.set(null);
+    }
   }
 
   private async scan(tagNo: string): Promise<ScanResult> {
     const mine = this.shown;
-    if (this.isOnBill(this.lineOf(tagNo), tagNo)) return 'done';
+    if (this.isOnBill(this.lineOf(tagNo), tagNo)) return 'refused';
     let tag: ScannedTag;
     try {
       tag = await this.api.tagByNo(tagNo);
     } catch (error) {
-      if (mine !== this.shown) return 'done';
+      if (mine !== this.shown) return 'refused';
       const failure = failureOf(error);
       // Signed out or throttled: the tag itself was not refused, so the scan is kept too.
       if (failure.unknown || failure.status === 401 || failure.status === 429) {
@@ -541,16 +628,16 @@ export class Bill implements CfScreenTemplate {
         return 'keep';
       }
       this.scanMessage.set(`${tagNo}: ${this.textsOf(failure).join(' ')}`);
-      return 'done';
+      return 'refused';
     }
-    if (mine !== this.shown || this.isOnBill(this.lineOf(String(tag.id)), tag.tagNo)) return 'done';
+    if (mine !== this.shown || this.isOnBill(this.lineOf(String(tag.id)), tag.tagNo)) return 'refused';
     if (tag.status !== 'IN_STOCK') {
       this.scanMessage.set(this.text('BILL_TAG_NOT_IN_STOCK', { tagNo: tag.tagNo, status: this.text(`TAG_STATUS_${tag.status}`) }));
-      return 'done';
+      return 'refused';
     }
     this.lines().addRow({ tagId: tag.id, tagNo: tag.tagNo, tagRowVersion: tag.rowVersion }, 'system');
     this.pricer.now();
-    return 'done';
+    return 'added';
   }
 
   private isOnBill(line: RowKey | undefined, tagNo: string): boolean {
@@ -666,7 +753,8 @@ export class Bill implements CfScreenTemplate {
    * F8: puts what is still due on the payment under the cursor, else on the first one without an amount, else on a
    * new cash payment. A row that already has an amount gets the due amount ADDED (exact, no rounding).
    */
-  fillDue() {
+  async fillDue() {
+    if ((await this.addTypedFirst('fillDue')) === 'stop') return;
     const due = this.due();
     if (!due || due.compare(Decimal.ZERO) <= 0) return;
     const priced = this.pricer.answer()!.index.payments;
@@ -708,6 +796,7 @@ export class Bill implements CfScreenTemplate {
   // ------------------------------------------------------------------------------------------------ hold
 
   private async hold() {
+    if ((await this.addTypedFirst('hold')) !== 'none') return;
     if (!(await this.checked())) return;
     // Not awaited: the action registry would refuse the NEXT bill's F10 until this answer came. `busy` is set before
     // whileBusy returns, so a second F10 on this bill finds Hold disabled.
@@ -720,6 +809,9 @@ export class Bill implements CfScreenTemplate {
   private async checked(): Promise<boolean> {
     this.clearMessages();
     this.notices.set([]);
+    // A lookup whose text was typed but not resolved yet (e.g. the customer) resolves first; a failure stops here,
+    // with the cursor in that field and its message.
+    if (!(await this.parts.flushAll())) return false;
     await this.rendered(); // an old server message would still count as an error of its grid
     this.attempted.set(true);
     if (this.parts.submitAll()) return true;
@@ -870,6 +962,7 @@ export class Bill implements CfScreenTemplate {
 
   /** First F9: shows what will be posted. There is no void yet, and F9 sits between F8 and F10. */
   private async askPost() {
+    if ((await this.addTypedFirst('post')) !== 'none') return;
     const mine = this.shown;
     if (!(await this.checked())) return;
     await this.pricer.settled(); // ending an open cell edit may have changed the bill

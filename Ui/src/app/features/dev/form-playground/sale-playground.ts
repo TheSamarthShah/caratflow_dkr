@@ -162,8 +162,9 @@ export class SalePlayground implements CfScreenTemplate {
     return this.messages.resolve('SALE_LINE_NO', { n: index >= 0 ? index + 1 : rows.length + 1 }).text;
   }
 
-  private save() {
+  private async save() {
     this.attempted.set(true);
+    if (!(await this.parts.flushAll())) return; // typed lookup text first
     if (!this.parts.submitAll()) {
       this.parts.focusFirstInvalid();
       return;

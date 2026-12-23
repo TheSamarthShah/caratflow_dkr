@@ -273,6 +273,7 @@ export class FormPlayground implements CfScreenTemplate {
 
   private async save(): Promise<void> {
     this.clearMessages();
+    if (!(await this.parts.flushAll())) return; // typed lookup text first
     if (!this.parts.submitAll()) {
       this.parts.focusFirstInvalid();
       return;

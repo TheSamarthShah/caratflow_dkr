@@ -104,6 +104,21 @@ describe('CfScreenParts', () => {
     expect(details.submit).toHaveBeenCalled();
   });
 
+  it('flushAll() resolves part by part and stops at the first that fails (that part puts the cursor there)', async () => {
+    const header = Object.assign(fakeForm(), { flush: vi.fn(async () => true) });
+    const lines = Object.assign(fakeGrid(), { flush: vi.fn(async () => false) });
+    const payments = Object.assign(fakeGrid(), { flush: vi.fn(async () => true) });
+    const parts = new CfScreenParts({ header: () => header, lines: () => lines, payments: () => payments, plain: () => fakeForm() });
+    expect(await parts.flushAll()).toBe(false);
+    expect(header.flush).toHaveBeenCalledOnce();
+    expect(lines.flush).toHaveBeenCalledOnce();
+    expect(payments.flush).not.toHaveBeenCalled();
+
+    lines.flush.mockResolvedValue(true);
+    expect(await parts.flushAll()).toBe(true); // a part without flush() has nothing to resolve
+    expect(payments.flush).toHaveBeenCalledOnce();
+  });
+
   it('saveObj() collects one payload: form value, grid saveObj', () => {
     const parts = new CfScreenParts({ header: () => fakeForm({ tagNo: 'T1' }), lines: () => fakeGrid() });
     const payload = parts.saveObj();

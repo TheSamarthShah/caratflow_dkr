@@ -114,7 +114,7 @@ export class CfReportScreen implements CfScreenTemplate {
   constructor() {
     this.registry.register(this.actionList, { destroyRef: inject(DestroyRef) });
     afterNextRender(() => {
-      if (this.config().autoRun) this.run();
+      if (this.config().autoRun) void this.run();
       else this.filters().focusFirst();
     });
     effect(() => {
@@ -139,10 +139,12 @@ export class CfReportScreen implements CfScreenTemplate {
 
   /** Enter past the last filter field runs the report. */
   protected filtersDone(): void {
-    this.run();
+    void this.run();
   }
 
-  private run(): void {
+  private async run(): Promise<void> {
+    // Typed lookup text in a filter is resolved first (a customer typed, never picked, must not be ignored).
+    if (!(await this.filters().flush())) return;
     if (!this.filters().submit()) {
       this.filters().focusFirst();
       return;

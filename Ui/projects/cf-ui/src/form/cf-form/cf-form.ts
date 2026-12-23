@@ -257,6 +257,25 @@ export class CfForm implements CfFormApi {
   }
 
   /**
+   * Save / Search / F9: resolves every field's typed lookup text first, in Enter order. Stops at the first one that
+   * can't be resolved, puts the cursor there (its message is shown) and answers false.
+   */
+  async flush(): Promise<boolean> {
+    const contexts = this.contexts();
+    const order = this.engine.focusOrder();
+    const names = [...order, ...[...contexts.keys()].filter((n) => !order.includes(n))];
+    for (const name of names) {
+      const ctx = contexts.get(name);
+      if (!ctx?.pending()) continue;
+      if (!(await ctx.flush('submit'))) {
+        this.focusField(name);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
    * Focus the first field in Enter order. false = nothing editable (e.g. Detail mode).
    * Before the (lazy) editors have loaded, the request is KEPT and carried out once the fields are drawn; true then
    * means "will do". See requestFocus().
@@ -397,6 +416,14 @@ export class CfForm implements CfFormApi {
     const combo = shortcutFromEvent(e);
     const keys = this.keys();
 
+    // Tab / Shift+Tab on typed lookup text: resolve it by the Tab rule first, then move like Enter (docs §6b).
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && this.contexts().get(name)?.pending()) {
+      e.preventDefault();
+      e.stopPropagation();
+      void this.flushThenMove(fieldEl, name, target, e.shiftKey ? -1 : 1);
+      return;
+    }
+
     if (keys.next.has(combo) || keys.prev.has(combo)) {
       if (!this.mayLeave(target, name)) return;
       e.preventDefault();
@@ -413,6 +440,20 @@ export class CfForm implements CfFormApi {
     if (target instanceof HTMLTextAreaElement || target instanceof HTMLButtonElement) return false;
     if (this.contexts().get(name)?.pending()) return false;
     return target.closest('[aria-expanded="true"]') === null;
+  }
+
+  /** Tab: flush('tab'), then move, unless the lookup kept the cursor (a question) or the user clicked elsewhere. */
+  private async flushThenMove(fieldEl: HTMLElement, name: string, target: HTMLElement, direction: 1 | -1): Promise<void> {
+    const ctx = this.contexts().get(name);
+    if (!ctx) return;
+    // PendingTasks: the app (and whenStable in specs) counts the lookup round-trip as work in flight.
+    const release = this.pendingTasks.add();
+    try {
+      const go = await ctx.flush('tab');
+      if (go && target.ownerDocument.activeElement === target) this.move(fieldEl, name, target, direction);
+    } finally {
+      release();
+    }
   }
 
   /** Next/previous input inside the same field (date → time), else the next field in Enter order. */

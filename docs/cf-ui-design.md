@@ -446,8 +446,17 @@ All behaviour lives here. Forms and grids just render an editor.
 3. **F2 / search icon**: a full lookup dialog with a cf-grid, filters and paging for advanced search.
 - Selecting writes `valueField` → field, plus every `map` entry, through the host's write path (`ctx.setMany(patch, 'lookup')`), in one call.
 - Editing the text after a selection clears the value AND every mapped field, so a stale party id can never stay behind a changed name.
-- On blur, unresolved text is a validation error (`LOOKUP_NOT_FOUND`).
 - `params` sends dependent values (e.g. `{ metalType: 'metal' }`). An empty required param blocks the search with a hint.
+
+**Leaving a lookup with typed text (B3e: typed text is never silently ignored).** Text that does not resolve to a pick always ends as a visible message under the field, never as a silently empty value.
+- **Enter** (unchanged): the exact search first (`codeField`: code, phone), then the normal search. One row → it is picked and the cursor moves on. Several → the list opens and the cursor stays.
+- **Tab** (`ctx.flush('tab')`, in cf-form and in a grid cell alike): the highlighted row is taken only if the user moved to it with the arrows, or if exactly one row matches (`total` 1). Otherwise the exact search is tried: one row → pick and move on. Several matches → the list stays open, the cursor stays in the field, `LOOKUP_CHOOSE`. A second Tab on the same unresolved text leaves the field with its message.
+- **Click elsewhere** (blur to another element of the page): a background resolve (`ctx.settle()`) that never moves the focus. It picks ONLY an exact code (exact search, one row) or an exact full display text (any case) that is the single match: if `total` > the rows returned, it is not a single match. Otherwise `LOOKUP_CHOOSE`; nothing found → `LOOKUP_NOT_FOUND`.
+- **Window or tab blur** (`document.hasFocus()` false): nothing happens. The text stays for when the user comes back.
+- **Messages:** "Searching…" (`CF_LOOKUP_SEARCHING`) while a resolve is on its way; `LOOKUP_NOT_FOUND`; `LOOKUP_CHOOSE`; `LOOKUP_NO_ANSWER` when the search failed.
+- **Late answers** are dropped when the user typed again, picked something, or the form was reset or destroyed meanwhile.
+- **Save, Search and post resolve first:** a template calls `form.flush()` / `grid.flush()` or `parts.flushAll()` before it validates. `flushAll()` goes part by part (in their order), stops at the first failure and puts the cursor there with its message. It covers a lookup in an open grid cell too. Editors take part through the `flush(reason)` / `settle()` hooks of `ctx.claim()`; an editor without them always answers "go on".
+- **cf-grid, focus to nowhere:** when an open cell editor blurs with a null `relatedTarget` (a click on empty space), the grid waits one task. If the focus stayed outside the table, an overlay and another session, and the window still has the focus, it settles a pending lookup and then finishes the edit: a blank last line is promoted to a row, exactly as Enter would. A failed settle leaves the editor open with its message.
 
 **Library ↔ app contract.** The library knows no URLs:
 ```ts

@@ -136,21 +136,40 @@ it('BillPricer ignores an old answer, and is pending from the very change on', (
 
 it('ScanQueue handles scans one by one in order and keeps an unanswered one', async () => {
   const seen: string[] = [];
-  let next: ScanResult = 'done';
+  let next: ScanResult = 'added';
   const queue = new ScanQueue(async (tag) => {
     seen.push(tag);
     await Promise.resolve();
     return next;
   });
-  await Promise.all([queue.push('A'), queue.push('B')]);
+  expect(await Promise.all([queue.push('A'), queue.push('B')])).toEqual(['added', 'added']);
   expect(seen).toEqual(['A', 'B']);
 
   next = 'keep';
-  await queue.push('C');
+  expect(await queue.push('C')).toBe('keep');
   expect(queue.waiting()).toEqual(['C']);
   expect(queue.stopped()).toBe(true);
-  next = 'done';
-  await queue.push('D');
+  next = 'added';
+  expect(await queue.push('D')).toBe('added');
   expect(seen).toEqual(['A', 'B', 'C', 'C', 'D']);
+  expect(queue.busy()).toBe(false);
+});
+
+it('ScanQueue answers every push: a tag behind one without an answer gets "keep", a cleared one "cleared"', async () => {
+  let next: ScanResult = 'keep';
+  const queue = new ScanQueue(async () => {
+    await Promise.resolve();
+    return next;
+  });
+  const [c, d] = await Promise.all([queue.push('C'), queue.push('D')]); // D waits behind C: it must not hang
+  expect([c, d]).toEqual(['keep', 'keep']);
+  expect(queue.waiting()).toEqual(['C', 'D']);
+
+  const never = new ScanQueue(() => new Promise<ScanResult>(() => undefined));
+  const e = never.push('E');
+  never.clear();
+  expect(await e).toBe('cleared');
+  next = 'refused';
+  await queue.retry();
   expect(queue.busy()).toBe(false);
 });

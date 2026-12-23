@@ -272,6 +272,8 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   private async save(next: boolean) {
     this.attempted.set(true);
     this.warnings.set([]);
+    // Typed lookup text (category, purity, supplier, a stone type in an open cell) is resolved first.
+    if (!(await this.parts.flushAll())) return;
     if (!this.parts.submitAll()) {
       this.parts.focusFirstInvalid();
       return;
