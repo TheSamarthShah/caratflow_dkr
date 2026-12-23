@@ -2,6 +2,12 @@
 
 One page for the person who runs a client's server. Scripts: `ops/backup/`, `ops/offsite/`. Services: `backup` and `offsite` in `docker-compose.prod.yml`. Restore from the off-site copy alone (new server): [offsite-restore.md](offsite-restore.md).
 
+**Before any command on this page**, in the checkout's folder (again in every new shell):
+```sh
+export COMPOSE_FILE=docker-compose.prod.yml
+```
+A checkout has two compose files: `docker-compose.yml` is the developer's stack. Without this line every `docker compose` command below would act on the wrong one.
+
 ## Who does what
 - **`backup`** runs as **`caratflow_backup`**, a login that may only read.
   - It has CONNECT and SELECT on every database. It can't write, can't create or drop anything, and can't read the password hashes in `pg_authid`. The API refuses to start with it.
@@ -9,6 +15,24 @@ One page for the person who runs a client's server. Scripts: `ops/backup/`, `ops
   - The service gets it as a compose secret file, not as a variable, so `docker inspect` doesn't show it. The backup service no longer has the owner password.
 - **`offsite`** (restic) reads the local backups **read-only** and uploads each new complete one, encrypted, to an S3 bucket ([offsite-options.md](offsite-options.md)). It has its own network, with no route to the database.
 - **Restore** needs the owner login. Its password is passed in for that one run only (below).
+
+## Before you update an existing shop to this version (O2)
+O2 adds these lines to `.env`. Copy them from `.env.example` **before** `docker compose pull` / `up`:
+
+| Variable | Needs a value? |
+|---|---|
+| `BACKUP_DB_PASSWORD` | **Yes.** `migrate` refuses an empty value (exit 2), and then the API doesn't start either. At least 16 characters, different from `POSTGRES_PASSWORD` and `APP_DB_PASSWORD`: `openssl rand -base64 24`. |
+| `BACKUP_PING_URL`, `OFFSITE_PING_URL` | No, but without them nobody is told when backups stop. |
+| `OFFSITE_RESTIC_PASSWORD`, `OFFSITE_ACCESS_KEY_ID`, `OFFSITE_SECRET_ACCESS_KEY` | Only with off-site on. The restic password: `openssl rand -base64 32`, and a copy in the password manager. |
+| `OFFSITE_REPOSITORY`, `OFFSITE_REGION` | `OFFSITE_REPOSITORY` only with off-site on. `OFFSITE_REGION` defaults to `ap-south-1` in `.env.example`. |
+| `OFFSITE_DISABLED` | `yes` on a server that deliberately has no off-site copy (test servers). Otherwise empty. |
+| `OFFSITE_KEEP_DAILY`, `OFFSITE_KEEP_MONTHLY`, `OFFSITE_KEEP_YEARLY` | No (defaults 14, 12, 8). |
+
+- **The line itself must be there, even when empty** (`OFFSITE_PING_URL=`), for the six secret variables: `BACKUP_DB_PASSWORD`, `BACKUP_PING_URL`, `OFFSITE_RESTIC_PASSWORD`, `OFFSITE_ACCESS_KEY_ID`, `OFFSITE_SECRET_ACCESS_KEY`, `OFFSITE_PING_URL`.
+  - A missing line **stops the container that uses it from starting**: "environment variable … required by secret … is not set".
+  - `migrate` uses `BACKUP_DB_PASSWORD`, and the API waits for `migrate`, so that line missing means the **shop doesn't start**.
+  - `docker compose config` does not catch this. `docker compose up` does.
+- The backup service no longer gets the owner password, and nothing else in `.env` changes.
 
 ## What is backed up, and what is NOT
 - **Backed up, every night at `BACKUP_AT_IST` (default 02:30 IST):** the PostgreSQL roles (without their database-login passwords), the control DB `caratflow_control` and every client DB listed in `control.client`. Each database is one `pg_dump -Fc` file. The files go to `BACKUP_DIR/daily/<YYYY-MM-DD_HHMM>/`, and the month's first backup is also kept in `monthly/<YYYY-MM>/` (hard links). Retention: 14 daily and 12 monthly backups.

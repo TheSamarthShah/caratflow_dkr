@@ -4,6 +4,12 @@ For the day the shop's server is gone: dead disk, theft, ransomware. You start w
 
 Bucket settings, keys and costs: [offsite-options.md](offsite-options.md). Restoring a local backup on a working server: [backup-restore.md](backup-restore.md).
 
+**Before any command on this page**, in the checkout's folder (again in every new shell):
+```sh
+export COMPOSE_FILE=docker-compose.prod.yml
+```
+A checkout has two compose files: `docker-compose.yml` is the developer's stack. Without this line every `docker compose` command below would act on the wrong one.
+
 ## 0. What you need
 - A Linux server with Docker (Engine 25+, Compose v2.23+) and git, with internet access to the bucket and the image registry.
 - The shop's **original `.env`**. It holds `OFFSITE_RESTIC_PASSWORD`, which opens the off-site copy, and the `PAN_*` keys plus `CLIENT_CODE`, without which every restored PAN stays unreadable. `POSTGRES_USER` must stay the same, because the restored databases belong to that owner.
@@ -14,33 +20,34 @@ Bucket settings, keys and costs: [offsite-options.md](offsite-options.md). Resto
 ```sh
 git clone <the CaratFlow repository> caratflow && cd caratflow
 git checkout <the release tag the shop ran>
+export COMPOSE_FILE=docker-compose.prod.yml   # NOT the developer's docker-compose.yml; again in every new shell
 cp /path/to/the/shop/.env .env && chmod 600 .env
 docker login                     # only if the images are private
-docker compose -f docker-compose.prod.yml pull
+docker compose pull
 ```
 
 ## 2. Restore
 1. **Fetch the newest snapshot** into `./backups` (the `BACKUP_DIR` of `.env`; adjust the path if it is different):
    ```sh
-   docker compose -f docker-compose.prod.yml run --rm --no-deps -v ./backups:/restore offsite restore
+   docker compose run --rm --no-deps -v ./backups:/restore offsite restore
    ```
    - This restores the latest snapshot into `backups/daily/<stamp>/`. restic checks every file (`--verify`), then the script compares the backup's own `SHA256SUMS`. The last line says `restored daily/<stamp> (checksums match)`.
    - To pick an older snapshot: `... offsite restic snapshots`, then `... offsite restore <snapshot id>`.
    - Wrong `OFFSITE_RESTIC_PASSWORD`: "WRONG restic password", nothing is written.
 2. **Start only the database:**
    ```sh
-   docker compose -f docker-compose.prod.yml up -d --wait db
+   docker compose up -d --wait db
    ```
 3. **Restore the databases with the owner login.** The owner password goes in through stdin for this one run, so it never appears in `ps` or `docker inspect`:
    ```sh
-   grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2- | docker compose -f docker-compose.prod.yml run --rm -T --no-deps \
+   grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2- | docker compose run --rm -T --no-deps \
      -e PGUSER=<POSTGRES_USER from .env> --entrypoint /bin/sh backup /ops/restore.sh --owner-password-stdin /backups/daily/<stamp>
    ```
    - It ends every restored sign-in session (reason `RESTORED`, or `EXPIRED` for a backup made before that migration): everybody signs in again.
    - It refuses to run with the backup login, `caratflow_backup`, which may only read.
 4. **Start everything:**
    ```sh
-   docker compose -f docker-compose.prod.yml up -d --wait
+   docker compose up -d --wait
    ```
    - `migrate` sets the passwords of `caratflow_app` and `caratflow_backup` again and applies newer scripts.
    - The API starts, the `backup` service makes its first local backup, and `offsite` uploads it into the same repository.
@@ -48,7 +55,7 @@ docker compose -f docker-compose.prod.yml pull
    - sign in as the owner;
    - open the newest posted bill and a VOID bill;
    - open a customer with a PAN: the full PAN must show (it needs the same `PAN_*` keys);
-   - `docker compose -f docker-compose.prod.yml ps`: everything healthy (`offsite` turns healthy after its first upload);
+   - `docker compose ps`: everything healthy (`offsite` turns healthy after its first upload);
    - the outside monitor gets its pings again.
 6. Tell the staff that their passwords are those of the backup's moment. Disable again any login that was disabled after it.
 
@@ -74,7 +81,7 @@ If someone used the server key to "delete" the off-site copy, `restic snapshots`
    ```
    Don't remove all the markers. restic's own older deletes are markers too: its lock files and the packs that prune removed. Bringing those back gives "repository is already locked" errors and dead data. If that happens anyway, `restic unlock` and a `prune` clean it up.
 - An object overwritten with garbage has its good content in the previous version. Find it with `aws s3api list-object-versions --bucket $B --prefix <key>` and copy it back with `aws s3api copy-object --bucket $B --key <key> --copy-source "$B/<key>?versionId=<old id>"`.
-- Then check the repository: `docker compose -f docker-compose.prod.yml run --rm --no-deps offsite check 1/1` reads everything back. Afterwards make a new server key and disable the old one.
+- Then check the repository: `docker compose run --rm --no-deps offsite check 1/1` reads everything back. Afterwards make a new server key and disable the old one.
 - This works for 90 days after the attack (the lifecycle rule). Afterwards the noncurrent versions are gone.
 
 ## 4. Every 3 months: a check from another PC with the read-only key

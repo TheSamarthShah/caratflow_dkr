@@ -4,9 +4,14 @@
 # openssl and the .NET SDK (for pan-check.cs). Runs on Linux, macOS or Git Bash on Windows.
 #
 #   ops/drill/drill.sh <empty work dir> <phase>...
-#   phases, in this order: setup seed local offsite attacks ping fresh-restore teardown   (or: all)
+#   phases, in this order: setup seed local offsite locks attacks ping fresh-restore teardown   (or: all)
+#   (locks takes about 65 min: two of its cases wait for restic's 30-minute stale-lock limit)
 #
 # Under `set -euo pipefail` a grep with no match ends the script: greps that only show log lines end in `|| true`.
+# A test never pipes into `grep -q`: grep stops at the first match, the writer can then fail (SIGPIPE) and pipefail
+# turns a found match into "not found". Output is kept first (has_text, a file), then searched.
+# All compose calls go through COMPOSE_FILE, as the runbooks say (export COMPOSE_FILE=docker-compose.prod.yml), plus
+# the drill's override: so they are the runbooks' plain `docker compose ...` commands.
 #
 # Everything it creates has "cfo2drill" in its name: compose projects cfo2drill (the shop), cfo2drill-s3 (the S3
 # server), cfo2drill-restore (the new server), their volumes and networks, image cfo2drill/caratflow:api-drill.
@@ -33,7 +38,8 @@ result() { echo "   $*" | tee -a "$RESULTS"; }
 b64() { openssl rand -base64 "$1" | tr -d '\r\n'; }
 rnd() { openssl rand -base64 "$1" | tr -d '\r\n=' | tr '+/' 'xy'; }
 envval() { grep "^$1=" "$W/.env" | head -n 1 | cut -d= -f2-; }
-app() { (cd "$S1" && docker compose -p $P --env-file .env -f docker-compose.prod.yml -f ops/drill/app.override.yml "$@"); }
+DC="env COMPOSE_PROJECT_NAME=$P COMPOSE_PATH_SEPARATOR=: COMPOSE_FILE=docker-compose.prod.yml:ops/drill/app.override.yml docker compose"
+app() { (cd "$S1" && $DC "$@"); }
 s3() { DRILL_WORK="$W" DRILL_S3_PORT=18333 docker compose -f "$REPO/ops/drill/s3.compose.yml" "$@"; }
 aws_as() { # aws_as admin|writer|reader <aws args>: the aws cli on the S3 server's network
   local who=$1; shift
@@ -49,6 +55,11 @@ wait_for() { # wait_for <seconds> <description> <command...>
     [ $(( $(date +%s) - start )) -lt "$limit" ] || { say "TIMEOUT waiting for $what"; return 1; }
     sleep 2
   done
+}
+has_text() { # has_text <pattern> <command...>: 0 when the command's output (stdout + stderr) contains the pattern
+  local pat=$1 out; shift
+  out=$("$@" 2>&1) || true
+  grep -q -- "$pat" <<<"$out"
 }
 copy_tree() { # the working tree (tracked + new files, minus ignored ones) into $1: "a checkout" of what is being tested
   mkdir -p "$1"
@@ -152,7 +163,7 @@ phase_seed() {
 # ------------------------------------------------------------------------------------------------ local backup
 newest_local() { ls -1 "$S1/backups/daily" 2>/dev/null | { grep -v '^\.' || true; } | sort -r | head -n 1; }
 # The folder appears (atomic mv) a moment before the "complete:" log line, so wait for the line.
-has_local_backup() { [ -n "$(newest_local)" ] && app logs backup 2>&1 | grep -q "backup: complete: daily/"; }
+has_local_backup() { [ -n "$(newest_local)" ] && has_text "backup: complete: daily/" app logs backup; }
 phase_local() {
   say "local: the backup service as caratflow_backup"
   local t; t=$(date +%s)
@@ -161,6 +172,16 @@ phase_local() {
   result "first local backup (starts with the service): $(( $(date +%s) - t )) s, daily/$(newest_local)"
   app logs backup 2>&1 | { grep -E "dumped|complete|ping" || true; } | sed 's/^/   backup: /' | tee -a "$RESULTS"
   result "backup service user: $(docker inspect ${P}_backup --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^PGUSER=')"
+
+  # The runbook's commands, as written there (backup-restore.md "Is it working?"): with COMPOSE_FILE, plain `docker compose`.
+  result "runbook 'docker compose ps backup': $(app ps backup --format '{{.Name}} {{.Status}}' 2>&1 | tail -n 1)"
+  t=$(date +%s)
+  if app run --rm backup now > "$W/runbook-backup-now.log" 2>&1; then
+    result "runbook 'docker compose run --rm backup now' (with its dependencies): exit 0 in $(( $(date +%s) - t )) s"
+  else result "runbook 'docker compose run --rm backup now' FAILED: $(tail -n 3 "$W/runbook-backup-now.log" | tr '\n' ' ')"; exit 1; fi
+  # COMPOSE_FILE=docker-compose.prod.yml alone (no drill override; `config` only, so nothing named caratflow_* starts):
+  result "COMPOSE_FILE=docker-compose.prod.yml -> services: $(cd "$S1" && COMPOSE_FILE=docker-compose.prod.yml docker compose -p ${P}-cfg config --services 2>&1 | sort | tr '\n' ' ')"
+  result "without COMPOSE_FILE (the developer's file) -> services: $(cd "$S1" && env -u COMPOSE_FILE docker compose -p ${P}-cfg config --services 2>&1 | sort | tr '\n' ' ')"
 
   # A client created AFTER the backup login: its database gets CONNECT + SELECT from client script 117.
   app run --rm migrate client create --code DRL2 --name "Drill Two" --owner-login drilltwo --state-code 27 >/dev/null
@@ -174,18 +195,49 @@ phase_local() {
     result "as caratflow_backup: $sql -> $(docker exec -e PGPASSWORD="$bp" ${P}_db psql -X -h 127.0.0.1 -U caratflow_backup -d caratflow_control -Atc "$sql" 2>&1 | head -n 1)"
   done
 
-  # No secret in `docker inspect` of any drill container.
-  local leaks=0 c s
+  # No secret in `docker inspect` of any drill container. The output is saved first, then searched (no pipe into
+  # grep -q, see the top). An empty secret would match nothing and prove nothing: an error. And once, a planted
+  # secret in a probe container must be found, or the check itself is broken.
+  inspect_has() { docker inspect "$1" > "$W/inspect.json" || { say "docker inspect $1 failed"; exit 1; }; grep -qF -- "$2" "$W/inspect.json"; }
+  local planted; planted="planted-$(rnd 18)"
+  docker run -d --name ${P}_leakprobe -e DRILL_PLANTED="$planted" postgres:18-alpine sleep 120 >/dev/null
+  if inspect_has ${P}_leakprobe "$planted"; then result "leak check finds a planted secret in docker inspect: yes"
+  else say "the leak check MISSED a planted secret: it can't be trusted"; docker rm -f ${P}_leakprobe >/dev/null; exit 1; fi
+  docker rm -f ${P}_leakprobe >/dev/null
+  local leaks=0 checked=0 c s v
   for c in $(docker ps -a --filter "name=${P}_" --format '{{.Names}}'); do
     for s in BACKUP_DB_PASSWORD OFFSITE_RESTIC_PASSWORD OFFSITE_SECRET_ACCESS_KEY OFFSITE_PING_URL BACKUP_PING_URL; do
-      if docker inspect "$c" | grep -qF "$(envval $s)"; then result "LEAK: $s in docker inspect $c"; leaks=$((leaks + 1)); fi
+      v=$(envval $s)
+      [ -n "$v" ] || { say "$s is empty in the drill's .env: the leak check would prove nothing"; exit 1; }
+      if inspect_has "$c" "$v"; then result "LEAK: $s in docker inspect $c"; leaks=$((leaks + 1)); fi
+      checked=$((checked + 1))
     done
   done
-  result "secrets of O2 in docker inspect: $leaks found (POSTGRES_PASSWORD/APP_DB_PASSWORD are still in migrate's and api's env, as before)"
+  result "secrets of O2 in docker inspect: $leaks found in $checked container x secret checks (POSTGRES_PASSWORD/APP_DB_PASSWORD are still in migrate's and api's env, as before)"
 }
 
 # ------------------------------------------------------------------------------------------------ off-site
-offsite_log_has() { app logs offsite 2>&1 | grep -q "$1"; }
+offsite_log_has() { has_text "$1" app logs offsite; }
+offsite_log_since() { has_text "$2" app logs --since "$1" offsite; } # offsite_log_since <UTC time> <pattern>
+utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+# A made-up, complete backup folder <name> of <bytes> random data, 30 h old (so its upload must not ping), made
+# under .tmp- and renamed, as backup.sh does. Stop the offsite service first, or it may see the folder half made.
+make_fake() {
+  app run --rm --no-deps --entrypoint sh backup -c "
+    set -e; d=/backups/daily/.tmp-$1; mkdir -p \$d; head -c $2 /dev/urandom > \$d/drill_big.dump
+    old=\$(( \$(date +%s) - 108000 )); echo created_utc=\$(date -u -d @\$old +%Y-%m-%dT%H:%M:%SZ) > \$d/MANIFEST; echo \$old > \$d/COMPLETED
+    cd \$d && sha256sum drill_big.dump MANIFEST > SHA256SUMS && mv \$d /backups/daily/$1" >/dev/null
+}
+# The made-up folder off the disk and out of the repository (forget needs the snapshot id: with only --tag and no
+# policy it forgets nothing).
+drop_fake() {
+  # Docker Desktop's bind mount on Windows sometimes leaves the emptied folder behind on the first try.
+  local i; for i in 1 2 3; do app run --rm --no-deps --entrypoint rm backup -rf "/backups/daily/$1" >/dev/null 2>&1 && break; sleep 2; done
+  [ ! -e "$S1/backups/daily/$1" ] || { say "could not remove the fake folder daily/$1"; exit 1; }
+  local ids; ids=$(app run --rm --no-deps -T offsite restic snapshots --tag "$1" --json 2>/dev/null | grep -o '"short_id":"[0-9a-f]*"' | cut -d'"' -f4 | tr '\n' ' ' || true)
+  if [ -n "$ids" ]; then app run --rm --no-deps offsite restic forget --prune $ids >/dev/null 2>&1; result "fake snapshot $ids forgotten and pruned"
+  else result "no snapshot of the fake folder found to forget"; fi
+}
 phase_offsite() {
   say "offsite: upload, repeat, wrong password, network cut, target full, refused key"
   local t; t=$(date +%s)
@@ -194,11 +246,13 @@ phase_offsite() {
   result "first upload (repository created): $(( $(date +%s) - t )) s"
   app logs offsite 2>&1 | { grep -E "repository|uploaded|  Added|check|ping" || true; } | sed 's/^/   offsite: /' | tee -a "$RESULTS"
 
-  # Repeat: a new local backup, uploaded by the running service (dedup: little is added).
+  # Repeat: a new local backup, uploaded by the running service (dedup: little is added). Only log lines from after
+  # this point count: the first upload may already have been of the newest folder.
   t=$(date +%s)
+  local since; since=$(utc_now)
   app run --rm --no-deps backup now >/dev/null 2>&1
   local stamp; stamp=$(newest_local)
-  wait_for 300 "the second upload" offsite_log_has "uploaded daily/$stamp"
+  wait_for 300 "the second upload" offsite_log_since "$since" "uploaded daily/$stamp"
   result "repeat: backup + upload of daily/$stamp: $(( $(date +%s) - t )) s; $(app logs offsite 2>&1 | grep -A3 "uploading daily/$stamp" | grep -o 'Added to the repository.*' | head -n 1)"
 
   # Wrong restic password: refused, nothing written.
@@ -210,13 +264,10 @@ phase_offsite() {
   # Its name sorts after today's real ones (so it is "newest"); its time is 30 h ago, so its ping must NOT be sent.
   local fake; fake="$(newest_local | cut -c1-10)_9999"
   app stop offsite >/dev/null 2>&1 # else the running service may see the folder half made
-  app run --rm --no-deps --entrypoint sh backup -c "
-    set -e; d=/backups/daily/.tmp-$fake; mkdir -p \$d; head -c 800000000 /dev/urandom > \$d/drill_big.dump
-    old=\$(( \$(date +%s) - 108000 )); echo created_utc=\$(date -u -d @\$old +%Y-%m-%dT%H:%M:%SZ) > \$d/MANIFEST; echo \$old > \$d/COMPLETED
-    cd \$d && sha256sum drill_big.dump MANIFEST > SHA256SUMS && mv \$d /backups/daily/$fake" >/dev/null
+  make_fake "$fake" 800000000
   t=$(date +%s)
   app run -d --no-deps --name ${P}_cut offsite now >/dev/null
-  wait_for 120 "the big upload to start" sh -c "docker logs ${P}_cut 2>&1 | grep -q 'uploading daily/$fake'"
+  wait_for 120 "the big upload to start" has_text "uploading daily/$fake" docker logs ${P}_cut
   sleep 1
   docker network disconnect ${P}_offsite_network ${P}_cut
   result "network cut at +$(( $(date +%s) - t )) s, 1 s into the upload of 800 MB"
@@ -225,13 +276,7 @@ phase_offsite() {
   local rc; rc=$(docker wait ${P}_cut)
   result "network back after 25 s; the run ended with exit $rc after $(( $(date +%s) - t )) s: $(docker logs ${P}_cut 2>&1 | grep -E 'uploaded|FAILED|no off-site ping|Added' | tr '\n' ' ')"
   docker rm ${P}_cut >/dev/null
-  # Docker Desktop's bind mount on Windows sometimes leaves the emptied folder behind on the first try.
-  local i; for i in 1 2 3; do app run --rm --no-deps --entrypoint rm backup -rf "/backups/daily/$fake" >/dev/null 2>&1 && break; sleep 2; done
-  [ ! -e "$S1/backups/daily/$fake" ] || { say "could not remove the fake folder daily/$fake"; exit 1; }
-  # The made-up data out of the repository: forget needs the snapshot id (with only --tag and no policy it forgets nothing).
-  local ids; ids=$(app run --rm --no-deps -T offsite restic snapshots --tag "$fake" --json 2>/dev/null | grep -o '"short_id":"[0-9a-f]*"' | cut -d'"' -f4 | tr '\n' ' ' || true)
-  if [ -n "$ids" ]; then app run --rm --no-deps offsite restic forget --prune $ids >/dev/null 2>&1; result "fake snapshot $ids forgotten and pruned"
-  else result "no snapshot of the fake folder found to forget"; fi
+  drop_fake "$fake"
 
   # Target full: a 1 MB quota on the bucket, then the next upload.
   docker exec cfo2drill_s3 sh -c 'printf "s3.bucket.quota -name=cfdrill -op=set -sizeMB=1\ns3.bucket.quota.enforce -apply\n" | weed shell' >/dev/null 2>&1 || true
@@ -250,6 +295,97 @@ phase_offsite() {
   wait_for 300 "the upload after the failures" offsite_log_has "uploaded daily/$(newest_local)"
   result "after the failures the service uploads daily/$(newest_local) by itself"
   app run --rm --no-deps offsite restic snapshots --compact 2>&1 | tail -n 4 | sed 's/^/   /' | tee -a "$RESULTS"
+}
+
+# ------------------------------------------------------------------------------------------------ killed runs, locks
+# restic does not skip a lock left by a killed run. offsite.sh runs `restic unlock` (stale locks only) before each
+# upload, check, prune and restore: a lock of THIS container whose process is gone goes at once, one of another
+# container only once 30 min old. Each case: kill -9, then nobody helps; the service must recover by itself.
+locks_now() { app run --rm --no-deps -T offsite restic list locks --no-lock 2>/dev/null | grep -c '^[0-9a-f]\{64\}$' || true; }
+has_lock() { [ "$(locks_now)" -ge 1 ]; }
+state_has() { docker exec ${P}_offsite test -e "/state/$1"; }
+since_lines() { # since_lines <UTC time> <ERE>: the service's matching log lines since then, short
+  local out; out=$(app logs --no-log-prefix --since "$1" offsite 2>&1) || true
+  grep -E -- "$2" <<<"$out" | sed 's/^[0-9TZ:-]* offsite: //' | cut -c1-150 | sed 's/^/        /' || true
+}
+wait_quick() { # wait_quick <seconds> <description> <command...>: like wait_for, polling every 0.3 s
+  local limit=$1 what=$2; shift 2
+  local start; start=$(date +%s)
+  until "$@" >/dev/null 2>&1; do
+    [ $(( $(date +%s) - start )) -lt "$limit" ] || { say "TIMEOUT waiting for $what"; return 1; }
+    sleep 0.3
+  done
+}
+phase_locks() {
+  say "locks: restic runs killed with kill -9 during an upload and during a check; nobody helps afterwards"
+  local t since fake stamp
+  fake="$(newest_local | cut -c1-10)_9999"
+  app stop offsite >/dev/null 2>&1
+  make_fake "$fake" 300000000 # 300 MB: an upload and a check that last long enough to be killed halfway
+  app up -d offsite >/dev/null 2>&1
+
+  # A. The service's own upload, killed (same container: its lock is stale at once, the process is gone).
+  since=$(utc_now)
+  wait_quick 300 "the service's upload of daily/$fake" offsite_log_since "$since" "uploading daily/$fake"
+  sleep 2
+  t=$(date +%s)
+  docker exec ${P}_offsite pkill -9 restic
+  wait_for 600 "the upload after the kill" offsite_log_since "$since" "uploaded daily/$fake"
+  result "A. kill -9 of the service's upload: uploaded by itself $(( $(date +%s) - t )) s later:"
+  since_lines "$since" 'FAILED|stale lock|LOCKED|uploaded' | tee -a "$RESULTS"
+
+  # B. A check in the service's container, killed during its read (exclusive lock, same container).
+  since=$(utc_now)
+  docker exec ${P}_offsite rm -f /state/last_check
+  docker exec -d ${P}_offsite sh -c 'sh /offsite/offsite.sh check 1/1 > /state/drill-check.log 2>&1'
+  wait_quick 300 "the check to read data" has_text 'read all data\|data packs' docker exec ${P}_offsite cat /state/last_check
+  docker exec ${P}_offsite pkill -9 restic
+  sleep 2
+  result "B. kill -9 of a check (exclusive lock) in the service's container: $(locks_now) lock(s) left; the check said: $(docker exec ${P}_offsite cat /state/drill-check.log | grep -o 'check did not complete[^:]*\|CHECK FAILED\|check passed' | head -n 1); check_pending=$(state_has check_pending && echo yes || echo no) check_failed=$(state_has check_failed && echo yes || echo no)"
+  t=$(date +%s)
+  # Nobody helps: the service retries the interrupted check by itself (maintenance, after RETRY: 20 s in the drill).
+  wait_for 600 "the check run again by the service" offsite_log_since "$since" "check passed"
+  result "   the service ran the check again by itself $(( $(date +%s) - t )) s later (ping only after it passed):"
+  since_lines "$since" 'stale lock|LOCKED|maintenance|check|ping' | tee -a "$RESULTS"
+
+  # C. An upload in ANOTHER container, killed (docker kill: like a server that dies). Its lock is not exclusive:
+  # uploads go on, forget/prune/check are locked out until the lock is 30 min old; no ping until the check ran.
+  app run -d --no-deps --name ${P}_lockc offsite restic backup --host drill-junk --tag drill-junk \
+    --stdin-from-command -- head -c 3000000000 /dev/urandom >/dev/null
+  wait_for 120 "the other container's lock" has_lock
+  sleep 3
+  docker kill -s KILL ${P}_lockc >/dev/null; docker rm ${P}_lockc >/dev/null
+  t=$(date +%s); since=$(utc_now)
+  result "C. kill -9 of an upload in another container: $(locks_now) lock(s) left"
+  docker exec ${P}_offsite rm -f /state/last_check_month # the monthly check is due again
+  app run --rm --no-deps backup now >/dev/null 2>&1; stamp=$(newest_local)
+  wait_for 300 "the upload next to the stale lock" offsite_log_since "$since" "uploaded daily/$stamp"
+  wait_for 120 "the locked-out check" offsite_log_since "$since" "no off-site ping"
+  result "   while the lock is younger than 30 min:"
+  since_lines "$since" 'uploaded daily|LOCKED|ping|damaged' | head -n 6 | tee -a "$RESULTS"
+  wait_for 2400 "the check once the lock is stale (30 min)" offsite_log_since "$since" "check passed"
+  result "   recovered by itself $(( $(date +%s) - t )) s after the kill; afterwards:"
+  since_lines "$since" 'stale lock|check passed|ping' | grep -v 'no off-site ping' | tail -n 4 | tee -a "$RESULTS"
+  result "   in all that time: $(since_lines "$since" 'LOCKED' | wc -l) LOCKED lines, $(since_lines "$since" 'damaged|CHECK FAILED' | wc -l) 'damaged' lines, check_failed=$(state_has check_failed && echo yes || echo no)"
+
+  # D. A check in ANOTHER container, killed during its read (exclusive lock): every upload is locked out (exit 11)
+  # until the lock is 30 min old, then the service uploads by itself.
+  app run -d --no-deps --name ${P}_lockd offsite restic check --read-data >/dev/null
+  wait_quick 300 "the other container's check to read data" has_text 'read all data' docker logs ${P}_lockd
+  docker kill -s KILL ${P}_lockd >/dev/null; docker rm ${P}_lockd >/dev/null
+  t=$(date +%s); since=$(utc_now)
+  result "D. kill -9 of a check in another container: $(locks_now) lock(s) left"
+  app run --rm --no-deps backup now >/dev/null 2>&1; stamp=$(newest_local)
+  wait_for 120 "the first locked-out upload" offsite_log_since "$since" "NOT started"
+  since_lines "$since" 'NOT started' | head -n 1 | tee -a "$RESULTS"
+  wait_for 2400 "the upload once the lock is stale (30 min)" offsite_log_since "$since" "uploaded daily/$stamp"
+  result "   uploaded daily/$stamp by itself $(( $(date +%s) - t )) s after the kill, after $(since_lines "$since" 'NOT started' | wc -l) locked-out tries; 'damaged' lines: $(since_lines "$since" 'damaged|CHECK FAILED' | wc -l)"
+  since_lines "$since" 'stale lock|uploaded daily' | tail -n 2 | tee -a "$RESULTS"
+  result "   locks left now: $(locks_now)"
+
+  app stop offsite >/dev/null 2>&1
+  drop_fake "$fake"
+  app up -d offsite >/dev/null 2>&1
 }
 
 # ------------------------------------------------------------------------------------------------ attacks on the bucket
@@ -301,7 +437,7 @@ phase_ping() {
   app run --rm --no-deps backup now > "$W/ping-backup.log" 2>&1
   result "backup with a working monitor: $(( $(date +%s) - t )) s; $(grep -o 'ping: .*' "$W/ping-backup.log" | head -n 1)"
   app restart offsite >/dev/null
-  wait_for 300 "the off-site ping" sh -c "docker logs ${P}_pings 2>&1 | grep -q 'GET /ping/offsite'"
+  wait_for 300 "the off-site ping" has_text 'GET /ping/offsite' docker logs ${P}_pings
   result "the monitor received:"
   docker logs ${P}_pings 2>&1 | tr -d '\r' | grep -v '^$' | sed 's#/ping/\(backup\|offsite\)-[A-Za-z0-9]*#/ping/\1-<token>#' | head -n 12 | sed 's/^/     /' | tee -a "$RESULTS"
   docker rm -f ${P}_pings >/dev/null
@@ -331,7 +467,7 @@ phase_fresh_restore() {
   app down -v >/dev/null 2>&1 # server 1 with its database volume, gone (its local backups folder is not used)
   git clone -q --branch "$(git -C "$REPO" rev-parse --abbrev-ref HEAD)" "$REPO" "$S2"
   cp "$W/.env" "$S2/.env"
-  local C="docker compose -p $P --env-file .env -f docker-compose.prod.yml -f ops/drill/app.override.yml"
+  local C=$DC # docs/ops/offsite-restore.md: export COMPOSE_FILE=..., then plain `docker compose`
   cd "$S2"
   t=$(date +%s)
   docker build -q -t cfo2drill/caratflow:api-drill Api >/dev/null
@@ -339,7 +475,7 @@ phase_fresh_restore() {
 
   # docs/ops/offsite-restore.md, step by step.
   t=$(date +%s)
-  $C run --rm --no-deps -v "$S2/backups:/restore" offsite restore > "$W/fresh-offsite-restore.log" 2>&1
+  $C run --rm --no-deps -v ./backups:/restore offsite restore > "$W/fresh-offsite-restore.log" 2>&1
   local stamp; stamp=$(ls -1 "$S2/backups/daily" | sort -r | head -n 1)
   result "1. restic restore of the latest snapshot: $(( $(date +%s) - t )) s -> daily/$stamp ($(grep -o 'checksums match' "$W/fresh-offsite-restore.log" | head -n 1))"
   t=$(date +%s)
@@ -373,10 +509,10 @@ phase_teardown() {
   result "left over: $(docker ps -a --filter name=cfo2drill -q | wc -l) containers, $(docker volume ls -q | grep -c cfo2drill) volumes, $(docker network ls -q --filter name=cfo2drill | wc -l) networks"
 }
 
-[ "$1" = "all" ] && set -- setup seed local offsite attacks ping fresh-restore teardown
+[ "$1" = "all" ] && set -- setup seed local offsite locks attacks ping fresh-restore teardown
 for phase in "$@"; do
   case "$phase" in
-    setup) phase_setup ;; seed) phase_seed ;; local) phase_local ;; offsite) phase_offsite ;;
+    setup) phase_setup ;; seed) phase_seed ;; local) phase_local ;; offsite) phase_offsite ;; locks) phase_locks ;;
     attacks) phase_attacks ;; ping) phase_ping ;; fresh-restore) phase_fresh_restore ;; teardown) phase_teardown ;;
     *) echo "unknown phase $phase"; exit 2 ;;
   esac

@@ -4,6 +4,12 @@ The `offsite` service (`docker-compose.prod.yml`, script `ops/offsite/offsite.sh
 
 Restoring from it: [offsite-restore.md](offsite-restore.md). The local backups: [backup-restore.md](backup-restore.md).
 
+**Before any command on this page**, in the checkout's folder (again in every new shell):
+```sh
+export COMPOSE_FILE=docker-compose.prod.yml
+```
+A checkout has two compose files: `docker-compose.yml` is the developer's stack. Without this line every `docker compose` command below would act on the wrong one.
+
 ## 1. Where: AWS S3 Mumbai (ap-south-1) by default
 - **Why India:** the Companies (Accounts) Rules 2014, rule 3(5), require a company that keeps its books electronically to keep a daily backup on servers physically located in India. This applies to **companies** (Pvt Ltd, Ltd, OPC) only. A proprietorship or partnership is not bound by it, but India is still the simple choice.
 - **Why AWS S3:** a Mumbai region, S3 Object Lock in COMPLIANCE mode, fine-grained IAM (a key that can write but never delete old versions), budget alarms. restic speaks S3 natively.
@@ -104,7 +110,15 @@ The 90 days cost about twice as much as 30 days. They buy two more months in whi
 
 ## 3. How restic behaves on this bucket
 - **Lock files:** restic writes a small lock object for each run and deletes it at the end. With versioning, that "delete" is only a delete marker. The lifecycle rule cleans these up.
-- **Stale locks:** a run killed halfway (network cut, container stopped) can leave a lock behind. restic refreshes its lock every few minutes and treats one not refreshed for 30 minutes as stale, so the next run usually goes on by itself. If a run still reports a lock: `docker compose run --rm --no-deps offsite restic unlock`.
+- **Stale locks:** every restic run writes a lock file and removes it at the end. A run killed halfway (kill -9, out of memory, a container or server that dies) leaves its lock behind, and **restic does not skip it by itself**:
+  - a leftover lock of an upload blocks forget, prune and check (they need the repository to themselves);
+  - a leftover lock of a check or prune blocks everything, uploads included (restic exit 11, "unable to create lock").
+
+  So the service runs `restic unlock` before every upload, check, prune and restore. It removes only **stale** locks, never one of a run that is busy now (no `--remove-all`):
+  - a lock made in the same container whose process is gone goes at once;
+  - a lock made anywhere else (the service before a restart, a `docker compose run`) goes only once it is **30 minutes** old. restic refreshes a live lock every 5 minutes.
+
+  Until then the log says "repository is LOCKED (exit 11)" and the service tries again every 5 minutes. That is not damage: a check that could not run is not counted as failed, but the off-site ping stays off until a check has really run. Recovery needs nobody. Only if you are sure that no restic run is busy (the `offsite` service stopped, no `docker compose run` open) may you remove all locks at once: `docker compose run --rm --no-deps offsite restic unlock --remove-all`.
 - **forget and prune:** the service runs `forget` (keep `OFFSITE_KEEP_DAILY` / `MONTHLY` / `YEARLY`) after each upload and `prune` weekly. Their deletes are delete markers too: the data becomes **noncurrent** and stays, readable by the admin, until the lifecycle rule removes it **90 days** later. A version is also locked for **30 days** from its upload, so the 90 days always come later.
 - **How long old data stays:** at least 30 days after upload (lock); after a snapshot is forgotten and pruned, its unique data stays 90 more days as noncurrent versions. The cost is in section 1.
 - **What a thief with root on the server can do with the server key:**

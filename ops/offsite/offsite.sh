@@ -82,7 +82,7 @@ fi
 
 # ------------------------------------------------------------------------------------------------ restic helpers
 # The repository exists and the password opens it; a missing one is created (restic init) once.
-# restic's exit codes (0.17+): 10 = repository does not exist, 12 = wrong password.
+# restic's exit codes (0.17+): 10 = repository does not exist, 11 = could not lock it, 12 = wrong password.
 ensure_repo() {
   restic cat config >/dev/null 2>"$STATE/last_error"
   rc=$?
@@ -96,6 +96,27 @@ ensure_repo() {
     *) log "repository not reachable or refused (exit $rc): $(tail -n 3 "$STATE/last_error" | tr '\n' ' ')"; return 1 ;;
   esac
 }
+
+# Locks. Every restic run writes a lock file and deletes it at the end; a run killed halfway (kill -9, OOM, a container
+# or server that dies) leaves it behind, and restic does NOT skip it by itself: a leftover lock of a backup blocks
+# forget, prune and check (they need an exclusive lock), a leftover lock of a check or prune blocks everything
+# (exit 11, "unable to create lock"). `restic unlock` (never --remove-all: that would also break a run that is busy
+# right now) removes only STALE locks:
+#   - one made in THIS container whose process is gone: at once;
+#   - one made anywhere else (another container, e.g. the service after a restart, or `docker compose run`): only once
+#     it is 30 min old (restic refreshes a live lock every 5 min). Until then the service keeps trying every POLL.
+# So it runs before every upload, check, prune and restore.
+LOCKED_HELP="another restic run holds the repository, or a killed run left its lock; a lock from another container counts as stale only when 30 min old"
+unlock_stale() {
+  out=$(restic unlock 2>&1)
+  rc=$?
+  if [ "$rc" -ne 0 ]; then log "restic unlock failed (exit $rc): $(echo "$out" | tail -n 2 | tr '\n' ' ')"; return 0; fi
+  [ -n "$out" ] && log "stale lock(s) of a killed run: $out"
+  return 0
+}
+
+# A failed forget/prune/check is tried again after $1 seconds by the schedule loop, not only after the next upload.
+maint_retry() { touch "$STATE/maintenance_pending"; put next_maint $(( $(now) + $1 )); }
 
 # Newest complete local backup: daily/<stamp> with a COMPLETED file (names are dates; '*' skips .tmp-*).
 newest_complete() {
@@ -112,11 +133,16 @@ upload() {
   created=$(sed -n 's/^created_utc=//p' "$dir/MANIFEST" | sed 's/T/ /; s/Z$//')
   completed=$(cat "$dir/COMPLETED")
   ensure_repo || return 1
+  unlock_stale
   start=$(now)
   log "uploading daily/$stamp"
   restic backup -v --host "$HOST" --tag caratflow --tag "$stamp" --time "$created" "$dir" >"$STATE/last_backup" 2>"$STATE/last_error"
   rc=$?
-  # 0 = complete. 3 = a snapshot WITHOUT some files: not a good copy. Anything else = no snapshot.
+  # 0 = complete. 3 = a snapshot WITHOUT some files: not a good copy. 11 = locked. Anything else = no snapshot.
+  if [ "$rc" -eq 11 ]; then
+    log "upload of daily/$stamp NOT started: repository is LOCKED (exit 11): $LOCKED_HELP"
+    return 11
+  fi
   if [ "$rc" -ne 0 ]; then
     log "upload of daily/$stamp FAILED (exit $rc): $(tail -n 3 "$STATE/last_error" | tr '\n' ' ')"
     return 1
@@ -133,30 +159,57 @@ upload() {
 forget() {
   restic forget --host "$HOST" --tag caratflow --group-by host \
     --keep-daily "${OFFSITE_KEEP_DAILY:-14}" --keep-monthly "${OFFSITE_KEEP_MONTHLY:-12}" --keep-yearly "${OFFSITE_KEEP_YEARLY:-8}" \
-    >/dev/null 2>"$STATE/last_error" || log "forget FAILED (retried after the next upload): $(tail -n 2 "$STATE/last_error" | tr '\n' ' ')"
+    >/dev/null 2>"$STATE/last_error"
+  rc=$?
+  case $rc in
+    0) ;;
+    11) log "forget not done: repository is LOCKED (exit 11): $LOCKED_HELP. Trying again in $POLL s"; maint_retry "$POLL" ;;
+    *) log "forget FAILED (exit $rc, tried again in $((RETRY / 60)) min): $(tail -n 2 "$STATE/last_error" | tr '\n' ' ')"; maint_retry "$RETRY" ;;
+  esac
 }
 
 prune_weekly() {
   last=$(state last_prune 0)
   [ $(( $(now) - last )) -ge 604800 ] || return 0
+  unlock_stale
   log "weekly prune"
-  if restic prune >/dev/null 2>"$STATE/last_error"; then put last_prune "$(now)"; log "prune done"
-  else log "prune FAILED (tried again next time): $(tail -n 2 "$STATE/last_error" | tr '\n' ' ')"; fi
+  restic prune >/dev/null 2>"$STATE/last_error"
+  rc=$?
+  case $rc in
+    0) put last_prune "$(now)"; log "prune done" ;;
+    11) log "prune not done: repository is LOCKED (exit 11): $LOCKED_HELP. Trying again in $POLL s"; maint_retry "$POLL" ;;
+    *) log "prune FAILED (exit $rc, tried again in $((RETRY / 60)) min): $(tail -n 2 "$STATE/last_error" | tr '\n' ' ')"; maint_retry "$RETRY" ;;
+  esac
 }
 
 # Monthly: check the repository's structure and READ BACK one twelfth of the data (month n reads part n/12: all of it
 # once a year). A failed check stops the off-site ping until a check passes, so the outside monitor alerts.
+# Only restic's verdict "errors found" (exit 1) means damage. A check that could not run (locked: exit 11) or was cut
+# off (killed, network) says nothing about the copy: check_pending, tried again soon; the ping waits for a real check.
 check() { # $1 = subset n/m
+  unlock_stale
   log "restic check, reading back data part $1"
-  if restic check --read-data-subset="$1" >"$STATE/last_check" 2>&1; then
-    rm -f "$STATE/check_failed"; put last_check_month "$(date -u +%Y-%m)"; log "check passed"; return 0
-  fi
-  touch "$STATE/check_failed"
-  log "CHECK FAILED: the off-site copy may be damaged. $(tail -n 3 "$STATE/last_check" | tr '\n' ' ') Off-site pings stop until a check passes."
-  return 1
+  restic check --read-data-subset="$1" >"$STATE/last_check" 2>&1
+  rc=$?
+  case $rc in
+    0)
+      rm -f "$STATE/check_failed" "$STATE/check_pending"; put last_check_month "$(date -u +%Y-%m)"; log "check passed"; return 0 ;;
+    1)
+      rm -f "$STATE/check_pending"; touch "$STATE/check_failed"
+      log "CHECK FAILED: the off-site copy may be damaged. $(tail -n 3 "$STATE/last_check" | tr '\n' ' ') Off-site pings stop until a check passes."
+      return 1 ;;
+    11)
+      touch "$STATE/check_pending"; maint_retry "$POLL"
+      log "check could not run: repository is LOCKED (exit 11): $LOCKED_HELP. Trying again in $POLL s; no off-site ping until a check has run"
+      return 11 ;;
+    *)
+      touch "$STATE/check_pending"; maint_retry "$RETRY"
+      log "check did not complete (exit $rc: interrupted, not a verdict on the copy): $(tail -n 2 "$STATE/last_check" | tr '\n' ' ') Trying again in $((RETRY / 60)) min; no off-site ping until a check has run"
+      return "$rc" ;;
+  esac
 }
 check_monthly() {
-  [ "$(state last_check_month)" = "$(date -u +%Y-%m)" ] && [ ! -f "$STATE/check_failed" ] && return 0
+  [ "$(state last_check_month)" = "$(date -u +%Y-%m)" ] && [ ! -f "$STATE/check_failed" ] && [ ! -f "$STATE/check_pending" ] && return 0
   check "$(date -u +%m | sed 's/^0//')/12"
 }
 
@@ -165,11 +218,12 @@ check_monthly() {
 ping_if_fresh() {
   age=$(( $(now) - $(state last_uploaded_completed 0) ))
   if [ -f "$STATE/check_failed" ]; then log "no off-site ping: the last check failed"; return 0; fi
+  if [ -f "$STATE/check_pending" ]; then log "no off-site ping: the due check has not run yet"; return 0; fi
   if [ "$age" -ge "$MAX_AGE" ]; then log "no off-site ping: the newest uploaded backup is $((age / 3600)) h old"; return 0; fi
   send_ping "$SECRETS/offsite_ping_url" "off-site"
 }
 
-after_upload() { forget; prune_weekly; check_monthly; ping_if_fresh; }
+after_upload() { rm -f "$STATE/maintenance_pending"; unlock_stale; forget; prune_weekly; check_monthly; ping_if_fresh; }
 
 # ------------------------------------------------------------------------------------------------ modes
 case "$MODE" in
@@ -177,7 +231,7 @@ case "$MODE" in
   now)
     stamp=$(newest_complete)
     [ -n "$stamp" ] || { log "no complete local backup to upload"; exit 1; }
-    upload "$stamp" || exit 1
+    upload "$stamp" || exit $?
     after_upload
     exit 0 ;;
   check)
@@ -187,6 +241,7 @@ case "$MODE" in
     snap=${1:-latest}
     [ -d /restore ] || { log "mount the target folder: docker compose run --rm --no-deps -v ./backups:/restore offsite restore"; exit 2; }
     ensure_repo || exit 1
+    unlock_stale
     mkdir -p /restore/daily
     log "restoring snapshot $snap into /restore/daily"
     # <snapshot>:<folder> restores the folder's CONTENTS: /restore/daily/<stamp>/...; --verify reads every file back.
@@ -204,13 +259,20 @@ ensure_repo || log "will try again at the next new backup"
 while :; do
   stamp=$(newest_complete)
   if [ -n "$stamp" ] && [ "$stamp" != "$(state last_uploaded)" ] && [ "$(now)" -ge "$(state next_try 0)" ]; then
-    if upload "$stamp"; then
+    upload "$stamp"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
       rm -f "$STATE/next_try"
       after_upload
+    elif [ "$rc" -eq 11 ]; then
+      put next_try $(( $(now) + POLL )) # locked: soon again, until the leftover lock is stale
     else
       put next_try $(( $(now) + RETRY ))
       log "next try in $((RETRY / 60)) min"
     fi
+  elif [ -f "$STATE/maintenance_pending" ] && [ "$(now)" -ge "$(state next_maint 0)" ]; then
+    log "trying the off-site maintenance again (forget, prune, check)"
+    ensure_repo && after_upload
   fi
   sleep "$POLL"
 done
