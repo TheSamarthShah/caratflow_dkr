@@ -9,8 +9,12 @@
 # and names them. --overwrite-existing drops those databases first (their connections are closed): use it only
 # when you mean to throw away what the server holds now.
 #
+# The restored control DB is the login state of the backup's moment: a session signed out or revoked since, or a
+# password changed since, would be live again. So every restored refresh session is ended here (everybody signs in
+# again, with the password they had then). A password changed after the backup must be changed again.
+#
 # Afterwards start the stack as usual (docker compose up -d): `migrate` gives caratflow_app its password again
-# (the backup holds no password hashes) and applies any newer migration scripts; then the API starts.
+# (roles.sql holds no database-login passwords) and applies any newer migration scripts; then the API starts.
 # The PANs can be read only with the SAME Pan__* keys as when they were saved (not in the backup: .env).
 #
 # Exit 0 = restored, 1 = failed, 2 = bad command line, 3 = refused (a database exists, no --overwrite-existing).
@@ -69,5 +73,10 @@ for db in "$CONTROL_DB" $CLIENT_DBS; do
   log "restoring $db"
   pg_restore --create --exit-on-error -d postgres "$SRC/$db.dump"
 done
+
+# 5. End every session the backup brought back. reason EXPIRED: the allowed reasons have no "restored" (a later
+#    control migration may add one); the user just signs in again.
+ENDED=$(psql -X -d "$CONTROL_DB" -At -v ON_ERROR_STOP=1 -c "WITH s AS (UPDATE control.refresh_session SET revoked_at = now(), revoked_reason = 'EXPIRED' WHERE revoked_at IS NULL RETURNING 1) SELECT count(*) FROM s")
+log "ended $ENDED restored sign-in session(s): everybody signs in again"
 
 log "done. Next: docker compose up -d (migrate sets caratflow_app's password and applies newer scripts)."

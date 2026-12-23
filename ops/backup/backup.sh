@@ -8,6 +8,10 @@
 # The first backup of each month is also kept under monthly/YYYY-MM (hard links: no second copy on disk).
 # Keeps BACKUP_KEEP_DAILY daily (14) and BACKUP_KEEP_MONTHLY monthly (12) backups.
 #
+# A backup is as sensitive as the live database: the control DB holds every staff login's password hash and the
+# hashes of the open refresh tokens, the client DBs every customer's data and the encrypted PANs. So the backup
+# folder and everything in it is for its owner (root) only: 700 folders, 600 files, checked on every run.
+#
 # NOT in the backup: the PAN keys (Pan__*), JWT key and passwords of .env. Without the PAN keys the PANs of a
 # restored database can't be read. Keep .env (or at least those keys) somewhere else, see docs/ops/backup-restore.md.
 #
@@ -19,7 +23,7 @@ KEEP_DAILY=${BACKUP_KEEP_DAILY:-14}
 KEEP_MONTHLY=${BACKUP_KEEP_MONTHLY:-12}
 CONTROL_DB=${CONTROL_DB:-caratflow_control}
 export PGHOST="${PGHOST:-db}" PGUSER="${PGUSER:?PGUSER (owner login) is required}" PGPASSWORD="${PGPASSWORD:?PGPASSWORD is required}"
-umask 077 # dumps hold every customer's data: only root may read them
+umask 077 # everything this script creates: owner only (700 folders, 600 files)
 
 log() { echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') backup: $*"; }
 
@@ -27,6 +31,10 @@ log() { echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') backup: $*"; }
 ist() { date -u -d "@$(( $(date -u +%s) + 19800 ))" "$1"; }
 
 mkdir -p "$ROOT/daily" "$ROOT/monthly"
+# The top folder may have been made by Docker (755) or by hand, and files of an older version of this script may be
+# group- or world-readable: take those rights away, every run.
+chmod 700 "$ROOT" "$ROOT/daily" "$ROOT/monthly"
+find "$ROOT" \( -perm -g=r -o -perm -o=r -o -perm -g=x -o -perm -o=x \) -exec chmod go-rwx {} + 2>/dev/null || true
 
 # One backup at a time (the nightly one and one started by hand). mkdir is atomic. A lock older than 6 hours is
 # left over from a killed run.
@@ -56,7 +64,8 @@ TMP="$ROOT/daily/.tmp-$STAMP-$$"
 mkdir "$TMP"
 log "starting $STAMP (IST) on $PGHOST"
 
-# Roles without password hashes: no password of this server sits in the backup files. After a restore the
+# PostgreSQL roles without their password hashes (pg_dumpall --no-role-passwords). The staff logins of the app are
+# another matter: their hashes are rows of control.client_login and ARE in the control DB dump. After a restore the
 # `migrate` service gives caratflow_app its password again (APP_DB_PASSWORD), and the owner is created by the
 # postgres image from POSTGRES_PASSWORD.
 pg_dumpall --roles-only --no-role-passwords --file "$TMP/roles.sql"
