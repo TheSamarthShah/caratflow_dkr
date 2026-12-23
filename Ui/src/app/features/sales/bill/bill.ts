@@ -24,6 +24,8 @@ import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { HeldBills, HeldBillsData } from '../held-bills/held-bills';
 import { newUuid } from '../../../core/data/uuid';
 import { ApiFailure, failureOf, SalesApi, serverErrorText } from '../sales-api';
+import { BillPrintService } from '../bill-print/bill-print.service';
+import { PaperSize } from '../bill-print/print-model';
 import {
   BillContent, billContent, contentOf, InvoiceDto, InvoiceRequest, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
   samePrice, ScannedTag,
@@ -50,8 +52,13 @@ type Unknown = { kind: 'saveNew'; sent: NewSave } | { kind: 'saveCheck'; sent: S
 /** The result of tryAgain(): an answer, or the last failure (`refused`: a real refusal, not "no answer"). Null: the bill was left. */
 type Tried<T> = { value: T } | { failure: ApiFailure; refused: boolean } | null;
 
-/** Keys of this screen only; the rest comes from CF_KEYMAP. None of them belongs to the browser. */
-export const BILL_KEYS = { fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', postedBills: 'Alt+P' };
+/**
+ * Keys of this screen only; the rest comes from CF_KEYMAP. Only Ctrl+P belongs to the browser, on purpose: on this
+ * screen it prints the bill (or says why not), never the screen.
+ */
+export const BILL_KEYS = {
+  fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', postedBills: 'Alt+P', print: 'Ctrl+P',
+};
 
 const NO_ERRORS: CellErrors = new Map();
 const LINE_VALUES = ['purityCode', 'grossWt', 'stoneWt', 'netWt', 'ratePerGram', 'makingAmount', 'stoneAmount', 'lineTotal'];
@@ -77,6 +84,7 @@ export class Bill implements CfScreenTemplate {
   readonly id = input.required<string>();
 
   private readonly api = inject(SalesApi);
+  private readonly printer = inject(BillPrintService);
   private readonly messages = inject(MessageService);
   private readonly pageTitle = inject(PageTitle);
   private readonly router = inject(Router);
@@ -138,6 +146,12 @@ export class Bill implements CfScreenTemplate {
   readonly cashInitial = signal<Row>({});
   readonly cashValue = signal<Row>({});
   readonly goldOpen = signal(false);
+
+  // ---- printing (D18 "Printing")
+  readonly papers: readonly PaperSize[] = ['A4', 'A5'];
+  readonly paperSize = signal<PaperSize>(this.printer.size());
+  /** From Ctrl+P until the print dialog has closed: one print at a time. */
+  readonly printing = signal(false);
   /** Content as last saved (or empty): anything else is unsaved work. */
   private readonly savedKey = signal('');
   /**
@@ -290,11 +304,18 @@ export class Bill implements CfScreenTemplate {
     (this.scans.stopped() || this.noPrice() || this.openFailed() || !!this.unknown()));
   readonly actions = [
     'post', 'hold', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable',
+    'print',
   ];
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), [
     ...(this.prompt() ? ['confirmPost', 'cancelPost'] : []),
-    'retry', 'post', 'hold', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []), 'nextPart', 'heldBills', 'nextBill',
+    'retry', 'post', 'hold', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []),
+    ...(this.canBill && this.printable() ? ['print'] : []), 'nextPart', 'heldBills', 'nextBill',
   ]));
+  /** A bill that may go to paper: stored as POSTED or VOID and shown as stored. */
+  private readonly printable = computed(() => {
+    const status = this.stored()?.status;
+    return !this.editable() && (status === 'POSTED' || status === 'VOID');
+  });
   readonly statusText = computed(() => {
     const tries = this.tries();
     if (tries) return [this.text('BILL_TRYING_AGAIN', tries)];
@@ -338,7 +359,20 @@ export class Bill implements CfScreenTemplate {
         enabled: computed(() => this.idle() && !!this.priceChange() && this.pricer.fresh()), run: () => this.acceptPrice() },
       { id: 'removeUnavailable', label: 'BILL_REMOVE_UNAVAILABLE', shortcut: BILL_KEYS.removeUnavailable,
         enabled: computed(() => this.idle() && this.editable() && this.unavailable().length > 0), run: () => this.removeUnavailable() },
+      // Always enabled, so the registry claims Ctrl+P on this screen in every state: print() itself says why it can't.
+      // The registry runs one at a time (a second Ctrl+P while this one runs does nothing).
+      { id: 'print', label: 'BILL_PRINT', enabled: signal(true), shortcut: BILL_KEYS.print, run: () => this.print() },
     ], { destroyRef });
+
+    // What prints when the browser prints anything but the bill (its own menu, a Ctrl+P a dialog swallowed): one line,
+    // never a blank page or the screen. The CSS is global (styles.scss), the text comes from here, as a CSS string.
+    const body = this.document.body;
+    body.classList.add('cf-bill-screen');
+    effect(() => body.style.setProperty('--cf-print-fallback', JSON.stringify(this.text('BILL_PRINT_USE_BUTTON'))));
+    destroyRef.onDestroy(() => {
+      body.classList.remove('cf-bill-screen');
+      body.style.removeProperty('--cf-print-fallback');
+    });
     destroyRef.onDestroy(() => {
       this.shown++;
       this.busyWork = null;
@@ -852,6 +886,8 @@ export class Bill implements CfScreenTemplate {
       // disabled (busy), both set before the first one returns.
       { id: 'confirmPost', label: 'BILL_POST', enabled: signal(true), shortcut: this.confirmKeys, run: () => { void this.confirmPost(); } },
       { id: 'cancelPost', label: 'BILL_BACK', enabled: signal(true), shortcut: this.keys.cancel, run: () => this.cancelPost() },
+      // The modal scope hides the screen's Ctrl+P: without this one the browser would print the screen.
+      { id: 'print', label: 'BILL_PRINT', enabled: signal(true), shortcut: BILL_KEYS.print, run: () => this.print() },
     ], { modal: true });
     this.closePrompt = () => {
       unregister();
@@ -943,6 +979,49 @@ export class Bill implements CfScreenTemplate {
       }
     } finally {
       if (mine === this.shown) this.tries.set(null);
+    }
+  }
+
+  setPaper(size: PaperSize) {
+    this.paperSize.set(size);
+    this.printer.setSize(size);
+  }
+
+  /**
+   * Ctrl+P and the Print button. Prints only a bill stored as POSTED or VOID, and never by itself after a post. Each
+   * call to the server is one more copy, so a call without an answer is NOT repeated: the cashier is told and may try
+   * again (that try may say "Reprint, copy 2"; D18 "Printing").
+   */
+  async print(): Promise<void> {
+    if (!this.canBill) return this.messages.showCode('BILL_PRINT_NOT_ALLOWED');
+    if (this.printing()) return;
+    if (this.unanswered() === 'post') return this.messages.showCode('BILL_PRINT_WAIT_POST');
+    if (!this.ready() || this.busy() === 'opening') return; // nothing on the screen yet to speak of
+    const stored = this.stored();
+    if (!this.printable() || !stored?.id) return this.messages.showCode('BILL_PRINT_POST_FIRST');
+    // Posted before migration 113: the server refuses it too, before it counts a copy.
+    if (!stored.seller) return this.messages.showCode('INVOICE_NO_SELLER_DETAILS', { no: stored.invoiceNo });
+
+    const back = this.document.activeElement as HTMLElement | null;
+    const mine = this.shown;
+    this.printing.set(true);
+    try {
+      let data;
+      try {
+        data = await this.api.print(stored.id);
+      } catch (error) {
+        const failure = failureOf(error);
+        if (failure.unknown) this.messages.showCode('BILL_PRINT_NO_ANSWER');
+        else if (!this.messages.dispatchMany(failure.messages)) this.messages.showCode('BILL_PRINT_REFUSED');
+        return;
+      }
+      // The cashier went on to the next bill meanwhile: don't throw a print dialog over it.
+      if (mine !== this.shown) return;
+      await this.printer.print(data, this.paperSize());
+    } finally {
+      this.printing.set(false);
+      // Focus back where it was (or the posted panel), so Alt+N still starts the next bill at once.
+      if (mine === this.shown) this.focusLater(() => (back?.isConnected ? back : this.postedPanel()?.nativeElement)?.focus());
     }
   }
 

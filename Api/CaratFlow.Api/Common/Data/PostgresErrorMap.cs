@@ -37,6 +37,8 @@ public static class PostgresErrorMap
     public const string InvoiceIncomplete = "CFV02";
     /// <summary>A posted line's tag was not claimed by this invoice with these weights (deferred; migration 112).</summary>
     public const string InvoiceTagNotClaimed = "CFV03";
+    /// <summary>sales.invoice_print: UPDATE, DELETE or TRUNCATE refused (migration 115).</summary>
+    public const string InvoicePrintAppendOnly = "CFV04";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -48,6 +50,7 @@ public static class PostgresErrorMap
         InvoiceTotalsMismatch => new AppException(MessageCodes.InvoiceTotalsMismatch, StatusCodes.Status422UnprocessableEntity, innerException: ex),
         InvoiceIncomplete => new AppException(MessageCodes.InvoiceIncomplete, StatusCodes.Status422UnprocessableEntity, innerException: ex),
         InvoiceTagNotClaimed => new AppException(MessageCodes.InvoiceTagNotClaimed, StatusCodes.Status409Conflict, innerException: ex),
+        InvoicePrintAppendOnly => new AppException(MessageCodes.InvoicePrintAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         HistoryAppendOnly => new AppException(MessageCodes.HistoryAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         HistoryTruncateRefused => new AppException(MessageCodes.HistoryTruncateRefused, StatusCodes.Status409Conflict, innerException: ex),
         DocumentPosted => new AppException(MessageCodes.DocumentPosted, StatusCodes.Status409Conflict, innerException: ex),

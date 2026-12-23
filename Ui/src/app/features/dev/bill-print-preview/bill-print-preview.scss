@@ -1,0 +1,13 @@
+// Dev preview only: show the print host on screen too, so the page can be looked at without the print dialog.
+@media screen {
+  body.cf-print-preview > :not(.cf-print-host) {
+    display: none;
+  }
+
+  body.cf-print-preview .cf-print-host {
+    display: block;
+    max-width: 200mm;
+    margin: 8mm auto;
+    background: #fff;
+  }
+}

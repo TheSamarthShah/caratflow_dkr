@@ -280,6 +280,14 @@ public static class MessageCodes
     /// <summary>The save key belongs to a bill of another branch; that bill is not shown (HTTP 409, field <c>saveKey</c>).</summary>
     public const string InvoiceSaveKeyOtherBranch = "INVOICE_SAVE_KEY_OTHER_BRANCH";
 
+    // Billing: printing a posted bill (InvoicePrintService, migration 115)
+    /// <summary>Only a POSTED or VOID bill prints; a draft is posted first (HTTP 409).</summary>
+    public const string InvoiceNotPosted = "INVOICE_NOT_POSTED";
+    /// <summary>Posted before migration 113: the bill stored no seller details, so it can't be a tax invoice (HTTP 422, param <c>no</c>).</summary>
+    public const string InvoiceNoSellerDetails = "INVOICE_NO_SELLER_DETAILS";
+    /// <summary>sales.invoice_print is never updated, deleted or truncated (DB guard CFV04 → 409).</summary>
+    public const string InvoicePrintAppendOnly = "INVOICE_PRINT_APPEND_ONLY";
+
     // Branch master (Core/Branches)
     /// <summary>Another branch has this code (field <c>code</c>, param <c>code</c>).</summary>
     public const string BranchCodeExists = "BRANCH_CODE_EXISTS";

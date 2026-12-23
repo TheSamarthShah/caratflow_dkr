@@ -91,17 +91,31 @@
   }
 
   @if (stored(); as s) {
-    @if (s.status === 'POSTED') {
+    @if (s.status === 'POSTED' || s.status === 'VOID') {
       <section #postedPanel class="cf-panel bill-posted" tabindex="-1" role="status" data-cf-part="posted">
         <div>
-          <div class="bill-posted__label">{{ 'BILL_POSTED' | msg }}</div>
+          <div class="bill-posted__label">{{ (s.status === 'VOID' ? 'BILL_STATUS_VOID' : 'BILL_POSTED') | msg }}</div>
           <div class="bill-posted__no" data-cf-field="invoiceNo">{{ s.invoiceNo }}</div>
         </div>
         @if (given(); as g) {
           <div class="bill-posted__change" data-cf-field="changeGiven">{{ 'BILL_CHANGE_GIVEN' | msg: g }}</div>
         }
-        <!-- Print goes here (its own task). -->
-        <div class="bill-posted__print" data-cf-slot="print"></div>
+        <div class="bill-posted__print" data-cf-slot="print">
+          @if (canBill) {
+            <div class="bill-paper" role="group" [attr.aria-label]="'BILL_PAPER' | msg">
+              @for (size of papers; track size) {
+                <button type="button" class="cf-btn cf-btn--secondary bill-paper__size" [attr.data-cf-action]="'paper' + size"
+                  [attr.aria-pressed]="paperSize() === size" [class.is-on]="paperSize() === size" (click)="setPaper(size)">
+                  {{ 'BILL_PAPER_' + size | msg }}
+                </button>
+              }
+            </div>
+            <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="printing()" (click)="registry.run('print')">
+              <mat-icon fontSet="material-symbols-outlined">print</mat-icon>
+              {{ (printing() ? 'BILL_PRINTING' : 'BILL_PRINT') | msg }}<kbd class="cf-kbd">{{ billKeys.print }}</kbd>
+            </button>
+          }
+        </div>
         @if (canBill) {
           <div class="bill-posted__next">{{ 'BILL_NEXT' | msg }} <kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd></div>
         }

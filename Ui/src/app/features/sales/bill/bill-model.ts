@@ -62,6 +62,19 @@ export interface InvoiceDto {
   oldGold: Row[];
   payments: Row[];
   rateNotToday: boolean;
+  /** Who sold it, from the bill's own snapshot at POST. Null on a draft and on bills posted before migration 113. */
+  seller?: InvoiceSeller | null;
+}
+
+/** C# InvoiceSeller. `address`: address, then "city - PIN" on a second line. */
+export interface InvoiceSeller {
+  name: string | null;
+  legalName: string | null;
+  address: string | null;
+  phone: string | null;
+  stateCode: string | null;
+  gstin: string | null;
+  bisNo: string | null;
 }
 /** `alreadySaved` (save only): the key was already used; `bill` is that bill AS STORED, maybe POSTED or with other content. */
 export interface InvoiceResponse { bill: InvoiceDto; stateAssumed: boolean; warnings: ApiMessage[]; alreadySaved?: boolean }

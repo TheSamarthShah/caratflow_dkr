@@ -24,6 +24,7 @@ public static class AppRoleCheck
         ["audit.row_change"] = [Select],                    // D15: written only by the SECURITY DEFINER trigger
         ["inventory.stock_movement"] = [Select, Insert],    // D16: append-only
         ["core.daily_rates"] = [Select, Insert],            // D12: add-only
+        ["sales.invoice_print"] = [Select, Insert],         // D18: append-only copy count (client script 115)
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

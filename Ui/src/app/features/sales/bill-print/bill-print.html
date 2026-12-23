@@ -1,0 +1,293 @@
+<!-- VOID: outline letters (an SVG stroke, no fill), never a background, so it prints with "Background graphics" off.
+     Grey and behind the content: the figures stay solid black on top of it. Chrome prints neither a position: fixed
+     element nor what hangs out of a repeated header on every page, so it is placed twice: over the bill's header (page 1)
+     and over the totals (the page that is signed). Every page also carries the VOID band in the repeating header. -->
+<ng-template #voidMark>
+  <div class="bp-watermark" aria-hidden="true" data-cf-field="voidWatermark">
+    <svg viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet">
+      <text x="500" y="320" text-anchor="middle" transform="rotate(-24 500 250)">{{ 'PRINT_VOID_WATERMARK' | msg }}</text>
+    </svg>
+  </div>
+</ng-template>
+
+<div class="bp" [attr.data-size]="size()" data-cf-part="billPrint">
+  @if (isVoid()) {
+    <ng-container [ngTemplateOutlet]="voidMark" />
+  }
+  <!-- The outer table exists for its <thead>: Chrome repeats a table header on every page AND gives it its own space,
+       so the bands never cover the line table (position: fixed did, from page 2 on). Its one row may split. -->
+  <table class="bp-frame">
+    @if (sample() || isVoid()) {
+      <thead>
+        <tr>
+          <td>
+            <!-- ONE compact band: Chrome stops repeating a table header that takes more than a quarter of the page,
+                 and two full bands on A5 landscape did. -->
+            <div class="bp-band" role="note">
+              @if (isVoid()) {
+                <strong data-cf-field="voidBand">{{ 'PRINT_VOID_BAND' | msg }}</strong>
+              }
+              @if (sample()) {
+                <strong data-cf-field="sampleBand">{{ 'PRINT_SAMPLE_BAND' | msg }}</strong>
+              }
+              <span>
+                @if (isVoid()) { {{ 'PRINT_VOID_REASON' | msg }} }
+                @if (sample()) { {{ 'PRINT_SAMPLE_REASON' | msg }} }
+              </span>
+            </div>
+          </td>
+        </tr>
+      </thead>
+    }
+    <tbody>
+      <tr>
+        <td>
+          <header class="bp-head">
+            <div class="bp-seller" data-cf-field="seller">
+              <div class="bp-seller__name">{{ seller().name }}</div>
+              @if (showLegal()) {
+                <div class="bp-seller__legal">{{ seller().legalName }}</div>
+              }
+              <div class="bp-pre">{{ seller().address }}</div>
+              @if (seller().phone) {
+                <div>{{ 'PRINT_PHONE' | msg }} {{ seller().phone }}</div>
+              }
+              <div>{{ 'PRINT_STATE' | msg }} {{ 'GST_STATE_' + seller().stateCode | msg }}</div>
+              <div>{{ 'PRINT_GSTIN' | msg }} <strong>{{ seller().gstin }}</strong></div>
+              @if (seller().bisNo) {
+                <div>{{ 'PRINT_BIS_LICENCE' | msg }} {{ seller().bisNo }}</div>
+              }
+            </div>
+            <div class="bp-meta">
+              <div class="bp-meta__title">{{ 'PRINT_TAX_INVOICE' | msg }}</div>
+              <div class="bp-meta__copy" data-cf-field="copyLabel">
+                @if (data().copyNo === 1) {
+                  {{ 'PRINT_ORIGINAL' | msg }}
+                } @else {
+                  {{ 'PRINT_REPRINT' | msg: { n: data().copyNo } }}
+                }
+              </div>
+              <dl class="bp-dl">
+                <dt>{{ 'PRINT_INVOICE_NO' | msg }}</dt><dd data-cf-field="invoiceNo"><strong>{{ bill().invoiceNo }}</strong></dd>
+                <dt>{{ 'PRINT_DATE' | msg }}</dt><dd>{{ date() }}</dd>
+                <dt>{{ 'PRINT_REVERSE_CHARGE' | msg }}</dt><dd>{{ 'PRINT_NO' | msg }}</dd>
+              </dl>
+            </div>
+          </header>
+
+          <section class="bp-parties">
+            <div class="bp-buyer" data-cf-field="buyer">
+              <div class="bp-label">{{ 'PRINT_BILL_TO' | msg }}</div>
+              <div class="bp-buyer__name">{{ bill().custName }}</div>
+              @if (bill().custAddress) {
+                <div class="bp-pre">{{ bill().custAddress }}</div>
+              }
+              @if (bill().custPhone) {
+                <div>{{ 'PRINT_PHONE' | msg }} {{ bill().custPhone }}</div>
+              }
+              <div>{{ 'PRINT_STATE' | msg }} {{ 'GST_STATE_' + bill().custStateCode | msg }}</div>
+              <div>{{ 'PRINT_GSTIN' | msg }} {{ bill().custGstin || ('PRINT_UNREGISTERED' | msg) }}</div>
+            </div>
+            <div class="bp-supply">
+              <div class="bp-label">{{ 'PRINT_PLACE_OF_SUPPLY' | msg }}</div>
+              <div data-cf-field="placeOfSupply">{{ 'GST_STATE_' + bill().custStateCode | msg }}</div>
+            </div>
+          </section>
+
+          <!-- Two rows per piece: item, HUIDs, HSN and quantity on the first, weights and amounts on the second, so the
+               item gets the whole width and lakh amounts fit. Each piece is one <tbody> that never splits. -->
+          <table class="bp-lines" data-cf-part="lines">
+            <colgroup>
+              <col class="c-no" /><col class="c-wt" /><col class="c-wt" /><col class="c-wt" /><col class="c-rate" />
+              <col class="c-amt" /><col class="c-amt" /><col class="c-amt" /><col class="c-amt" /><col class="c-tax" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th rowspan="2" class="num">#</th>
+                <th colspan="7">{{ 'PRINT_COL_ITEM' | msg }}</th>
+                <th>{{ 'PRINT_COL_HSN' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_QTY' | msg }}</th>
+              </tr>
+              <tr>
+                <th class="num">{{ 'PRINT_COL_GROSS' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_STONE_WT' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_NET' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_RATE' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_METAL' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_MAKING' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_STONES' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_DISCOUNT' | msg }}</th>
+                <th class="num">{{ 'PRINT_COL_TAXABLE' | msg }}</th>
+              </tr>
+            </thead>
+            @for (l of lines(); track l.lineNo) {
+              <tbody class="bp-item" data-cf-row>
+                <tr>
+                  <td rowspan="2" class="num">{{ l.lineNo }}</td>
+                  <td colspan="7" class="bp-item__desc">
+                    <strong>{{ l.item }}</strong>
+                    @if (l.huids) {
+                      <span class="bp-item__huid">{{ 'PRINT_HUID' | msg }} {{ l.huids }}</span>
+                    }
+                    <span class="bp-item__tag">{{ 'PRINT_TAG' | msg }} {{ l.tagNo }}</span>
+                  </td>
+                  <td>{{ l.hsn }}</td>
+                  <td class="num">{{ 'PRINT_ONE_PIECE' | msg }}</td>
+                </tr>
+                <tr>
+                  <td class="num">{{ l.gross }}</td>
+                  <td class="num">{{ l.stone }}</td>
+                  <td class="num">{{ l.net }}</td>
+                  <td class="num">{{ l.rate }}</td>
+                  <td class="num">{{ l.metal }}</td>
+                  <td class="num">{{ l.making }}</td>
+                  <td class="num">{{ l.stones }}</td>
+                  <td class="num">{{ l.discount }}</td>
+                  <td class="num"><strong>{{ l.taxable }}</strong></td>
+                </tr>
+              </tbody>
+            }
+            <tbody class="bp-sums">
+              <tr>
+                <td></td>
+                <td class="num">{{ sums().gross }}</td>
+                <td class="num">{{ sums().stone }}</td>
+                <td class="num">{{ sums().net }}</td>
+                <td class="bp-sums__label">{{ 'PRINT_PIECES' | msg: { n: sums().pieces } }}</td>
+                <td class="num">{{ sums().metal }}</td>
+                <td class="num">{{ sums().making }}</td>
+                <td class="num">{{ sums().stones }}</td>
+                <td class="num">{{ sums().discount }}</td>
+                <td class="num"><strong>{{ sums().taxable }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="bp-close">
+          @if (isVoid()) {
+            <ng-container [ngTemplateOutlet]="voidMark" />
+          }
+          <div class="bp-end">
+            <div class="bp-end__left">
+              <table class="bp-small" data-cf-part="taxSummary">
+                <caption>{{ 'PRINT_GST_SUMMARY' | msg }}</caption>
+                <thead>
+                  <tr>
+                    <th>{{ 'PRINT_COL_HSN' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_TAXABLE' | msg }}</th>
+                    @if (interState()) {
+                      <th class="num">{{ 'PRINT_IGST_PERCENT' | msg }}</th>
+                      <th class="num">{{ 'PRINT_IGST' | msg }}</th>
+                    } @else {
+                      <th class="num">{{ 'PRINT_CGST_PERCENT' | msg }}</th>
+                      <th class="num">{{ 'PRINT_CGST' | msg }}</th>
+                      <th class="num">{{ 'PRINT_SGST_PERCENT' | msg }}</th>
+                      <th class="num">{{ 'PRINT_SGST' | msg }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of taxRows(); track $index) {
+                    <tr>
+                      <td>{{ r.hsn }}</td>
+                      <td class="num">{{ r.taxable }}</td>
+                      @if (interState()) {
+                        <td class="num">{{ r.igstPercent }}</td>
+                        <td class="num">{{ r.igst }}</td>
+                      } @else {
+                        <td class="num">{{ r.cgstPercent }}</td>
+                        <td class="num">{{ r.cgst }}</td>
+                        <td class="num">{{ r.sgstPercent }}</td>
+                        <td class="num">{{ r.sgst }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+
+            </div>
+
+            <!-- The totals, the amount in words and the payments stay together on one page. -->
+            <div class="bp-totals" data-cf-part="totals">
+              <dl class="bp-dl bp-dl--totals">
+                <dt>{{ 'PRINT_TAXABLE_VALUE' | msg }}</dt><dd>{{ totals().taxable }}</dd>
+                @if (interState()) {
+                  <dt>{{ 'PRINT_IGST' | msg }}</dt><dd data-cf-field="igstTotal">{{ totals().igst }}</dd>
+                } @else {
+                  <dt>{{ 'PRINT_CGST' | msg }}</dt><dd data-cf-field="cgstTotal">{{ totals().cgst }}</dd>
+                  <dt>{{ 'PRINT_SGST' | msg }}</dt><dd data-cf-field="sgstTotal">{{ totals().sgst }}</dd>
+                }
+                <!-- The hallmarking charge goes here once the shop and the CA decide how it is billed (BIS HUID fee, with
+                     its own GST). Nothing is invented until then. -->
+                <dt class="bp-strong">{{ 'PRINT_INVOICE_TOTAL' | msg }}</dt><dd class="bp-strong">{{ totals().invoice }}</dd>
+                @if (totals().hasOldGold) {
+                  <dt>{{ 'PRINT_LESS_OLD_GOLD' | msg }}</dt><dd>-{{ totals().oldGold }}</dd>
+                }
+                <dt>{{ 'PRINT_ROUND_OFF' | msg }}</dt><dd>{{ totals().roundOff }}</dd>
+                <dt class="bp-net">{{ 'PRINT_NET_PAYABLE' | msg }}</dt><dd class="bp-net" data-cf-field="netPayable">{{ totals().net }}</dd>
+              </dl>
+              <p class="bp-words" data-cf-field="amountInWords">{{ words() }}</p>
+              @if (payments().length) {
+                <div class="bp-payments" data-cf-part="payments">
+                  <div class="bp-label">{{ 'PRINT_PAID' | msg }}</div>
+                  @for (p of payments(); track $index) {
+                    <div class="bp-payment">
+                      <span>{{ 'PAY_MODE_' + p.mode | msg }}@if (p.reference) { ({{ p.reference }})}</span>
+                      <span class="num">{{ p.amount }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+            @if (oldGold().length) {
+              <table class="bp-small bp-gold" data-cf-part="oldGold">
+                <caption>{{ 'PRINT_OLD_GOLD' | msg }}</caption>
+                
+                <thead>
+                  <tr>
+                    <th>{{ 'PRINT_COL_DESCRIPTION' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_GROSS' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_LESS' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_NET' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_TOUCH' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_FINE' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_RATE' | msg }}</th>
+                    <th class="num">{{ 'PRINT_COL_AMOUNT' | msg }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (o of oldGold(); track $index) {
+                    <tr>
+                      <td>{{ o.description }}</td>
+                      <td class="num">{{ o.gross }}</td>
+                      <td class="num">{{ o.less }}</td>
+                      <td class="num">{{ o.net }}</td>
+                      <td class="num">{{ o.touch }}</td>
+                      <td class="num">{{ o.fine }}</td>
+                      <td class="num">{{ o.rate }}</td>
+                      <td class="num">{{ o.amount }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+
+          <footer class="bp-sign">
+            <div class="bp-sign__box">
+              <div class="bp-sign__line"></div>
+              {{ 'PRINT_CUSTOMER_SIGNATURE' | msg }}
+            </div>
+            <div class="bp-sign__box bp-sign__box--right">
+              <div>{{ 'PRINT_FOR' | msg: { name: seller().legalName } }}</div>
+              <div class="bp-sign__line"></div>
+              {{ 'PRINT_AUTHORISED_SIGNATORY' | msg }}
+            </div>
+          </footer>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -14,6 +14,8 @@ import { Permission, PermissionName } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
 import { MessageService } from '../../../core/services/message.service';
 import { PageTitle } from '../../../core/services/page-title';
+import { BillPrintService } from '../bill-print/bill-print.service';
+import { InvoicePrint } from '../bill-print/print-model';
 import { SalesApi } from '../sales-api';
 import { SALES_ROUTES } from '../sales.routes';
 import { Bill } from './bill';
@@ -67,7 +69,8 @@ const arrivesButLost = async (body: InvoiceRequest): Promise<InvoiceResponse> =>
   store(body);
   throw LOST;
 };
-const posted = () => (stored = { ...stored!, status: 'POSTED', invoiceNo: 'MAIN/2627/000123' });
+const SELLER = { name: 'Shree Jewellers', legalName: 'Shree Jewellers Pvt Ltd', address: '1 MG Road', phone: null, stateCode: '24', gstin: '24AAAAA0000A1Z5', bisNo: null };
+const posted = () => (stored = { ...stored!, status: 'POSTED', invoiceNo: 'MAIN/2627/000123', seller: SELLER });
 
 const api = {
   calculate: vi.fn<(body: InvoiceRequest) => Observable<InvoiceResponse>>(),
@@ -77,7 +80,10 @@ const api = {
   tagByNo: vi.fn<(tagNo: string) => Promise<ScannedTag>>(),
   tag: vi.fn<(id: number) => Promise<ScannedTag>>(),
   drafts: vi.fn<() => Promise<{ rows: Row[]; total: number }>>(),
+  print: vi.fn<(id: number) => Promise<InvoicePrint>>(),
 };
+/** The print page itself is BillPrint's spec; here only what the counter hands it. */
+const printer = { size: vi.fn(() => 'A4' as const), setSize: vi.fn(), print: vi.fn<(data: InvoicePrint, size: string) => Promise<void>>() };
 
 /** A refused call as the interceptor rethrows it. */
 const refusal = (status: number, code: string, field?: string, params?: Row) => ({
@@ -98,7 +104,9 @@ beforeEach(() => {
   warnings = [];
   version = 0;
   keys = new Map();
-  for (const f of [...Object.values(api), ask, discardChanges]) f.mockReset();
+  for (const f of [...Object.values(api), ask, discardChanges, printer.setSize, printer.print]) f.mockReset();
+  api.print.mockImplementation(async () => ({ copyNo: 1, bill: stored!, taxSummary: [], sums: {} as InvoicePrint['sums'] }));
+  printer.print.mockResolvedValue(undefined);
   api.calculate.mockImplementation((body) => of(answer(body)));
   api.save.mockImplementation(async (body) => store(body));
   api.post.mockImplementation(async () => ({ bill: posted(), alreadyPosted: false }));
@@ -112,6 +120,7 @@ beforeEach(() => {
       provideRouter([{ path: 'sales', children: SALES_ROUTES }, { path: 'elsewhere', title: 'ELSEWHERE', component: Elsewhere }],
         withComponentInputBinding()),
       { provide: SalesApi, useValue: api },
+      { provide: BillPrintService, useValue: printer },
       { provide: CfConfirm, useValue: { ask, discardChanges } },
       { provide: SessionService, useValue: { can: (p: PermissionName) => permissions.has(p) } },
     ],
@@ -1103,4 +1112,151 @@ it('makes a full bill with the keyboard only', async () => {
   await press('n', { altKey: true });
   expect(document.activeElement).toBe(scanBox());
   expect(tagNos(bill)).toEqual([]);
+});
+
+describe('printing', () => {
+  const ctrlP = { ctrlKey: true } as const;
+  const shownCodes = () => {
+    const spy = vi.spyOn(TestBed.inject(MessageService), 'showCode');
+    return () => spy.mock.calls.map((c) => c[0]);
+  };
+  const openPosted = async () => {
+    stored = priced({ id: 42, rowVersion: 2, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null,
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [{ mode: 'CASH', amount: 1000, reference: null }] },
+      { id: 42, rowVersion: 2 });
+    posted();
+    return render(42);
+  };
+
+  it('Ctrl+P on a draft says "Post the bill first", prints nothing and never lets the browser print the screen', async () => {
+    const codes = shownCodes();
+    const { scan, key, settle } = await render();
+    await scan('R1');
+    const event = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event); // from inside the scan box: Ctrl fires while typing
+    await settle();
+    expect(event.defaultPrevented).toBe(true);
+    expect(codes()).toEqual(['BILL_PRINT_POST_FIRST']);
+    expect(api.print).not.toHaveBeenCalled();
+    expect(printer.print).not.toHaveBeenCalled();
+    key('Escape');
+  });
+
+  it('Ctrl+P in the post confirmation is still claimed: "Post the bill first"', async () => {
+    const codes = shownCodes();
+    const { paidBill, press, at } = await render();
+    await paidBill();
+    await press('F9');
+    expect(at('[data-cf-action="confirmPost"]')).not.toBeNull();
+    const event = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await press('Escape');
+    expect(codes()).toEqual(['BILL_PRINT_POST_FIRST']);
+    expect(api.print).not.toHaveBeenCalled();
+  });
+
+  it('a post still running says to wait for it, not "Post the bill first"', async () => {
+    const codes = shownCodes();
+    const answered = later<{ bill: InvoiceDto; alreadyPosted: boolean }>();
+    api.post.mockReturnValueOnce(answered.promise);
+    const { paidBill, post, press, settle } = await render();
+    await paidBill();
+    await post();
+    await press('p', ctrlP);
+    expect(codes()).toEqual(['BILL_PRINT_WAIT_POST']);
+    answered.resolve({ bill: posted(), alreadyPosted: false });
+    await settle();
+  });
+
+  it('does not print by itself after a post; Ctrl+P then prints the posted bill and the focus comes back', async () => {
+    const { paidBill, post, press, at } = await render();
+    await paidBill();
+    await post();
+    expect(api.print).not.toHaveBeenCalled();
+    const panel = at('[data-cf-part="posted"]')!;
+    expect(document.activeElement).toBe(panel);
+
+    await press('p', ctrlP);
+    expect(api.print).toHaveBeenCalledExactlyOnceWith(42);
+    expect(printer.print).toHaveBeenCalledOnce();
+    expect(printer.print.mock.calls[0][0].bill.invoiceNo).toBe('MAIN/2627/000123');
+    expect(printer.print.mock.calls[0][1]).toBe('A4');
+    expect(document.activeElement).toBe(panel); // Alt+N works at once
+  });
+
+  it('the Print button prints on the remembered paper; the paper choice is remembered', async () => {
+    const { at, settle } = await openPosted();
+    at<HTMLButtonElement>('[data-cf-action="paperA5"]')!.click();
+    await settle();
+    expect(printer.setSize).toHaveBeenCalledWith('A5');
+    expect(at('[data-cf-action="paperA5"]')!.getAttribute('aria-pressed')).toBe('true');
+    at<HTMLButtonElement>('[data-cf-action="print"]')!.click();
+    await settle();
+    expect(printer.print.mock.calls[0][1]).toBe('A5');
+  });
+
+  it('one print at a time', async () => {
+    const answer = later<InvoicePrint>();
+    api.print.mockReturnValueOnce(answer.promise);
+    const { press, settle, at } = await openPosted();
+    await press('p', ctrlP);
+    await press('p', ctrlP);
+    at<HTMLButtonElement>('[data-cf-action="print"]')!.click();
+    expect(api.print).toHaveBeenCalledOnce();
+    expect(at<HTMLButtonElement>('[data-cf-action="print"]')!.disabled).toBe(true);
+    answer.resolve({ copyNo: 1, bill: stored!, taxSummary: [], sums: {} as InvoicePrint['sums'] });
+    await settle();
+    expect(printer.print).toHaveBeenCalledOnce();
+  });
+
+  it('no answer from the print call: says so, prints nothing, and the next Ctrl+P tries again', async () => {
+    const codes = shownCodes();
+    api.print.mockRejectedValueOnce(LOST);
+    const { press } = await openPosted();
+    await press('p', ctrlP);
+    expect(codes()).toEqual(['BILL_PRINT_NO_ANSWER']);
+    expect(printer.print).not.toHaveBeenCalled();
+    await press('p', ctrlP);
+    expect(api.print).toHaveBeenCalledTimes(2);
+    expect(printer.print).toHaveBeenCalledOnce();
+  });
+
+  it('a refusal shows the server\'s message and prints nothing', async () => {
+    const dispatch = vi.spyOn(TestBed.inject(MessageService), 'dispatchMany');
+    api.print.mockRejectedValueOnce(refusal(409, 'INVOICE_NOT_POSTED'));
+    const { press } = await openPosted();
+    await press('p', ctrlP);
+    expect(dispatch.mock.calls[0][0].map((m) => m.code)).toEqual(['INVOICE_NOT_POSTED']);
+    expect(printer.print).not.toHaveBeenCalled();
+  });
+
+  it('a user without sales.bill is told they may not print, and sees no Print button', async () => {
+    permissions.delete(Permission.salesBill);
+    const codes = shownCodes();
+    const { press, at } = await openPosted();
+    expect(at('[data-cf-action="print"]')).toBeNull();
+    await press('p', ctrlP);
+    expect(codes()).toEqual(['BILL_PRINT_NOT_ALLOWED']);
+    expect(api.print).not.toHaveBeenCalled();
+  });
+
+  it('a bill posted before the seller snapshot is not sent to the server at all', async () => {
+    const codes = shownCodes();
+    stored = { ...priced({ id: 42, rowVersion: 2, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null,
+      lines: [], oldGold: [], payments: [] }, { id: 42 }), status: 'POSTED', invoiceNo: 'MAIN/2526/000001', seller: null };
+    const { press } = await render(42);
+    await press('p', ctrlP);
+    expect(codes()).toEqual(['INVOICE_NO_SELLER_DETAILS']);
+    expect(api.print).not.toHaveBeenCalled();
+  });
+
+  it('the fallback line for the browser\'s own print is set while the counter is on screen, and removed after', async () => {
+    const { destroy } = await render();
+    expect(document.body.classList).toContain('cf-bill-screen');
+    expect(document.body.style.getPropertyValue('--cf-print-fallback')).toBe('"BILL_PRINT_USE_BUTTON"');
+    destroy();
+    expect(document.body.classList).not.toContain('cf-bill-screen');
+    expect(document.body.style.getPropertyValue('--cf-print-fallback')).toBe('');
+  });
 });

@@ -25,6 +25,11 @@ const devRoutes: Routes = [
     // loadChildren: the playground, its fake lookup source and their providers are one lazy chunk.
     loadChildren: () => import('./features/dev/form-playground/form-playground.routes').then((m) => m.FORM_PLAYGROUND_ROUTES),
   },
+  {
+    // The printed tax invoice with a made-up bill, for real PDFs from headless Chrome (D18 "Printing").
+    path: 'dev/bill-print',
+    loadComponent: () => import('./features/dev/bill-print-preview/bill-print-preview').then((m) => m.BillPrintPreview),
+  },
 ];
 
 export const routes: Routes = [

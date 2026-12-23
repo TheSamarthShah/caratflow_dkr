@@ -1,0 +1,490 @@
+// The printed tax invoice (D18 "Printing"). ViewEncapsulation.None: every selector is prefixed by hand.
+// Black on white, no background colours (they vanish when "Background graphics" is off), hairlines of at least
+// 0.5 pt, no grey text: a cheap laser printer turns light grey into a dotted blur.
+
+// ---- what prints at all ------------------------------------------------------------------------------------------
+// The host sits directly under <body>, next to the app. On screen it is never seen; in print it is ALL that is seen.
+@media screen {
+  .cf-print-host {
+    display: none;
+  }
+}
+
+@media print {
+  // The app frame is 100dvh with overflow hidden: printed as it is, it would cut the bill after one page.
+  html:has(body.cf-printing),
+  body.cf-printing {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  // White paper from <html> only. A background on <body> would be painted on the body's own box, ON TOP of the VOID
+  // watermark (z-index -1) and hide it; with <html> white and <body> transparent nothing covers it.
+  html:has(body.cf-printing) {
+    background: #fff !important;
+  }
+
+  body.cf-printing {
+    background: transparent !important;
+  }
+
+  body.cf-printing > :not(.cf-print-host) {
+    display: none !important;
+  }
+}
+
+// ---- pages -------------------------------------------------------------------------------------------------------
+// Named pages: the paper size is a class on the page (.bp[data-size]), not a <style> written at runtime. Chrome sets
+// the paper in its print dialog from `size`.
+//
+// Page numbers: @bottom-left / @bottom-right are "page-margin boxes" (CSS Paged Media, Chrome 131+). They are boxes in
+// the page margin, outside the document, drawn on EVERY page; counter(page) is this page and counter(pages) the total,
+// both counted by the browser while it lays out the print. HTML can't do this: the document doesn't know where pages
+// end. The texts come in as custom properties set on <html> by BillPrintService (from the message seed): a margin box
+// inherits from the root element, not from the host. When a page has margin boxes, Chrome leaves out its own header
+// and footer (date, URL) for that page.
+// `--global--cf-print-doc`: Angular 22 renames custom properties in component styles into the app's CSS-variable
+// namespace (`--x` → `--<namespace>x`); the `--global--` prefix opts out and compiles to plain `--cf-print-doc`, the
+// name BillPrintService sets on <html>.
+@mixin margin-boxes {
+  @bottom-left {
+    content: var(--global--cf-print-doc, '');
+    font: 8pt 'Segoe UI', system-ui, sans-serif;
+    color: #000;
+  }
+  @bottom-right {
+    content: var(--global--cf-print-page, '') ' ' counter(page) ' / ' counter(pages);
+    font: 8pt 'Segoe UI', system-ui, sans-serif;
+    color: #000;
+  }
+}
+
+@page cf-a4 {
+  size: A4 portrait;
+  margin: 10mm 10mm 12mm;
+  @include margin-boxes;
+}
+
+@page cf-a5 {
+  size: A5 landscape;
+  margin: 7mm 8mm 10mm;
+  @include margin-boxes;
+}
+
+// ---- the page ----------------------------------------------------------------------------------------------------
+.bp {
+  color: #000;
+  background: none;
+  font-family: 'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif;
+  font-size: 9pt;
+  line-height: 1.25;
+  // Print colours as given (black stays black); nothing here relies on a background.
+  print-color-adjust: exact;
+
+  &[data-size='A4'] {
+    page: cf-a4;
+  }
+
+  &[data-size='A5'] {
+    page: cf-a5;
+    font-size: 8pt;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  th,
+  td {
+    padding: 0.6mm 1mm;
+    vertical-align: top;
+    text-align: left;
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  strong,
+  .bp-strong {
+    font-weight: 700;
+  }
+
+  dl {
+    margin: 0;
+  }
+}
+
+.bp-pre {
+  white-space: pre-line;
+}
+
+.bp-label {
+  font-size: 0.85em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+// The outer table: only there for its repeating <thead>. Its single row MUST be allowed to split across pages, or
+// Chrome would push the whole bill to one page and cut it.
+.bp-frame {
+  > thead {
+    display: table-header-group;
+  }
+
+  > tbody > tr,
+  > tbody > tr > td {
+    break-inside: auto;
+    padding: 0;
+  }
+}
+
+// SAMPLE: black text in a thick black border, no fill. In the outer <thead>, so it repeats on every page and takes
+// its own space above the content.
+// Kept low on purpose: Chrome repeats a table header only while it takes at most a quarter of the page (A5 landscape:
+// about 33 mm). With both marks, band + line-table header stay well under it.
+.bp-band {
+  border: 2.5pt solid #000;
+  padding: 1mm 3mm;
+  margin-bottom: 2.5mm;
+  text-align: center;
+  line-height: 1.15;
+
+  strong {
+    display: block;
+    font-size: 13pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  span {
+    display: block;
+    font-size: 7.5pt;
+  }
+}
+
+// VOID: outline letters in grey, behind everything (z-index -1, no element here has a background to hide them). Placed
+// over the bill's header and over the totals (see the template); its box has no height, so it takes no space.
+// The figures print solid black over the thin outline.
+.bp,
+.bp-close {
+  position: relative;
+}
+
+.bp-watermark {
+  position: absolute;
+  top: 8mm;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  text {
+    font: 800 260px 'Segoe UI', system-ui, sans-serif;
+    fill: none;
+    stroke: #8c8c8c;
+    stroke-width: 3px;
+    letter-spacing: 20px;
+  }
+}
+
+// ---- header ------------------------------------------------------------------------------------------------------
+.bp-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding-bottom: 2mm;
+  border-bottom: 1pt solid #000;
+  break-inside: avoid;
+}
+
+.bp-seller__name {
+  font-size: 15pt;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.bp-seller__legal {
+  font-weight: 600;
+}
+
+.bp-meta {
+  text-align: right;
+  min-width: 62mm;
+}
+
+.bp-meta__title {
+  font-size: 13pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.bp-meta__copy {
+  font-weight: 700;
+  margin-bottom: 1.5mm;
+}
+
+.bp-dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  column-gap: 3mm;
+
+  dt,
+  dd {
+    margin: 0;
+  }
+
+  dd {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bp-parties {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 2mm 0;
+  border-bottom: 1pt solid #000;
+  margin-bottom: 2mm;
+  break-inside: avoid;
+}
+
+.bp-buyer {
+  flex: 1;
+}
+
+.bp-buyer__name {
+  font-weight: 700;
+  font-size: 1.1em;
+}
+
+.bp-supply {
+  min-width: 62mm;
+  text-align: right;
+}
+
+// ---- lines -------------------------------------------------------------------------------------------------------
+.bp-lines {
+  table-layout: fixed;
+
+  .c-no {
+    width: 4%;
+  }
+  .c-wt {
+    width: 8.5%;
+  }
+  .c-rate {
+    width: 10%;
+  }
+  .c-amt {
+    width: 11.5%;
+  }
+  .c-tax {
+    width: 14.5%;
+  }
+
+  // The header repeats on every page (Chrome repeats a <thead> by itself; display says so explicitly).
+  thead {
+    display: table-header-group;
+
+    th {
+      font-weight: 700;
+      font-size: 0.9em;
+      border-bottom: 0.75pt solid #000;
+    }
+
+    tr:first-child th {
+      border-top: 1pt solid #000;
+      border-bottom-width: 0;
+    }
+  }
+
+  // One piece = one <tbody> of two rows: it never splits across pages.
+  .bp-item {
+    break-inside: avoid;
+
+    tr:first-child td {
+      border-top: 0.5pt solid #000;
+      padding-top: 1mm;
+    }
+
+    tr:last-child td {
+      padding-bottom: 1mm;
+    }
+  }
+
+  .bp-item__desc {
+    overflow-wrap: anywhere;
+  }
+
+  .bp-item__huid,
+  .bp-item__tag {
+    margin-left: 2.5mm;
+    white-space: nowrap;
+  }
+
+  .bp-sums {
+    break-inside: avoid;
+
+    td {
+      border-top: 1pt solid #000;
+      border-bottom: 1pt solid #000;
+      font-weight: 700;
+      padding: 1mm;
+    }
+  }
+
+  .bp-sums__label {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+// ---- end of the bill ---------------------------------------------------------------------------------------------
+// The end of the bill (GST summary, old gold, totals, words, payments, signatures) is one block that never splits: the
+// signatures stay on the page with the amount they sign for.
+.bp-close {
+  break-inside: avoid;
+}
+
+.bp-end {
+  display: flex;
+  gap: 5mm;
+  margin-top: 3mm;
+  align-items: flex-start;
+}
+
+.bp-end__left {
+  flex: 1;
+  min-width: 0;
+}
+
+.bp-small {
+  margin-bottom: 2.5mm;
+  break-inside: avoid;
+
+  caption {
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.85em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding-bottom: 0.5mm;
+  }
+
+  th {
+    font-weight: 700;
+    border-top: 0.75pt solid #000;
+    border-bottom: 0.75pt solid #000;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0.5pt solid #000;
+  }
+
+  td:first-child {
+    overflow-wrap: anywhere;
+  }
+}
+
+// The totals, the amount in words and the payments: one block that never splits.
+.bp-totals {
+  width: 78mm;
+  flex: none;
+  border: 1pt solid #000;
+  padding: 1.5mm 2mm;
+  break-inside: avoid;
+
+  .bp-dl--totals {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.4mm;
+  }
+
+  dt.bp-net,
+  dd.bp-net {
+    font-size: 12pt;
+    font-weight: 800;
+    border-top: 1pt solid #000;
+    padding-top: 1mm;
+    margin-top: 0.5mm;
+  }
+}
+
+.bp-words {
+  margin: 1.5mm 0 0;
+  font-weight: 600;
+}
+
+.bp-payments {
+  margin-top: 1.5mm;
+  padding-top: 1mm;
+  border-top: 0.5pt solid #000;
+}
+
+.bp-payment {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+
+  span:first-child {
+    overflow-wrap: anywhere;
+  }
+}
+
+.bp-sign {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10mm;
+  margin-top: 6mm;
+  break-inside: avoid;
+}
+
+.bp-sign__box {
+  min-width: 60mm;
+}
+
+.bp-sign__box--right {
+  text-align: right;
+}
+
+.bp-sign__line {
+  border-bottom: 0.75pt solid #000;
+  height: 12mm;
+  margin-bottom: 1mm;
+}
+
+.bp[data-size='A5'] {
+  .bp-sign__line {
+    height: 8mm;
+  }
+  .bp-seller__name {
+    font-size: 13pt;
+  }
+  .bp-band strong {
+    font-size: 11pt;
+  }
+}
+
+.bp-gold {
+  margin-top: 2.5mm;
+
+  td:first-child {
+    width: 35%;
+  }
+}

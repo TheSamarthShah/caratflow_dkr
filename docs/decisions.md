@@ -21,7 +21,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
-| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. |
+| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. A POSTED or VOID bill prints from what it stored, with an append-only copy count (migration 115). |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -41,7 +41,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Add / edit branches: shop details, GSTIN, invoice prefix (`branches.manage`, D18) | ✓ | ✓ | | | |
 | Read the change history (`audit.view`, D15) | ✓ | ✓ | | | ✓ |
 | View bills and held drafts (`sales.view`, D18) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Price a bill, hold and delete drafts (`sales.bill`, D18) | ✓ | ✓ | ✓ | ✓ | |
+| Price a bill, hold and delete drafts, print posted bills (`sales.bill`, D18) | ✓ | ✓ | ✓ | ✓ | |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -152,7 +152,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12) | SELECT, INSERT |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print` (D18) | SELECT, INSERT |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
 | Control | `control.client` | SELECT (clients are created and migrated by the CLI) |
@@ -173,7 +173,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - Trade-off for one VPS per client (D13): `.env` on the VPS still holds both passwords, so this protects against a compromised API process, not against root on the host. One more compose service, and the existing rule that a migration must keep the previous API version working (the API may run on a schema one script ahead).
 - Development: `Database:MigrateOnStartup` (appsettings.Development.json only; refused outside Development) migrates at `dotnet run` with the owner strings, then runs the same startup check on the app login.
 
-## D18 in detail: sales invoices (migrations 112, 113, 114)
+## D18 in detail: sales invoices (migrations 112, 113, 114, 115)
 
 ### Tables
 | Table (`sales.`) | Holds |
@@ -326,6 +326,68 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 - **HUID** matches the line's snapshot; a line posted before 113 has none stored and falls back to the tag's HUIDs. No `tag_huid(huid)` index: EXPLAIN showed the snapshot path can't use it, and the fallback ran as a hashed subplan once per query, with or without it.
 - **Sums strip.** Bill count, net payable and the received amount per payment mode, over the WHOLE filter, POSTED only (a void bill's money was handed back). Bills and payments are added up in separate subqueries, so a bill paid cash + UPI + card is counted once. The count, the page and the sums run in ONE `REPEATABLE READ READ ONLY` transaction: a bill posted meanwhile is in all of them or in none.
 - **Back keeps the list.** Enter or a double click opens `sales/bill/:id`. `PostedBillsState` (root, memory only) keeps the applied filters, the grid's page, page size and sort, and the opened bill; back puts the cursor on that bill if it is still on the page, else selects nothing. An untouched date stays null ("today"), never a fixed day. The state belongs to one client, user and branch (the token's `cid`, `uid`, `bid`): sign-out, an expired session or another token drops it.
+
+### Printing (migration 115, `POST api/sales/invoices/{id}/print`, `Ui/src/app/features/sales/bill-print`)
+A POSTED or VOID bill prints as an A4 or A5 tax invoice from the browser's own print dialog. No PDF library, no new tab (it would have no access token).
+
+**The copy count.**
+- `sales.invoice_print` (`invoice_id`, `copy_no`, `printed_at`, `printed_by`), primary key (`invoice_id`, `copy_no`). No `branch_id`: the invoice has it. No audit columns or change history: it is append-only, so it is its own history (like `inventory.stock_movement`).
+- Append-only twice: `REVOKE UPDATE, DELETE` from `caratflow_app` (D17; `AppRoleCheck` expects SELECT, INSERT), and a trigger that refuses UPDATE, DELETE and TRUNCATE for every login, the owner too, with SQLSTATE `CFV04` → `INVOICE_PRINT_APPEND_ONLY` (409).
+- **A copy means "print opened", not "paper came out".** The server counts when it answers; it can't know whether the dialog was cancelled, the printer jammed or the answer was lost on the way back. Each of those still uses a number, so copy 1 may never have reached paper.
+- **Numbering.** One transaction: the bill row is locked with the repository's `FOR UPDATE` helper (`InvoiceRepository.LockAsync`, this branch only), then `MAX(copy_no) + 1` is inserted. Two counters printing at once wait on the lock and get 1 and 2 (tested with a held lock); the primary key is the backstop. The bill is read with `ReadStoredAsync` on the same connection and transaction.
+- **Refusals, before a copy is used.** Another branch or unknown id: 404. A DRAFT: `INVOICE_NOT_POSTED` (409). No `sales.bill`: 403 (an AUDITOR may view a bill, not print it). A bill posted before 113 has no seller snapshot: `INVOICE_NO_SELLER_DETAILS` (422), because a tax invoice can't be printed with today's shop details.
+- **The answer** is the copy number, the stored bill, the GST summary per HSN and rate (CGST %, SGST %, IGST %), and the column sums of the lines. Both are grouped and added on the server: the browser does no money maths, not even sums.
+
+**The page.**
+- Only what the bill stored: the seller snapshot, the customer snapshot, the line snapshots (item, purity, HUIDs), the stored amounts. No join to today's branch, category or party. State names come from the `GST_STATE_NN` texts. **PAN is never printed** (D7; the print response leaves it out).
+- **SAMPLE.** While `tax_rule_version` is missing, empty or contains `assumed`, every page carries "SAMPLE - NOT A TAX INVOICE": the GST rules are not confirmed by a CA (see "What a CA answer changes").
+- **Copy mark.** Copy 1 says "Original for recipient", later copies "Reprint, copy N".
+- **VOID.** A band "VOID - THIS BILL WAS CANCELLED" on every page, and an outlined "VOID" (SVG text, a grey stroke, no fill) behind the first and the last page. Never a background: browsers drop backgrounds by default.
+- **Amount in words** (Indian style: crore, lakh, thousand) from the exact two-decimal text of net payable. A JSON number loses the trailing zero (1234.50 arrives as 1234.5), so the text is first brought to exactly two decimals with `Decimal`; more than two decimals is refused. English only, an exception to the `msg` rule: Hindi and Gujarati number words are their own grammar, to be done with the languages.
+- Hallmarking charge: not on the page yet. A comment in the template marks its place; nothing is invented until the bill stores it.
+
+**How it prints.**
+- The `BillPrint` component (its own lazy chunk) is rendered with `createComponent` into a host directly under `<body>`. `body.cf-printing` and the print CSS hide everything else, `window.print()` opens the dialog, and the host goes away on `afterprint` (or after a 1 s timer, for a browser that never fires it).
+- `@page` A4 portrait or A5 landscape (named pages), chosen at the counter and remembered per browser (`localStorage`).
+- One outer table: its header holds the SAMPLE/VOID band, so the band repeats on every page. Chrome does not repeat a `position: fixed` element on every page, and clips what overflows a repeated header, so neither carries the band or the watermark. Chrome also stops repeating a header taller than about a quarter of the page, so the band is one compact box even with both marks.
+- The line table's header repeats; a piece (two rows) never splits; the GST summary, totals, old gold and signatures stay together.
+- Page numbers and the bill number sit in the `@page` margin boxes (`counter(page)` / `counter(pages)`), read from CSS variables set on `<html>`.
+- Black on white, no backgrounds: checked as real PDFs from headless Chrome with background graphics off (A4 and A5; 1, 12 and 40 pieces; long names; two HUIDs; IGST; old gold; SAMPLE with VOID; amounts up to 99,99,999.99).
+
+**At the counter.**
+- A Print button and the A4/A5 choice in the posted panel, and `Ctrl+P` (a ScreenAction). It never prints by itself after a post.
+- `Ctrl+P` never prints the screen. On a draft: "Post the bill first". While a post runs or has no answer: wait. Without `sales.bill`: not allowed. The browser menu's own Print on the counter prints one line, "Use the Print button on a posted bill.", never the screen or an empty page.
+- One print at a time. No answer: say so, print nothing; the cashier retries (and may use a copy number for it, see above). The cursor goes back where it was, so `Alt+N` works.
+
+**Rule 46 (CGST Rules) → field**, letters as in the rule:
+
+| Rule 46 | Particular | Printed from |
+|---|---|---|
+| (a) | supplier: name, address, GSTIN | seller snapshot (113) |
+| (b) | serial number, max 16 characters, unique per financial year | `invoice_no` (`PPPP/YYYY/NNNNNN` is at most 16) |
+| (c) | date of issue | `invoice_date` |
+| (d) | registered recipient: name, address, GSTIN | customer snapshot |
+| (e) | unregistered recipient, taxable value ₹50,000 or more: name, address, delivery address, state name and code | customer snapshot and state; delivery address see (o) |
+| (f) | the same below ₹50,000, if the recipient asks | printed when stored |
+| (g) | HSN code | line `hsn_code` |
+| (h) | description | item name, purity, HUIDs, tag |
+| (i) | quantity and unit (UQC) | "1 pc" per piece, weights in grams |
+| (j) | total value | invoice total |
+| (k) | taxable value after discount | line and header taxable value |
+| (l) | rate of tax | GST summary % |
+| (m) | amount of tax | GST summary and totals |
+| (n) | place of supply with the state name (inter-State) | always printed |
+| (o) | delivery address, where different from the place of supply | **not stored**: a counter sale is handed over at the shop |
+| (p) | tax payable on reverse charge | "No" (a retail sale never is) |
+| (q) | signature of the supplier or authorised representative | signature line, signed by hand |
+| (r), (s) | e-invoice QR code / declaration (rule 48(4)) | not printed: below the e-invoice turnover limit; see questions |
+
+**Questions for the jeweller and the CA.**
+1. After a paper jam or a cancelled dialog, the customer's only paper says "Reprint, copy 2". Is that acceptable, or should the first paper that actually came out say "Original for recipient" (which only a person can confirm)?
+2. Rule 48 asks for goods invoices in triplicate (original for recipient, duplicate for transporter, triplicate for supplier). For a counter sale with no transporter, is one original plus the stored bill enough?
+3. Unregistered buyer at ₹50,000 or more: may the customer's address stand in for the delivery address (e), (o)?
+4. Is any shop above the e-invoice turnover limit, so that (r) or the (s) declaration is needed?
+5. Should the hallmarking charge be a separate line on the bill, and at which GST rate?
 
 ### Release note (migration 113)
 After this release **posting stops at every branch whose shop details are incomplete**, with `SHOP_DETAILS_MISSING`. Before updating a shop, the owner (or an admin) completes each branch under Masters > Branches: legal name, address, GSTIN of the branch's state, invoice prefix (City, PIN code, phone and BIS licence are printed when given). Drafts can still be priced and held meanwhile; the counter shows the missing details as a warning. Bills posted before 113 keep no seller snapshot.

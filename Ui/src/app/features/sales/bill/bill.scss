@@ -51,3 +51,9 @@
 .bill-posted__change { font: 600 16px/22px var(--font-sans); }
 .bill-posted__print { margin-left: auto; }
 .bill-posted__next { font: 500 13px/18px var(--font-sans); color: var(--cf-ink-muted); }
+.bill-posted__print { display: flex; align-items: center; gap: var(--cf-space-3); }
+.bill-paper { display: inline-flex; }
+.bill-paper__size { border-radius: 0; min-width: 44px; }
+.bill-paper__size:first-child { border-radius: var(--cf-radius-sm, 4px) 0 0 var(--cf-radius-sm, 4px); }
+.bill-paper__size:last-child { border-radius: 0 var(--cf-radius-sm, 4px) var(--cf-radius-sm, 4px) 0; margin-left: -1px; }
+.bill-paper__size.is-on { background: var(--cf-ink); color: var(--cf-surface); border-color: var(--cf-ink); }

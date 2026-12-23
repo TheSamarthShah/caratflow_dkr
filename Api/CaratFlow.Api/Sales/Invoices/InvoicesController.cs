@@ -12,7 +12,8 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// </summary>
 [ApiController]
 [Route("api/sales/invoices")]
-public sealed class InvoicesController(InvoiceService invoices, InvoicePostService posting, InvoiceList list, MessageService messages) : ControllerBase
+public sealed class InvoicesController(
+    InvoiceService invoices, InvoicePostService posting, InvoicePrintService printing, InvoiceList list, MessageService messages) : ControllerBase
 {
     /// <summary>Prices the bill and writes nothing. POST because the bill is a JSON body.</summary>
     [HttpPost("calculate")]
@@ -30,6 +31,15 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePostServi
     [RequirePermission(Permissions.SalesBill)]
     public async Task<ActionResult<ApiResponse<PostInvoiceResponse>>> Post(long id, [FromBody] PostInvoiceRequest request, CancellationToken ct) =>
         Ok(ApiResponse<PostInvoiceResponse>.Ok(await posting.PostAsync(id, request.RowVersion, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>
+    /// Opens the print of a POSTED or VOID bill: records the next copy number and answers it with the bill as stored.
+    /// Not safe to send again: every call is one more copy ("print opened", D18 "Printing").
+    /// </summary>
+    [HttpPost("{id:long}/print")]
+    [RequirePermission(Permissions.SalesBill)]
+    public async Task<ActionResult<ApiResponse<InvoicePrintResponse>>> Print(long id, CancellationToken ct) =>
+        Ok(ApiResponse<InvoicePrintResponse>.Ok(await printing.PrintAsync(id, ct), HttpContext.TraceIdentifier));
 
     /// <summary>The bill as stored. To price a reopened draft at the current rate, send it to calculate.</summary>
     [HttpGet("{id:long}")]

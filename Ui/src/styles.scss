@@ -30,3 +30,27 @@ body {
   margin: 0;
   // The page ground, font and text colour come from .cf-root (class on <body> in index.html).
 }
+
+// The billing counter (D18 "Printing"): while it is on screen (body.cf-bill-screen) and no bill is being printed
+// (body.cf-printing), anything the browser prints, from its own menu or a Ctrl+P a dialog swallowed, is ONE line that
+// says how to print a bill: never the screen, never a blank page nobody could explain. The counter sets the text
+// (--cf-print-fallback, a CSS string from the message seed). Global because it must reach <body>; a few lines only.
+@media print {
+  body.cf-bill-screen:not(.cf-printing) > * {
+    display: none !important;
+  }
+
+  body.cf-bill-screen:not(.cf-printing) {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body.cf-bill-screen:not(.cf-printing)::before {
+    content: var(--cf-print-fallback, '');
+    display: block;
+    padding: 10mm;
+    color: #000;
+    font: 600 14pt var(--font-sans);
+  }
+}
