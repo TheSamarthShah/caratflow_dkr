@@ -159,6 +159,12 @@ describe('BillPrint', () => {
     expect(root.textContent).not.toMatch(/QWERT9876Y|876Y|\bPAN\b/i);
   });
 
+  it('a walk-in with no name prints the walk-in text, never an empty "Bill to" line', () => {
+    expect(render(printData({ partyId: null, custName: null })).text('.bp-buyer__name')).toBe('BILL_WALK_IN');
+    expect(render(printData({ partyId: null, custName: '  ' })).text('.bp-buyer__name')).toBe('BILL_WALK_IN');
+    expect(render(printData()).text('.bp-buyer__name')).toBe('Ramesh Patel');
+  });
+
   it('shows the paper size as a named page', () => {
     expect(render(printData(), 'A5').at('.bp')!.dataset['size']).toBe('A5');
   });
@@ -189,6 +195,18 @@ describe('BillPrintService', () => {
     expect(document.querySelector('.cf-print-host')).toBeNull();
     expect(document.body.classList).not.toContain('cf-printing');
     expect(document.documentElement.style.getPropertyValue('--cf-print-doc')).toBe('');
+  });
+
+  it('load() fetches the print page once; a failed load is tried again the next time', async () => {
+    const service = TestBed.inject(BillPrintService);
+    const page = vi.fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
+      .mockResolvedValue({ BillPrint });
+    (service as unknown as { importPage: typeof page }).importPage = page;
+    await expect(service.load()).rejects.toThrow(TypeError);
+    await service.load();
+    await service.load();
+    expect(page).toHaveBeenCalledTimes(2);
   });
 
   it('remembers the paper per browser', () => {

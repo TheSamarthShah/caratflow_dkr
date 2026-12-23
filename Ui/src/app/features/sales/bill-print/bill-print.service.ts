@@ -1,6 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { ApplicationRef, createComponent, EnvironmentInjector, inject, Injectable } from '@angular/core';
 import { MessageService } from '../../../core/services/message.service';
+// `import type` is erased at compile time: the class is only named as a type here, so it stays in its lazy chunk.
+import type { BillPrint } from './bill-print';
 import { InvoicePrint, PaperSize } from './print-model';
 
 const SIZE_KEY = 'cf.print.size';
@@ -30,6 +32,27 @@ export class BillPrintService {
     this.storage()?.setItem(SIZE_KEY, size);
   }
 
+  /**
+   * Loads the print page's chunk (once). The counter calls it BEFORE asking the server for a copy: a chunk that can't
+   * load (connection lost, or a new release removed the old file) must fail before a copy is counted, not after.
+   * A failed load is forgotten, so the next print tries again instead of repeating the same rejection.
+   */
+  load(): Promise<typeof BillPrint> {
+    this.page ??= this.importPage().then(
+      (m) => m.BillPrint,
+      (error: unknown) => {
+        this.page = null;
+        throw error;
+      },
+    );
+    return this.page;
+  }
+
+  private page: Promise<typeof BillPrint> | null = null;
+  // A dynamic import() is its own chunk: the print page costs the counter nothing until the first print. A field, so
+  // a spec can make it fail.
+  private importPage = () => import('./bill-print');
+
   /** Resolves when the print dialog has closed and the page is gone again. */
   async print(data: InvoicePrint, size = this.size()): Promise<void> {
     const unmount = await this.mount(data, size);
@@ -57,8 +80,7 @@ export class BillPrintService {
    * (/dev/bill-print) uses it so headless Chrome can make real PDFs of the same page.
    */
   async mount(data: InvoicePrint, size: PaperSize): Promise<() => void> {
-    // A dynamic import() is its own chunk: the print page costs the counter nothing until the first print.
-    const { BillPrint } = await import('./bill-print');
+    const BillPrint = await this.load();
     const doc = this.document;
     const root = doc.documentElement;
     const host = doc.createElement('div');

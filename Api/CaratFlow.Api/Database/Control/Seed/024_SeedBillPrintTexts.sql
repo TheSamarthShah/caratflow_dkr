@@ -24,7 +24,9 @@ VALUES ('BILL_PRINT_POST_FIRST',  'SALES', 'CLIENT', 'INFO',    'TOAST'),
        ('BILL_PRINT_WAIT_POST',   'SALES', 'CLIENT', 'INFO',    'TOAST'),
        ('BILL_PRINT_NOT_ALLOWED', 'SALES', 'CLIENT', 'WARNING', 'TOAST'),
        ('BILL_PRINT_NO_ANSWER',   'SALES', 'CLIENT', 'ERROR',   'TOAST'),
-       ('BILL_PRINT_REFUSED',     'SALES', 'CLIENT', 'ERROR',   'TOAST')
+       ('BILL_PRINT_REFUSED',     'SALES', 'CLIENT', 'ERROR',   'TOAST'),
+       ('BILL_PRINT_LOAD_FAILED', 'SALES', 'CLIENT', 'ERROR',   'TOAST'),
+       ('BILL_PRINT_FAILED',      'SALES', 'CLIENT', 'ERROR',   'TOAST')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO core.app_message_translations (message_code, lang_code, title, message_text)
@@ -32,7 +34,10 @@ VALUES ('BILL_PRINT_POST_FIRST',  'en', NULL, 'Post the bill first. Only a poste
        ('BILL_PRINT_WAIT_POST',   'en', NULL, 'The bill is still being posted. Wait until it shows its number, then print.'),
        ('BILL_PRINT_NOT_ALLOWED', 'en', NULL, 'You may look at bills, but not print them. Ask a cashier or the manager.'),
        ('BILL_PRINT_NO_ANSWER',   'en', NULL, 'The server did not answer, so nothing was printed. Press Print again.'),
-       ('BILL_PRINT_REFUSED',     'en', NULL, 'This bill could not be printed.')
+       ('BILL_PRINT_REFUSED',     'en', NULL, 'This bill could not be printed.'),
+       ('BILL_PRINT_LOAD_FAILED', 'en', NULL,
+        'The print page could not be loaded, so nothing was printed and no copy was counted. Check the connection and press Print again; if it keeps failing, reload the page.'),
+       ('BILL_PRINT_FAILED',      'en', NULL, 'Copy {{n}} was counted but did not print. Press Print again.')
 ON CONFLICT (message_code, lang_code) DO NOTHING;
 
 -- 3. Captions: the counter's print slot and the printed page

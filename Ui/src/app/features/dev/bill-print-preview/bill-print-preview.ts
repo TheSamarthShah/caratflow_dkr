@@ -8,7 +8,8 @@ import { InvoicePrint, PaperSize } from '../../sales/bill-print/print-model';
 /**
  * Dev only (/dev/bill-print, isDevMode): mounts the printed tax invoice with a MADE-UP bill, through the same
  * BillPrintService.mount() a real print uses, so headless Chrome can print it to PDF and every page can be looked at.
- * Query: size=A4|A5, items=N, igst=1, gold=1, sample=1, void=1, copy=N. Nothing here talks to the API.
+ * Query: size=A4|A5, items=N, igst=1, gold=1, sample=1, void=1, copy=N, max=1 (every money total 99,99,99,999.99 and the
+ * weight sums 9,999.999: the widest figures the totals must fit), walkin=1 (no customer name). Nothing here talks to the API.
  * Sets body[data-print-ready] once the page is in place.
  */
 @Component({
@@ -29,6 +30,8 @@ export class BillPrintPreview implements OnInit {
       items: Number(q.get('items') ?? 12), igst: q.get('igst') === '1', gold: q.get('gold') === '1',
       sample: q.get('sample') === '1', void: q.get('void') === '1', copy: Number(q.get('copy') ?? 1),
     });
+    if (q.get('max') === '1') widest(data);
+    if (q.get('walkin') === '1') Object.assign(data.bill, { partyId: null, custName: null, custPhone: null, custAddress: null });
     document.body.classList.add('cf-print-preview');
     const unmount = await this.printer.mount(data, size);
     document.body.dataset['printReady'] = 'true';
@@ -132,4 +135,24 @@ function fakeBill(o: { items: number; igst: boolean; gold: boolean; sample: bool
       discountAmount: sum.discount.toNumber(), taxableValue: sum.taxable.toNumber(),
     },
   };
+}
+
+/** Every money total at 99,99,99,999.99 and the weight sums at 9,999.999: the widest figures the totals must fit. */
+function widest(data: InvoicePrint): void {
+  const money = 999999999.99; // 99,99,99,999.99
+  const weight = 9999.999;
+  Object.assign(data.sums, {
+    grossWt: weight, stoneWt: weight, netWt: weight,
+    metalValue: money, makingAmount: money, stoneAmount: money, discountAmount: money, taxableValue: money,
+  });
+  const t = data.bill.totals;
+  Object.assign(t, {
+    taxableTotal: money, invoiceTotal: money, netPayable: money, paidTotal: money,
+    cgstTotal: t.isInterState ? 0 : money, sgstTotal: t.isInterState ? 0 : money, igstTotal: t.isInterState ? money : 0,
+    oldGoldTotal: t.oldGoldTotal ? money : 0, roundOff: -0.49,
+  });
+  data.bill.payments = data.bill.payments.map((p) => ({ ...p, amount: money }));
+  data.taxSummary = data.taxSummary.map((r) => ({
+    ...r, taxableValue: money, cgstAmount: r.cgstAmount ? money : 0, sgstAmount: r.sgstAmount ? money : 0, igstAmount: r.igstAmount ? money : 0,
+  }));
 }

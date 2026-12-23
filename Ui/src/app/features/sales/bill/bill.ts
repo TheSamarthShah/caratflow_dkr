@@ -1097,8 +1097,17 @@ export class Bill implements CfScreenTemplate {
 
     const back = this.document.activeElement as HTMLElement | null;
     const mine = this.shown;
-    this.printing.set(true);
+    this.printing.set(true); // before the load: a second Ctrl+P during it does nothing
     try {
+      // The print page first: if its chunk can't load, nothing is printed and the server counts no copy.
+      try {
+        await this.printer.load();
+      } catch {
+        if (mine === this.shown) this.messages.showCode('BILL_PRINT_LOAD_FAILED');
+        return;
+      }
+      // The cashier went on to the next bill during the load: never count a copy of the old one.
+      if (mine !== this.shown) return;
       let data;
       try {
         data = await this.api.print(stored.id);
@@ -1110,7 +1119,12 @@ export class Bill implements CfScreenTemplate {
       }
       // The cashier went on to the next bill meanwhile: don't throw a print dialog over it.
       if (mine !== this.shown) return;
-      await this.printer.print(data, this.paperSize());
+      try {
+        await this.printer.print(data, this.paperSize());
+      } catch {
+        // The copy is counted already: say so, so the next "Reprint, copy N+1" is no surprise.
+        this.messages.showCode('BILL_PRINT_FAILED', { n: data.copyNo });
+      }
     } finally {
       this.printing.set(false);
       // Focus back where it was (or the posted panel), so Alt+N still starts the next bill at once.

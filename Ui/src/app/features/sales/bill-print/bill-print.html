@@ -78,7 +78,8 @@
           <section class="bp-parties">
             <div class="bp-buyer" data-cf-field="buyer">
               <div class="bp-label">{{ 'PRINT_BILL_TO' | msg }}</div>
-              <div class="bp-buyer__name">{{ bill().custName }}</div>
+              <!-- A walk-in with no name: the counter's walk-in text, never an empty line. -->
+              <div class="bp-buyer__name">{{ bill().custName?.trim() || ('BILL_WALK_IN' | msg) }}</div>
               @if (bill().custAddress) {
                 <div class="bp-pre">{{ bill().custAddress }}</div>
               }

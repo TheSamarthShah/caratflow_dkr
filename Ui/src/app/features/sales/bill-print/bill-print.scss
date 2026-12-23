@@ -169,8 +169,11 @@
 }
 
 // VOID: outline letters in grey, behind everything (z-index -1, no element here has a background to hide them). Placed
-// over the bill's header and over the totals (see the template); its box has no height, so it takes no space.
-// The figures print solid black over the thin outline.
+// over the bill's header and over the totals (see the template). Absolute, so it takes no space; the figures print solid
+// black over the thin outline.
+// Its box has a FIXED height and clips what's outside it (overflow: clip), so the SVG can never hang below the content:
+// an SVG of height: auto is width / 2 high (about 97 mm on A5 landscape), and what hung below the totals added an almost
+// empty last page without the bands. The letters scale into the box (preserveAspectRatio meet), so nothing is cut off.
 .bp,
 .bp-close {
   position: relative;
@@ -181,14 +184,15 @@
   top: 8mm;
   left: 0;
   right: 0;
-  height: 0;
+  height: 80mm; // over the bill's header; well inside page 1 even on A5 landscape (about 130 mm of content)
   z-index: -1;
   pointer-events: none;
+  overflow: clip;
 
   svg {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
   }
 
   text {
@@ -279,23 +283,27 @@
 }
 
 // ---- lines -------------------------------------------------------------------------------------------------------
+// Widths for the widest totals, on both papers (A4 190 mm, A5 landscape 194 mm of content): every amount column holds
+// 99,99,99,999.99 in bold with its padding, every weight 9,999.999, the rate column 7,250.0000 and "Pieces 40".
+// Measured in Chrome's PDFs: A4 bold at 0.92em (the sums row) is about 82 px + 8 px padding of the 90.5 px a 12.6%
+// column gets; A5 8pt bold about 79 + 8 of 92.4 px. A5 keeps its 8pt: wider columns, not smaller text.
 .bp-lines {
   table-layout: fixed;
 
   .c-no {
-    width: 4%;
+    width: 3%;
   }
   .c-wt {
-    width: 8.5%;
+    width: 8.2%;
   }
   .c-rate {
-    width: 10%;
+    width: 9.4%;
   }
   .c-amt {
-    width: 11.5%;
+    width: 12.6%;
   }
   .c-tax {
-    width: 14.5%;
+    width: 12.6%;
   }
 
   // The header repeats on every page (Chrome repeats a <thead> by itself; display says so explicitly).
@@ -349,6 +357,11 @@
     }
   }
 
+  // A4 only: its sums row at 9pt would not fit 99,99,99,999.99 next to the next column. A5 is 8pt already.
+  .bp[data-size='A4'] & .bp-sums td {
+    font-size: 0.92em;
+  }
+
   .bp-sums__label {
     text-align: right;
     white-space: nowrap;
@@ -360,6 +373,12 @@
 // signatures stay on the page with the amount they sign for.
 .bp-close {
   break-inside: avoid;
+
+  // Over the totals: exactly the block's own box. The block never splits, so the mark never crosses a page end.
+  > .bp-watermark {
+    inset: 0;
+    height: auto;
+  }
 }
 
 .bp-end {
@@ -470,6 +489,9 @@
 }
 
 .bp[data-size='A5'] {
+  .bp-watermark {
+    height: 60mm;
+  }
   .bp-sign__line {
     height: 8mm;
   }

@@ -83,7 +83,10 @@ const api = {
   print: vi.fn<(id: number) => Promise<InvoicePrint>>(),
 };
 /** The print page itself is BillPrint's spec; here only what the counter hands it. */
-const printer = { size: vi.fn(() => 'A4' as const), setSize: vi.fn(), print: vi.fn<(data: InvoicePrint, size: string) => Promise<void>>() };
+const printer = {
+  size: vi.fn(() => 'A4' as const), setSize: vi.fn(), load: vi.fn<() => Promise<void>>(),
+  print: vi.fn<(data: InvoicePrint, size: string) => Promise<void>>(),
+};
 
 /** A refused call as the interceptor rethrows it. */
 const refusal = (status: number, code: string, field?: string, params?: Row) => ({
@@ -104,8 +107,9 @@ beforeEach(() => {
   warnings = [];
   version = 0;
   keys = new Map();
-  for (const f of [...Object.values(api), ask, discardChanges, printer.setSize, printer.print]) f.mockReset();
+  for (const f of [...Object.values(api), ask, discardChanges, printer.setSize, printer.load, printer.print]) f.mockReset();
   api.print.mockImplementation(async () => ({ copyNo: 1, bill: stored!, taxSummary: [], sums: {} as InvoicePrint['sums'] }));
+  printer.load.mockResolvedValue(undefined);
   printer.print.mockResolvedValue(undefined);
   api.calculate.mockImplementation((body) => of(answer(body)));
   api.save.mockImplementation(async (body) => store(body));
@@ -1411,6 +1415,51 @@ describe('printing', () => {
     await press('p', ctrlP);
     expect(api.print).toHaveBeenCalledTimes(2);
     expect(printer.print).toHaveBeenCalledOnce();
+  });
+
+  it('the print page fails to load: says so, asks the server nothing (no copy counted), and the next try is copy 1', async () => {
+    const codes = shownCodes();
+    printer.load.mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+    const { press, at } = await openPosted();
+    const button = at<HTMLButtonElement>('[data-cf-action="print"]')!;
+    button.focus();
+    await press('p', ctrlP);
+    expect(codes()).toEqual(['BILL_PRINT_LOAD_FAILED']);
+    expect(api.print).not.toHaveBeenCalled();
+    expect(printer.print).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button); // the focus comes back
+
+    await press('p', ctrlP);
+    expect(printer.load).toHaveBeenCalledTimes(2);
+    expect(api.print).toHaveBeenCalledOnce(); // the only copy the server counted
+    expect(printer.print).toHaveBeenCalledOnce();
+    expect(printer.print.mock.calls[0][0].copyNo).toBe(1);
+  });
+
+  it('printing fails after the server counted the copy: says which copy was counted', async () => {
+    api.print.mockImplementationOnce(async () => ({ copyNo: 3, bill: stored!, taxSummary: [], sums: {} as InvoicePrint['sums'] }));
+    printer.print.mockRejectedValueOnce(new Error('render failed'));
+    const show = vi.spyOn(TestBed.inject(MessageService), 'showCode');
+    const { press } = await openPosted();
+    await press('p', ctrlP);
+    expect(show.mock.calls).toEqual([['BILL_PRINT_FAILED', { n: 3 }]]);
+  });
+
+  it('the next bill is opened while the print page loads: the old bill is not sent to the server (no copy counted)', async () => {
+    const loaded = later<void>();
+    printer.load.mockReturnValueOnce(loaded.promise);
+    const codes = shownCodes();
+    const { press, at, settle } = await openPosted();
+    await press('p', ctrlP);
+    expect(at<HTMLButtonElement>('[data-cf-action="print"]')!.disabled).toBe(true); // printing already, during the load
+    await press('p', ctrlP);
+    expect(printer.load).toHaveBeenCalledOnce(); // one print at a time, also while loading
+    await press('n', { altKey: true });
+    loaded.resolve();
+    await settle();
+    expect(api.print).not.toHaveBeenCalled();
+    expect(printer.print).not.toHaveBeenCalled();
+    expect(codes()).toEqual([]);
   });
 
   it('a refusal shows the server\'s message and prints nothing', async () => {
