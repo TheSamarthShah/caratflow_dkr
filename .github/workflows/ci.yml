@@ -1,4 +1,4 @@
-# CI: every push to any branch runs all API and UI tests. Also startable by hand ("Run workflow").
+# CI: every push to any branch runs all API and UI tests and the production smoke test (job "images").
 # No pull_request trigger on purpose: one developer, so a PR run would only repeat the push run.
 name: CI
 
@@ -193,3 +193,28 @@ jobs:
           path: Ui/test-results
           retention-days: 7
           if-no-files-found: ignore
+
+  # Production smoke test (ops/ci/smoke.sh): builds both images from the Dockerfiles, starts db + migrate + api + ui
+  # from docker-compose.prod.yml (override ops/ci/compose.ci.yml, everything named cfci2), and checks the running
+  # setup through NGINX on HTTPS. The images stay on the runner: no registry login, nothing is pushed.
+  # Independent of the other two jobs, so one push shows every failure.
+  images:
+    name: Images (build + production smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fast, no Docker: the smoke test's helpers and the package checkers on saved example outputs.
+      - name: Test the CI scripts
+        run: bash ops/ci/test-ci-scripts.sh
+
+      # Cleans up after itself, also when it fails or the job is cancelled; prints the containers' logs
+      # (secrets hidden) on a failure, and its phase durations to the run summary.
+      - name: Smoke test
+        run: bash ops/ci/smoke.sh

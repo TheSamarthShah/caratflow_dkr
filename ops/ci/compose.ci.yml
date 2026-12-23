@@ -1,0 +1,45 @@
+# Override for the CI smoke test (ops/ci/smoke.sh), used on top of docker-compose.prod.yml:
+#   docker compose -p cfci2 --env-file <throwaway env> -f docker-compose.prod.yml -f ops/ci/compose.ci.yml ...
+# Everything gets the cfci2 prefix, so the test never meets a real deployment or a dev stack on the same Docker
+# (the production file has fixed names such as caratflow_db). smoke.sh checks the merged result before it starts.
+# `!override` (Compose 2.24+) replaces a list instead of merging it with the production file's list.
+name: cfci2
+
+services:
+  db:
+    container_name: cfci2_db
+
+  migrate:
+    container_name: cfci2_migrate
+    image: cfci2-caratflow:api-smoke   # built by smoke.sh; never pulled, never pushed
+    pull_policy: never
+
+  api:
+    container_name: cfci2_api
+    image: cfci2-caratflow:api-smoke
+    pull_policy: never
+
+  ui:
+    container_name: cfci2_ui
+    image: cfci2-caratflow:ui-smoke
+    pull_policy: never
+    volumes: !override
+      - ${CFCI2_CERT_DIR:?CFCI2_CERT_DIR is not set}:/etc/nginx/certs:ro
+    ports: !override
+      # Loopback only: the test's NGINX is never reachable from the network.
+      - "127.0.0.1:${UI_PORT:?}:80"
+      - "127.0.0.1:${UI_HTTPS_PORT:?}:443"
+
+  # Not part of the test: it would bind-mount ./ops/backup and ./backups. A profile nobody enables keeps it
+  # out of `up`, and the name keeps even an accidental start away from caratflow_backup.
+  backup:
+    container_name: cfci2_backup
+    profiles: [cfci2-never]
+
+volumes:
+  pgdata:
+    name: cfci2_pgdata
+
+networks:
+  internal_network:
+    name: cfci2_internal_network
