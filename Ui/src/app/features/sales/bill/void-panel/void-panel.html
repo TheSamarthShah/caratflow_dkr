@@ -23,8 +23,9 @@
       @for (w of warnings(); track $index) { <div class="void-panel__warning">{{ w }}</div> }
     </cf-banner>
   }
-  @if (otherMessages().length) {
+  @if (refundErrorTexts().length || otherMessages().length) {
     <cf-banner kind="error" data-cf-field="voidMessages">
+      @for (m of refundErrorTexts(); track $index) { <div data-cf-field="voidRefundError">{{ m }}</div> }
       @for (m of otherMessages(); track $index) { <div>{{ m }}</div> }
     </cf-banner>
   }

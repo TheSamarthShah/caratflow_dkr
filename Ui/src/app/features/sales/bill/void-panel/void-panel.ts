@@ -92,6 +92,19 @@ export class VoidPanel {
    */
   private readonly rendered = signal(false);
 
+  /**
+   * What is wrong in the refunds, as TEXT: a cell shows its error only as a red border and a tooltip, which a cashier
+   * on the keyboard never sees. One line per error the grid shows (after a check, plus the server's), row number first.
+   */
+  readonly refundErrorTexts = computed(() => {
+    if (!this.rendered() || !this.hasPayments()) return [];
+    const grid = this.refunds();
+    const keys: readonly (RowKey | undefined)[] = grid.rows().map((r) => grid.keyOf(r));
+    return grid.errors().map((e) => this.text.resolve('VOID_REFUND_ROW_ERROR', {
+      row: keys.indexOf(e.rowKey) + 1, field: e.label, message: e.text,
+    }).text);
+  });
+
   /** Warn, never block: the cashier may still void. */
   readonly warnings = computed(() => {
     const out: string[] = [];
@@ -123,7 +136,8 @@ export class VoidPanel {
   }
 
   /**
-   * What to send, or null when something is missing (the form and grid then show it, and the cursor goes there). Ends an
+   * What to send, or null when something is missing (the form and grid then show it, the panel lists the refund errors
+   * as text, and the cursor goes to the first field or cell with an error). Ends an
    * open cell edit first. Blank lines (no amount) are left out; the server says if the sum is then wrong.
    */
   request(): VoidInput | null {
@@ -134,7 +148,8 @@ export class VoidPanel {
       return null;
     }
     if (!gridOk) {
-      this.refunds().focusFirst();
+      // The cell that is wrong (e.g. a UPI refund without its reference), not the first cell, which is usually fine.
+      if (!this.refunds().focusFirstError()) this.refunds().focusFirst();
       return null;
     }
     const grid = this.refunds();

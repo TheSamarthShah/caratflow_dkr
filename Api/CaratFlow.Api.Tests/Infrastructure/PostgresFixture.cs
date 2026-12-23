@@ -50,6 +50,13 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>caratflow_app, host + credentials, no database: the shape of ConnectionStrings:ClientTemplate.</summary>
     public string AppClientTemplate { get; private set; } = "";
 
+    /// <summary>O2: caratflow_backup (read only), host + credentials, no database. Random password per run.</summary>
+    public string BackupClientTemplate { get; private set; } = "";
+
+    /// <summary>A connection as caratflow_backup to <paramref name="dbName"/> (a client DB or caratflow_control).</summary>
+    public NpgsqlConnection OpenBackup(string dbName) =>
+        new(new NpgsqlConnectionStringBuilder(BackupClientTemplate) { Database = dbName }.ConnectionString);
+
     public CaratFlowApp App { get; private set; } = null!;
     public TestClient ClientA { get; private set; } = null!;
     public TestClient ClientB { get; private set; } = null!;
@@ -70,6 +77,11 @@ public sealed class PostgresFixture : IAsyncLifetime
         AppControlConnectionString = new NpgsqlConnectionStringBuilder(AppClientTemplate) { Database = "caratflow_control" }.ConnectionString;
         DatabaseMigrator.MigrateControl(ControlConnectionString);
         await DatabaseLogins.EnsureAppLoginAsync(ControlConnectionString, AppControlConnectionString);
+        // O2: the backup service's read-only login, set the same way.
+        var backupPassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+        BackupClientTemplate = new NpgsqlConnectionStringBuilder(ClientTemplate)
+            { Username = DatabaseLogins.BackupRole, Password = backupPassword, Pooling = false }.ConnectionString; // CONNECTION LIMIT 3: no idle pool
+        await DatabaseLogins.EnsureBackupLoginAsync(ControlConnectionString, backupPassword, AppControlConnectionString);
 
         // Starting the host runs Program.cs: the startup check (no clients yet).
         App = new CaratFlowApp(AppControlConnectionString, AppClientTemplate);

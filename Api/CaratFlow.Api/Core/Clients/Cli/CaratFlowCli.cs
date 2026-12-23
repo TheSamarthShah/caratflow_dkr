@@ -12,6 +12,8 @@ namespace CaratFlow.Api.Core.Clients.Cli;
 /// <param name="ClientTemplate">The OWNER login's client template (ConnectionStrings:ClientTemplateOwner).</param>
 /// <param name="AppControlConnectionString">The API's login (ConnectionStrings:Control). Set: every migration of
 /// the control DB also gives caratflow_app LOGIN with this string's password.</param>
+/// <param name="BackupPassword">O2: BACKUP_DB_PASSWORD. Set: every migration of the control DB also gives
+/// caratflow_backup LOGIN with it.</param>
 public sealed record CliContext(
     string ControlConnectionString,
     string ClientTemplate,
@@ -19,7 +21,8 @@ public sealed record CliContext(
     TextWriter Error,
     TextReader In,
     TimeProvider Clock,
-    string? AppControlConnectionString = null);
+    string? AppControlConnectionString = null,
+    string? BackupPassword = null);
 
 /// <summary>
 /// Admin commands run by the same executable as the API (<c>dotnet CaratFlow.Api.dll migrate clients</c>),
@@ -55,11 +58,35 @@ public static class CaratFlowCli
             return ExitUsage;
         }
 
+        string? backupPassword = null;
+        if (builder.Configuration["Database:BackupPasswordFile"] is { Length: > 0 } backupFile)
+        {
+            if (ReadSecretFile(backupFile) is not { } read)
+            {
+                await Console.Error.WriteLineAsync(
+                    "BACKUP_DB_PASSWORD is empty or missing in .env (Database:BackupPasswordFile has no value). The backup service needs it. See .env.example.");
+                return ExitUsage;
+            }
+            backupPassword = read;
+        }
+
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
         return await RunAsync(args, new CliContext(control, template, Console.Out, Console.Error, Console.In, TimeProvider.System,
-            string.IsNullOrWhiteSpace(appControl) ? null : appControl), cts.Token);
+            string.IsNullOrWhiteSpace(appControl) ? null : appControl, backupPassword), cts.Token);
+    }
+
+    /// <summary>
+    /// A docker compose secret (<c>secrets: name: environment: VAR</c>): the value of VAR as a file under /run/secrets, so
+    /// it never shows in <c>docker inspect</c>. An EMPTY variable gives no file at all: null, like an empty file.
+    /// A line break at the end (a file written by hand) is not part of the password.
+    /// </summary>
+    internal static string? ReadSecretFile(string path)
+    {
+        if (!File.Exists(path)) return null;
+        var value = File.ReadAllText(path).TrimEnd('\r', '\n');
+        return value.Length == 0 ? null : value;
     }
 
     public static async Task<int> RunAsync(string[] args, CliContext ctx, CancellationToken ct = default)
@@ -126,6 +153,11 @@ public static class CaratFlowCli
         {
             await DatabaseLogins.EnsureAppLoginAsync(ctx.ControlConnectionString, app, ct);
             await ctx.Out.WriteLineAsync($"Login {DatabaseLogins.AppRole}: password set from ConnectionStrings:Control.");
+        }
+        if (ctx.BackupPassword is { } backup)
+        {
+            await DatabaseLogins.EnsureBackupLoginAsync(ctx.ControlConnectionString, backup, ctx.AppControlConnectionString, ct);
+            await ctx.Out.WriteLineAsync($"Login {DatabaseLogins.BackupRole}: password set from BACKUP_DB_PASSWORD.");
         }
     }
 

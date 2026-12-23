@@ -38,6 +38,12 @@ public static partial class DatabaseLogins
     /// <summary>The API's login. Fixed: migrations 111 (client) and 007 (control) grant to this name.</summary>
     public const string AppRole = "caratflow_app";
 
+    /// <summary>
+    /// O2: the backup service's login (pg_dump). Read only: CONNECT, USAGE, SELECT (control script 008, client
+    /// script 117). Never the API's: <see cref="AppRoleCheck"/> refuses to start on it.
+    /// </summary>
+    public const string BackupRole = "caratflow_backup";
+
     public const int MinAppPasswordLength = 16;
 
     /// <summary>
@@ -56,22 +62,54 @@ public static partial class DatabaseLogins
             throw new InvalidOperationException(
                 $"ConnectionStrings:Control must sign in as '{AppRole}' (D17), not as another login.");
         var password = app.Password ?? "";
-        if (password.StartsWith("replace_with", StringComparison.OrdinalIgnoreCase))
+        CheckPassword(password, "the password of ConnectionStrings:Control (APP_DB_PASSWORD)");
+        await SetLoginPasswordAsync(ownerConnectionString, AppRole, password, ct);
+    }
+
+    /// <summary>
+    /// O2: gives <see cref="BackupRole"/> LOGIN and <paramref name="backupPassword"/> (env <c>BACKUP_DB_PASSWORD</c>,
+    /// read by <c>migrate</c> from a compose secret file), the same way as the app's. Refused when it equals the
+    /// owner's or the app's password: one leaked password must not open a second login.
+    /// </summary>
+    public static async Task EnsureBackupLoginAsync(
+        string ownerConnectionString, string backupPassword, string? appConnectionString, CancellationToken ct = default)
+    {
+        CheckPassword(backupPassword, "BACKUP_DB_PASSWORD");
+        var owner = new NpgsqlConnectionStringBuilder(ownerConnectionString).Password;
+        var app = appConnectionString is null ? null : new NpgsqlConnectionStringBuilder(appConnectionString).Password;
+        if (string.Equals(backupPassword, owner, StringComparison.Ordinal) || string.Equals(backupPassword, app, StringComparison.Ordinal))
             throw new InvalidOperationException(
-                "The password of ConnectionStrings:Control (APP_DB_PASSWORD) is still the .env.example placeholder.");
+                "BACKUP_DB_PASSWORD must differ from POSTGRES_PASSWORD and APP_DB_PASSWORD. See .env.example for how to generate one.");
+        await SetLoginPasswordAsync(ownerConnectionString, BackupRole, backupPassword, ct);
+    }
+
+    /// <summary>The .env.example placeholder, too short, or not printable ASCII: refused. Messages name the setting, never the value.</summary>
+    private static void CheckPassword(string password, string setting)
+    {
+        if (password.StartsWith("replace_with", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"{Capitalize(setting)} is still the .env.example placeholder.");
         if (password.Length < MinAppPasswordLength || !PrintableAscii().IsMatch(password))
             throw new InvalidOperationException(
-                $"The password of ConnectionStrings:Control (APP_DB_PASSWORD) must be at least {MinAppPasswordLength} " +
+                $"{Capitalize(setting)} must be at least {MinAppPasswordLength} " +
                 "printable ASCII characters without spaces. See .env.example for how to generate one.");
+    }
 
+    private static string Capitalize(string s) => char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>
+    /// The server receives a SCRAM-SHA-256 verifier computed here, never the password itself, so the password
+    /// cannot end up in the PostgreSQL log or in pg_stat_statements.
+    /// </summary>
+    private static async Task SetLoginPasswordAsync(string ownerConnectionString, string role, string password, CancellationToken ct)
+    {
         var verifier = ScramSha256Verifier(password);
-        // The verifier is base64 + '$' + ':' + digits only (checked), so it is safe inside the quotes:
-        // ALTER ROLE takes no bind parameters.
+        // The verifier is base64 + '$' + ':' + digits only (checked), and the role one of our constants, so both are
+        // safe inside the statement: ALTER ROLE takes no bind parameters.
         if (!VerifierShape().IsMatch(verifier)) throw new InvalidOperationException("Unexpected SCRAM verifier format.");
 
         await using var conn = new NpgsqlConnection(ownerConnectionString);
         await conn.OpenAsync(ct);
-        await using var cmd = new NpgsqlCommand($"ALTER ROLE {AppRole} WITH LOGIN PASSWORD '{verifier}'", conn);
+        await using var cmd = new NpgsqlCommand($"ALTER ROLE {role} WITH LOGIN PASSWORD '{verifier}'", conn);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

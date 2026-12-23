@@ -69,6 +69,7 @@ INSERT INTO tmp_invoice_void_texts (code, caption) VALUES
     ('VOID_CONFIRM',                'Void now'),
     ('VOID_WARN_EARLIER_MONTH',     'This bill is from an earlier month: its GST may already be filed. Ask your CA.'),
     ('VOID_WARN_MORE_CASH',         'More cash back (₹{{refunded}}) than was paid in cash (₹{{paid}}).'),
+    ('VOID_REFUND_ROW_ERROR',       'Refund {{row}}, {{field}}: {{message}}'),
     -- the posted bills list
     ('BILLS_VOIDED',                'Voided'),
     ('BILLS_REFUNDED',              'Given back'),

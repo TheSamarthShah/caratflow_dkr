@@ -4,9 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CfForm } from '@cf/ui/form';
 import { CfGrid } from '@cf/ui/grid';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideCfUi } from '../../../../cf-ui.providers';
 import { ApiMessage } from '../../../../core/models/api.model';
+import { MessageService } from '../../../../core/services/message.service';
 import { InvoiceDto } from '../bill-model';
 import { VoidPanel } from './void-panel';
 
@@ -69,6 +70,23 @@ describe('VoidPanel', () => {
       refunds: [{ mode: 'CASH', amount: 600, reference: null }, { mode: 'UPI', amount: 400, reference: 'REFUND-UTR' }],
       oldGoldReturned: false,
     });
+  });
+
+  it('a refund without its reference: the cursor goes to THAT cell and the panel says what is wrong, as text', async () => {
+    const resolve = vi.spyOn(TestBed.inject(MessageService), 'resolve');
+    const { fixture, panel, grid, form, settle } = await render(bill());
+    form().set({ reason: 'Wrong customer' });
+    await settle();
+    expect(panel.request()).toBeNull();
+    await settle();
+
+    // Row 2 (UPI), not row 1's first cell, which is fine.
+    const active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('data-cf-field')).toBe('reference');
+    expect(active.getAttribute('data-cf-row')).toBe(String(grid().keyOf(grid().rows()[1])));
+    const lines = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-cf-field="voidRefundError"]');
+    expect(lines).toHaveLength(1);
+    expect(resolve).toHaveBeenCalledWith('VOID_REFUND_ROW_ERROR', expect.objectContaining({ row: 2 }));
   });
 
   it('warns, without blocking, about an earlier month (GST may be filed) and more cash back than was paid in cash', async () => {

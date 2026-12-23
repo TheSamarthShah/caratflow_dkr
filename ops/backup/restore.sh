@@ -3,7 +3,14 @@
 # roles first, then the control DB, then each client DB, each with pg_restore --create (the database keeps its
 # owner, settings and CONNECT grants).
 #
-#   restore.sh <backup folder> [--overwrite-existing]
+#   restore.sh [--owner-password-stdin] <backup folder> [--overwrite-existing]
+#
+# It needs the OWNER login (it creates databases and roles); the backup service's own login, caratflow_backup, may
+# only read and is refused here. O2: the owner password reaches this one run through stdin (--owner-password-stdin,
+# its first line), never through an argument (`ps`) or a container variable (`docker inspect`):
+#   grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2- | docker compose -f docker-compose.prod.yml run --rm -T --no-deps \
+#     -e PGUSER=<POSTGRES_USER> --entrypoint /bin/sh backup /ops/restore.sh --owner-password-stdin /backups/daily/<folder>
+# PGPASSWORD in the environment still works for a run by hand.
 #
 # Safe by default: if ANY database of the backup already exists on the server, it stops before changing anything
 # and names them. --overwrite-existing drops those databases first (their connections are closed): use it only
@@ -13,25 +20,42 @@
 # password changed since, would be live again. So every restored refresh session is ended here (everybody signs in
 # again, with the password they had then). A password changed after the backup must be changed again.
 #
-# Afterwards start the stack as usual (docker compose up -d): `migrate` gives caratflow_app its password again
-# (roles.sql holds no database-login passwords) and applies any newer migration scripts; then the API starts.
+# Afterwards start the stack as usual (docker compose up -d): `migrate` gives caratflow_app and caratflow_backup
+# their passwords again (APP_DB_PASSWORD, BACKUP_DB_PASSWORD: roles.sql holds no database-login passwords) and
+# applies any newer migration scripts, which also grant caratflow_backup its rights on a backup made before O2;
+# then the API starts.
 # The PANs can be read only with the SAME Pan__* keys as when they were saved (not in the backup: .env).
 #
 # Exit 0 = restored, 1 = failed, 2 = bad command line, 3 = refused (a database exists, no --overwrite-existing).
 set -eu
 
-usage() { echo "usage: restore.sh <backup folder> [--overwrite-existing]" >&2; exit 2; }
-[ $# -ge 1 ] || usage
-SRC=$1
+usage() { echo "usage: restore.sh [--owner-password-stdin] <backup folder> [--overwrite-existing]" >&2; exit 2; }
+SRC=""
 OVERWRITE=0
-if [ $# -ge 2 ]; then
-  [ "$2" = "--overwrite-existing" ] || usage
-  OVERWRITE=1
-fi
-[ $# -le 2 ] || usage
+STDIN_PASSWORD=0
+for arg in "$@"; do
+  case "$arg" in
+    --overwrite-existing) OVERWRITE=1 ;;
+    --owner-password-stdin) STDIN_PASSWORD=1 ;;
+    -*) usage ;;
+    *) [ -z "$SRC" ] || usage; SRC=$arg ;;
+  esac
+done
+[ -n "$SRC" ] || usage
 
-export PGHOST="${PGHOST:-db}" PGUSER="${PGUSER:?PGUSER (owner login) is required}" PGPASSWORD="${PGPASSWORD:?PGPASSWORD is required}"
 log() { echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') restore: $*"; }
+export PGHOST="${PGHOST:-db}" PGUSER="${PGUSER:?PGUSER (the owner login, POSTGRES_USER) is required}"
+if [ "$PGUSER" = "caratflow_backup" ]; then
+  log "refused: caratflow_backup may only read. Restore with the owner login: -e PGUSER=<POSTGRES_USER> --owner-password-stdin"
+  exit 2
+fi
+unset PGPASSFILE # the backup service's file holds caratflow_backup's password, not the owner's
+if [ "$STDIN_PASSWORD" -eq 1 ]; then
+  IFS= read -r PGPASSWORD || true
+  PGPASSWORD=$(printf '%s' "$PGPASSWORD" | tr -d '\r')
+  export PGPASSWORD
+fi
+[ -n "${PGPASSWORD:-}" ] || { log "no owner password: pipe POSTGRES_PASSWORD into --owner-password-stdin"; exit 2; }
 q() { psql -X -d postgres -At -v ON_ERROR_STOP=1 "$@"; }
 
 # 1. The folder is a whole, unchanged backup.
@@ -74,9 +98,13 @@ for db in "$CONTROL_DB" $CLIENT_DBS; do
   pg_restore --create --exit-on-error -d postgres "$SRC/$db.dump"
 done
 
-# 5. End every session the backup brought back. reason EXPIRED: the allowed reasons have no "restored" (a later
-#    control migration may add one); the user just signs in again.
-ENDED=$(psql -X -d "$CONTROL_DB" -At -v ON_ERROR_STOP=1 -c "WITH s AS (UPDATE control.refresh_session SET revoked_at = now(), revoked_reason = 'EXPIRED' WHERE revoked_at IS NULL RETURNING 1) SELECT count(*) FROM s")
-log "ended $ENDED restored sign-in session(s): everybody signs in again"
+# 5. End every session the backup brought back, with reason RESTORED (control script 009). A backup made before
+#    script 009 has a constraint without RESTORED: then EXPIRED, as before (`migrate` adds RESTORED afterwards).
+REASON=EXPIRED
+if [ "$(psql -X -d "$CONTROL_DB" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_constraint WHERE conrelid = 'control.refresh_session'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%''RESTORED''%'")" != "0" ]; then
+  REASON=RESTORED
+fi
+ENDED=$(psql -X -d "$CONTROL_DB" -At -v ON_ERROR_STOP=1 -c "WITH s AS (UPDATE control.refresh_session SET revoked_at = now(), revoked_reason = '$REASON' WHERE revoked_at IS NULL RETURNING 1) SELECT count(*) FROM s")
+log "ended $ENDED restored sign-in session(s) (reason $REASON): everybody signs in again"
 
-log "done. Next: docker compose up -d (migrate sets caratflow_app's password and applies newer scripts)."
+log "done. Next: docker compose up -d (migrate sets the caratflow_app and caratflow_backup passwords and applies newer scripts)."
