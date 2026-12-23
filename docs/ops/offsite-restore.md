@@ -52,7 +52,13 @@ docker compose -f docker-compose.prod.yml pull
    - the outside monitor gets its pings again.
 6. Tell the staff that their passwords are those of the backup's moment. Disable again any login that was disabled after it.
 
-Drill, 23 Dec 2026, on throwaway containers with a local S3 server and demo data: the times are in the O2 commit message.
+Drill (`ops/drill/drill.sh`), 23 Dec 2026, on throwaway containers: a local S3 server (SeaweedFS 4.59, Object Lock COMPLIANCE) and demo data, about 0.5 MB per backup:
+- step 1 (restic restore + checksums): 3 s;
+- steps 2 and 3 (db up + restore.sh): 11 s;
+- step 4 (migrate, api, backup, offsite up): 6 s;
+- from an empty folder to a signed-in shop, including the clone and a cached image build: 80 s.
+
+The checks passed: sign-in, the posted bill MAIN/2627/000001, the VOID bill MAIN/2627/000002 with its reason, and the PAN (decrypted with the `.env` keys, lookup HMAC equal; refused with other keys). Sessions were ended with reason `RESTORED`. A real shop's restore is slower: download speed × backup size.
 
 ## 3. After an attack on the bucket: delete markers (admin key, from another PC)
 If someone used the server key to "delete" the off-site copy, `restic snapshots` shows nothing (or "wrong password or no key found": the key files are hidden too), but every version is still in the bucket. With the **admin** login (never on the server), using the AWS CLI:

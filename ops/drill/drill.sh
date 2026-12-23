@@ -358,7 +358,7 @@ phase_fresh_restore() {
   result "   PAN: $(echo "$row" | PAN_ACTIVE_KEY_ID=1 PAN_KEY_1="$(envval PAN_KEY_1)" PAN_HMAC_KEY="$(envval PAN_HMAC_KEY)" dotnet run "$S2/ops/drill/pan-check.cs" 2>&1 | tail -n 1)"
   result "   PAN with OTHER keys: $(echo "$row" | PAN_ACTIVE_KEY_ID=1 PAN_KEY_1="$(b64 32)" PAN_HMAC_KEY="$(b64 32)" dotnet run "$S2/ops/drill/pan-check.cs" 2>&1 | grep -o 'PAN_DECRYPT_FAILED\|Unhandled[^:]*' | head -n 1)"
   result "   sessions ended with reason: $(docker exec ${P}_db psql -X -U "$(envval POSTGRES_USER)" -d caratflow_control -At -c "SELECT string_agg(DISTINCT revoked_reason, ',') FROM control.refresh_session")"
-  result "whole restore, empty folder to signed-in shop (without the image build): $(( $(date +%s) - t0 - 0 )) s total"
+  result "whole restore, empty folder to signed-in shop (clone, image build, restore, start, checks): $(( $(date +%s) - t0 )) s total"
   cd "$REPO"
 }
 
