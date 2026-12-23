@@ -19,6 +19,12 @@ public sealed class RatesController(RateService rates) : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<RateListItem>>.Ok(page.Rows, HttpContext.TraceIdentifier, pagination: page.Meta));
     }
 
+    /// <summary>The top bar's rates in force now for this branch (M3). Display only.</summary>
+    [HttpGet("current")]
+    [RequirePermission(Permissions.RatesView)]
+    public async Task<ActionResult<ApiResponse<CurrentRatesResponse>>> Current(CancellationToken ct) =>
+        Ok(ApiResponse<CurrentRatesResponse>.Ok(await rates.CurrentAsync(ct), HttpContext.TraceIdentifier));
+
     [HttpGet("{id:long}")]
     [RequirePermission(Permissions.RatesView)]
     public async Task<ActionResult<ApiResponse<RateDto>>> Get(long id, CancellationToken ct) =>

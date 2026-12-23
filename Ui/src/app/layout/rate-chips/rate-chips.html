@@ -1,0 +1,19 @@
+@if (rates.enabled() && chips().length) {
+  <nav class="app-rates" [attr.aria-label]="'RATE_CHIPS' | msg" data-cf-field="todayRates">
+    @for (chip of chips(); track chip.code) {
+      <!-- A link: Enter or a click opens the rate screen. -->
+      <a class="app-rate" routerLink="/s/rate" [class.app-rate--unset]="!chip.value" [attr.data-cf-rate]="chip.code"
+        [class.app-rate--stale]="asOf()">
+        <small class="app-rate__label">{{ chip.label | msg }}</small>
+        @if (chip.value; as value) {
+          <span class="app-rate__value">₹{{ value }}</span><small class="app-rate__unit">{{ chip.unit | msg }}</small>
+        } @else {
+          <span class="app-rate__value">{{ 'RATE_SET_TODAY' | msg }}</span>
+        }
+      </a>
+    }
+    @if (asOf(); as time) {
+      <span class="app-rates__asof" role="status" data-cf-field="ratesAsOf">{{ 'RATE_CHIPS_AS_OF' | msg: { time } }}</span>
+    }
+  </nav>
+}

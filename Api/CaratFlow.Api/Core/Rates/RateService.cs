@@ -26,6 +26,34 @@ public sealed class RateService(
     private const int MaxHistoryDays = 366;
     private const int DefaultHistoryDays = 30;
 
+    /// <summary>
+    /// The top bar's purities, in chip order: 22K and 18K gold, fine silver. Fixed for now (no setting, M3); the
+    /// UI shows gold per 10 g and silver per kg.
+    /// </summary>
+    public static readonly IReadOnlyList<string> TopBarPurityCodes = ["AU916", "AU750", "AG999"];
+
+    /// <summary>
+    /// The rate in force NOW for each top-bar purity, through <see cref="RateRepository.CurrentAsync"/>: the same rule
+    /// as bill pricing (this branch's own or an all-branches rate, newest start not in the future), never a copy.
+    /// </summary>
+    public async Task<CurrentRatesResponse> CurrentAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var today = now.ToIstDate();
+        var purities = (await repository.ActivePuritiesAsync(TopBarPurityCodes, ct)).ToDictionary(p => p.Code);
+        var current = await repository.CurrentAsync(purities.Values.Select(p => p.Id).ToArray(), context.BranchId, now, null, ct);
+
+        var rates = new List<TopBarRate>();
+        foreach (var code in TopBarPurityCodes)
+        {
+            if (!purities.TryGetValue(code, out var purity)) continue; // discontinued: no chip that could never be set
+            var rate = current.GetValueOrDefault(purity.Id);
+            rates.Add(new TopBarRate(purity.Code, purity.Name, purity.MetalType, rate?.SellRatePerGram, rate?.EffectiveFrom,
+                rate is not null && rate.EffectiveFrom.ToIstDate() == today));
+        }
+        return new CurrentRatesResponse(now, rates);
+    }
+
     public Task<PagedResult<RateListItem>> ListAsync(GridQueryRequest query, CancellationToken ct) =>
         repository.ListAsync(query, context.BranchId, ct);
 

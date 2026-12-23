@@ -20,6 +20,25 @@ public sealed class DailyRate : IHasRowVersion
 /// <summary>The rate in force for a purity at one moment (<see cref="RateRepository.CurrentAsync"/>).</summary>
 public sealed record CurrentRate(long Id, long PurityId, decimal SellRatePerGram, decimal BuyRatePerGram, DateTimeOffset EffectiveFrom);
 
+/// <summary>
+/// One chip of the top bar (M3): the SELLING rate per gram in force now, or null when the purity has none yet.
+/// <c>StartedToday</c>: it took effect on today's Indian calendar day; otherwise the counter says "Set today's rate".
+/// Display only: a bill always gets its rate from the server's pricing (<see cref="RateRepository.CurrentAsync"/>).
+/// </summary>
+public sealed record TopBarRate(
+    string PurityCode,
+    string PurityName,
+    string MetalType,
+    decimal? RatePerGram,
+    DateTimeOffset? EffectiveFrom,
+    bool StartedToday);
+
+/// <summary>The top bar's rates and the server time they were read at.</summary>
+public sealed record CurrentRatesResponse(DateTimeOffset At, IReadOnlyList<TopBarRate> Rates);
+
+/// <summary>A purity's identity, for the top bar.</summary>
+public sealed record PurityRef(long Id, string Code, string Name, string MetalType);
+
 /// <summary>A row of the rates list and of the rate history report.</summary>
 public sealed record RateListItem(
     long Id,

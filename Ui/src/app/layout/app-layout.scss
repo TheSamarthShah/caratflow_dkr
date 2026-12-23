@@ -33,6 +33,10 @@
 
 .app-topbar__kbd { opacity: 0.8; }
 
+// Right-aligned next to the user; the chips shrink first when the bar is narrow (see rate-chips.scss).
+.app-topbar__rates { margin-left: auto; }
+.app-topbar__rates + .cf-topbar__end { margin-left: 0; }
+
 .app-topbar__user {
   display: inline-flex;
   align-items: center;

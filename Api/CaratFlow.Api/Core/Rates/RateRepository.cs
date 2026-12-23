@@ -110,6 +110,16 @@ public sealed class RateRepository(IClientDb db) : BaseRepository<DailyRate, lon
         return rates.ToDictionary(r => r.PurityId);
     }
 
+    /// <summary>The active purities among <paramref name="codes"/>; a discontinued or unknown code is left out.</summary>
+    public async Task<IReadOnlyList<PurityRef>> ActivePuritiesAsync(IReadOnlyCollection<string> codes, CancellationToken ct)
+    {
+        await using var conn = await Db.OpenAsync(ct);
+        return (await conn.QueryAsync<PurityRef>(new CommandDefinition("""
+            SELECT id AS "Id", code AS "Code", name AS "Name", metal_type AS "MetalType"
+            FROM core.metal_purities WHERE code = ANY(@Codes) AND is_active
+            """, new { Codes = codes.ToArray() }, cancellationToken: ct))).ToList();
+    }
+
     /// <summary>True when the purity exists and is active: a discontinued purity gets no new rates.</summary>
     public async Task<bool> PurityIsActiveAsync(long purityId, ClientWriteScope scope, CancellationToken ct) =>
         await scope.Transaction.Connection!.ExecuteScalarAsync<bool>(new CommandDefinition(

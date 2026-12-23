@@ -6,6 +6,7 @@ import { NO_SERVER_ANSWER } from '../data/api-error';
 import { ApiResponse } from '../models/api.model';
 import { LoadingService } from '../services/loading.service';
 import { MessageService } from '../services/message.service';
+import { BACKGROUND_REQUEST } from './background-request';
 import { HANDLES_OWN_MESSAGES } from './handles-own-messages';
 import { SKIP_GLOBAL_ERROR } from './skip-global-error';
 
@@ -35,7 +36,9 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     return req.clone({ setHeaders: headers });
   };
 
-  loadingService.start();
+  // A background request (nobody is waiting for it) leaves the loading bar alone.
+  const loading = !req.context.get(BACKGROUND_REQUEST);
+  if (loading) loadingService.start();
 
   return next(withHeaders(session.accessToken())).pipe(
     catchError((err: unknown) => {
@@ -93,6 +96,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       if (!req.context.get(HANDLES_OWN_MESSAGES) && messageService.dispatchMany(apiError.messages)) messageService.markShown(failure);
       return throwError(() => failure);
     }),
-    finalize(() => loadingService.stop())
+    finalize(() => {
+      if (loading) loadingService.stop();
+    })
   );
 };
