@@ -1,0 +1,39 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "minimatch": {
+      "name": "minimatch",
+      "severity": "critical",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1000002,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "TEST FIXTURE: made-up critical advisory in a lint tool",
+          "url": "https://github.com/advisories/GHSA-test-fixt-0002",
+          "severity": "critical",
+          "range": "<99.0.0"
+        }
+      ],
+      "effects": ["typescript-eslint"],
+      "range": "<99.0.0",
+      "nodes": ["node_modules/minimatch"],
+      "fixAvailable": true
+    },
+    "typescript-eslint": {
+      "name": "typescript-eslint",
+      "severity": "critical",
+      "isDirect": true,
+      "via": ["minimatch"],
+      "effects": [],
+      "range": "*",
+      "nodes": ["node_modules/typescript-eslint"],
+      "fixAvailable": true
+    }
+  },
+  "metadata": {
+    "vulnerabilities": { "info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 2, "total": 2 },
+    "dependencies": { "prod": 30, "dev": 900, "optional": 0, "peer": 0, "peerOptional": 0, "total": 930 }
+  }
+}

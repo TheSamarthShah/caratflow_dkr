@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "parameters": "--vulnerable --include-transitive",
+  "sources": [ "https://api.nuget.org/v3/index.json" ],
+  "projects": [
+    {
+      "path": "/home/runner/work/caratflow/caratflow/Api/CaratFlow.Api.Tests/CaratFlow.Api.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net11.0",
+          "transitivePackages": [
+            {
+              "id": "Test.Fixture.ToolPackage",
+              "resolvedVersion": "1.0.0",
+              "vulnerabilities": [ { "severity": "Critical", "advisoryurl": "https://github.com/advisories/GHSA-test-fixt-0003" } ]
+            }
+          ]
+        }
+      ]
+    },
+    { "path": "/home/runner/work/caratflow/caratflow/Api/CaratFlow.Api/CaratFlow.Api.csproj" }
+  ]
+}

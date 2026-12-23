@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "parameters": "--include-transitive",
+  "projects": [
+    {
+      "path": "/home/runner/work/caratflow/caratflow/Api/CaratFlow.Api.Tests/CaratFlow.Api.Tests.csproj",
+      "frameworks": [ { "framework": "net11.0", "topLevelPackages": [ { "id": "xunit.v3", "requestedVersion": "3.0.0", "resolvedVersion": "3.0.0" } ] } ]
+    },
+    {
+      "path": "/home/runner/work/caratflow/caratflow/Api/CaratFlow.Api/CaratFlow.Api.csproj",
+      "frameworks": [ { "framework": "net11.0", "topLevelPackages": [ { "id": "Dapper", "requestedVersion": "2.1.100", "resolvedVersion": "2.1.100" } ] } ]
+    }
+  ]
+}

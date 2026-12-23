@@ -1,0 +1,51 @@
+# Weekly package check: known vulnerabilities in the npm and NuGet packages (ops/ci/packages-check.sh).
+#   npm: shipped packages (Ui/package.json "dependencies": they reach the shop's browser) fail from high;
+#        build and lint tools (devDependencies) are only reported.
+#   NuGet: the API project fails from High; the test project is only reported.
+#   A check that cannot run (no network, unreadable output) fails: it never counts as "all fine".
+# It only reads: it changes no package, opens no pull request, and needs no secret.
+# A red run here means: read the run summary, then update the package by hand in a normal commit.
+name: Packages
+
+on:
+  schedule:
+    - cron: '30 3 * * 1' # Mondays 03:30 UTC (09:00 India). Scheduled runs always use the default branch (main).
+  workflow_dispatch:      # by hand from the Actions tab; refused on any branch but main (see the job's if)
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  packages:
+    name: Vulnerable packages (npm audit, dotnet list package)
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same versions as ci.yml and the Dockerfiles. No cache: a weekly run should see fresh data.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+
+      # The checkers decide on saved example outputs first (one with a High finding): if they no longer
+      # recognise a finding, this step fails before the real check could wrongly pass.
+      - name: Test the checkers
+        run: bash ops/ci/test-ci-scripts.sh
+
+      - name: Check packages
+        run: bash ops/ci/packages-check.sh

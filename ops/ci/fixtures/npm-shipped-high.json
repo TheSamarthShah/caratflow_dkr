@@ -1,0 +1,31 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@angular/core": {
+      "name": "@angular/core",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        {
+          "source": 1000001,
+          "name": "@angular/core",
+          "dependency": "@angular/core",
+          "title": "TEST FIXTURE: made-up high advisory in a shipped package",
+          "url": "https://github.com/advisories/GHSA-test-fixt-0001",
+          "severity": "high",
+          "cwe": ["CWE-79"],
+          "cvss": { "score": 7.5, "vectorString": null },
+          "range": "<99.0.0"
+        }
+      ],
+      "effects": [],
+      "range": "<99.0.0",
+      "nodes": ["node_modules/@angular/core"],
+      "fixAvailable": true
+    }
+  },
+  "metadata": {
+    "vulnerabilities": { "info": 0, "low": 0, "moderate": 0, "high": 1, "critical": 0, "total": 1 },
+    "dependencies": { "prod": 30, "dev": 0, "optional": 0, "peer": 0, "peerOptional": 0, "total": 30 }
+  }
+}
