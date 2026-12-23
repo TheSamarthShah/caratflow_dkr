@@ -1,7 +1,7 @@
 #!/bin/sh
 # One backup of this deployment (O1): the roles, the control DB and every client DB listed in control.client,
 # each as pg_dump -Fc (custom format: compressed, restored with pg_restore). Runs in the `backup` compose service
-# (postgres image of the SAME major version as the server) on the owner login.
+# (postgres image of the SAME major version as the server) on the read-only login caratflow_backup (O2).
 #
 # Written to daily/.tmp-<stamp>-<pid>/ and renamed to daily/<stamp>/ only when every dump is complete, readable
 # (pg_restore --list) and checksummed: a folder without the dot is a whole backup, never half of one.
@@ -22,10 +22,29 @@ ROOT=${BACKUP_ROOT:-/backups}
 KEEP_DAILY=${BACKUP_KEEP_DAILY:-14}
 KEEP_MONTHLY=${BACKUP_KEEP_MONTHLY:-12}
 CONTROL_DB=${CONTROL_DB:-caratflow_control}
-export PGHOST="${PGHOST:-db}" PGUSER="${PGUSER:?PGUSER (owner login) is required}" PGPASSWORD="${PGPASSWORD:?PGPASSWORD is required}"
 umask 077 # everything this script creates: owner only (700 folders, 600 files)
 
 log() { echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') backup: $*"; }
+
+# O2: the login is caratflow_backup, which may only READ (control script 008, client script 117). Its password comes
+# from a compose secret file (BACKUP_DB_PASSWORD in .env), never from an environment variable that `docker inspect`
+# shows. libpq reads it from a PGPASSFILE in this container's tmpfs, so it is no argument of any command either.
+# PGPASSWORD still works for a run by hand.
+export PGHOST="${PGHOST:-db}" PGUSER="${PGUSER:?PGUSER is required (caratflow_backup)}"
+if [ -z "${PGPASSWORD:-}" ]; then
+  PWFILE=${BACKUP_DB_PASSWORD_FILE:-/run/secrets/backup_db_password}
+  [ -s "$PWFILE" ] || { log "BACKUP_DB_PASSWORD is empty or missing in .env: no backup possible"; exit 1; }
+  PASSDIR=${BACKUP_TMPFS:-/run/backup}
+  mkdir -p "$PASSDIR"
+  export PGPASSFILE="$PASSDIR/pgpass"
+  # host:port:db:user:password; '\' and ':' inside the password are escaped as the format wants.
+  printf '*:*:*:*:%s\n' "$(head -n 1 "$PWFILE" | tr -d '\r\n' | sed 's/\\/\\\\/g; s/:/\\:/g')" > "$PGPASSFILE"
+  chmod 600 "$PGPASSFILE"
+fi
+
+# The ping helper (ops/lib/ping.sh, mounted read-only); without it there is just no ping.
+PING_LIB=${PING_LIB:-/ops-lib/ping.sh}
+if [ -f "$PING_LIB" ]; then . "$PING_LIB"; else send_ping() { :; }; fi
 
 # India has no daylight saving time: IST is always UTC+05:30, no time zone database needed.
 ist() { date -u -d "@$(( $(date -u +%s) + 19800 ))" "$1"; }
@@ -77,6 +96,17 @@ for db in $CLIENT_DBS; do
   esac
 done
 
+# O2: CONNECT is granted by name (PUBLIC has none) in control script 008 / client script 117. A database that lacks it
+# (a client DB restored from an old backup, before `migrate` ran) is named here, instead of a bare pg_dump error.
+# The names are checked above ([a-z0-9_] only), so they are safe inside the quotes.
+NO_CONNECT=$(for db in "$CONTROL_DB" $CLIENT_DBS; do echo "'$db'"; done | paste -sd, -)
+NO_CONNECT=$(psql -X -d "$CONTROL_DB" -At -v ON_ERROR_STOP=1 -c \
+  "SELECT string_agg(datname, ' ') FROM pg_database WHERE datname IN ($NO_CONNECT) AND NOT has_database_privilege(datname, 'CONNECT')")
+if [ -n "$NO_CONNECT" ]; then
+  log "$PGUSER may not connect to: $NO_CONNECT. Run migrate (docker compose up -d), which grants it."
+  exit 1
+fi
+
 for db in "$CONTROL_DB" $CLIENT_DBS; do
   pg_dump -Fc --file "$TMP/$db.dump" "$db"
   pg_restore --list "$TMP/$db.dump" >/dev/null # readable to the end, or the backup fails here
@@ -123,3 +153,6 @@ prune() { # $1 = folder, $2 = how many to keep
 }
 prune "$ROOT/daily" "$KEEP_DAILY"
 prune "$ROOT/monthly" "$KEEP_MONTHLY"
+
+# O2: tell the outside monitor, last: only a run that got all the way here counts.
+send_ping "${BACKUP_PING_URL_FILE:-/run/secrets/backup_ping_url}" "local backup"

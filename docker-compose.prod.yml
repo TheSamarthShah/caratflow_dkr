@@ -18,7 +18,8 @@ services:
       retries: 5
 
   # D17: one-shot, owner login. Runs `migrate clients` (control DB first, then every client DB, then sets
-  # caratflow_app's password from APP_DB_PASSWORD) and exits; `api` waits for it to succeed. Same image as api.
+  # caratflow_app's password from APP_DB_PASSWORD and caratflow_backup's from BACKUP_DB_PASSWORD) and exits; `api`
+  # and `backup` wait for it to succeed. Same image as api.
   # Other admin commands: docker compose run --rm migrate client create --code X --name "Y" --owner-login L --state-code NN
   migrate:
     image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
@@ -26,10 +27,14 @@ services:
     restart: "no"
     command: ["migrate", "clients"]
     environment:
+      # (These connection strings still show in `docker inspect`: moving them to secret files is a later change.)
       - ConnectionStrings__ControlOwner=Host=db;Database=caratflow_control;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       - ConnectionStrings__ClientTemplateOwner=Host=db;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       - ConnectionStrings__Control=Host=db;Database=caratflow_control;Username=caratflow_app;Password=${APP_DB_PASSWORD}
+      # O2: the backup login's password, from a secret file (not shown by `docker inspect`). An empty value = refused.
+      - Database__BackupPasswordFile=/run/secrets/backup_db_password
       - ASPNETCORE_ENVIRONMENT=Production
+    secrets: [backup_db_password]
     depends_on:
       db:
         condition: service_healthy
@@ -65,10 +70,12 @@ services:
       - internal_network
 
   # O1: nightly backups (BACKUP_AT_IST, Indian time) of the roles, the control DB and every client DB, on the
-  # SAME postgres image as db (pg_dump must match the server's major version). Owner login: it reads every
-  # database. Scripts come from ./ops/backup (copy that folder next to this file on the server).
+  # SAME postgres image as db (pg_dump must match the server's major version). O2: as caratflow_backup, which may
+  # only READ (no owner password here); its password comes from a secret file. Scripts come from ./ops/backup and
+  # ./ops/lib (copy ./ops next to this file on the server). After each good backup it calls BACKUP_PING_URL.
   # On demand: docker compose run --rm backup now. Health: unhealthy when the newest complete backup is over
-  # 26 hours old. Restore: docs/ops/backup-restore.md. The PAN keys are NOT in the backup: keep .env elsewhere.
+  # 26 hours old. Restore (owner login, for that run only): docs/ops/backup-restore.md. The PAN keys are NOT in
+  # the backup: keep .env elsewhere.
   backup:
     image: postgres:18-alpine
     container_name: caratflow_backup
@@ -77,25 +84,70 @@ services:
     command: ["schedule"]
     environment:
       PGHOST: db
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGUSER: caratflow_backup
       BACKUP_AT_IST: ${BACKUP_AT_IST:-02:30}
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
       BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-12}
+    secrets: [backup_db_password, backup_ping_url]
+    tmpfs:
+      - /run/backup:mode=700 # the pgpass file: memory only
     volumes:
       - ./ops/backup:/ops:ro
+      - ./ops/lib:/ops-lib:ro
       - ${BACKUP_DIR:-./backups}:/backups
     healthcheck:
       test: ["CMD", "/bin/sh", "/ops/healthcheck.sh"]
       interval: 15m
       timeout: 10s
       start_period: 30m # the first backup runs at start when none is recent
+      start_interval: 30s # checked every 30 s until then (Docker 25+), so `up --wait` sees it healthy soon
       retries: 1
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully # it sets caratflow_backup's password and grants
     networks:
       - internal_network
+
+  # O2: the off-site copy. Official restic image, pinned by version AND digest (a moved tag can't change it).
+  # Reads the local backups READ-ONLY, uploads each new complete one encrypted to OFFSITE_REPOSITORY (S3; default
+  # AWS Mumbai), keeps OFFSITE_KEEP_* (forget), prunes weekly, reads 1/12 of the data back monthly (restic check),
+  # and calls OFFSITE_PING_URL after a good upload of a fresh backup. Its own network: it can't reach the database.
+  # Not configured: logs "off-site is OFF" daily (unhealthy; OFFSITE_DISABLED=yes = deliberately off, healthy).
+  # Nothing depends on it. docs/ops/offsite-options.md (bucket, key), docs/ops/offsite-restore.md (restore).
+  offsite:
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    container_name: caratflow_offsite
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/offsite/offsite.sh"]
+    command: ["schedule"]
+    environment:
+      OFFSITE_REPOSITORY: ${OFFSITE_REPOSITORY:-}
+      OFFSITE_REGION: ${OFFSITE_REGION:-}
+      OFFSITE_DISABLED: ${OFFSITE_DISABLED:-}
+      OFFSITE_KEEP_DAILY: ${OFFSITE_KEEP_DAILY:-14}
+      OFFSITE_KEEP_MONTHLY: ${OFFSITE_KEEP_MONTHLY:-12}
+      OFFSITE_KEEP_YEARLY: ${OFFSITE_KEEP_YEARLY:-8}
+    secrets: [offsite_restic_password, offsite_access_key_id, offsite_secret_access_key, offsite_ping_url]
+    tmpfs:
+      - /run/offsite:mode=700 # the S3 credentials file: memory only
+    volumes:
+      - ./ops/offsite:/offsite:ro
+      - ./ops/lib:/ops-lib:ro
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+      - offsite_state:/state # what was uploaded and checked, and restic's cache
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/offsite/healthcheck.sh"]
+      interval: 15m
+      timeout: 10s
+      start_period: 2h # the first upload follows the first local backup
+      start_interval: 30s # OFFSITE_DISABLED=yes is healthy within 30 s (`up --wait` on a test server)
+      retries: 1
+    depends_on:
+      - backup
+    networks:
+      - offsite_network
 
   ui:
     image: ${DOCKERHUB_USER}/caratflow:ui-${APP_VERSION}
@@ -116,6 +168,7 @@ services:
 
 volumes:
   pgdata:
+  offsite_state:
 
 networks:
   internal_network:
@@ -123,3 +176,23 @@ networks:
     ipam:
       config:
         - subnet: ${INTERNAL_SUBNET:-172.30.0.0/24}
+  offsite_network: # internet only (S3, the ping): no route to db
+    driver: bridge
+
+# O2: compose secrets sourced from .env (the ONE file the owner keeps). Each is a file under /run/secrets in the
+# services that list it, readable inside that container only; `docker inspect` shows neither the value nor a variable.
+# Every variable must be IN .env, even empty ("OFFSITE_PING_URL="): an unset one stops the service from starting,
+# an empty one gives no file (the scripts then treat it as not set).
+secrets:
+  backup_db_password:
+    environment: BACKUP_DB_PASSWORD
+  backup_ping_url:
+    environment: BACKUP_PING_URL
+  offsite_restic_password:
+    environment: OFFSITE_RESTIC_PASSWORD
+  offsite_access_key_id:
+    environment: OFFSITE_ACCESS_KEY_ID
+  offsite_secret_access_key:
+    environment: OFFSITE_SECRET_ACCESS_KEY
+  offsite_ping_url:
+    environment: OFFSITE_PING_URL

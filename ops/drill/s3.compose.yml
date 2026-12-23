@@ -1,0 +1,16 @@
+# O2 drill only: a throwaway S3 server with versioning and Object Lock, standing in for AWS S3.
+# SeaweedFS, because MinIO's community server is no longer maintained and has no current image. Pinned by digest.
+# Project cfo2drill-s3, loopback port DRILL_S3_PORT, its own volume; removed by drill.sh teardown.
+name: cfo2drill-s3
+services:
+  s3:
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    container_name: cfo2drill_s3
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/s3.json"]
+    volumes:
+      - ${DRILL_WORK}/s3.json:/etc/s3.json:ro # the drill's keys: admin, writer (restic), reader (the 3-monthly check)
+      - s3data:/data
+    ports:
+      - "127.0.0.1:${DRILL_S3_PORT}:8333"
+volumes:
+  s3data:

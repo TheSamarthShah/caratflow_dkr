@@ -23,6 +23,8 @@ public static class SessionRevokeReason
     public const string Expired = "EXPIRED";
     public const string Disabled = "DISABLED";
     public const string PasswordChanged = "PASSWORD_CHANGED";
+    /// <summary>Ended by restore.sh: the session came back with a restored backup (control script 009). Never written by the API.</summary>
+    public const string Restored = "RESTORED";
 }
 
 /// <summary>

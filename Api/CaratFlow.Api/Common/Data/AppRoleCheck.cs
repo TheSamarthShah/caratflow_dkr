@@ -47,7 +47,7 @@ public static class AppRoleCheck
 
     private sealed record LoginRow(
         string Login, bool Super, bool CreateRole, bool CreateDb, bool Replication, bool BypassRls,
-        bool OwnerMember, bool OwnsObjects, bool DbCreate, bool DbTemp);
+        bool OwnerMember, bool OwnsObjects, bool DbCreate, bool DbTemp, string? MemberOf);
 
     private sealed record TableRow(
         string Name, bool Select, bool Insert, bool Update, bool Delete, bool Truncate, bool Trigger, bool References);
@@ -122,7 +122,13 @@ public static class AppRoleCheck
                                WHERE {SystemSchemaFilter} AND n.nspname <> 'public' AND pg_has_role(r.oid, n.nspowner, 'MEMBER'))
                            AS "OwnsObjects",
                        has_database_privilege(current_database(), 'CREATE') AS "DbCreate",
-                       has_database_privilege(current_database(), 'TEMP') AS "DbTemp"
+                       has_database_privilege(current_database(), 'TEMP') AS "DbTemp",
+                       -- Any role it belongs to, directly or not: pg_read_all_data / pg_write_all_data would skip every
+                       -- table check below (and read pg_authid); caratflow_app belongs to no role at all.
+                       -- (A superuser counts as a member of every role: "is a superuser" already says it all.)
+                       CASE WHEN NOT r.rolsuper THEN
+                           (SELECT string_agg(b.rolname, ', ' ORDER BY b.rolname) FROM pg_roles b
+                            WHERE b.oid <> r.oid AND pg_has_role(r.oid, b.oid, 'MEMBER')) END AS "MemberOf"
                 FROM pg_roles r CROSS JOIN pg_database d
                 WHERE r.rolname = current_user AND d.datname = current_database()
                 """, cancellationToken: ct));
@@ -135,6 +141,9 @@ public static class AppRoleCheck
             if (login.BypassRls) identity.Add("bypasses row-level security");
             if (login.OwnerMember) identity.Add("owns the database (or is a member of its owner)");
             if (login.OwnsObjects) identity.Add("owns schemas or tables (or is a member of their owner)");
+            if (login.MemberOf is { Length: > 0 } roles) identity.Add($"is a member of {roles}");
+            if (login.Login == DatabaseLogins.BackupRole)
+                identity.Add($"is the backup service's read-only login (BACKUP_DB_PASSWORD), never the API's");
             if (identity.Count > 0)
             {
                 Add($"the API login '{login.Login}' {string.Join(", ", identity)}: it must be '{DatabaseLogins.AppRole}', which owns nothing");

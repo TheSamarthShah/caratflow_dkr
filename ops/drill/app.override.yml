@@ -1,0 +1,26 @@
+# O2 drill only, on top of docker-compose.prod.yml: names, ports and networks that can't clash with a real or a dev
+# stack on the same machine (the prod file names its containers caratflow_*). Used by ops/drill/drill.sh.
+#   docker compose -p <DRILL_PREFIX> --env-file .env -f docker-compose.prod.yml -f ops/drill/app.override.yml ...
+services:
+  db:
+    container_name: ${DRILL_PREFIX}_db
+  migrate:
+    container_name: ${DRILL_PREFIX}_migrate
+  api:
+    container_name: ${DRILL_PREFIX}_api
+    ports:
+      - "127.0.0.1:${DRILL_API_PORT}:80" # the drill's API calls; loopback only
+  backup:
+    container_name: ${DRILL_PREFIX}_backup
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # the drill's ping receiver
+  offsite:
+    container_name: ${DRILL_PREFIX}_offsite
+    environment:
+      OFFSITE_POLL_SECONDS: 10
+      OFFSITE_RETRY_SECONDS: 20
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # the drill's S3 server and ping receiver ("the internet")
+  ui:
+    container_name: ${DRILL_PREFIX}_ui
+    profiles: ["ui"] # not started: the drill talks to the API directly
