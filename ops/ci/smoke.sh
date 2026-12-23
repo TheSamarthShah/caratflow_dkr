@@ -74,7 +74,7 @@ cleanup() {
         dc --profile cfci2-never down --volumes --remove-orphans --timeout 10 > "$WORK/down.txt" 2>&1
         cat "$WORK/down.txt"
         # By exact name only: never a prune, never another project's objects.
-        for c in cfci2_db cfci2_migrate cfci2_api cfci2_ui cfci2_backup; do
+        for c in cfci2_db cfci2_migrate cfci2_api cfci2_ui cfci2_backup cfci2_offsite; do
             docker container inspect "$c" > /dev/null 2>&1 && docker rm -f "$c" > /dev/null
         done
         docker volume inspect cfci2_pgdata > /dev/null 2>&1 && docker volume rm cfci2_pgdata > /dev/null
@@ -83,7 +83,7 @@ cleanup() {
             docker image inspect "$i" > /dev/null 2>&1 && docker image rm "$i" > /dev/null
         done
         local left=""
-        for c in cfci2_db cfci2_migrate cfci2_api cfci2_ui cfci2_backup; do
+        for c in cfci2_db cfci2_migrate cfci2_api cfci2_ui cfci2_backup cfci2_offsite; do
             docker container inspect "$c" > /dev/null 2>&1 && left+=" container:$c"
         done
         docker volume inspect cfci2_pgdata > /dev/null 2>&1 && left+=" volume:cfci2_pgdata"
