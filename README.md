@@ -68,7 +68,7 @@ Locally (Docker, bash, curl, openssl and node; on Windows in Git Bash):
 ```bash
 bash ops/ci/smoke.sh             # exit 0 passed, 1 failed, 3 refused (a name, port or subnet is taken)
 bash ops/ci/smoke.sh --cleanup   # removes what an interrupted run left (cfci2 objects only)
-CFCI2_HTTP_PORT=28080 CFCI2_HTTPS_PORT=28443 CFCI2_SUBNET=172.31.232.0/24 bash ops/ci/smoke.sh
+CFCI2_HTTP_PORT=38280 CFCI2_HTTPS_PORT=38643 CFCI2_SUBNET=172.31.232.0/24 bash ops/ci/smoke.sh
 bash ops/ci/test-ci-scripts.sh   # the CI scripts on saved example outputs (no Docker, no network)
 bash ops/ci/packages-check.sh    # the weekly package check
 ```

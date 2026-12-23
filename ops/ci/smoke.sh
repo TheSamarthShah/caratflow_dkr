@@ -4,7 +4,7 @@
 # NGINX on HTTPS. Runs in CI (job "images") and on a developer machine with Docker, bash, curl, openssl and node.
 #   ops/ci/smoke.sh             run the test (exit 0 = passed, 1 = a check failed, 3 = refused: a name or port is taken)
 #   ops/ci/smoke.sh --cleanup   remove what an interrupted run left behind (only cfci2 containers, volume, network, images)
-# Optional: CFCI2_HTTP_PORT (18080), CFCI2_HTTPS_PORT (18443), CFCI2_SUBNET (172.31.231.0/24), CFCI2_PROXY_IP (.10).
+# Optional: CFCI2_HTTP_PORT (38180), CFCI2_HTTPS_PORT (38543), CFCI2_SUBNET (172.31.231.0/24), CFCI2_PROXY_IP (.10).
 #
 # It never touches anything that is not its own: before it creates anything it checks the merged compose config
 # (every container, volume and network is cfci2_*), that none of those names exists yet, that its ports are free
@@ -26,8 +26,8 @@ cd "$repo"
 readonly PROJECT=cfci2
 readonly API_IMAGE=cfci2-caratflow:api-smoke UI_IMAGE=cfci2-caratflow:ui-smoke
 readonly CLIENT=SMOKE CLIENT_DB=cf_smoke OWNER_LOGIN=smoke.owner STATE_CODE=24
-HTTP_PORT=${CFCI2_HTTP_PORT:-18080}
-HTTPS_PORT=${CFCI2_HTTPS_PORT:-18443}
+HTTP_PORT=${CFCI2_HTTP_PORT:-38180}
+HTTPS_PORT=${CFCI2_HTTPS_PORT:-38543}
 SUBNET=${CFCI2_SUBNET:-172.31.231.0/24}
 PROXY_IP=${CFCI2_PROXY_IP:-${SUBNET%.*}.10}
 MODE=${1:-run}
@@ -223,8 +223,13 @@ curl -V > "$WORK/curl-version.txt"
 grep -q Schannel "$WORK/curl-version.txt" && CURL+=(--ssl-no-revoke)
 up=0
 for _ in $(seq 90); do
-    docker inspect -f '{{.State.Status}}' cfci2_api > "$WORK/api-state.txt" 2> /dev/null || true
-    [[ "$(cat "$WORK/api-state.txt")" == exited ]] && fail "the API stopped during startup"
+    # restart: unless-stopped hides a crash behind a restart loop: one restart is already a failure here.
+    for c in cfci2_api cfci2_ui; do
+        docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$c" > "$WORK/state.txt" 2> /dev/null || echo "missing 0" > "$WORK/state.txt"
+        read -r state restarts < "$WORK/state.txt"
+        [[ "$state" == running && "$restarts" == 0 ]] || [[ "$state" == created ]] \
+            || fail "$c stopped during startup (state $state, $restarts restart(s)): see its log below"
+    done
     code=$("${CURL[@]}" -o "$WORK/probe.out" -w '%{http_code}' "$BASE/api/auth/options" 2> "$WORK/probe.err") || code=000
     [[ "$code" == 200 ]] && { up=1; break; }
     sleep 2
