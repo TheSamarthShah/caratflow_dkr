@@ -5,7 +5,8 @@
 #
 #   ops/drill/drill.sh <empty work dir> <phase>...
 #   phases, in this order: setup seed local offsite locks attacks ping fresh-restore teardown   (or: all)
-#   (locks takes about 65 min: two of its cases wait for restic's 30-minute stale-lock limit)
+#   (locks takes about 65 min: its cases C and D wait for restic's 30-minute stale-lock limit; they are also phases
+#   locks-c and locks-d of their own, to go on from there on the same stack)
 #
 # Under `set -euo pipefail` a grep with no match ends the script: greps that only show log lines end in `|| true`.
 # A test never pipes into `grep -q`: grep stops at the first match, the writer can then fail (SIGPIPE) and pipefail
@@ -57,9 +58,13 @@ wait_for() { # wait_for <seconds> <description> <command...>
   done
 }
 has_text() { # has_text <pattern> <command...>: 0 when the command's output (stdout + stderr) contains the pattern
-  local pat=$1 out; shift
-  out=$("$@" 2>&1) || true
-  grep -q -- "$pat" <<<"$out"
+  # Into a file, then grep the file: no pipe into grep -q (see the top), and no here-string either (<<< of a large
+  # text hung on Git Bash in drill run 7, once the service log held 30 min of retries).
+  local pat=$1 f; shift
+  f=$(mktemp "$W/has_text.XXXXXX")
+  "$@" > "$f" 2>&1 || true
+  if grep -q -- "$pat" "$f"; then rm -f "$f"; return 0; fi
+  rm -f "$f"; return 1
 }
 copy_tree() { # the working tree (tracked + new files, minus ignored ones) into $1: "a checkout" of what is being tested
   mkdir -p "$1"
@@ -305,9 +310,13 @@ locks_now() { app run --rm --no-deps -T offsite restic list locks --no-lock 2>/d
 has_lock() { [ "$(locks_now)" -ge 1 ]; }
 state_has() { docker exec ${P}_offsite test -e "/state/$1"; }
 since_lines() { # since_lines <UTC time> <ERE>: the service's matching log lines since then, short
-  local out; out=$(app logs --no-log-prefix --since "$1" offsite 2>&1) || true
-  grep -E -- "$2" <<<"$out" | sed 's/^[0-9TZ:-]* offsite: //' | cut -c1-150 | sed 's/^/        /' || true
+  local f; f=$(mktemp "$W/since.XXXXXX")
+  app logs --no-log-prefix --since "$1" offsite > "$f" 2>&1 || true
+  { grep -E -- "$2" "$f" || true; } | sed 's/^[0-9TZ:-]* offsite: //' | cut -c1-150 | sed 's/^/        /'
+  rm -f "$f"
 }
+# The made-up snapshot's tag (<date>_9999) from the repository: locks-d may run on a later day than locks.
+fake_in_repo() { app run --rm --no-deps -T offsite restic snapshots --json 2>/dev/null | grep -o '"[0-9]\{4\}-[0-9-]*_9999"' | tr -d '"' | head -n 1 || true; }
 wait_quick() { # wait_quick <seconds> <description> <command...>: like wait_for, polling every 0.3 s
   local limit=$1 what=$2; shift 2
   local start; start=$(date +%s)
@@ -352,6 +361,13 @@ phase_locks() {
   local i; for i in 1 2 3; do app run --rm --no-deps --entrypoint rm backup -rf "/backups/daily/$fake" >/dev/null 2>&1 && break; sleep 2; done
   [ ! -e "$S1/backups/daily/$fake" ] || { say "could not remove the fake folder daily/$fake"; exit 1; }
 
+  phase_locks_c
+  phase_locks_d
+}
+
+# C and D are phases of their own too (locks-c, locks-d), so a run can go on from there on the same stack.
+phase_locks_c() {
+  local t since stamp
   # C. An upload in ANOTHER container, killed (docker kill: like a server that dies). Its lock is not exclusive:
   # uploads go on, forget/prune/check are locked out until the lock is 30 min old; no ping until the check ran.
   app run -d --no-deps --name ${P}_lockc offsite restic backup --host drill-junk --tag drill-junk \
@@ -371,7 +387,10 @@ phase_locks() {
   result "   recovered by itself $(( $(date +%s) - t )) s after the kill; afterwards:"
   since_lines "$since" 'stale lock|check passed|ping' | grep -v 'no off-site ping' | tail -n 4 | tee -a "$RESULTS"
   result "   in all that time: $(since_lines "$since" 'LOCKED' | wc -l) LOCKED lines, $(since_lines "$since" 'damaged|CHECK FAILED' | wc -l) 'damaged' lines, check_failed=$(state_has check_failed && echo yes || echo no)"
+}
 
+phase_locks_d() {
+  local t since stamp fake
   # D. A check in ANOTHER container, killed during its read (exclusive lock): every upload is locked out (exit 11)
   # until the lock is 30 min old, then the service uploads by itself.
   app run -d --no-deps --name ${P}_lockd offsite restic check --read-data >/dev/null
@@ -387,8 +406,9 @@ phase_locks() {
   since_lines "$since" 'stale lock|uploaded daily' | tail -n 2 | tee -a "$RESULTS"
   result "   locks left now: $(locks_now)"
 
+  fake=$(fake_in_repo)
   app stop offsite >/dev/null 2>&1
-  drop_fake "$fake"
+  if [ -n "$fake" ]; then drop_fake "$fake"; else result "no made-up snapshot left to drop"; fi
   app up -d offsite >/dev/null 2>&1
 }
 
@@ -517,6 +537,7 @@ phase_teardown() {
 for phase in "$@"; do
   case "$phase" in
     setup) phase_setup ;; seed) phase_seed ;; local) phase_local ;; offsite) phase_offsite ;; locks) phase_locks ;;
+    locks-c) phase_locks_c ;; locks-d) phase_locks_d ;;
     attacks) phase_attacks ;; ping) phase_ping ;; fresh-restore) phase_fresh_restore ;; teardown) phase_teardown ;;
     *) echo "unknown phase $phase"; exit 2 ;;
   esac
