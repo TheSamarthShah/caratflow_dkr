@@ -20,8 +20,10 @@
 # password changed since, would be live again. So every restored refresh session is ended here (everybody signs in
 # again, with the password they had then). A password changed after the backup must be changed again.
 #
-# Afterwards start the stack as usual (docker compose up -d): `migrate` gives caratflow_app its password again
-# (roles.sql holds no database-login passwords) and applies any newer migration scripts; then the API starts.
+# Afterwards start the stack as usual (docker compose up -d): `migrate` gives caratflow_app and caratflow_backup
+# their passwords again (APP_DB_PASSWORD, BACKUP_DB_PASSWORD: roles.sql holds no database-login passwords) and
+# applies any newer migration scripts, which also grant caratflow_backup its rights on a backup made before O2;
+# then the API starts.
 # The PANs can be read only with the SAME Pan__* keys as when they were saved (not in the backup: .env).
 #
 # Exit 0 = restored, 1 = failed, 2 = bad command line, 3 = refused (a database exists, no --overwrite-existing).
@@ -105,4 +107,4 @@ fi
 ENDED=$(psql -X -d "$CONTROL_DB" -At -v ON_ERROR_STOP=1 -c "WITH s AS (UPDATE control.refresh_session SET revoked_at = now(), revoked_reason = '$REASON' WHERE revoked_at IS NULL RETURNING 1) SELECT count(*) FROM s")
 log "ended $ENDED restored sign-in session(s) (reason $REASON): everybody signs in again"
 
-log "done. Next: docker compose up -d (migrate sets caratflow_app's password and applies newer scripts)."
+log "done. Next: docker compose up -d (migrate sets the caratflow_app and caratflow_backup passwords and applies newer scripts)."

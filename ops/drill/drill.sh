@@ -6,6 +6,8 @@
 #   ops/drill/drill.sh <empty work dir> <phase>...
 #   phases, in this order: setup seed local offsite attacks ping fresh-restore teardown   (or: all)
 #
+# Under `set -euo pipefail` a grep with no match ends the script: greps that only show log lines end in `|| true`.
+#
 # Everything it creates has "cfo2drill" in its name: compose projects cfo2drill (the shop), cfo2drill-s3 (the S3
 # server), cfo2drill-restore (the new server), their volumes and networks, image cfo2drill/caratflow:api-drill.
 # Loopback ports 18080 (API), 18333 (S3), 18090 (ping receiver). The work dir holds the drill's .env (random,
@@ -121,7 +123,7 @@ EOF
   app up -d db migrate api
   wait_for 180 "the API" curl -sf http://127.0.0.1:18080/api/auth/options
   result "db + migrate + api up: $(( $(date +%s) - t )) s"
-  app logs migrate 2>&1 | grep -E "Login caratflow_(app|backup)" | sed 's/^/   migrate: /' | tee -a "$RESULTS"
+  app logs migrate 2>&1 | { grep -E "Login caratflow_(app|backup)" || true; } | sed 's/^/   migrate: /' | tee -a "$RESULTS"
 
   app run --rm migrate client create --code DRL --name "Drill Jewellers" --owner-login drillboss --state-code 24 > "$W/client-create.txt"
   sed -n 's/.*password (shown once): //p' "$W/client-create.txt" > "$W/owner-login.pw"
@@ -148,15 +150,16 @@ phase_seed() {
 }
 
 # ------------------------------------------------------------------------------------------------ local backup
-newest_local() { ls -1 "$S1/backups/daily" 2>/dev/null | grep -v '^\.' | sort -r | head -n 1; }
-has_local_backup() { [ -n "$(newest_local)" ]; }
+newest_local() { ls -1 "$S1/backups/daily" 2>/dev/null | { grep -v '^\.' || true; } | sort -r | head -n 1; }
+# The folder appears (atomic mv) a moment before the "complete:" log line, so wait for the line.
+has_local_backup() { [ -n "$(newest_local)" ] && app logs backup 2>&1 | grep -q "backup: complete: daily/"; }
 phase_local() {
   say "local: the backup service as caratflow_backup"
   local t; t=$(date +%s)
   app up -d backup
   wait_for 300 "the first local backup" has_local_backup
   result "first local backup (starts with the service): $(( $(date +%s) - t )) s, daily/$(newest_local)"
-  app logs backup 2>&1 | grep -E "dumped|complete|ping" | sed 's/^/   backup: /' | tee -a "$RESULTS"
+  app logs backup 2>&1 | { grep -E "dumped|complete|ping" || true; } | sed 's/^/   backup: /' | tee -a "$RESULTS"
   result "backup service user: $(docker inspect ${P}_backup --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^PGUSER=')"
 
   # A client created AFTER the backup login: its database gets CONNECT + SELECT from client script 117.
@@ -189,7 +192,7 @@ phase_offsite() {
   app up -d offsite
   wait_for 300 "the first upload" offsite_log_has "uploaded daily/"
   result "first upload (repository created): $(( $(date +%s) - t )) s"
-  app logs offsite 2>&1 | grep -E "repository|uploaded|  Added|check|ping" | sed 's/^/   offsite: /' | tee -a "$RESULTS"
+  app logs offsite 2>&1 | { grep -E "repository|uploaded|  Added|check|ping" || true; } | sed 's/^/   offsite: /' | tee -a "$RESULTS"
 
   # Repeat: a new local backup, uploaded by the running service (dedup: little is added).
   t=$(date +%s)
@@ -206,11 +209,11 @@ phase_offsite() {
   # Network cut during an upload: a large, made-up backup folder, 25 s disconnected once the upload has started.
   # Its name sorts after today's real ones (so it is "newest"); its time is 30 h ago, so its ping must NOT be sent.
   local fake; fake="$(newest_local | cut -c1-10)_9999"
+  app stop offsite >/dev/null 2>&1 # else the running service may see the folder half made
   app run --rm --no-deps --entrypoint sh backup -c "
-    set -e; d=/backups/daily/$fake; mkdir -p \$d; head -c 800000000 /dev/urandom > \$d/drill_big.dump
+    set -e; d=/backups/daily/.tmp-$fake; mkdir -p \$d; head -c 800000000 /dev/urandom > \$d/drill_big.dump
     old=\$(( \$(date +%s) - 108000 )); echo created_utc=\$(date -u -d @\$old +%Y-%m-%dT%H:%M:%SZ) > \$d/MANIFEST; echo \$old > \$d/COMPLETED
-    cd \$d && sha256sum drill_big.dump MANIFEST > SHA256SUMS" >/dev/null
-  app stop offsite >/dev/null 2>&1
+    cd \$d && sha256sum drill_big.dump MANIFEST > SHA256SUMS && mv \$d /backups/daily/$fake" >/dev/null
   t=$(date +%s)
   app run -d --no-deps --name ${P}_cut offsite now >/dev/null
   wait_for 120 "the big upload to start" sh -c "docker logs ${P}_cut 2>&1 | grep -q 'uploading daily/$fake'"
@@ -222,15 +225,20 @@ phase_offsite() {
   local rc; rc=$(docker wait ${P}_cut)
   result "network back after 25 s; the run ended with exit $rc after $(( $(date +%s) - t )) s: $(docker logs ${P}_cut 2>&1 | grep -E 'uploaded|FAILED|no off-site ping|Added' | tr '\n' ' ')"
   docker rm ${P}_cut >/dev/null
-  app run --rm --no-deps --entrypoint rm backup -rf "/backups/daily/$fake"
-  app run --rm --no-deps offsite restic forget --tag "$fake" >/dev/null 2>&1 # made-up data out of the repository
+  # Docker Desktop's bind mount on Windows sometimes leaves the emptied folder behind on the first try.
+  local i; for i in 1 2 3; do app run --rm --no-deps --entrypoint rm backup -rf "/backups/daily/$fake" >/dev/null 2>&1 && break; sleep 2; done
+  [ ! -e "$S1/backups/daily/$fake" ] || { say "could not remove the fake folder daily/$fake"; exit 1; }
+  # The made-up data out of the repository: forget needs the snapshot id (with only --tag and no policy it forgets nothing).
+  local ids; ids=$(app run --rm --no-deps -T offsite restic snapshots --tag "$fake" --json 2>/dev/null | grep -o '"short_id":"[0-9a-f]*"' | cut -d'"' -f4 | tr '\n' ' ' || true)
+  if [ -n "$ids" ]; then app run --rm --no-deps offsite restic forget --prune $ids >/dev/null 2>&1; result "fake snapshot $ids forgotten and pruned"
+  else result "no snapshot of the fake folder found to forget"; fi
 
   # Target full: a 1 MB quota on the bucket, then the next upload.
   docker exec cfo2drill_s3 sh -c 'printf "s3.bucket.quota -name=cfdrill -op=set -sizeMB=1\ns3.bucket.quota.enforce -apply\n" | weed shell' >/dev/null 2>&1 || true
   app run --rm --no-deps backup now >/dev/null 2>&1
   t=$(date +%s)
   if app run --rm --no-deps offsite now > "$W/full.log" 2>&1; then result "TARGET FULL: upload still succeeded (quota not enforced by this S3 server)"
-  else result "target full: refused in $(( $(date +%s) - t )) s: $(grep -o 'FAILED.*' "$W/full.log" | head -n 1 | cut -c1-200)"; fi
+  else result "target full: refused in $(( $(date +%s) - t )) s: $(grep -o 'FAILED.*\|refused.*' "$W/full.log" | head -n 1 | cut -c1-200)"; fi
   docker exec cfo2drill_s3 sh -c 'printf "s3.bucket.quota -name=cfdrill -op=remove\ns3.bucket.quota.enforce -apply\n" | weed shell' >/dev/null 2>&1 || true
 
   # Refused: a wrong secret key.
@@ -259,11 +267,15 @@ phase_attacks() {
   result "admin deletes a locked version: $(aws_as admin s3api delete-object --bucket cfdrill --key "$key" --version-id "$v" 2>&1 | tail -n 1 | cut -c1-110)"
 
   # The worst the key CAN do: hide everything (delete markers). Then the admin key (never on the server) recovers.
-  local t; t=$(date +%s)
+  local t since; t=$(date +%s); since=$(date -u +%Y-%m-%dT%H:%M:%S)
   aws_as writer s3 rm --recursive --quiet s3://cfdrill/caratflow/
   result "writer 'deleted' everything: $(aws_as admin s3api list-objects-v2 --bucket cfdrill --query 'KeyCount' --output text) objects visible; restic: $(app run --rm --no-deps offsite restic snapshots 2>&1 | tail -n 1 | cut -c1-100)"
-  aws_as admin s3api list-object-versions --bucket cfdrill --prefix caratflow/ --query 'DeleteMarkers[].[Key,VersionId]' --output text \
-    | while read -r k id; do aws_as admin s3api delete-object --bucket cfdrill --key "$k" --version-id "$id" >/dev/null; done
+  # docs/ops/offsite-restore.md section 3: only the markers that are the CURRENT version and were made since the attack
+  # began. restic's own older markers (lock files, pruned packs) stay, or stale locks and dead packs would come back.
+  # (</dev/null: aws_as runs docker with -i, which would swallow the rest of the list.)
+  aws_as admin s3api list-object-versions --bucket cfdrill --prefix caratflow/ --query 'DeleteMarkers[?IsLatest].[Key,VersionId,LastModified]' --output text \
+    | awk -v since="$since" '$3 >= since { print $1, $2 }' \
+    | while read -r k id; do aws_as admin s3api delete-object --bucket cfdrill --key "$k" --version-id "$id" </dev/null >/dev/null; done
   result "admin removed the delete markers in $(( $(date +%s) - t )) s: $(app run --rm --no-deps offsite restic snapshots --compact 2>&1 | grep -c '^[0-9a-f]\{8\} ') snapshots back; $(app run --rm --no-deps offsite check 1/1 2>&1 | grep -o 'check passed\|CHECK FAILED')"
 
   # The 3-monthly check from another PC: a READ-ONLY key lists the snapshots and restores one.
@@ -272,9 +284,9 @@ phase_attacks() {
   out=$(docker run --rm --network cfo2drill-s3_default -e AWS_ACCESS_KEY_ID="$(cat "$W/s3-reader.id")" -e AWS_SECRET_ACCESS_KEY="$(cat "$W/s3-reader.secret")" \
     -e AWS_DEFAULT_REGION=ap-south-1 -e RESTIC_REPOSITORY=s3:http://s3:8333/cfdrill/caratflow -e RESTIC_PASSWORD="$(envval OFFSITE_RESTIC_PASSWORD)" \
     --entrypoint sh restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a -c \
-    'restic snapshots --no-lock --compact | tail -n 2 | head -n 1; restic restore latest --no-lock --target /tmp/r >/dev/null && cd /tmp/r/backups/daily/* && sha256sum -c -s SHA256SUMS && echo restored-and-checksums-match')
+    'restic snapshots --no-lock --compact | tail -n 2 | head -n 1; restic restore latest --no-lock --target /tmp/r >/dev/null && cd /tmp/r/backups/daily/* && sha256sum -c -s SHA256SUMS && echo restored-and-checksums-match' 2>&1 || true)
   result "read-only key from 'another PC' ($(( $(date +%s) - t )) s): $(echo "$out" | tr '\n' ' ')"
-  result "read-only key may not write: $(aws_as reader s3api put-object --bucket cfdrill --key caratflow/x --body /dev/null 2>&1 | tail -n 1 | cut -c1-100)"
+  result "read-only key may not write: $(aws_as reader s3api put-object --bucket cfdrill --key caratflow/x --body /etc/hostname 2>&1 | tail -n 1 | cut -c1-100)"
 }
 
 # ------------------------------------------------------------------------------------------------ pings
