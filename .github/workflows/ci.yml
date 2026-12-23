@@ -1,0 +1,195 @@
+# CI: every push to any branch runs all API and UI tests. Also startable by hand ("Run workflow").
+# No pull_request trigger on purpose: one developer, so a PR run would only repeat the push run.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the code. No secrets are used anywhere in this workflow.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run. On main every run gets its own group
+# (run_id), so no main run is ever cancelled or dropped while queued.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  api:
+    name: API (dotnet test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        # Explicit bash runs with -eo pipefail: a failing command anywhere in a pipe fails the step.
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+
+      # There is no packages.lock.json, so the cache key is the project files (they hold the versions).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Api/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore Api/CaratFlow.Api.slnx
+
+      - name: Build
+        run: dotnet build Api/CaratFlow.Api.slnx --no-restore -c Release
+
+      # The tests start PostgreSQL themselves through Testcontainers, using the runner's Docker.
+      # Results go to TRX files, not through a pipe, so the exit code is dotnet test's own.
+      - name: Test
+        id: test
+        run: >
+          dotnet test Api/CaratFlow.Api.slnx --no-build -c Release
+          --logger trx --results-directory TestResults/api
+
+      # Only writes the summary: it never changes the job result (a failed test step already failed it).
+      - name: Test counts
+        if: ${{ always() }}
+        env:
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, os, xml.etree.ElementTree as ET
+          ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
+          print(f"### API tests: {os.environ['TEST_OUTCOME']}")
+          files = sorted(glob.glob('TestResults/api/*.trx'))
+          if not files:
+              print('No results (no TRX file was written).')
+          else:
+              try:
+                  s = dict(total=0, passed=0, failed=0, skipped=0)
+                  for f in files:
+                      c = ET.parse(f).getroot().find('t:ResultSummary/t:Counters', ns)
+                      s['total'] += int(c.get('total', 0))
+                      s['passed'] += int(c.get('passed', 0))
+                      s['failed'] += int(c.get('failed', 0)) + int(c.get('error', 0))
+                      s['skipped'] += int(c.get('notExecuted', 0))
+                  print('| Total | Passed | Failed | Skipped |')
+                  print('|---:|---:|---:|---:|')
+                  print(f"| {s['total']} | {s['passed']} | {s['failed']} | {s['skipped']} |")
+              except Exception as e:
+                  print(f'No results (TRX file unreadable: {e}).')
+          PY
+
+      - name: Upload test results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-test-results
+          path: TestResults/api
+          retention-days: 7
+          if-no-files-found: ignore
+
+  ui:
+    name: UI (test, lint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: Ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 26: the same major version as Ui/Dockerfile.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: Ui/package-lock.json
+
+      - name: Install
+        id: install
+        run: npm ci
+
+      # The check that `npm test` runs first: every icon name used is in the committed font subset.
+      - name: Icon check
+        id: icons
+        run: node scripts/icons.mjs --check
+
+      # After a successful install, every later step runs even if an earlier one failed,
+      # so one push shows all failures. Any failed step still fails the job.
+      # The two projects run separately, each with its own JUnit file (one file would be overwritten).
+      - name: Test app (caratflow-ui)
+        id: test-app
+        if: ${{ !cancelled() && steps.icons.outcome == 'success' }}
+        run: >
+          npx ng test caratflow-ui --watch=false
+          --reporters=default --reporters=junit
+          --output-file="$GITHUB_WORKSPACE/Ui/test-results/app.xml"
+
+      - name: Test library (cf-ui)
+        id: test-lib
+        if: ${{ !cancelled() && steps.icons.outcome == 'success' }}
+        run: >
+          npx ng test cf-ui --watch=false
+          --reporters=default --reporters=junit
+          --output-file="$GITHUB_WORKSPACE/Ui/test-results/cf-ui.xml"
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Build app
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+
+      # Proves the library is self-contained (no imports from the app).
+      - name: Build library (cf-ui)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx ng build cf-ui
+
+      - name: Test counts
+        if: ${{ always() }}
+        env:
+          APP_OUTCOME: ${{ steps.test-app.outcome }}
+          LIB_OUTCOME: ${{ steps.test-lib.outcome }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as ET
+          print('### UI tests')
+          print('| Project | Step | Total | Passed | Failed | Skipped |')
+          print('|---|---|---:|---:|---:|---:|')
+          for name, path, outcome in (('caratflow-ui', 'test-results/app.xml', os.environ['APP_OUTCOME']),
+                                      ('cf-ui', 'test-results/cf-ui.xml', os.environ['LIB_OUTCOME'])):
+              if not os.path.exists(path):
+                  print(f'| {name} | {outcome} | no results | | | |')
+                  continue
+              try:
+                  root = ET.parse(path).getroot()
+                  cases = list(root.iter('testcase'))
+                  failed = sum(1 for c in cases if c.find('failure') is not None or c.find('error') is not None)
+                  skipped = sum(1 for c in cases if c.find('skipped') is not None)
+                  print(f'| {name} | {outcome} | {len(cases)} | {len(cases) - failed - skipped} | {failed} | {skipped} |')
+              except Exception as e:
+                  print(f'| {name} | {outcome} | no results (unreadable: {e}) | | | |')
+          PY
+
+      - name: Upload test results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-results
+          path: Ui/test-results
+          retention-days: 7
+          if-no-files-found: ignore
