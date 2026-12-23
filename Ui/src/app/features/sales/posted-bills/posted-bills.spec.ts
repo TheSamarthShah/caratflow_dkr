@@ -224,3 +224,55 @@ describe('PostedBillsState', () => {
     expect(state.restore()).toBeNull();
   });
 });
+
+describe('PostedBills: voids', () => {
+  it('the strip shows given back and in the drawer per mode; "Voided" lists the bills voided on those days', async () => {
+    const fixture = await open();
+    const list = fixture.componentInstance;
+    answer(pending()[0], []);
+    await settle(fixture);
+    const voided: PostedBillRow = {
+      ...bill(7), status: 'VOID', voidedAt: '2026-12-23T06:30:00Z', voidedBy: 'Cashier', voidReason: 'Wrong customer',
+      copiesBeforeVoid: 2, voidedByPoster: true,
+    };
+    list.applied.set({ customer: 'Ravi' });
+    await settle(fixture);
+    pending()[0].flush({
+      success: true, traceId: 'T', timestamp: '', messages: [],
+      data: {
+        rows: [voided, bill(8)],
+        sums: { bills: 1, netPayable: 1000, voided: 1, received: [{ mode: 'CASH', amount: 2000 }],
+          refunded: [{ mode: 'CASH', amount: 1000 }], drawer: [{ mode: 'CASH', amount: 1000 }] },
+        from: '2026-12-23', to: '2026-12-23', allDates: false,
+      },
+      pagination: { totalCount: 2, pageIndex: 0, pageSize: 50 },
+    });
+    await settle(fixture);
+    for (const call of pending()) answer(call, []);
+    const root = fixture.nativeElement as HTMLElement;
+    const text = (field: string) => root.querySelector(`[data-cf-field="${field}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(text('sum.voided')).toBe('BILLS_VOIDED1');
+    expect(text('refund.CASH')).toBe('PAY_MODE_CASH₹1,000.00');
+    expect(text('drawer.CASH')).toBe('PAY_MODE_CASH₹1,000.00');
+    // The owner's two signals, as words in the row.
+    expect(list.rows()[0]['voidNote']).toBe('BILLS_VOID_AFTER_COPIES · BILLS_VOID_BY_POSTER');
+    expect(list.rows()[1]['voidNote']).toBe('');
+
+    root.querySelector<HTMLButtonElement>('[data-cf-action="showVoided"]')!.click();
+    await settle(fixture);
+    const sent = pending();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].request.body).toMatchObject({ customer: 'Ravi', status: 'VOID', page: { index: 0 } });
+    expect(list.filterValue()['status']).toBe('VOID');
+    answer(sent[0], []);
+  });
+
+  it('no refund that day: no given-back or drawer lines', async () => {
+    const fixture = await open();
+    answer(pending()[0], [bill(1)]);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-cf-field="sum.refunded"]')).toBeNull();
+    expect(root.querySelector('[data-cf-field="sum.drawer"]')).toBeNull();
+  });
+});

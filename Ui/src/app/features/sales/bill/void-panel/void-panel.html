@@ -1,0 +1,40 @@
+<!-- Enter never confirms, also on a focused button: a scanner sends it. Only the confirm key does (a second press). -->
+<section class="cf-panel void-panel" role="alertdialog" aria-labelledby="void-title" aria-describedby="void-paid" data-cf-part="void"
+  (keydown.enter)="$event.preventDefault()" (keydown.escape)="escape($event)">
+  <h3 id="void-title" class="void-panel__title">{{ 'VOID_TITLE' | msg: { no: bill().invoiceNo } }}</h3>
+  <p id="void-paid" class="void-panel__paid" data-cf-field="voidPaid">{{ 'VOID_PAID' | msg: { paid: paid() } }}</p>
+
+  <cf-form #form [entity]="formDef()" mode="Add" [initial]="{}" [(value)]="formValue" [messages]="formMessages()" />
+  @if (hasOldGold()) {
+    <p class="void-panel__gold" data-cf-field="voidOldGold">{{ 'VOID_OLD_GOLD_HINT' | msg: { amount: oldGold() } }}</p>
+  }
+
+  <h4 class="void-panel__sub">{{ 'VOID_REFUNDS' | msg }}</h4>
+  @if (hasPayments()) {
+    <cf-grid #refunds [def]="refundDef" mode="Edit" [rows]="noRows" [serverErrors]="refundErrors()" />
+  } @else {
+    <!-- Nothing was paid (old gold covered the bill exactly): nothing goes back but the old gold. -->
+    <cf-grid #refunds [def]="refundDef" mode="Detail" [rows]="[]" />
+    <p class="void-panel__none" data-cf-field="voidNoRefund">{{ 'VOID_NO_REFUND' | msg }}</p>
+  }
+
+  @if (warnings().length) {
+    <cf-banner kind="info" icon="warning" data-cf-field="voidWarnings">
+      @for (w of warnings(); track $index) { <div class="void-panel__warning">{{ w }}</div> }
+    </cf-banner>
+  }
+  @if (otherMessages().length) {
+    <cf-banner kind="error" data-cf-field="voidMessages">
+      @for (m of otherMessages(); track $index) { <div>{{ m }}</div> }
+    </cf-banner>
+  }
+
+  <div class="void-panel__keys">
+    <button type="button" class="cf-btn cf-btn--danger" data-cf-action="confirmVoid" tabindex="-1" (click)="confirm.emit()">
+      {{ 'VOID_CONFIRM' | msg }}<kbd class="cf-kbd">{{ confirmKey() }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelVoid" tabindex="-1" (click)="back.emit()">
+      {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+    </button>
+  </div>
+</section>

@@ -38,9 +38,33 @@
       <div class="bills-sum bills-sum--main" data-cf-field="sum.netPayable">
         <span class="bills-sum__label">{{ 'BILLS_NET' | msg }}</span><span>₹{{ s.net }}</span>
       </div>
+      <!-- Bills VOIDED on these days (whatever their own date): pressing it lists exactly those. -->
+      <button type="button" class="bills-sum bills-sum--button" data-cf-field="sum.voided" data-cf-action="showVoided"
+        [class.bills-sum--alert]="s.voided > 0" (click)="showVoided()">
+        <span class="bills-sum__label">{{ 'BILLS_VOIDED' | msg }}</span><span>{{ s.voided }}</span>
+      </button>
       @for (m of s.received; track m.mode) {
         <div class="bills-sum" [attr.data-cf-field]="'sum.' + m.mode">
           <span class="bills-sum__label">{{ m.label | msg }}</span><span>₹{{ m.amount }}</span>
+        </div>
+      }
+      @if (s.refunded.length) {
+        <!-- Money handed back on these days, then what the drawer should hold: received − refunded, per mode. -->
+        <div class="bills-sums__line" data-cf-field="sum.refunded">
+          <span class="bills-sums__head">{{ 'BILLS_REFUNDED' | msg }}</span>
+          @for (m of s.refunded; track m.mode) {
+            <div class="bills-sum" [attr.data-cf-field]="'refund.' + m.mode">
+              <span class="bills-sum__label">{{ m.label | msg }}</span><span>₹{{ m.amount }}</span>
+            </div>
+          }
+        </div>
+        <div class="bills-sums__line" data-cf-field="sum.drawer">
+          <span class="bills-sums__head">{{ 'BILLS_DRAWER' | msg }}</span>
+          @for (m of s.drawer; track m.mode) {
+            <div class="bills-sum bills-sum--main" [attr.data-cf-field]="'drawer.' + m.mode">
+              <span class="bills-sum__label">{{ m.label | msg }}</span><span>₹{{ m.amount }}</span>
+            </div>
+          }
         </div>
       }
       <p class="bills-sums__note">{{ 'BILLS_SUMS_NOTE' | msg }}</p>

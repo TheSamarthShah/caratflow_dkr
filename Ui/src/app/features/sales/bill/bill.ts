@@ -7,7 +7,7 @@ import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
 import {
-  CF_KEYMAP, cellKey, CfPart, CfScreenError, CfScreenParts, CfScreenTemplate, Decimal, FieldMessage, formatNumber, Mode, RowKey,
+  CF_KEYMAP, cellKey, CfPart, CfScreenError, CfScreenParts, CfScreenTemplate, Decimal, FieldMessage, formatNumber, Mode, RowKey, toDateOnly,
 } from '@cf/ui/core';
 import { CfBanner, CfErrorItem, CfErrorSummary } from '@cf/ui/feedback';
 import { CfForm } from '@cf/ui/form';
@@ -28,11 +28,12 @@ import { BillPrintService } from '../bill-print/bill-print.service';
 import { PaperSize } from '../bill-print/print-model';
 import {
   BillContent, billContent, contentOf, InvoiceDto, InvoiceRequest, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
-  samePrice, ScannedTag,
+  samePrice, ScannedTag, VoidRequest,
 } from './bill-model';
 import { BillPricer } from './bill-pricer';
 import { BILL_CASH, BILL_CUSTOMER, BILL_CUSTOMER_LAYOUT, BILL_LINES, BILL_OLD_GOLD, BILL_PAYMENTS } from './bill.entity';
 import { ScanQueue, ScanResult } from './scan-queue';
+import { VoidPanel } from './void-panel/void-panel';
 
 type Part = 'scan' | 'customer' | 'lines' | 'oldGold' | 'payments';
 type SummaryError = CfScreenError & CfErrorItem;
@@ -47,17 +48,20 @@ interface SentSave { id: number; rowVersion: number; content: BillContent; forPo
 interface NewSave { body: InvoiceRequest; content: BillContent; index: RowIndex; forPost: boolean }
 
 /** A write we don't know the result of. The bill stays locked until it is known. */
-type Unknown = { kind: 'saveNew'; sent: NewSave } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number };
+type Unknown = { kind: 'saveNew'; sent: NewSave } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number }
+  | { kind: 'void'; id: number; body: VoidRequest };
 
 /** The result of tryAgain(): an answer, or the last failure (`refused`: a real refusal, not "no answer"). Null: the bill was left. */
 type Tried<T> = { value: T } | { failure: ApiFailure; refused: boolean } | null;
 
 /**
  * Keys of this screen only; the rest comes from CF_KEYMAP. Only Ctrl+P belongs to the browser, on purpose: on this
- * screen it prints the bill (or says why not), never the screen.
+ * screen it prints the bill (or says why not), never the screen. F4 (void) belongs to no browser on its own: F3 finds,
+ * F5 reloads, F7 is caret browsing, Alt+V opens Firefox's View menu.
  */
 export const BILL_KEYS = {
   fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', postedBills: 'Alt+P', print: 'Ctrl+P',
+  void: 'F4',
 };
 
 const NO_ERRORS: CellErrors = new Map();
@@ -78,7 +82,7 @@ const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
  */
 @Component({
   selector: 'app-bill',
-  imports: [CfForm, CfGrid, CfErrorSummary, CfBanner, CfStatusBar, MatIcon, MsgPipe, NgTemplateOutlet],
+  imports: [CfForm, CfGrid, CfErrorSummary, CfBanner, CfStatusBar, MatIcon, MsgPipe, NgTemplateOutlet, VoidPanel],
   templateUrl: './bill.html',
   styleUrl: './bill.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -99,7 +103,10 @@ export class Bill implements CfScreenTemplate {
   readonly registry = inject(ScreenActionRegistry);
   readonly keys = inject(CF_KEYMAP);
   readonly billKeys = BILL_KEYS;
-  readonly canBill = inject(SessionService).can(Permission.salesBill);
+  private readonly session = inject(SessionService);
+  readonly canBill = this.session.can(Permission.salesBill);
+  /** May void a POSTED bill: the Void button and F4 exist only then. */
+  readonly canVoid = this.session.can(Permission.salesVoid);
   /** Confirming a post takes a second F9: Ctrl+Enter is left out, because a scanner sends Enter. */
   readonly confirmKeys = this.keys.run.filter((k) => !/enter/i.test(k));
 
@@ -126,6 +133,7 @@ export class Bill implements CfScreenTemplate {
   private readonly promptPanel = viewChild<ElementRef<HTMLElement>>('promptPanel');
   private readonly postedPanel = viewChild<ElementRef<HTMLElement>>('postedPanel');
   private readonly postButton = viewChild<ElementRef<HTMLButtonElement>>('postButton');
+  private readonly voidPanel = viewChild<VoidPanel>('voidPanel');
 
   /** F6 order. Empty lines and closed old gold are skipped; Alt+4 opens old gold. */
   readonly parts = new CfScreenParts<Part>({
@@ -171,7 +179,7 @@ export class Bill implements CfScreenTemplate {
 
   // ---- state
   readonly ready = signal(false);
-  readonly busy = signal<'opening' | 'saving' | 'posting' | null>(null);
+  readonly busy = signal<'opening' | 'saving' | 'posting' | 'voiding' | null>(null);
   readonly unknown = signal<Unknown | null>(null);
   /** The server's own words for that write, with the trace id to read out on the phone. */
   readonly unknownDetail = signal<string | null>(null);
@@ -190,9 +198,26 @@ export class Bill implements CfScreenTemplate {
   readonly given = signal<{ received: string; change: string } | null>(null);
   readonly editable = computed(() => this.mode() !== 'Detail');
   readonly gridMode = computed<Mode>(() => (this.editable() ? 'Edit' : 'Detail'));
-  readonly locked = computed(() => !!this.busy() || !!this.unknown() || !!this.prompt());
+  readonly locked = computed(() => !!this.busy() || !!this.unknown() || !!this.prompt() || this.voidOpen());
   private ownNavigation = false;
   private closePrompt: (() => void) | null = null;
+
+  // ---- void (D18 "Void")
+  /** The void panel is open (first F4). */
+  readonly voidOpen = signal(false);
+  /** The server's refusal of the last void, shown in the panel at its fields. */
+  readonly voidMessages = signal<readonly ApiMessage[]>([]);
+  /** Someone else voided this bill first: say so loudly, so the money is not given back twice. */
+  readonly voidStop = signal<string | null>(null);
+  /** Today in India, for the panel's "earlier month" warning (the counter PC runs on Indian time). */
+  readonly todayIst = signal(toDateOnly(new Date())!);
+  readonly voidKey = BILL_KEYS.void;
+  private closeVoid: (() => void) | null = null;
+  /**
+   * The confirm key counts only after it was RELEASED once since the panel opened: holding F4 down can never open and
+   * confirm in one go, even where the browser or a remote desktop sends repeats without the `repeat` flag.
+   */
+  private voidArmed = false;
   /** Waits between the automatic repeats of a post without an answer. */
   retryDelays: readonly number[] = [1000, 2000, 4000];
 
@@ -315,17 +340,28 @@ export class Bill implements CfScreenTemplate {
     const due = this.due();
     return this.idle() && this.editable() && this.pricer.fresh() && !!due && due.compare(Decimal.ZERO) > 0;
   });
-  readonly canRetry = computed(() => !this.busy() && !this.prompt() &&
+  readonly canRetry = computed(() => !this.busy() && !this.prompt() && !this.voidOpen() &&
     (this.scans.stopped() || this.noPrice() || this.openFailed() || !!this.unknown()));
+  /** F4 opens the void panel: a POSTED bill shown as stored, nothing under way. */
+  readonly mayVoid = computed(() => this.canVoid && this.ready() && !this.busy() && !this.unknown() && !this.prompt() &&
+    !this.voidOpen() && !this.editable() && this.stored()?.status === 'POSTED');
   readonly actions = [
     'post', 'hold', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable',
-    'print',
+    'print', 'void',
   ];
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), [
     ...(this.prompt() ? ['confirmPost', 'cancelPost'] : []),
+    ...(this.voidOpen() ? ['confirmVoid', 'cancelVoid'] : []),
     'retry', 'post', 'hold', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []),
-    ...(this.canBill && this.printable() ? ['print'] : []), 'nextPart', 'heldBills', 'nextBill',
+    ...(this.canBill && this.printable() ? ['print'] : []), ...(this.mayVoid() ? ['void'] : []), 'nextPart', 'heldBills', 'nextBill',
   ]));
+  /** A VOID bill's void as shown: who, when (IST), why, and what went back. */
+  readonly voidInfo = computed(() => {
+    const v = this.stored()?.void;
+    if (!v) return null;
+    const refunds = v.refunds.map((r) => `${this.text(`PAY_MODE_${r.mode}`)} ₹${money(r.amount)}${r.reference ? ` (${r.reference})` : ''}`);
+    return { by: v.voidedBy, at: istTime(v.voidedAt), reason: v.reason, refunds: refunds.join(' · ') || this.text('VOID_NO_REFUND') };
+  });
   /** A bill that may go to paper: stored as POSTED or VOID and shown as stored. */
   private readonly printable = computed(() => {
     const status = this.stored()?.status;
@@ -336,6 +372,7 @@ export class Bill implements CfScreenTemplate {
     if (tries) return [this.text('BILL_TRYING_AGAIN', tries)];
     if (this.busy() === 'saving') return [this.text('BILL_SAVING')];
     if (this.busy() === 'posting') return [this.text('BILL_POSTING')];
+    if (this.busy() === 'voiding') return [this.text('BILL_VOIDING')];
     return this.ready() && this.dirty() ? [this.text('BILL_UNSAVED')] : [];
   });
 
@@ -349,7 +386,7 @@ export class Bill implements CfScreenTemplate {
       this.pageTitle.show(this, no ? this.text('BILL_TITLE_NO', { no }) : null);
     });
     destroyRef.onDestroy(() => this.pageTitle.clear(this));
-    const always = computed(() => this.ready() && !this.busy() && !this.prompt());
+    const always = computed(() => this.ready() && !this.busy() && !this.prompt() && !this.voidOpen());
     this.registry.register([
       { id: 'post', label: 'BILL_POST', enabled: this.canPost, shortcut: fKeysFirst(this.keys.run), run: () => this.askPost() },
       { id: 'hold', label: 'BILL_HOLD', enabled: this.canHold, shortcut: this.holdKeys, run: () => this.hold() },
@@ -377,7 +414,16 @@ export class Bill implements CfScreenTemplate {
       // Always enabled, so the registry claims Ctrl+P on this screen in every state: print() itself says why it can't.
       // The registry runs one at a time (a second Ctrl+P while this one runs does nothing).
       { id: 'print', label: 'BILL_PRINT', enabled: signal(true), shortcut: BILL_KEYS.print, run: () => this.print() },
+      // Only with sales.void: without it F4 is not this screen's key at all.
+      ...(this.canVoid ? [{ id: 'void', label: 'BILL_VOID', enabled: this.mayVoid, shortcut: BILL_KEYS.void, run: () => this.askVoid() }] : []),
     ], { destroyRef });
+
+    // Arms the void's confirm key once it is released (see voidArmed).
+    const onKeyup = (e: KeyboardEvent) => {
+      if (e.key === BILL_KEYS.void && this.voidOpen()) this.voidArmed = true;
+    };
+    this.document.addEventListener('keyup', onKeyup);
+    destroyRef.onDestroy(() => this.document.removeEventListener('keyup', onKeyup));
 
     // What prints when the browser prints anything but the bill (its own menu, a Ctrl+P a dialog swallowed): one line,
     // never a blank page or the screen. The CSS is global (styles.scss), the text comes from here, as a CSS string.
@@ -393,6 +439,7 @@ export class Bill implements CfScreenTemplate {
       this.busyWork = null;
       this.scans.clear();
       this.closePrompt?.();
+      this.closeVoid?.();
     });
 
     afterNextRender(() => this.ready.set(true));
@@ -425,8 +472,9 @@ export class Bill implements CfScreenTemplate {
   }
 
   /** A write whose result is not known (yet). Leaving the bill does not take it back. */
-  private unanswered(): 'post' | 'save' | null {
+  private unanswered(): 'post' | 'save' | 'void' | null {
     if (this.busy() === 'posting' || this.unknown()?.kind === 'post') return 'post';
+    if (this.busy() === 'voiding' || this.unknown()?.kind === 'void') return 'void';
     return this.busy() === 'saving' || this.unknown() ? 'save' : null;
   }
 
@@ -436,7 +484,7 @@ export class Bill implements CfScreenTemplate {
     const write = this.unanswered();
     if (!write) return this.confirm.discardChanges();
     return this.confirm.ask({
-      title: 'BILL_LEAVE_TITLE', message: write === 'post' ? 'BILL_LEAVE_POST' : 'BILL_LEAVE_SAVE',
+      title: 'BILL_LEAVE_TITLE', message: write === 'post' ? 'BILL_LEAVE_POST' : write === 'void' ? 'BILL_LEAVE_VOID' : 'BILL_LEAVE_SAVE',
       confirm: 'BILL_LEAVE', cancel: 'BILL_STAY', danger: true,
     });
   }
@@ -509,6 +557,8 @@ export class Bill implements CfScreenTemplate {
     this.priceChange.set(null);
     this.forgetHeldPrice();
     this.given.set(null);
+    this.closeVoid?.();
+    this.voidStop.set(null);
 
     // A blank bill gets its own key; a stored one has an id and needs none.
     this.saveKey = bill ? null : newUuid();
@@ -1089,6 +1139,8 @@ export class Bill implements CfScreenTemplate {
     if (!this.canBill) return this.messages.showCode('BILL_PRINT_NOT_ALLOWED');
     if (this.printing()) return;
     if (this.unanswered() === 'post') return this.messages.showCode('BILL_PRINT_WAIT_POST');
+    // Which copy would print, POSTED or VOID, is not known until the void is answered.
+    if (this.unanswered() === 'void') return this.messages.showCode('BILL_PRINT_WAIT_VOID');
     if (!this.ready() || this.busy() === 'opening') return; // nothing on the screen yet to speak of
     const stored = this.stored();
     if (!this.printable() || !stored?.id) return this.messages.showCode('BILL_PRINT_POST_FIRST');
@@ -1132,6 +1184,105 @@ export class Bill implements CfScreenTemplate {
     }
   }
 
+  // ------------------------------------------------------------------------------------------------ void
+
+  /**
+   * First F4 (or the Void button): the panel. A modal scope hides every other shortcut: only F4 confirms, Esc goes back,
+   * Ctrl+P still prints (the bill as it is: POSTED until the void is done).
+   */
+  askVoid() {
+    if (!this.mayVoid()) return;
+    this.voidMessages.set([]);
+    this.voidStop.set(null);
+    this.voidArmed = false; // the F4 that opened the panel is still down
+    this.voidOpen.set(true);
+    const unregister = this.registry.register([
+      // Not awaited, like confirmPost: busy and the armed flag guard a second press.
+      { id: 'confirmVoid', label: 'VOID_CONFIRM', enabled: signal(true), shortcut: BILL_KEYS.void, run: () => { void this.confirmVoid(); } },
+      { id: 'cancelVoid', label: 'BILL_BACK', enabled: signal(true), shortcut: this.keys.cancel, run: () => this.cancelVoid() },
+      { id: 'print', label: 'BILL_PRINT', enabled: signal(true), shortcut: BILL_KEYS.print, run: () => this.print() },
+    ], { modal: true });
+    this.closeVoid = () => {
+      unregister();
+      this.closeVoid = null;
+      this.voidOpen.set(false);
+      this.voidMessages.set([]);
+    };
+    this.focusLater(() => this.voidPanel()?.focusFirst());
+  }
+
+  cancelVoid() {
+    if (this.busy()) return; // a void on its way can't be taken back by Esc
+    this.closeVoid?.();
+    this.focusLater(() => this.postedPanel()?.nativeElement.focus());
+  }
+
+  /** The panel's Void button: a click is a deliberate second action, as the released-and-pressed key is. */
+  clickVoid() {
+    this.voidArmed = true;
+    void this.registry.run('confirmVoid');
+  }
+
+  /** Second F4: send the void, once. Enter never gets here. */
+  async confirmVoid() {
+    if (!this.closeVoid || !this.voidArmed || this.busy()) return;
+    const stored = this.stored();
+    const input = this.voidPanel()?.request();
+    if (!stored?.id || stored.rowVersion === null || !input) return;
+    this.voidArmed = false; // a refusal needs a new, released press
+    this.voidMessages.set([]);
+    await this.whileBusy('voiding', () => this.sendVoid(stored.id!, { ...input, rowVersion: stored.rowVersion! }, false));
+  }
+
+  /**
+   * Sends the void until it is answered, like a post: a lost answer is repeated with the SAME body. Ours already done →
+   * `alreadyVoided`, a success. Someone else's → 409 INVOICE_ALREADY_VOIDED: a loud stop, never a success.
+   * @param doubt An earlier try had no answer: then only an answer about this bill counts as a refusal.
+   */
+  private async sendVoid(id: number, body: VoidRequest, doubt: boolean) {
+    const tried = await this.tryAgain(() => this.api.void(id, body),
+      (failure, again) => !failure.unknown && (!(doubt || again) || [403, 404, 409, 422].includes(failure.status)));
+    if (!tried) return;
+    if ('value' in tried) {
+      this.unknown.set(null);
+      this.showVoided(tried.value.bill);
+    } else if (tried.refused) {
+      this.unknown.set(null);
+      await this.voidRefused(id, tried.failure);
+    } else {
+      // The panel closes: its content is in `body`, and Alt+R sends exactly that again.
+      this.closeVoid?.();
+      this.setUnknown({ kind: 'void', id, body }, tried.failure);
+    }
+  }
+
+  private showVoided(bill: InvoiceDto) {
+    this.load(bill, 'Detail'); // closes the panel
+    this.focusLater(() => this.postedPanel()?.nativeElement.focus());
+  }
+
+  private async voidRefused(id: number, failure: ApiFailure) {
+    const already = failure.messages.find((m) => m.code === 'INVOICE_ALREADY_VOIDED');
+    if (!already) {
+      // In the panel at their fields; without a panel (a repeat after Alt+R) or without words, at the top of the bill.
+      if (this.voidOpen() && failure.messages.length) this.voidMessages.set(failure.messages);
+      else this.screenMessages.set(this.textsOf(failure));
+      return;
+    }
+    // Someone else voided it first: show the bill as it is now, with the server's words ("Do not give money back again").
+    const mine = this.shown;
+    try {
+      const bill = await this.api.get(id);
+      if (mine !== this.shown) return;
+      this.load(bill, 'Detail');
+    } catch {
+      if (mine !== this.shown) return;
+      this.closeVoid?.();
+    }
+    this.voidStop.set(already.text);
+    this.scrollToTop();
+  }
+
   private showPosted(bill: InvoiceDto) {
     const change = this.change();
     this.load(bill, 'Detail');
@@ -1172,6 +1323,9 @@ export class Bill implements CfScreenTemplate {
     const unknown = this.unknown();
     if (unknown?.kind === 'post') {
       void this.whileBusy('posting', () => this.send(unknown.id, unknown.rowVersion, true));
+    } else if (unknown?.kind === 'void') {
+      // The SAME void again: the server answers a repeat of ours with alreadyVoided, never a second refund.
+      void this.whileBusy('voiding', () => this.sendVoid(unknown.id, unknown.body, true));
     } else if (unknown?.kind === 'saveNew' || unknown?.kind === 'saveCheck') {
       // Only the save is repeated, also after an F9: its confirm panel is closed, so posting is the cashier's next F9.
       void this.whileBusy('saving', async () => {
@@ -1255,7 +1409,7 @@ export class Bill implements CfScreenTemplate {
   }
 
   /** Locks the bill while it is being saved or posted, then gives the focus back if nothing else took it. */
-  private async whileBusy(kind: 'saving' | 'posting', work: () => Promise<void>) {
+  private async whileBusy(kind: 'saving' | 'posting' | 'voiding', work: () => Promise<void>) {
     const before = this.document.activeElement as HTMLElement | null;
     const mine = (this.busyWork = {});
     this.busy.set(kind);
@@ -1328,3 +1482,8 @@ const isFKey = (key: string) => /^F\d+$/.test(key);
 const fKeysFirst = (keys: readonly string[]) => [...keys.filter(isFKey), ...keys.filter((k) => !isFKey(k))];
 const keysOf = (grid: CfGrid): RowKey[] => grid.rows().map((row) => grid.keyOf(row)!);
 const money = (value: unknown): string => formatNumber(value, 2);
+/** An instant as Indian time, dd/MM/yyyy HH:mm (audit times are shown in IST). */
+const IST_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+const istTime = (iso: string): string => IST_TIME.format(new Date(iso)).replace(',', '');

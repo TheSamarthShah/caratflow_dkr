@@ -450,22 +450,23 @@ public sealed partial class InvoicePostTests(PostgresFixture db) : InvoiceTestBa
 
     private static object Buyer(string? phone) => new { custName = "Asha", custAddress = "2 Station Road", custPhone = phone };
 
-    private async Task<JsonNode> SaveAsync(object body, string? token = null) => (await OkAsync("save", body, token: token))["bill"]!;
+    private async Task<JsonNode> SaveAsync(object body, string? token = null, HttpClient? http = null) => (await OkAsync("save", body, http, token))["bill"]!;
 
     private Task<JsonNode> PaidDraftAsync(params long[] tags) => PaidDraftAsync(tags, cash: 0m);
 
     /// <summary>A draft paid in full: <paramref name="cash"/>, and the rest by card.</summary>
     /// <param name="extra">More fields of the request, e.g. the customer.</param>
     /// <param name="draft">Set: saves this draft again.</param>
-    private async Task<JsonNode> PaidDraftAsync(long[] tags, decimal cash = 0m, object? extra = null, JsonNode? draft = null, string? token = null)
+    private async Task<JsonNode> PaidDraftAsync(long[] tags, decimal cash = 0m, object? extra = null, JsonNode? draft = null, string? token = null,
+        HttpClient? http = null)
     {
         var body = JsonSerializer.SerializeToNode(extra ?? new { }, JsonSerializerOptions.Web)!;
         body["lines"] = JsonSerializer.SerializeToNode(tags.Select(t => new { tagId = t, tagRowVersion = 1 }));
         if (draft is not null) (body["id"], body["rowVersion"]) = (Id(draft), Version(draft));
-        var net = (decimal)(await OkAsync("calculate", body, token: token))["bill"]!["totals"]!["netPayable"]!;
+        var net = (decimal)(await OkAsync("calculate", body, http, token))["bill"]!["totals"]!["netPayable"]!;
         var payments = new[] { new { mode = "CASH", amount = cash }, new { mode = "CARD", amount = net - cash } };
         body["payments"] = JsonSerializer.SerializeToNode(payments.Where(p => p.amount > 0));
-        return await SaveAsync(body, token);
+        return await SaveAsync(body, token, http);
     }
 
     private Task<HttpResponseMessage> SendPostAsync(long id, int? rowVersion, string token, HttpClient? http = null) =>

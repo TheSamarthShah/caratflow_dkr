@@ -61,5 +61,7 @@ public static class ChangeHistoryTables
         "inventory.item_category", "inventory.stone_type", "inventory.tag", "inventory.tag_stone", "inventory.tag_huid",
         // Migration 112 (sales). Not sales.invoice_number_series: a counter, like tag_number_series.
         "sales.invoice", "sales.invoice_line", "sales.invoice_old_gold", "sales.invoice_payment",
+        // Migration 116 (void). Append-only, but attached so the owner sees the refunds next to the void.
+        "sales.invoice_refund",
     };
 }

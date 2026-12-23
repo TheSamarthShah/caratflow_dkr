@@ -308,6 +308,31 @@ public static class MessageCodes
     /// <summary>Active users have this as their home branch (field <c>isActive</c>, params <c>count</c>, <c>users</c>: up to 5 logins).</summary>
     public const string BranchHasUsers = "BRANCH_HAS_USERS";
 
+    // Billing: voiding a posted bill (InvoiceVoidService, migration 116, D18 "Void")
+    /// <summary>The database refused the void: this user's role may not void this document type (DB guard CFP04 → 403).</summary>
+    public const string VoidRoleNotAllowed = "VOID_ROLE_NOT_ALLOWED";
+    /// <summary>Only a POSTED bill can be voided; a held draft is deleted instead (HTTP 409).</summary>
+    public const string InvoiceVoidNotPosted = "INVOICE_VOID_NOT_POSTED";
+    /// <summary>The refunds must add up to exactly what was paid (field <c>refunds</c>, params <c>paid</c>, <c>refunded</c>).</summary>
+    public const string VoidRefundMismatch = "VOID_REFUND_MISMATCH";
+    /// <summary>The bill took old gold: the cashier confirms it was handed back (field <c>oldGoldReturned</c>, param <c>amount</c>).</summary>
+    public const string VoidOldGoldNotConfirmed = "VOID_OLD_GOLD_NOT_CONFIRMED";
+    /// <summary>A returning piece's HUID is on another IN_STOCK tag of this branch (HTTP 409, params <c>huid</c>, <c>tagNo</c>).</summary>
+    public const string VoidHuidInStock = "VOID_HUID_IN_STOCK";
+    /// <summary>The same, on a tag of another branch, whose tag number is not shown (D16) (HTTP 409, param <c>huid</c>).</summary>
+    public const string VoidHuidInStockOtherBranch = "VOID_HUID_IN_STOCK_OTHER_BRANCH";
+    /// <summary>
+    /// The bill was voided before, with another reason, refunds, old-gold answer or by another user: money may already have
+    /// gone back. Nothing changed now (HTTP 409, params <c>by</c>, <c>at</c> (IST), <c>refunds</c>).
+    /// </summary>
+    public const string InvoiceAlreadyVoided = "INVOICE_ALREADY_VOIDED";
+    /// <summary>sales.invoice_refund is never updated, deleted or truncated (DB guard CFV05 → 409).</summary>
+    public const string InvoiceRefundAppendOnly = "INVOICE_REFUND_APPEND_ONLY";
+    /// <summary>A refund row outside the transaction that voids its bill (DB guard CFV06 → 409).</summary>
+    public const string InvoiceRefundNotInVoid = "INVOICE_REFUND_NOT_IN_VOID";
+    /// <summary>At COMMIT: a VOID bill's refunds differ from what was paid, a piece is not back, or old gold not confirmed (CFV07 → 422).</summary>
+    public const string InvoiceVoidIncomplete = "INVOICE_VOID_INCOMPLETE";
+
     // Posted bills list
     /// <summary>A bill number search ends in at most 6 digits (field <c>number</c>).</summary>
     public const string InvoiceNumberTooLong = "INVOICE_NUMBER_TOO_LONG";

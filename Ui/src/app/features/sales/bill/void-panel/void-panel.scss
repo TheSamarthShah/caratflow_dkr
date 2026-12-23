@@ -1,0 +1,9 @@
+// Layout only: every look comes from the global cf-* classes. The red border says "this cancels a bill".
+:host { display: block; }
+.void-panel { display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-4); border-color: var(--cf-error); }
+.void-panel__title { margin: 0; font: 700 22px/28px var(--font-sans); color: var(--cf-error); }
+.void-panel__paid, .void-panel__gold, .void-panel__none { margin: 0; font: 500 14px/20px var(--font-sans); }
+.void-panel__sub { margin: var(--cf-space-2) 0 0; font: 600 13px/18px var(--font-sans); }
+.void-panel cf-form { max-width: 560px; }
+.void-panel__warning + .void-panel__warning { margin-top: var(--cf-space-1); }
+.void-panel__keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-2); }

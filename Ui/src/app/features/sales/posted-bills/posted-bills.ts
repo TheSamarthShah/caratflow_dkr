@@ -29,13 +29,28 @@ export interface PostedBillRow {
   netPayable: number;
   paymentModes: string | null;
   status: 'POSTED' | 'VOID';
+  /** Who posted it; never the person who voided it (null before migration 113). */
   postedBy: string | null;
+  /** A VOID bill's void: when (an instant), by whom, why. */
+  voidedAt?: string | null;
+  voidedBy?: string | null;
+  voidReason?: string | null;
+  /** Copies printed before the void ("voided after N copies printed"). */
+  copiesBeforeVoid?: number | null;
+  /** The person who posted it voided it. */
+  voidedByPoster?: boolean;
 }
 
-/** C# InvoiceListResponse: the page, the sums of the WHOLE filter (POSTED only) and the dates the server used. */
+interface ModeTotal { mode: string; amount: number }
+
+/**
+ * C# InvoiceListResponse: the page, the sums of the dates (D18 "Posted bills list") and the dates the server used.
+ * bills/netPayable: POSTED bills of those days; received: payments of bills of those days, also ones voided later;
+ * refunded: refunds made on those days; drawer: received − refunded; voided: bills voided on those days.
+ */
 export interface PostedBillsResponse {
   rows: PostedBillRow[];
-  sums: { bills: number; netPayable: number; received: { mode: string; amount: number }[] };
+  sums: { bills: number; netPayable: number; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null };
   from: string | null;
   to: string | null;
   allDates: boolean;
@@ -95,7 +110,11 @@ export class PostedBills {
     return {
       bills: sums.bills,
       net: formatNumber(sums.netPayable, 2),
-      received: sums.received.map((r) => ({ mode: r.mode, label: `PAY_MODE_${r.mode}`, amount: formatNumber(r.amount, 2) })),
+      voided: sums.voided ?? 0,
+      received: modeSums(sums.received),
+      refunded: modeSums(sums.refunded ?? []),
+      // Only worth a line of its own when something went back.
+      drawer: sums.refunded?.length ? modeSums(sums.drawer ?? []) : [],
     };
   });
   /** The server's day(s), not this PC's clock; null when a number, tag or HUID searched every date. */
@@ -163,6 +182,17 @@ export class PostedBills {
     afterNextRender(() => this.form().focusField('number'), { injector: this.injector });
   }
 
+  /**
+   * The strip's "Voided" count: the same dates with the VOID filter, so the rows are exactly the bills counted (voided on
+   * those days). The other filters stay.
+   */
+  showVoided(): void {
+    const filters = { ...this.applied(), status: 'VOID' };
+    this.filterInitial.set(filters);
+    this.applied.set(filters);
+    this.query.update((q) => ({ ...q, page: q.page ? { ...q.page, index: 0 } : q.page }));
+  }
+
   /** Enter past the last filter searches. */
   filtersDone(): void {
     void this.search();
@@ -182,7 +212,7 @@ export class PostedBills {
       if (mine !== this.request) return;
       const data = res.data;
       this.answer.set(data ?? null);
-      this.rows.set((data?.rows ?? []).map((r) => ({ ...r, paymentModes: this.modes(r.paymentModes) })));
+      this.rows.set((data?.rows ?? []).map((r) => ({ ...r, paymentModes: this.modes(r.paymentModes), voidNote: this.voidNote(r) })));
       this.total.set(res.pagination?.totalCount ?? 0);
       this.error.set(null);
       this.filterMessages.set([]);
@@ -212,8 +242,23 @@ export class PostedBills {
     afterNextRender(() => this.grid()?.focusCell(id, 'invoiceNo'), { injector: this.injector });
   }
 
+  /**
+   * The two signals for the owner (D18 "Void"): a bill voided after copies went to paper (the customer may hold one),
+   * and one voided by the same person who posted it (nobody else saw it).
+   */
+  private voidNote(r: PostedBillRow): string {
+    if (r.status !== 'VOID') return '';
+    const notes: string[] = [];
+    if (r.copiesBeforeVoid) notes.push(this.messages.resolve('BILLS_VOID_AFTER_COPIES', { n: r.copiesBeforeVoid }).text);
+    if (r.voidedByPoster) notes.push(this.messages.resolve('BILLS_VOID_BY_POSTER').text);
+    return notes.join(' · ');
+  }
+
   /** "CARD, CASH" → the captions of those modes, in the user's language. */
   private modes(codes: string | null): string {
     return (codes ?? '').split(', ').filter(Boolean).map((c) => this.messages.resolve(`PAY_MODE_${c}`).text).join(', ');
   }
 }
+
+const modeSums = (list: readonly ModeTotal[]) =>
+  list.map((r) => ({ mode: r.mode, label: `PAY_MODE_${r.mode}`, amount: formatNumber(r.amount, 2) }));

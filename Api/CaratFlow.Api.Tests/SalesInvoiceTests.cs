@@ -154,19 +154,33 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
             PostgresErrorMap.DocumentPosted, MessageCodes.DocumentPosted, 409);
     }
 
+    /// <summary>
+    /// Migration 116: sales.invoice's guard lets OWNER, ADMIN, MANAGER and CASHIER void (every other document stays
+    /// owner-only, PostedDocumentTests). An auditor never may; a cashier's bare SQL void, without its refunds and pieces,
+    /// fails at COMMIT.
+    /// </summary>
     [Fact]
-    public async Task A_cashier_cannot_void_a_posted_bill()
+    public async Task An_auditor_cannot_void_a_posted_bill_and_a_bare_void_fails_at_commit()
     {
         var (id, _) = await PostAsync(new Bill { Tag = await NewTagAsync() });
-        await using var scope = await ClientDb(userId: Client.UserId).BeginWriteAsync();
-        await AssertRefusedAsync(() => scope.Connection.ExecuteAsync(
-                "UPDATE sales.invoice SET status = 'VOID', void_reason = 'test' WHERE id = @id", new { id }, scope.Transaction),
-            PostgresErrorMap.VoidOwnerOnly, MessageCodes.VoidOwnerOnly, 403);
+        const string Void = "UPDATE sales.invoice SET status = 'VOID', void_reason = 'test' WHERE id = @id";
+        await using (var scope = await ClientDb(userId: $"{Client.Code.ToLowerInvariant()}-{RoleLogins.Auditor}").BeginWriteAsync())
+        {
+            await AssertRefusedAsync(() => scope.Connection.ExecuteAsync(Void, new { id }, scope.Transaction),
+                PostgresErrorMap.VoidRoleNotAllowed, MessageCodes.VoidRoleNotAllowed, 403);
+        }
+        await using (var scope = await ClientDb(userId: Client.UserId).BeginWriteAsync())
+        {
+            await scope.Connection.ExecuteAsync(Void, new { id }, scope.Transaction);
+            await AssertRefusedAsync(() => scope.Transaction.CommitAsync(),
+                PostgresErrorMap.InvoiceVoidIncomplete, MessageCodes.InvoiceVoidIncomplete, 422);
+        }
     }
 
     /// <summary>
-    /// TRAP: a [Scoped] DocumentRepository for invoices would switch this endpoint on. It would void the bill and leave
-    /// its tag SOLD forever, because putting tags back needs the void migration. Change this test only together with it.
+    /// TRAP: a [Scoped] DocumentRepository for invoices would switch this endpoint on. It would void the bill without its
+    /// refunds and leave its tags SOLD. Bills are voided only by POST api/sales/invoices/{id}/void (InvoiceVoidService,
+    /// migration 116); this generic endpoint must keep answering 404 for them.
     /// </summary>
     [Fact]
     public async Task The_void_endpoint_does_not_void_a_sales_invoice()

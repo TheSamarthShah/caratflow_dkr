@@ -6,7 +6,7 @@ import { environment } from '../../../environments/environment';
 import { apiResponseOf } from '../../core/data/api-error';
 import { HANDLES_OWN_MESSAGES } from '../../core/interceptors/handles-own-messages';
 import { ApiMessage, ApiResponse } from '../../core/models/api.model';
-import { DraftListItem, InvoiceDto, InvoiceRequest, InvoiceResponse, ScannedTag } from './bill/bill-model';
+import { DraftListItem, InvoiceDto, InvoiceRequest, InvoiceResponse, ScannedTag, VoidRequest } from './bill/bill-model';
 import type { InvoicePrint } from './bill-print/print-model';
 
 /** A failed call, sorted by the one question that matters after a write: did the server refuse it, or don't we know? */
@@ -56,6 +56,15 @@ export class SalesApi {
   post(id: number, rowVersion: number): Promise<{ bill: InvoiceDto; alreadyPosted: boolean }> {
     return this.data(this.http.post<ApiResponse<{ bill: InvoiceDto; alreadyPosted: boolean }>>(
       `${this.bills}/${id}/post`, { rowVersion }, this.options()));
+  }
+
+  /**
+   * Voids a POSTED bill (D18 "Void"). Safe to send again: the same void by the same user answers `alreadyVoided`; an
+   * earlier void by anyone else, or with other refunds, is refused (409 INVOICE_ALREADY_VOIDED), never a success.
+   */
+  void(id: number, body: VoidRequest): Promise<{ bill: InvoiceDto; alreadyVoided: boolean }> {
+    return this.data(this.http.post<ApiResponse<{ bill: InvoiceDto; alreadyVoided: boolean }>>(
+      `${this.bills}/${id}/void`, body, this.options()));
   }
 
   /** Records the next copy of a POSTED or VOID bill and answers it with the bill as stored. Each call is one more copy. */

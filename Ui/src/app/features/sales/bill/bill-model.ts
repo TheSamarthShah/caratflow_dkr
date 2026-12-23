@@ -64,6 +64,36 @@ export interface InvoiceDto {
   rateNotToday: boolean;
   /** Who sold it, from the bill's own snapshot at POST. Null on a draft and on bills posted before migration 113. */
   seller?: InvoiceSeller | null;
+  /** When it was posted and by whom (null on a draft). */
+  postedAt?: string | null;
+  postedBy?: string | null;
+  /** A VOID bill's void: who, when, why, the refunds. Null on every other bill. */
+  void?: InvoiceVoid | null;
+}
+
+/** C# InvoiceVoid. `oldGoldReturned`: null when the bill took no old gold. */
+export interface InvoiceVoid {
+  reason: string;
+  voidedAt: string;
+  voidedBy: string;
+  oldGoldReturned: boolean | null;
+  refunds: InvoiceRefund[];
+}
+
+/** One refund of a void. `refundedOn`: the Indian calendar day the money went back ('YYYY-MM-DD'). */
+export interface InvoiceRefund {
+  mode: string;
+  amount: number;
+  reference: string | null;
+  refundedOn: string;
+}
+
+/** What a void sends: the bill's version, why, the money handed back, and the old-gold answer. */
+export interface VoidRequest {
+  rowVersion: number;
+  reason: string;
+  refunds: { mode: string; amount: number; reference: string | null }[];
+  oldGoldReturned: boolean;
 }
 
 /** C# InvoiceSeller. `address`: address, then "city - PIN" on a second line. */

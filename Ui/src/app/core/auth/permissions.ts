@@ -22,6 +22,8 @@ export const Permission = {
   puritiesEdit: 'purities.edit',
   salesView: 'sales.view',
   salesBill: 'sales.bill',
+  /** Void a posted bill of this branch (D18 "Void"): OWNER, ADMIN, MANAGER, CASHIER. */
+  salesVoid: 'sales.void',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

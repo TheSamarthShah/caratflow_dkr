@@ -43,6 +43,11 @@ public sealed class Invoice : IPostedDocument
     public string? SellerBisNo { get; set; }
     public DateTimeOffset? PostedAt { get; set; }
     public string? PostedBy { get; set; }
+    // The void (D6, migration 103 / 116). The guard sets voided_at and voided_by from the session.
+    public string? VoidReason { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+    public string? VoidedBy { get; set; }
+    public bool? VoidOldGoldReturned { get; set; }
     public string? UpdatedBy { get; set; }
     public int? RowVersion { get; set; }
     /// <summary>The counter's key for a new bill (migration 114). Written by the insert only.</summary>
@@ -108,10 +113,23 @@ public sealed record InvoiceDto(
 {
     /// <summary>Who sold it, as printed: from the bill's own snapshot, never today's branch. Null on a draft and on bills posted before migration 113.</summary>
     public InvoiceSeller? Seller { get; init; }
-    /// <summary>When it was posted and by whom. Before migration 113: no time, and the user is the last one who wrote the row (no void exists yet).</summary>
+    /// <summary>
+    /// When it was posted and by whom. Before migration 113 there is no time, and a POSTED bill names the last user who
+    /// wrote the row (nothing writes a posted row but the void). A VOID bill posted before 113 names nobody: its last writer
+    /// is the user who voided it, never the poster.
+    /// </summary>
     public DateTimeOffset? PostedAt { get; init; }
     public string? PostedBy { get; init; }
+    /// <summary>A VOID bill's void: who, when, why, the refunds and the old-gold answer. Null on every other bill.</summary>
+    public InvoiceVoid? Void { get; init; }
 }
+
+/// <param name="OldGoldReturned">The cashier confirmed the old gold went back. Null: the bill took no old gold.</param>
+public sealed record InvoiceVoid(
+    string Reason, DateTimeOffset VoidedAt, string VoidedBy, bool? OldGoldReturned, IReadOnlyList<InvoiceRefundDto> Refunds);
+
+/// <param name="RefundedOn">The Indian calendar day the money went back.</param>
+public sealed record InvoiceRefundDto(string Mode, decimal Amount, string? Reference, DateOnly RefundedOn);
 
 /// <param name="Address">Address, city and PIN code as printed.</param>
 public sealed record InvoiceSeller(
@@ -158,6 +176,20 @@ public sealed record PostInvoiceRequest(int? RowVersion);
 
 /// <param name="AlreadyPosted">This bill was posted before this request: nothing happened now.</param>
 public sealed record PostInvoiceResponse(InvoiceDto Bill, bool AlreadyPosted);
+
+/// <summary>A void of a POSTED bill (D18 "Void"). Repeating it after a lost answer is safe.</summary>
+/// <param name="RowVersion">The bill's version as the screen shows it (D4).</param>
+/// <param name="Reason">Why: required, at most 500 characters. Kept on the bill for good.</param>
+/// <param name="Refunds">The money handed back, in any mode; together exactly what was paid. None when nothing was paid.</param>
+/// <param name="OldGoldReturned">Required as true when the bill took old gold: it goes back to the customer.</param>
+public sealed record VoidInvoiceRequest(
+    int? RowVersion, string? Reason, IReadOnlyList<InvoicePaymentInput?>? Refunds, bool? OldGoldReturned);
+
+/// <param name="AlreadyVoided">
+/// The bill was voided before this request, by this user with this same reason, refunds and old-gold answer: a repeat after
+/// a lost answer. Nothing happened now. Any other earlier void answers 409 <c>INVOICE_ALREADY_VOIDED</c> instead.
+/// </param>
+public sealed record VoidInvoiceResponse(InvoiceDto Bill, bool AlreadyVoided);
 
 /// <summary>One held draft in the list.</summary>
 public sealed record DraftListItem(

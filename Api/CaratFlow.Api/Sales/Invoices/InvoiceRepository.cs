@@ -14,9 +14,9 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// <summary>
 /// sales.invoice and its lines, old gold and payments. <see cref="InvoicePostService"/> decides the order of a post (D18).
 /// <para>
-/// DO NOT extend <see cref="DocumentRepository{TEntity}"/> or implement <see cref="IVoidableDocument"/> before the void
-/// migration. A [Scoped] one is registered automatically and switches on <c>POST api/documents/sales.invoice/{id}/void</c>:
-/// the bill would become VOID while its tags stay SOLD forever.
+/// DO NOT extend <see cref="DocumentRepository{TEntity}"/> or implement <see cref="IVoidableDocument"/>. A [Scoped] one is
+/// registered automatically and switches on <c>POST api/documents/sales.invoice/{id}/void</c>, which knows nothing of
+/// refunds or tags. A sales bill is voided only by <see cref="InvoiceVoidService"/> (migration 116).
 /// </para>
 /// </summary>
 [Scoped]
@@ -178,18 +178,31 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     }
 
     /// <summary>
-    /// Cash taken on <paramref name="day"/> from this party OR this phone (in any spelling), on POSTED bills.
+    /// Cash taken on <paramref name="day"/> from this party OR this phone (in any spelling): THE one place section 186's
+    /// daily count is made.
     /// <para>
     /// ALL BRANCHES, a deliberate exception to branch isolation (D2): section 186 limits what the shop takes from one
     /// person in a day, and a branch is not another shop. Only the sum leaves this query, never the other branch's bills.
     /// </para>
+    /// <para>
+    /// ASSUMPTION, CA question 12 (D18 "Void"): a voided bill's cash still counts as received, minus the cash handed back
+    /// on the same day. Else a wrong bill could not be made again for the same customer. Per bill, at most the cash PAID
+    /// on that bill is subtracted (a UPI bill refunded in cash took no cash in), and only refunds of bills dated
+    /// <paramref name="day"/>, made on that day: refunding yesterday's bill must not make room for more cash today.
+    /// </para>
     /// </summary>
     public static Task<decimal> CashTakenAsync(long? partyId, string? phone, DateOnly day, ClientWriteScope scope, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<decimal>(new CommandDefinition("""
-            SELECT COALESCE(sum(p.amount), 0)
-            FROM sales.invoice i JOIN sales.invoice_payment p ON p.invoice_id = i.id
-            WHERE i.status = 'POSTED' AND i.invoice_date = @Day AND p.mode = 'CASH'
-              AND (i.party_id = @PartyId OR i.cust_phone = ANY(@Phones))
+            SELECT COALESCE(sum(b.paid - LEAST(b.refunded, b.paid)), 0)
+            FROM (
+                SELECT (SELECT COALESCE(sum(p.amount), 0) FROM sales.invoice_payment p
+                        WHERE p.invoice_id = i.id AND p.mode = 'CASH') AS paid,
+                       (SELECT COALESCE(sum(r.amount), 0) FROM sales.invoice_refund r
+                        WHERE r.invoice_id = i.id AND r.mode = 'CASH' AND r.refunded_on = @Day) AS refunded
+                FROM sales.invoice i
+                WHERE i.status IN ('POSTED', 'VOID') AND i.invoice_date = @Day
+                  AND (i.party_id = @PartyId OR i.cust_phone = ANY(@Phones))
+            ) b
             """, new { Day = day, PartyId = partyId, Phones = phone is null ? [] : PhoneNumbers.Spellings(phone) },
             scope.Transaction, cancellationToken: ct));
 
@@ -295,6 +308,17 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             FROM sales.invoice_payment WHERE invoice_id = @Id ORDER BY line_no
             """, new { Id = id }, tx, cancellationToken: ct))).AsList();
 
+        InvoiceVoid? voided = null;
+        if (h.Status == DocumentStatus.Void)
+        {
+            var refunds = (await conn.QueryAsync<InvoiceRefundDto>(new CommandDefinition("""
+                SELECT mode AS "Mode", amount AS "Amount", reference AS "Reference", refunded_on AS "RefundedOn"
+                FROM sales.invoice_refund WHERE invoice_id = @Id ORDER BY line_no
+                """, new { Id = id }, tx, cancellationToken: ct))).AsList();
+            // The guard (103 / 116) always sets all three on a void.
+            voided = new InvoiceVoid(h.VoidReason!, h.VoidedAt!.Value, h.VoidedBy!, h.VoidOldGoldReturned, refunds);
+        }
+
         var totals = new BillTotals(h.IsInterState, h.TaxRuleVersion, h.TaxableTotal, h.CgstTotal, h.SgstTotal, h.IgstTotal,
             h.InvoiceTotal, h.OldGoldTotal, h.RoundOff, h.NetPayable, h.PaidTotal);
         var posted = h.Status != DocumentStatus.Draft;
@@ -307,8 +331,10 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
                 ? new InvoiceSeller(h.SellerName, h.SellerLegalName, h.SellerAddress, h.SellerPhone, h.SellerStateCode, h.SellerGstin, h.SellerBisNo)
                 : null,
             PostedAt = posted ? h.PostedAt : null,
-            // Before 113 nothing stored the poster; no void exists yet, so the last writer of a POSTED row still is.
+            // Before 113 nothing stored the poster. Nothing but a void writes a posted row, so the last writer of a POSTED row
+            // is the poster; a VOID row's last writer is whoever voided it, so it names nobody (never the voider as poster).
             PostedBy = posted ? h.PostedBy ?? (h.Status == DocumentStatus.Posted ? h.UpdatedBy : null) : null,
+            Void = voided,
         };
     }
 

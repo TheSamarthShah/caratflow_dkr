@@ -17,7 +17,9 @@
         { "code": "core.metal_purities", "label": "AUDIT_TABLE_PURITIES" },
         { "code": "core.units", "label": "AUDIT_TABLE_UNITS" },
         { "code": "core.tax_rules", "label": "AUDIT_TABLE_TAX_RULES" },
-        { "code": "core.system_settings", "label": "AUDIT_TABLE_SETTINGS" }
+        { "code": "core.system_settings", "label": "AUDIT_TABLE_SETTINGS" },
+        { "code": "sales.invoice", "label": "AUDIT_TABLE_INVOICES" },
+        { "code": "sales.invoice_refund", "label": "AUDIT_TABLE_INVOICE_REFUNDS" }
       ]
     },
     { "name": "rowKey", "label": "AUDIT_RECORD", "type": "text", "access": "read" },

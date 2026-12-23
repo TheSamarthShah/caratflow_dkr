@@ -7,13 +7,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace CaratFlow.Api.Sales.Invoices;
 
 /// <summary>
-/// The billing counter: price a bill, hold it as a draft, reopen it, delete it, post it. No void yet (D18).
+/// The billing counter: price a bill, hold it as a draft, reopen it, delete it, post it, print it, void it (D18).
 /// Everything is limited to the signed-in branch (D2).
 /// </summary>
 [ApiController]
 [Route("api/sales/invoices")]
 public sealed class InvoicesController(
-    InvoiceService invoices, InvoicePostService posting, InvoicePrintService printing, InvoiceList list, MessageService messages) : ControllerBase
+    InvoiceService invoices, InvoicePostService posting, InvoiceVoidService voiding, InvoicePrintService printing, InvoiceList list,
+    MessageService messages) : ControllerBase
 {
     /// <summary>Prices the bill and writes nothing. POST because the bill is a JSON body.</summary>
     [HttpPost("calculate")]
@@ -33,6 +34,15 @@ public sealed class InvoicesController(
         Ok(ApiResponse<PostInvoiceResponse>.Ok(await posting.PostAsync(id, request.RowVersion, ct), HttpContext.TraceIdentifier));
 
     /// <summary>
+    /// Voids a POSTED bill of this branch: refunds recorded, pieces back in stock, the number stays used (D18 "Void").
+    /// Safe to send again: the same void by the same user answers <c>alreadyVoided</c>; any other earlier void is a 409.
+    /// </summary>
+    [HttpPost("{id:long}/void")]
+    [RequirePermission(Permissions.SalesVoid)]
+    public async Task<ActionResult<ApiResponse<VoidInvoiceResponse>>> Void(long id, [FromBody] VoidInvoiceRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<VoidInvoiceResponse>.Ok(await voiding.VoidAsync(id, request, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>
     /// Opens the print of a POSTED or VOID bill: records the next copy number and answers it with the bill as stored.
     /// Not safe to send again: every call is one more copy ("print opened", D18 "Printing").
     /// </summary>
@@ -48,8 +58,9 @@ public sealed class InvoicesController(
         Ok(ApiResponse<InvoiceDto>.Ok(await invoices.GetAsync(id, ct), HttpContext.TraceIdentifier));
 
     /// <summary>
-    /// Posted and void bills of this branch, newest first, and the cash-drawer sums over the whole filter (posted bills
-    /// only). The page's rows are in <c>data.rows</c>, the paging in the envelope.
+    /// Posted and void bills of this branch, newest first, and the cash-drawer strip of the chosen days (posted bills,
+    /// payments received, refunds made, bills voided: see <see cref="InvoiceListSums"/>). The page's rows are in
+    /// <c>data.rows</c>, the paging in the envelope.
     /// </summary>
     [HttpPost("list")]
     [RequirePermission(Permissions.SalesView)]

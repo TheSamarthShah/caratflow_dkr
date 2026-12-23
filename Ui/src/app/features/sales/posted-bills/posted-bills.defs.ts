@@ -50,6 +50,11 @@ export const BILLS_GRID: GridDef = {
       { name: 'paymentModes', label: 'BILLS_MODES', type: 'text' },
       { name: 'status', label: 'BILLS_STATUS', type: 'select', options: STATUS_OPTIONS },
       { name: 'postedBy', label: 'BILLS_POSTED_BY', type: 'text' },
+      { name: 'voidedAt', label: 'BILLS_VOIDED_AT', type: 'datetime' },
+      { name: 'voidedBy', label: 'BILLS_VOIDED_BY', type: 'text' },
+      { name: 'voidReason', label: 'BILLS_VOID_REASON', type: 'text' },
+      // The owner's two signals, as words (posted-bills.ts voidNote).
+      { name: 'voidNote', label: 'BILLS_VOID_NOTE', type: 'text' },
     ],
   },
   data: 'server',
@@ -66,5 +71,9 @@ export const BILLS_GRID: GridDef = {
     { field: 'paymentModes', width: 160 },
     { field: 'status', width: 100, sortable: true },
     { field: 'postedBy', width: 140 },
+    { field: 'voidedAt', width: 150 },
+    { field: 'voidedBy', width: 140 },
+    { field: 'voidReason', width: 220 },
+    { field: 'voidNote', width: 240 },
   ],
 };

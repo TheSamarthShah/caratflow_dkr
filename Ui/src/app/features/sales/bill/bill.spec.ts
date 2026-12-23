@@ -19,7 +19,7 @@ import { InvoicePrint } from '../bill-print/print-model';
 import { SalesApi } from '../sales-api';
 import { SALES_ROUTES } from '../sales.routes';
 import { Bill } from './bill';
-import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag } from './bill-model';
+import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag, VoidRequest } from './bill-model';
 
 /** The browser's own crypto, kept before a test replaces the global one. */
 const realCrypto = globalThis.crypto;
@@ -81,6 +81,7 @@ const api = {
   tag: vi.fn<(id: number) => Promise<ScannedTag>>(),
   drafts: vi.fn<() => Promise<{ rows: Row[]; total: number }>>(),
   print: vi.fn<(id: number) => Promise<InvoicePrint>>(),
+  void: vi.fn<(id: number, body: VoidRequest) => Promise<{ bill: InvoiceDto; alreadyVoided: boolean }>>(),
 };
 /** The print page itself is BillPrint's spec; here only what the counter hands it. */
 const printer = {
@@ -1498,5 +1499,162 @@ describe('printing', () => {
     destroy();
     expect(document.body.classList).not.toContain('cf-bill-screen');
     expect(document.body.style.getPropertyValue('--cf-print-fallback')).toBe('');
+  });
+});
+
+describe('voiding (F4)', () => {
+  const ctrlP = { ctrlKey: true } as const;
+  /** A posted bill of 1,000 paid in cash, opened from the list. */
+  const storePosted = (over: Partial<InvoiceDto> = {}) => {
+    stored = priced({ id: 42, rowVersion: 2, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null,
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [{ mode: 'CASH', amount: 1000, reference: null }] },
+      { id: 42, rowVersion: 2, ...over });
+    posted();
+  };
+  const openPosted = async (over: Partial<InvoiceDto> = {}) => {
+    storePosted(over);
+    return render(42);
+  };
+  /** What the server stores for a void. */
+  const voidedBy = (body: VoidRequest) => (stored = {
+    ...stored!, status: 'VOID', rowVersion: stored!.rowVersion! + 1,
+    void: { reason: body.reason, voidedAt: '2026-12-23T06:30:00Z', voidedBy: 'cashier', oldGoldReturned: null,
+      refunds: body.refunds.map((r) => ({ ...r, refundedOn: '2026-12-23' })) },
+  });
+  const SENT: VoidRequest = { rowVersion: 2, reason: 'Wrong customer', refunds: [{ mode: 'CASH', amount: 1000, reference: null }], oldGoldReturned: false };
+  /** The first F4 is let go: only now does the next F4 count. */
+  const release = () => document.activeElement!.dispatchEvent(new KeyboardEvent('keyup', { key: 'F4', bubbles: true }));
+  /** F4, the reason, F4 let go: the panel is ready to confirm. */
+  const askVoid = async (r: Awaited<ReturnType<typeof openPosted>>) => {
+    await r.press('F4');
+    await r.type('Wrong customer');
+    release();
+  };
+
+  beforeEach(() => {
+    permissions.add(Permission.salesVoid);
+    api.void.mockImplementation(async (_id, body) => ({ bill: voidedBy(body), alreadyVoided: false }));
+  });
+
+  it('without sales.void there is no Void button and F4 does nothing', async () => {
+    permissions.delete(Permission.salesVoid);
+    const { at, press, bill } = await openPosted();
+    expect(at('[data-cf-action="void"]')).toBeNull();
+    await press('F4');
+    expect(bill.voidOpen()).toBe(false);
+    expect(at('[data-cf-part="void"]')).toBeNull();
+  });
+
+  it('F4 opens the panel at the reason; Enter never voids; a second F4 only after the first was let go', async () => {
+    const r = await openPosted();
+    const { at, press, type, field } = r;
+    expect(at('[data-cf-action="void"]')).not.toBeNull();
+    await press('F4');
+    expect(at('[data-cf-part="void"]')).not.toBeNull();
+    expect(at('[data-cf-part="void"]')!.contains(document.activeElement)).toBe(true); // the reason
+    await type('Wrong customer');
+    await press('Enter');
+    await press('F4'); // the first F4 was never let go
+    expect(api.void).not.toHaveBeenCalled();
+
+    release();
+    await press('F4', { repeat: true }); // a held key's repeats never count
+    expect(api.void).not.toHaveBeenCalled();
+    await press('F4');
+    expect(api.void).toHaveBeenCalledExactlyOnceWith(42, SENT);
+    expect(at('[data-cf-part="void"]')).toBeNull();
+    expect(field('postedStatus')).toBe('BILL_STATUS_VOID');
+    expect(field('voidReason')).toBe('Wrong customer');
+    expect(field('voidRefunds')).toContain('1,000.00');
+    expect(at('[data-cf-action="void"]')).toBeNull(); // a VOID bill can't be voided again
+  });
+
+  it('holding F4 on the posted bill opens the panel once and never confirms', async () => {
+    const { press, bill } = await openPosted();
+    await press('F4');
+    for (let i = 0; i < 5; i++) await press('F4', { repeat: true });
+    await press('F4'); // a remote desktop's repeat without the flag: still no release
+    expect(bill.voidOpen()).toBe(true);
+    expect(api.void).not.toHaveBeenCalled();
+  });
+
+  it('F4 while the refund mode dropdown has the focus confirms the void and opens no dropdown', async () => {
+    const r = await openPosted();
+    await askVoid(r);
+    r.at('[data-cf-part="void"] td[data-cf-field="mode"]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await r.settle();
+    expect(document.activeElement!.closest('mat-select')).not.toBeNull();
+    await r.press('F4');
+    expect(api.void).toHaveBeenCalledExactlyOnceWith(42, SENT);
+    expect(document.querySelector('.mat-mdc-select-panel')).toBeNull();
+  });
+
+  it('Esc goes back and nothing is sent', async () => {
+    const r = await openPosted();
+    await askVoid(r);
+    await r.press('Escape');
+    expect(r.bill.voidOpen()).toBe(false);
+    expect(api.void).not.toHaveBeenCalled();
+    expect(r.field('postedStatus')).toBe('BILL_POSTED');
+  });
+
+  it('a refusal stays in the panel; the next try needs a new, released F4', async () => {
+    api.void.mockRejectedValueOnce(refusal(422, 'VOID_REFUND_MISMATCH', 'refunds'));
+    const r = await openPosted();
+    await askVoid(r);
+    await r.press('F4');
+    expect(r.bill.voidOpen()).toBe(true);
+    expect(r.field('voidMessages')).toContain('VOID_REFUND_MISMATCH');
+    await r.press('F4');
+    expect(api.void).toHaveBeenCalledTimes(1);
+    release();
+    await r.press('F4');
+    expect(api.void).toHaveBeenCalledTimes(2);
+    expect(r.field('postedStatus')).toBe('BILL_STATUS_VOID');
+  });
+
+  it('a lost answer: the panel closes, the banner says so, printing waits, and Alt+R sends the very same void again', async () => {
+    const shown = vi.spyOn(TestBed.inject(MessageService), 'showCode');
+    api.void.mockRejectedValue(LOST);
+    const r = await openPosted();
+    await askVoid(r);
+    await r.press('F4');
+    expect(api.void).toHaveBeenCalledTimes(4); // the first try and the automatic repeats
+    for (const call of api.void.mock.calls) expect(call).toEqual([42, SENT]);
+    expect(r.bill.voidOpen()).toBe(false);
+    expect(r.field('unknown')).toContain('BILL_VOID_UNKNOWN');
+    await r.press('p', ctrlP);
+    expect(shown.mock.calls.map((c) => c[0])).toContain('BILL_PRINT_WAIT_VOID');
+    expect(api.print).not.toHaveBeenCalled();
+
+    // The void had arrived: the server answers the repeat of ours as done, never a second refund.
+    api.void.mockImplementation(async (_id, body) => ({ bill: voidedBy(body), alreadyVoided: true }));
+    await r.press('r', { altKey: true });
+    expect(api.void).toHaveBeenLastCalledWith(42, SENT);
+    expect(r.field('unknown')).toBeUndefined();
+    expect(r.field('postedStatus')).toBe('BILL_STATUS_VOID');
+  });
+
+  it('voided by someone else first: a loud stop with the server\'s words, and the bill as it is now', async () => {
+    api.void.mockImplementationOnce(async (_id, body) => {
+      voidedBy({ ...body, reason: 'Their reason' });
+      throw refusal(409, 'INVOICE_ALREADY_VOIDED');
+    });
+    const r = await openPosted();
+    await askVoid(r);
+    await r.press('F4');
+    expect(r.field('voidStop')).toContain('INVOICE_ALREADY_VOIDED');
+    expect(r.bill.voidOpen()).toBe(false);
+    expect(r.field('postedStatus')).toBe('BILL_STATUS_VOID');
+    expect(r.field('voidReason')).toBe('Their reason');
+  });
+
+  it('a VOID bill prints the VOID copy', async () => {
+    storePosted();
+    voidedBy(SENT);
+    const r = await render(42);
+    await r.press('p', ctrlP);
+    expect(printer.print).toHaveBeenCalledOnce();
+    expect(printer.print.mock.calls[0][0].bill.status).toBe('VOID');
   });
 });

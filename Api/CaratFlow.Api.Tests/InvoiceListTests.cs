@@ -84,26 +84,38 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
         Assert.Equal(rows.Sum(r => (decimal)r["netPayable"]!), first["sums"]!["received"]!.AsArray().Sum(m => (decimal)m!["amount"]!));
     }
 
+    /// <summary>
+    /// A bill voided the same day (by a manager, through the endpoint): listed, not in the bill count or net, its payment
+    /// still received, its refund given back, and the drawer holds only the kept bill (D18 "Posted bills list").
+    /// </summary>
     [Fact]
-    public async Task A_void_bill_is_listed_but_not_summed()
+    public async Task A_void_bill_is_listed_counted_as_voided_and_its_refund_comes_off_the_drawer()
     {
         var kept = await PostBillAsync([await NewTagAsync(2m)]);
         var voided = await PostBillAsync([await NewTagAsync(3m)]);
-        await using (var conn = Db.OpenClient(Client))
+        var manager = await SignInAsync(RoleLogins.Manager, _branch);
+        await DataAsync(await _http.SendJsonAsync($"{Base}/{Id(voided)}/void", new
         {
-            await conn.OpenAsync();
-            await using var tx = await conn.BeginTransactionAsync();
-            await conn.ExecuteAsync("SELECT set_config('app.current_user_id', 'owner', true)", transaction: tx);
-            await conn.ExecuteAsync("UPDATE sales.invoice SET status = 'VOID', void_reason = 'test' WHERE id = @Id", new { Id = Id(voided) }, tx);
-            await tx.CommitAsync();
-        }
+            rowVersion = (int)voided["rowVersion"]!, reason = "test", refunds = new[] { new { mode = "CARD", amount = Net(voided) } },
+        }, manager));
 
         var list = await ListAsync(new { });
+        var sums = list["sums"]!;
         Assert.Equal(["VOID", "POSTED"], Rows(list).Select(r => (string)r["status"]!));
-        Assert.Equal((1, Net(kept)), ((int)list["sums"]!["bills"]!, (decimal)list["sums"]!["netPayable"]!));
-        Assert.Equal(Net(kept), list["sums"]!["received"]!.AsArray().Sum(m => (decimal)m!["amount"]!));
+        Assert.Equal((1, Net(kept), 1), ((int)sums["bills"]!, (decimal)sums["netPayable"]!, (int)sums["voided"]!));
+        Assert.Equal(Net(kept) + Net(voided), sums["received"]!.AsArray().Sum(m => (decimal)m!["amount"]!));
+        Assert.Equal(Net(voided), sums["refunded"]!.AsArray().Sum(m => (decimal)m!["amount"]!));
+        Assert.Equal(Net(kept), sums["drawer"]!.AsArray().Sum(m => (decimal)m!["amount"]!));
         Assert.Equal([Id(voided)], Rows(await ListAsync(new { status = "VOID" })).Select(r => (long)r["id"]!));
-        Assert.Equal(Client.UserId, (string)Rows(list)[0]["postedBy"]!); // still who posted it, not who voided it
+        var row = Rows(list)[0];
+        Assert.Equal(Client.UserId, (string)row["postedBy"]!); // still who posted it, not who voided it
+        Assert.Equal(("test", false), ((string)row["voidReason"]!, (bool)row["voidedByPoster"]!));
+        Assert.NotEqual(Client.UserId, (string)row["voidedBy"]!);
+
+        // The other filters narrow the refunds too, and never count one twice: a phone nobody used finds none.
+        var nobody = await ListAsync(new { phone = "9000000001" });
+        Assert.Empty(nobody["sums"]!["refunded"]!.AsArray());
+        Assert.Equal(0, (int)nobody["sums"]!["voided"]!);
     }
 
     [Fact]

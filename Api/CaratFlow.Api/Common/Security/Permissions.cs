@@ -58,6 +58,12 @@ public static class Permissions
     public const string SalesView = "sales.view";
     /// <summary>Price a bill, hold it as a draft, delete a draft and post it.</summary>
     public const string SalesBill = "sales.bill";
+    /// <summary>
+    /// Void a POSTED bill of this branch (D6, D18 "Void"): its pieces go back to stock and the refunds are recorded. Its own
+    /// permission, so a shop can narrow it later. The database allows OWNER, ADMIN, MANAGER and CASHIER (migration 116):
+    /// this list may shrink, never grow past that.
+    /// </summary>
+    public const string SalesVoid = "sales.void";
 }
 
 /// <summary>
@@ -81,22 +87,22 @@ public static class RolePermissions
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
-            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill,
+            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
-            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill,
+            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid,
         ],
         [Roles.Manager] =
         [
             .. ReadOnly, Permissions.RatesAdd,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            .. StockWork, Permissions.SalesBill,
+            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid,
         ],
-        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill],
+        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid],
         [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 

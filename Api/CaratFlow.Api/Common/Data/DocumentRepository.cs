@@ -10,8 +10,9 @@ namespace CaratFlow.Api.Common.Data;
 public interface IVoidableDocument
 {
     /// <summary>
-    /// Server-registered name, e.g. <see cref="DocumentTypes.SalesInvoice"/> (<c>sales.invoice</c>). The client names a document type, never a table:
-    /// like lookup ids, the mapping to SQL stays on the server.
+    /// Server-registered name, such as <c>purchase.receipt</c>. The client names a document type, never a table:
+    /// like lookup ids, the mapping to SQL stays on the server. Not <see cref="DocumentTypes.SalesInvoice"/>: a bill
+    /// is voided by its own endpoint (<c>POST api/sales/invoices/{id}/void</c>, refunds and stock; migration 116).
     /// </summary>
     string DocType { get; }
 

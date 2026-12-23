@@ -16,7 +16,9 @@
         { "code": "inventory.stone_type", "label": "AUDIT_TABLE_STONE_TYPES" },
         { "code": "inventory.tag", "label": "AUDIT_TABLE_TAGS" },
         { "code": "inventory.tag_stone", "label": "AUDIT_TABLE_TAG_STONES" },
-        { "code": "inventory.tag_huid", "label": "AUDIT_TABLE_TAG_HUIDS" }
+        { "code": "inventory.tag_huid", "label": "AUDIT_TABLE_TAG_HUIDS" },
+        { "code": "sales.invoice", "label": "AUDIT_TABLE_INVOICES" },
+        { "code": "sales.invoice_refund", "label": "AUDIT_TABLE_INVOICE_REFUNDS" }
       ]
     },
     { "name": "rowKey", "label": "AUDIT_RECORD", "type": "text", "maxLength": 100, "hint": "AUDIT_RECORD_HINT" },

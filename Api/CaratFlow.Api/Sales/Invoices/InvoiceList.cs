@@ -20,20 +20,38 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// </summary>
 /// <param name="Number">Digits only (at most 6): the end of the number, so 123 finds MAIN/2627/000123. Otherwise the whole number.</param>
 /// <param name="Phone">The whole number, in any spelling (98765 43210, +919876543210, …).</param>
-/// <param name="Status">POSTED or VOID; blank = both.</param>
+/// <param name="Status">POSTED or VOID; blank = both. With VOID the dates are the days of the VOID (IST), not the bill's
+/// date: a void of last month's bill shows today, so a void can't hide behind an old bill date.</param>
 public sealed record InvoiceListRequest(
     DateOnly? From, DateOnly? To, string? Number, string? Customer, string? Phone, string? Status, string? TagNo, string? Huid,
     IReadOnlyList<GridSort>? Sort, GridPage? Page);
 
+/// <param name="VoidedAt">A VOID bill's void: when, by whom, why. Null on a POSTED bill.</param>
+/// <param name="CopiesBeforeVoid">How many prints were opened before the void (0 or more on a VOID bill, else null): a
+/// void after a printed original means a customer may have walked out with the piece and a valid-looking bill.</param>
+/// <param name="VoidedByPoster">The same person posted and voided the bill (false when the poster is unknown, before 113).</param>
 public sealed record InvoiceListItem(
     long Id, string InvoiceNo, DateOnly InvoiceDate, string? CustName, string? CustPhone, int Items, decimal NetPayable,
-    string? PaymentModes, string Status, string? PostedBy);
+    string? PaymentModes, string Status, string? PostedBy,
+    DateTimeOffset? VoidedAt = null, string? VoidedBy = null, string? VoidReason = null, int? CopiesBeforeVoid = null,
+    bool VoidedByPoster = false);
 
-/// <summary>Received per payment mode on the POSTED bills of the filter.</summary>
+/// <summary>An amount per payment mode.</summary>
 public sealed record ModeTotal(string Mode, decimal Amount);
 
-/// <summary>Over the WHOLE filter, not the page, and POSTED bills only: a void bill's money was handed back.</summary>
-public sealed record InvoiceListSums(int Bills, decimal NetPayable, IReadOnlyList<ModeTotal> Received);
+/// <summary>
+/// The cash-drawer strip, over the WHOLE filter (not the page) and whatever the status filter says:
+/// <list type="bullet">
+/// <item><c>Bills</c>, <c>NetPayable</c>: POSTED bills dated in the range (sales; a void bill is no sale);</item>
+/// <item><c>Voided</c>: bills VOIDED on those days, whatever their own date (agrees with <c>Refunded</c> and the VOID filter);</item>
+/// <item><c>Received</c>: payments of bills dated in the range, POSTED or VOID: a bill voided later was still paid that day;</item>
+/// <item><c>Refunded</c>: refunds made on those days (refunded_on), whatever the bill's date;</item>
+/// <item><c>Drawer</c>: received minus refunded, per mode. Voiding yesterday's bill today leaves yesterday's strip as it was.</item>
+/// </list>
+/// </summary>
+public sealed record InvoiceListSums(
+    int Bills, decimal NetPayable, IReadOnlyList<ModeTotal> Received, int Voided = 0,
+    IReadOnlyList<ModeTotal>? Refunded = null, IReadOnlyList<ModeTotal>? Drawer = null);
 
 /// <param name="From">The dates the server used (null when a number, tag or HUID made it search all dates): the screen
 /// shows the server's day, not the counter PC's clock.</param>
@@ -64,8 +82,26 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
     {
         var p = new DynamicParameters();
         p.Add("cf_branch", context.BranchId);
-        var (where, from, to) = Filters(request, p);
+        var f = Filters(request, p);
         var grid = GridQuerySql.Build(new GridQueryRequest(request.Sort, null, null, request.Page), Map, p);
+
+        // The bill's own date, the day of its void, the day of a refund: three ranges over the same days (all TRUE when a
+        // number, tag or HUID searches every date). The void range compares instants, so its index can be used.
+        var billDays = f.From is null ? "TRUE" : "i.invoice_date BETWEEN @f_from AND @f_to";
+        var voidDays = f.From is null ? "i.status = 'VOID'" : "i.status = 'VOID' AND i.voided_at >= @f_void_from AND i.voided_at < @f_void_to";
+        var refundDays = f.From is null ? "TRUE" : "r.refunded_on BETWEEN @f_from AND @f_to";
+        if (f.From is { } from && f.To is { } to)
+        {
+            p.Add("f_void_from", from.StartOfIstDay());
+            p.Add("f_void_to", to.AddDays(1).StartOfIstDay());
+        }
+        // The rows: the status filter, and with VOID the days of the void (a void of last month's bill shows today).
+        var rows = f.Status switch
+        {
+            DocumentStatus.Void => $"{f.Where} AND {voidDays}",
+            DocumentStatus.Posted => $"{f.Where} AND i.status = 'POSTED' AND {billDays}",
+            _ => $"{f.Where} AND {billDays}",
+        };
 
         await using var conn = await db.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
@@ -78,28 +114,58 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
             i.net_payable AS "NetPayable",
             (SELECT string_agg(DISTINCT pm.mode, ', ' ORDER BY pm.mode) FROM sales.invoice_payment pm WHERE pm.invoice_id = i.id) AS "PaymentModes",
             i.status AS "Status",
-            -- Bills posted before migration 113 have no posted_by; void doesn't exist yet, so the last writer is the poster.
-            COALESCE(i.posted_by, CASE WHEN i.status = 'POSTED' THEN i.updated_by END) AS "PostedBy"
-            """, "sales.invoice i", where, grid, ct, tx);
+            -- Bills posted before migration 113 have no posted_by. Nothing but a void writes a posted row, so a POSTED row's
+            -- last writer is its poster; a VOID row's is the voider, who is never shown as the poster.
+            COALESCE(i.posted_by, CASE WHEN i.status = 'POSTED' THEN i.updated_by END) AS "PostedBy",
+            i.voided_at AS "VoidedAt", i.voided_by AS "VoidedBy", i.void_reason AS "VoidReason",
+            -- Prints opened before the void. A print that queued behind the void's lock started its transaction earlier,
+            -- so its printed_at may still be before voided_at: it can be counted here although it printed the VOID copy.
+            CASE WHEN i.status = 'VOID'
+                 THEN (SELECT count(*)::int FROM sales.invoice_print pr WHERE pr.invoice_id = i.id AND pr.printed_at < i.voided_at)
+            END AS "CopiesBeforeVoid",
+            COALESCE(i.status = 'VOID' AND i.voided_by = i.posted_by, FALSE) AS "VoidedByPoster"
+            """, "sales.invoice i", rows, grid, ct, tx);
 
-        // Bills and payments are added up SEPARATELY: joining payments to bills would repeat net_payable once per payment.
+        // Each sum is its own query over bills, payments or refunds: joining them would repeat a bill once per payment or
+        // refund line. Every filter is a condition on the bill (EXISTS for tags and HUIDs), so nothing is counted twice.
         var bills = await conn.QuerySingleAsync<(int Bills, decimal Net)>(new CommandDefinition($"""
-            SELECT count(*)::int, COALESCE(sum(i.net_payable), 0) FROM sales.invoice i WHERE ({where}) AND i.status = 'POSTED'
+            SELECT count(*)::int, COALESCE(sum(i.net_payable), 0) FROM sales.invoice i
+            WHERE {f.Where} AND i.status = 'POSTED' AND {billDays}
             """, p, tx, cancellationToken: ct));
-        var received = await conn.QueryAsync<ModeTotal>(new CommandDefinition($"""
+        var voided = await conn.ExecuteScalarAsync<int>(new CommandDefinition($"""
+            SELECT count(*)::int FROM sales.invoice i WHERE {f.Where} AND {voidDays}
+            """, p, tx, cancellationToken: ct));
+        var received = (await conn.QueryAsync<ModeTotal>(new CommandDefinition($"""
             SELECT pm.mode AS "Mode", sum(pm.amount) AS "Amount"
             FROM sales.invoice_payment pm JOIN sales.invoice i ON i.id = pm.invoice_id
-            WHERE ({where}) AND i.status = 'POSTED'
+            WHERE {f.Where} AND {billDays}
             GROUP BY pm.mode ORDER BY pm.mode
-            """, p, tx, cancellationToken: ct));
+            """, p, tx, cancellationToken: ct))).AsList();
+        var refunded = (await conn.QueryAsync<ModeTotal>(new CommandDefinition($"""
+            SELECT r.mode AS "Mode", sum(r.amount) AS "Amount"
+            FROM sales.invoice_refund r JOIN sales.invoice i ON i.id = r.invoice_id
+            WHERE {f.Where} AND {refundDays}
+            GROUP BY r.mode ORDER BY r.mode
+            """, p, tx, cancellationToken: ct))).AsList();
         await tx.CommitAsync(ct);
 
-        var sums = new InvoiceListSums(bills.Bills, bills.Net, received.AsList());
-        return (new InvoiceListResponse(page.Rows, sums, from, to, AllDates: from is null), page.Meta);
+        // In the drawer = received - refunded, per mode. A subtraction of stored two-decimal sums: nothing to round.
+        var drawer = received.Select(m => m.Mode).Union(refunded.Select(m => m.Mode)).Order(StringComparer.Ordinal)
+            .Select(mode => new ModeTotal(mode,
+                received.Where(m => m.Mode == mode).Sum(m => m.Amount) - refunded.Where(m => m.Mode == mode).Sum(m => m.Amount)))
+            .ToList();
+        var sums = new InvoiceListSums(bills.Bills, bills.Net, received, voided, refunded, drawer);
+        return (new InvoiceListResponse(page.Rows, sums, f.From, f.To, AllDates: f.From is null), page.Meta);
     }
 
-    /// <summary>The WHERE for the page and the sums alike, with its parameters. Every value is a parameter.</summary>
-    private (string Where, DateOnly? From, DateOnly? To) Filters(InvoiceListRequest r, DynamicParameters p)
+    /// <summary>What the filters decided: the conditions on the bill without its dates or status, and the dates used.</summary>
+    private sealed record Filtered(string Where, DateOnly? From, DateOnly? To, string? Status);
+
+    /// <summary>
+    /// The conditions on the bill shared by the page and every sum, with their parameters (every value is a parameter).
+    /// The dates and the status are applied by the caller, because rows, sums and refunds use them differently.
+    /// </summary>
+    private Filtered Filters(InvoiceListRequest r, DynamicParameters p)
     {
         var errors = new FieldErrors();
         var where = new List<string> { "i.branch_id = @cf_branch", "i.status IN ('POSTED', 'VOID')" };
@@ -143,9 +209,8 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         }
         if (status is not null)
         {
+            // Applied by the caller: VOID also switches the rows to the days of the void.
             if (status is not (DocumentStatus.Posted or DocumentStatus.Void)) errors.Add(MessageCodes.ValidationError, "status");
-            p.Add("f_status", status);
-            where.Add("i.status = @f_status");
         }
         if (tagNo is not null)
         {
@@ -182,10 +247,9 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
             else if (to.Value.DayNumber - from.Value.DayNumber >= MaxDays) errors.Add(MessageCodes.DateRangeTooLong, "to", new { days = MaxDays });
             p.Add("f_from", from);
             p.Add("f_to", to);
-            where.Add("i.invoice_date BETWEEN @f_from AND @f_to");
         }
         errors.ThrowIfAny();
-        return (string.Join(" AND ", where), from, to);
+        return new Filtered("(" + string.Join(" AND ", where) + ")", from, to, status);
     }
 
     [GeneratedRegex("^[0-9]+$")]

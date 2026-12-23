@@ -45,6 +45,14 @@
     @case ('post') {
       <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_POST_UNKNOWN_TITLE' | msg">{{ 'BILL_POST_UNKNOWN' | msg }} {{ unknownDetail() }}</cf-banner>
     }
+    @case ('void') {
+      <!-- Try again (Alt+R) sends the same void: the server answers a repeat of ours as done, never with a second refund. -->
+      <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_VOID_UNKNOWN_TITLE' | msg">{{ 'BILL_VOID_UNKNOWN' | msg }} {{ unknownDetail() }}</cf-banner>
+    }
+  }
+  @if (voidStop(); as stop) {
+    <!-- Someone else voided this bill first: the server's words, including "do not give money back again". -->
+    <cf-banner kind="error" icon="block" data-cf-field="voidStop">{{ stop }}</cf-banner>
   }
   @if (changedPrice(); as p) {
     <cf-banner kind="error" icon="currency_rupee" data-cf-field="priceChanged" [heading]="'BILL_PRICE_CHANGED_TITLE' | msg">
@@ -94,9 +102,19 @@
     @if (s.status === 'POSTED' || s.status === 'VOID') {
       <section #postedPanel class="cf-panel bill-posted" tabindex="-1" role="status" data-cf-part="posted">
         <div>
-          <div class="bill-posted__label">{{ (s.status === 'VOID' ? 'BILL_STATUS_VOID' : 'BILL_POSTED') | msg }}</div>
+          <div class="bill-posted__label" [class.bill-posted__label--void]="s.status === 'VOID'" data-cf-field="postedStatus">
+            {{ (s.status === 'VOID' ? 'BILL_STATUS_VOID' : 'BILL_POSTED') | msg }}
+          </div>
           <div class="bill-posted__no" data-cf-field="invoiceNo">{{ s.invoiceNo }}</div>
         </div>
+        @if (voidInfo(); as v) {
+          <!-- Who, when (IST), why, and what went back: on the screen as on the VOID copy. -->
+          <dl class="bill-void" data-cf-field="voidInfo">
+            <dt>{{ 'BILL_VOIDED_BY' | msg }}</dt><dd data-cf-field="voidedBy">{{ v.by }} · {{ v.at }}</dd>
+            <dt>{{ 'VOID_REASON' | msg }}</dt><dd data-cf-field="voidReason">{{ v.reason }}</dd>
+            <dt>{{ 'VOID_REFUNDS' | msg }}</dt><dd data-cf-field="voidRefunds">{{ v.refunds }}</dd>
+          </dl>
+        }
         @if (given(); as g) {
           <div class="bill-posted__change" data-cf-field="changeGiven">{{ 'BILL_CHANGE_GIVEN' | msg: g }}</div>
         }
@@ -115,12 +133,24 @@
               {{ (printing() ? 'BILL_PRINTING' : 'BILL_PRINT') | msg }}<kbd class="cf-kbd">{{ billKeys.print }}</kbd>
             </button>
           }
+          @if (canVoid && s.status === 'POSTED') {
+            <button type="button" class="cf-btn cf-btn--danger" data-cf-action="void" [disabled]="!mayVoid()" (click)="registry.run('void')">
+              <mat-icon fontSet="material-symbols-outlined">block</mat-icon>
+              {{ 'BILL_VOID' | msg }}<kbd class="cf-kbd">{{ voidKey }}</kbd>
+            </button>
+          }
         </div>
         @if (canBill) {
           <div class="bill-posted__next">{{ 'BILL_NEXT' | msg }} <kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd></div>
         }
       </section>
     }
+  }
+
+  @if (voidOpen() && stored(); as s) {
+    <!-- inert while the void is on its way: nothing to change in what was sent. -->
+    <app-void-panel #voidPanel [bill]="s" [today]="todayIst()" [messages]="voidMessages()" [confirmKey]="voidKey"
+      [attr.inert]="busy() ? '' : null" (confirm)="clickVoid()" (back)="registry.run('cancelVoid')" />
   }
 
   <!-- inert: no focus, typing or clicks while the bill is being saved or posted, or a post is being confirmed. -->

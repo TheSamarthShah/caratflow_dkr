@@ -21,6 +21,8 @@ public static class MovementTypes
     public const string Transfer = "TRANSFER";
     public const string Remove = "REMOVE";
     public const string Sale = "SALE";
+    /// <summary>A voided bill's piece back in stock (migration 116). Its ref_doc_* name the voided bill.</summary>
+    public const string SaleVoid = "SALE_VOID";
 }
 
 /// <summary>Row of <c>inventory.tag</c>: one physical piece.</summary>
