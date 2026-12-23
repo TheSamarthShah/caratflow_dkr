@@ -347,6 +347,10 @@ phase_locks() {
   wait_for 600 "the check run again by the service" offsite_log_since "$since" "check passed"
   result "   the service ran the check again by itself $(( $(date +%s) - t )) s later (ping only after it passed):"
   since_lines "$since" 'stale lock|LOCKED|maintenance|check|ping' | tee -a "$RESULTS"
+  # The made-up folder off the disk now: its name sorts after every real one, so the service would keep taking it for
+  # the newest backup. Its 300 MB snapshot stays in the repository for D's check to read (drop_fake removes it later).
+  local i; for i in 1 2 3; do app run --rm --no-deps --entrypoint rm backup -rf "/backups/daily/$fake" >/dev/null 2>&1 && break; sleep 2; done
+  [ ! -e "$S1/backups/daily/$fake" ] || { say "could not remove the fake folder daily/$fake"; exit 1; }
 
   # C. An upload in ANOTHER container, killed (docker kill: like a server that dies). Its lock is not exclusive:
   # uploads go on, forget/prune/check are locked out until the lock is 30 min old; no ping until the check ran.
