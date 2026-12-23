@@ -42,6 +42,7 @@ function fakeGrid() {
     submit: vi.fn(() => true),
     focusFirst: vi.fn(() => true),
     focusLast: vi.fn(() => true),
+    focusFirstError: vi.fn(() => false),
     saveObj: signal({ add: [added], update: [updated], delete: [deleted] }),
     rows: signal([added, updated]),
     cellErrors: signal(new Map()),

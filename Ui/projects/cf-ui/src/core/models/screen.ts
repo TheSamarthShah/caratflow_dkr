@@ -68,6 +68,8 @@ export interface CfGridApi<T extends Record<string, unknown> = Record<string, un
   setCell(key: RowKey, field: string, value: unknown, source?: InputSource): WriteResult;
   /** Row key of a row object from `saveObj()` (new rows have only a temporary key). */
   keyOf(row: T): RowKey | undefined;
+  /** After a failed submit: focus the first cell that shows an error (Enter order). False when there is none. */
+  focusFirstError(): boolean;
 }
 
 /** A screen template, readable by an AI agent: what is on screen and what it can do. */

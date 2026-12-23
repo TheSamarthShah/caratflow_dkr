@@ -377,6 +377,14 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     return this.focus(this.nextEditable(row + 1, 0, -1) ?? { row, col: this.names().length - 1 });
   }
 
+  /**
+   * After a failed submit: the cursor goes to the first cell that SHOWS an error, in Enter order (rows, then columns),
+   * not to the first editable cell, which may be fine. False when no error cell can take it (none, or filtered away).
+   */
+  focusFirstError() {
+    return this.errors().some(e => e.rowKey !== undefined && this.focusCell(e.rowKey, e.field));
+  }
+
   focusCell(key: RowKey, field: string) {
     const index = this.view().findIndex(r => r.key === key);
     const col = this.names().indexOf(field);
