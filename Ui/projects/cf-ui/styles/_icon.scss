@@ -1,5 +1,5 @@
 // Icons: <mat-icon fontSet="material-symbols-outlined">name</mat-icon>, self-hosted from the
-// `material-symbols` npm package (the app loads material-symbols/outlined.css).
+// `material-symbols` npm package as a subset of the icons we use (the app loads src/icons/, made by `npm run icons`).
 // Weight 400, optical size 20, unfilled; 18px in controls, 16px (cf-icon--sm) in buttons and fields.
 // The double class beats both mat-icon's 24px box and the font-set class's 24px font size.
 .mat-icon.material-symbols-outlined {

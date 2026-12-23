@@ -6,8 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "lint": "ng lint"
+    "test": "node scripts/icons.mjs --check && ng test",
+    "lint": "ng lint",
+    "icons": "node scripts/icons.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
@@ -20,7 +21,6 @@
     "@angular/material": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@angular/router": "^22.3.4",
-    "material-symbols": "^0.51.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -31,8 +31,11 @@
     "@eslint/js": "^10.0.1",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
+    "fontkit": "^2.0.4",
     "jsdom": "^31.0.0",
+    "material-symbols": "^0.51.0",
     "prettier": "^3.8.1",
+    "subset-font": "^2.10.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "8.72.2",
     "vitest": "^5.0.0"

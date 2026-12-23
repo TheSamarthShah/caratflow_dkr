@@ -19,6 +19,7 @@ import { Permission } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
 import { ApiMessage } from '../../../core/models/api.model';
 import { MessageService } from '../../../core/services/message.service';
+import { PageTitle } from '../../../core/services/page-title';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { HeldBills, HeldBillsData } from '../held-bills/held-bills';
 import { newUuid } from '../../../core/data/uuid';
@@ -77,6 +78,7 @@ export class Bill implements CfScreenTemplate {
 
   private readonly api = inject(SalesApi);
   private readonly messages = inject(MessageService);
+  private readonly pageTitle = inject(PageTitle);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly confirm = inject(CfConfirm);
@@ -303,6 +305,14 @@ export class Bill implements CfScreenTemplate {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    // The tab title follows the bill on screen: "Bill CF/25-26/0042 · CaratFlow" once it has an invoice number, the
+    // route's "Bill · CaratFlow" otherwise. An effect, not the navigation: this ONE component lives from /bill/new to
+    // /bill/42 and on to the next bill, so only the signal knows which bill is shown.
+    effect(() => {
+      const no = this.stored()?.invoiceNo;
+      this.pageTitle.show(this, no ? this.text('BILL_TITLE_NO', { no }) : null);
+    });
+    destroyRef.onDestroy(() => this.pageTitle.clear(this));
     const always = computed(() => this.ready() && !this.busy() && !this.prompt());
     this.registry.register([
       { id: 'post', label: 'BILL_POST', enabled: this.canPost, shortcut: fKeysFirst(this.keys.run), run: () => this.askPost() },

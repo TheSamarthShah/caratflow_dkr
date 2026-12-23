@@ -1,0 +1,11 @@
+// Scrolls inside the app frame like the home page (the frame itself never scrolls).
+:host {
+  display: block;
+  height: 100%;
+  overflow: auto;
+  background: var(--cf-surface-page);
+}
+
+.not-found { max-width: 560px; margin: 0 auto; padding: var(--cf-space-5) var(--cf-space-4); }
+.not-found__title { margin: 0; font: 600 20px/28px var(--font-sans); }
+.not-found__text { margin: var(--cf-space-2) 0 var(--cf-space-4); color: var(--cf-ink-muted); overflow-wrap: anywhere; }

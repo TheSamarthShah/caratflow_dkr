@@ -175,7 +175,15 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     // Load whenever the route id changes (a new tag, or another tag opened from the list).
     effect(() => {
       const id = this.id();
-      untracked(() => void (id ? this.open(Number(id)) : this.startNew({})));
+      untracked(() => {
+        if (id) {
+          void this.open(Number(id));
+          return;
+        }
+        this.startNew({});
+        // The cursor starts in the header's first field. The form keeps this wish until its lazy editors have loaded.
+        afterNextRender(() => this.header().focusFirst(), { injector: this.injector });
+      });
     });
 
     // Stone lines: grams per line (carats × 0.2, rounded per line) and, with a rate, the amount; then the

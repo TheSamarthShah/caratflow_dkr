@@ -335,6 +335,35 @@ describe('cf-master-screen with CF_SCREEN_ACCESS', () => {
   });
 });
 
+// ------------------------------------------------------------------ where the cursor starts
+
+describe('cf-master-screen: the cursor when the screen opens', () => {
+  const activeField = () => document.activeElement?.closest('[data-cf-field]')?.getAttribute('data-cf-field') ?? null;
+  const inList = () => !!document.activeElement?.closest('cf-grid tbody');
+
+  beforeEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  it('a user who may edit starts in the form, once its lazy editors have loaded', async () => {
+    setup('item');
+    await settle();
+    expect(activeField()).toBe('code');
+    expect(document.activeElement?.closest('cf-form')).not.toBeNull();
+  });
+
+  it('a user who may not edit starts on the first list row, after the FIRST load only', async () => {
+    setup('item', 'ACME:u1', () => ({ actions: [] }));
+    await settle();
+    expect(inList()).toBe(true);
+
+    // A sort reloads the list: the cursor is not pulled back, even with nothing focused.
+    el().querySelector<HTMLElement>('cf-grid th[data-cf-field="name"]')!.click();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await settle();
+    expect(items().queries.length).toBe(2);
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 // ------------------------------------------------------------------ config.commands (provideCfMasterCommands)
 
 describe('cf-master-screen commands', () => {

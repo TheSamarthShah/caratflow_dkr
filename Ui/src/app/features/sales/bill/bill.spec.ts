@@ -1,14 +1,19 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { provideRouter, Router, TitleStrategy, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { ScreenActionRegistry } from '@cf/ui/actions';
 import { CfConfirm } from '@cf/ui/templates';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideCfUi } from '../../../cf-ui.providers';
 import { Permission, PermissionName } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
+import { MessageService } from '../../../core/services/message.service';
+import { PageTitle } from '../../../core/services/page-title';
 import { SalesApi } from '../sales-api';
 import { SALES_ROUTES } from '../sales.routes';
 import { Bill } from './bill';
@@ -16,6 +21,10 @@ import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag } from './
 
 /** The browser's own crypto, kept before a test replaces the global one. */
 const realCrypto = globalThis.crypto;
+
+/** Somewhere else to go: leaving the bill. */
+@Component({ template: '' })
+class Elsewhere {}
 
 /** A tiny server: every piece costs `price[tagId]` with GST, old gold pays 100 per gram. */
 const price: Record<number, number> = {};
@@ -100,7 +109,8 @@ beforeEach(() => {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideCfUi(),
-      provideRouter([{ path: 'sales', children: SALES_ROUTES }], withComponentInputBinding()),
+      provideRouter([{ path: 'sales', children: SALES_ROUTES }, { path: 'elsewhere', title: 'ELSEWHERE', component: Elsewhere }],
+        withComponentInputBinding()),
       { provide: SalesApi, useValue: api },
       { provide: CfConfirm, useValue: { ask, discardChanges } },
       { provide: SessionService, useValue: { can: (p: PermissionName) => permissions.has(p) } },
@@ -336,6 +346,39 @@ describe('posting', () => {
     await press('F9');
     expect(field('promptWarnings')).toContain('Too much cash');
     expect(field('warnings')).toContain('Too much cash');
+  });
+
+  it('the tab title shows the invoice number of the bill on screen: hold, post, next bill, open a posted bill, leave', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: TitleStrategy, useExisting: PageTitle }] });
+    const texts: Record<string, string> = { APP_NAME: 'CaratFlow', BILL_TITLE: 'Bill', BILL_TITLE_NO: 'Bill {{no}}', ELSEWHERE: 'Elsewhere' };
+    TestBed.inject(MessageService).dictionary.set(
+      Object.fromEntries(Object.entries(texts).map(([code, text]) => [code, { severity: 'INFO', displayType: 'INLINE', text }])),
+    );
+    const title = () => {
+      TestBed.tick();
+      return TestBed.inject(Title).getTitle();
+    };
+    const { paidBill, press, post, settle, goTo, url } = await render();
+    expect(title()).toBe('Bill · CaratFlow');
+
+    await paidBill();
+    await press('F10'); // held: a draft has no invoice number yet
+    expect(url()).toBe('/sales/bill/42');
+    expect(title()).toBe('Bill · CaratFlow');
+
+    await post();
+    expect(title()).toBe('Bill MAIN/2627/000123 · CaratFlow');
+
+    await TestBed.inject(ScreenActionRegistry).run('nextBill');
+    await settle();
+    expect(url()).toBe('/sales/bill/new');
+    expect(title()).toBe('Bill · CaratFlow');
+
+    await goTo('/sales/bill/42'); // the posted bill, opened again
+    expect(title()).toBe('Bill MAIN/2627/000123 · CaratFlow');
+
+    await goTo('/elsewhere'); // leaving: the bill is destroyed and takes its text with it
+    expect(title()).toBe('Elsewhere · CaratFlow');
   });
 
   it('moves the URL to the saved bill before it posts', async () => {

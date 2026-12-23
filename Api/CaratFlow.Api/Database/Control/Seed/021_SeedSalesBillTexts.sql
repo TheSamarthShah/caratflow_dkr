@@ -23,6 +23,7 @@ INSERT INTO tmp_bill_texts (code, caption) VALUES
     ('MENU_BILL_HINT',              'Scan, customer, old gold, payment, post'),
     -- screen
     ('BILL_TITLE',                  'Bill'),
+    ('BILL_TITLE_NO',               'Bill {{no}}'),
     ('BILL_STATUS_NEW',             'New'),
     ('BILL_STATUS_HELD',            'Held'),
     ('BILL_STATUS_POSTED',          'Posted'),

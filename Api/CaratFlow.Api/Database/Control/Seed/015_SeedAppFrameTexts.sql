@@ -1,5 +1,5 @@
 -- ============================================================================
--- App frame texts: top bar menu, home page and the sign-in form.
+-- App frame texts: top bar menu, home page, the sign-in form and the "page doesn't exist" screen.
 -- Idempotent (DbUp RunAlways): ON CONFLICT DO NOTHING. Placeholders use {{name}}.
 -- ============================================================================
 
@@ -33,7 +33,10 @@ INSERT INTO tmp_frame_texts (code, caption) VALUES
     ('SIGNIN_CLIENT',          'Client code'),
     ('SIGNIN_LOGIN',           'Login'),
     ('SIGNIN_PASSWORD',        'Password'),
-    ('SIGNIN_SUBMIT',          'Sign in');
+    ('SIGNIN_SUBMIT',          'Sign in'),
+    ('PAGE_NOT_FOUND_TITLE',   'This page doesn''t exist'),
+    ('PAGE_NOT_FOUND_TEXT',    'There is no screen at {{path}}. Check the address, or start again from home.'),
+    ('PAGE_NOT_FOUND_HOME',    'Go to home');
 
 INSERT INTO core.app_messages (code, module, scope, severity, display_type)
 SELECT code, 'COMMON', 'CLIENT', 'INFO', 'INLINE'

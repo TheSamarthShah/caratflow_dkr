@@ -1,5 +1,6 @@
 import { NgComponentOutlet } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -58,6 +59,12 @@ interface FieldView {
 const MACHINE_SOURCES: ReadonlySet<InputSource> = new Set<InputSource>(['ai', 'scale', 'barcode']);
 const FOCUSABLE = 'input:not([type=hidden]):not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])';
 const EMPTY: Record<string, unknown> = {};
+
+/**
+ * A focus request kept until the editors have loaded. Only the WISH is stored, not a field: mode, values and errors
+ * may change before it is carried out, so the target is worked out then.
+ */
+type FocusWish = { kind: 'first' } | { kind: 'last' } | { kind: 'field'; name: string } | { kind: 'firstError' };
 
 let nextId = 0;
 
@@ -180,6 +187,14 @@ export class CfForm implements CfFormApi {
     return { next: set(k.next), prev: set(k.prev) };
   });
 
+  /** A focus request made before the editors had loaded, with the element that had the focus at that moment. */
+  private pendingFocus: { wish: FocusWish; from: Element | null } | null = null;
+  /**
+   * The field the FORM put the cursor in (not the user), as long as the user has not worked in it. Its blur is not a
+   * "touch": leaving an untouched, auto-focused required field by mouse must not greet the user with a red error.
+   */
+  private quietField: string | null = null;
+
   constructor() {
     // The screen changes mode and initial together → rebuild the starting value once.
     effect(() => {
@@ -196,7 +211,10 @@ export class CfForm implements CfFormApi {
 
     effect(() => this.loadEditors(this.entity().fields));
 
-    const off = this.engine.onChange('*', (change) => this.changed.emit(change));
+    const off = this.engine.onChange('*', (change) => {
+      if (change.field === this.quietField) this.quietField = null; // a value arrived: no longer untouched
+      this.changed.emit(change);
+    });
     inject(DestroyRef).onDestroy(off);
 
     // Capture phase: runs BEFORE the focused control's own handler, so Enter on a closed mat-select
@@ -205,6 +223,25 @@ export class CfForm implements CfFormApi {
     const onKeydown = (e: KeyboardEvent) => this.onKeydown(e);
     el.addEventListener('keydown', onKeydown, true);
     inject(DestroyRef).onDestroy(() => el.removeEventListener('keydown', onKeydown, true));
+
+    // A click anywhere drops a kept focus request: never take the focus away from where the user put it.
+    // Capture phase on the document, so a handler that stops the event further down cannot hide the click.
+    const doc = el.ownerDocument;
+    const onPointerdown = (e: Event) => {
+      this.pendingFocus = null;
+      this.claimQuietField(e.target);
+    };
+    doc.addEventListener('pointerdown', onPointerdown, true);
+    inject(DestroyRef).onDestroy(() => {
+      doc.removeEventListener('pointerdown', onPointerdown, true);
+      this.pendingFocus = null;
+    });
+
+    // afterRenderEffect: an effect that runs AFTER Angular has updated the DOM. When ready() turns true the fields
+    // have just been drawn, so a kept focus request can find its input now.
+    afterRenderEffect(() => {
+      if (this.ready()) untracked(() => this.carryOutPendingFocus());
+    });
   }
 
   // ---------------------------------------------------------------- CfFormApi: methods
@@ -219,26 +256,26 @@ export class CfForm implements CfFormApi {
     return this.engine.submit();
   }
 
-  /** Focus the first field in Enter order. false = nothing editable (e.g. Detail mode). */
+  /**
+   * Focus the first field in Enter order. false = nothing editable (e.g. Detail mode).
+   * Before the (lazy) editors have loaded, the request is KEPT and carried out once the fields are drawn; true then
+   * means "will do". See requestFocus().
+   */
   focusFirst(): boolean {
-    const name = this.engine.focusOrder()[0];
-    return name ? this.focusFieldAt(name, 'first') : false;
+    return this.requestFocus({ kind: 'first' });
   }
 
   focusLast(): boolean {
-    const order = this.engine.focusOrder();
-    const name = order[order.length - 1];
-    return name ? this.focusFieldAt(name, 'last') : false;
+    return this.requestFocus({ kind: 'last' });
   }
 
   focusField(name: string): boolean {
-    return this.focusFieldAt(name, 'first');
+    return this.requestFocus({ kind: 'field', name });
   }
 
   /** After a failed submit: put the cursor in the first field (Enter order) that shows an error. */
   focusFirstError(): boolean {
-    const name = this.engine.focusOrder().find((f) => this.engine.errorFor(f));
-    return name ? this.focusFieldAt(name, 'first') : false;
+    return this.requestFocus({ kind: 'firstError' });
   }
 
   describe(): FormDescription {
@@ -318,7 +355,10 @@ export class CfForm implements CfFormApi {
         const other = this.entity().fields.find((f) => f.name === field);
         return this.resolveText(other?.label ?? field);
       },
-      touch: () => engine.markTouched(name),
+      touch: () => {
+        if (this.quietField === name) this.quietField = null; // left untouched after the form focused it
+        else engine.markTouched(name);
+      },
       next: (direction = 1) => this.moveFrom(name, direction),
       ...createEditorHooks(),
     };
@@ -353,6 +393,7 @@ export class CfForm implements CfFormApi {
     const fieldEl = target.closest<HTMLElement>('[data-cf-field]');
     if (!fieldEl || !this.host.nativeElement.contains(fieldEl)) return;
     const name = fieldEl.dataset['cfField']!;
+    if (this.quietField === name) this.quietField = null; // the user is working in it now
     const combo = shortcutFromEvent(e);
     const keys = this.keys();
 
@@ -394,6 +435,65 @@ export class CfForm implements CfFormApi {
     if (next) this.focusFieldAt(next, direction === 1 ? 'first' : 'last');
     else if (direction === 1) this.exitEnd.emit();
     else this.exitStart.emit();
+  }
+
+  /**
+   * Carries out a focus request now, or keeps it until the editors have loaded (they are lazy chunks, so on a fresh
+   * screen the fields are not in the DOM yet). The kept request is dropped by a click, by a newer request, or when the
+   * focus has moved elsewhere by the time the fields arrive. A key pressed while nothing has the focus does NOT drop
+   * it: an impatient cashier on a slow PC still gets the cursor.
+   */
+  private requestFocus(wish: FocusWish): boolean {
+    if (this.ready()) {
+      this.pendingFocus = null;
+      return this.focusWish(wish);
+    }
+    if (!this.candidates(wish).length) return false;
+    this.pendingFocus = { wish, from: this.host.nativeElement.ownerDocument.activeElement };
+    return true;
+  }
+
+  private carryOutPendingFocus(): void {
+    const pending = this.pendingFocus;
+    if (!pending) return;
+    this.pendingFocus = null;
+    const doc = this.host.nativeElement.ownerDocument;
+    const active = doc.activeElement;
+    // Focus moved meanwhile (keyboard, another part of the screen): leave it there. The element that had the focus
+    // may also have been removed (the previous screen), which leaves the focus on body: that is not a move.
+    if (active && active !== pending.from && active !== doc.body) return;
+    this.focusWish(pending.wish);
+  }
+
+  /** Fields to try, in order: the target worked out NOW, then the next ones (an editor may have failed to load). */
+  private candidates(wish: FocusWish): readonly string[] {
+    const order = this.engine.focusOrder();
+    switch (wish.kind) {
+      case 'first':
+        return order;
+      case 'last':
+        return [...order].reverse();
+      case 'field': {
+        const index = order.indexOf(wish.name);
+        return index < 0 ? [] : order.slice(index);
+      }
+      case 'firstError':
+        return order.filter((f) => this.engine.errorFor(f));
+    }
+  }
+
+  private focusWish(wish: FocusWish): boolean {
+    const which = wish.kind === 'last' ? 'last' : 'first';
+    const name = this.candidates(wish).find((f) => this.focusFieldAt(f, which));
+    // The form, not the user, chose this field: leaving it untouched by mouse is not a touch (see quietField).
+    if (name !== undefined) this.quietField = this.engine.isTouched(name) ? null : name;
+    return name !== undefined;
+  }
+
+  /** A pointerdown inside the auto-focused field is the user working in it: its blur counts as a touch again. */
+  private claimQuietField(target: EventTarget | null): void {
+    const name = target instanceof Element ? target.closest('[data-cf-field]')?.getAttribute('data-cf-field') : null;
+    if (name && name === this.quietField && this.host.nativeElement.contains(target as Node)) this.quietField = null;
   }
 
   private focusFieldAt(name: string, which: 'first' | 'last'): boolean {

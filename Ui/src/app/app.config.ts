@@ -1,5 +1,5 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, TitleStrategy, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { apiInterceptor } from './core/interceptors/api.interceptor';
@@ -7,10 +7,13 @@ import { MessageService } from './core/services/message.service';
 import { SessionService } from './core/auth/session.service';
 import { MAT_RIPPLE_GLOBAL_OPTIONS, MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideCfUi } from './cf-ui.providers';
+import { PageTitle } from './core/services/page-title';
 
 export const appConfig: ApplicationConfig = {
   providers: [provideBrowserGlobalErrorListeners(),provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
+    // The tab title from each route's `title` message key: "Bill · CaratFlow" (core/services/page-title.ts).
+    { provide: TitleStrategy, useExisting: PageTitle },
     provideHttpClient(withInterceptors([apiInterceptor])),
     provideAppInitializer(() => inject(MessageService).init()),
     // A reload keeps the user signed in: a fresh access token from the HttpOnly refresh cookie.

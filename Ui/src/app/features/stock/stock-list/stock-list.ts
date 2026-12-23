@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { ScreenActionRegistry } from '@cf/ui/actions';
@@ -52,6 +52,8 @@ export class StockList {
   private readonly session = inject(SessionService);
   readonly registry = inject(ScreenActionRegistry);
   readonly keys = inject(CF_KEYMAP);
+  private readonly injector = inject(Injector);
+  private readonly grid = viewChild.required(CfGrid);
 
   readonly canEdit = this.session.can(Permission.stockEdit);
   readonly def = this.session.can(Permission.stockViewCost)
@@ -79,6 +81,8 @@ export class StockList {
 
   /** Answers can arrive out of order (fast typing in a filter): only the latest request may fill the grid. */
   private request = 0;
+  /** The list has no rows when the screen opens, so the cursor goes to the first row after the FIRST answer only. */
+  private firstLoad = true;
 
   constructor() {
     this.registry.register([
@@ -119,11 +123,23 @@ export class StockList {
       this.byPurity.set(res.data?.byPurity ?? []);
       this.total.set(res.pagination?.totalCount ?? 0);
       this.error.set(null);
+      if (this.firstLoad) this.focusFirstRow();
     } catch (error) {
       // A toast or dialog already said why, except for an INLINE message: a filter the server refused.
       if (mine === this.request) this.error.set(this.messages.wasShown(error) ? null : this.refusal(error));
     } finally {
-      if (mine === this.request) this.loading.set(false);
+      if (mine === this.request) {
+        this.loading.set(false);
+        this.firstLoad = false;
+      }
     }
+  }
+
+  /** Never after a sort, filter or page change, and never if the user already put the focus somewhere. */
+  private focusFirstRow() {
+    afterNextRender(() => {
+      const active = document.activeElement;
+      if (this.rows().length && (!active || active === document.body)) this.grid().focusFirst();
+    }, { injector: this.injector });
   }
 }

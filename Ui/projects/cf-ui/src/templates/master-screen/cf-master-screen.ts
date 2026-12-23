@@ -122,6 +122,8 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   protected readonly listLoading = signal(false);
   /** Increments per list request: an older, slower answer never overwrites a newer one. */
   private listRequest = 0;
+  /** Until the first list answer: a read-only user starts in the list, but only once it has rows (see loadList). */
+  private firstListLoad = true;
 
   // ---------------------------------------------------------------- record (owned by THIS template)
   protected readonly mode = signal<Mode>('Add');
@@ -226,7 +228,9 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
     afterNextRender(() => {
       this.viewReady.set(true);
       this.offerDraft(null);
-      this.form().focusFirst();
+      // The cursor starts in the form: the screen opens on a new record. The form keeps this wish until its lazy
+      // editors have loaded. A user who may not edit has nothing to type: they start in the list (loadList).
+      if (!this.readOnly()) this.form().focusFirst();
     });
 
     // List: reload whenever the query or the data source changes.
@@ -407,13 +411,25 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
       if (request !== this.listRequest) return;
       this.rows.set(result.rows);
       this.total.set(result.total);
+      if (this.firstListLoad && this.readOnly()) this.focusListOnce();
     } catch (error) {
       if (request !== this.listRequest) return;
       this.logError(error, `cf-master-screen ${this.config().id}: list`);
       this.screenMessages.set([this.text('CF_LOAD_FAILED')]);
     } finally {
-      if (request === this.listRequest) this.listLoading.set(false);
+      if (request === this.listRequest) {
+        this.listLoading.set(false);
+        this.firstListLoad = false;
+      }
     }
+  }
+
+  /** After the FIRST list answer only (never after a sort, filter or page), and only if nothing has the focus. */
+  private focusListOnce(): void {
+    afterNextRender(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) this.list().focusFirst();
+    }, { injector: this.injector });
   }
 
   /** INLINE messages with a field go under that field; everything else to the summary. */

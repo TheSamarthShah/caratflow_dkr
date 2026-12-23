@@ -1,6 +1,6 @@
 // Global styles: @cf/ui design tokens + component styles, then the Angular Material M3 theme,
 // re-pointed at our tokens by the theme bridge (docs/design-system/README.md "Consuming in Angular").
-// The icon font (material-symbols/outlined.css) is loaded from angular.json `styles`.
+// The icon font (src/icons/material-symbols-outlined.css, a subset made by `npm run icons`) is loaded from angular.json `styles`.
 @use '@angular/material' as mat;
 @use '../projects/cf-ui/styles' as cf;
 
