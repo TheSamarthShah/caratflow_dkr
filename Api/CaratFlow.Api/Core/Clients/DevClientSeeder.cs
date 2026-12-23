@@ -13,6 +13,8 @@ public sealed class DevClientOptions
     public string DbName { get; init; } = "caratflow";
     public string LoginName { get; init; } = "admin";
     public string Password { get; init; } = "";
+    /// <summary>Also load the demo masters and stock (<see cref="DevDemoData"/>). Needs <see cref="Password"/> (the admin user).</summary>
+    public bool DemoData { get; init; }
 }
 
 /// <summary>
@@ -70,6 +72,9 @@ public static class DevClientSeeder
                 UserId = userId,
                 Hash = LoginService.HashPassword(options.Password),
             });
+
+        // After the admin: the demo rows are written as (and FK to) user 'admin'.
+        if (options.DemoData) await DevDemoData.SeedAsync(controlDb, factory, options);
     }
 
     /// <summary>

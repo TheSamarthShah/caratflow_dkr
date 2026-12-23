@@ -27,6 +27,8 @@
 	    -->
 	    <EmbeddedResource Include="Database\Client\Scripts\*.sql" LogicalName="CaratFlow.Api.Database.Scripts.%(Filename)%(Extension)" />
 	    <EmbeddedResource Include="Database\Client\Seed\*.sql" LogicalName="CaratFlow.Api.Database.Seed.%(Filename)%(Extension)" />
+	    <!-- Development-only demo data (DevDemoData): a name outside .Database.Scripts. / .Database.Seed., so DbUp never runs it. -->
+	    <EmbeddedResource Include="Database\Client\Dev\*.sql" LogicalName="CaratFlow.Api.Database.Dev.%(Filename)%(Extension)" />
 	    <EmbeddedResource Include="Database\Control\Scripts\*.sql" />
 	    <EmbeddedResource Include="Database\Control\Seed\*.sql" />
     </ItemGroup>
