@@ -64,6 +64,39 @@ services:
     networks:
       - internal_network
 
+  # O1: nightly backups (BACKUP_AT_IST, Indian time) of the roles, the control DB and every client DB, on the
+  # SAME postgres image as db (pg_dump must match the server's major version). Owner login: it reads every
+  # database. Scripts come from ./ops/backup (copy that folder next to this file on the server).
+  # On demand: docker compose run --rm backup now. Health: unhealthy when the newest complete backup is over
+  # 26 hours old. Restore: docs/ops/backup-restore.md. The PAN keys are NOT in the backup: keep .env elsewhere.
+  backup:
+    image: postgres:18-alpine
+    container_name: caratflow_backup
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/ops/schedule.sh"]
+    command: ["schedule"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_AT_IST: ${BACKUP_AT_IST:-02:30}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-12}
+    volumes:
+      - ./ops/backup:/ops:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/ops/healthcheck.sh"]
+      interval: 15m
+      timeout: 10s
+      start_period: 30m # the first backup runs at start when none is recent
+      retries: 1
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal_network
+
   ui:
     image: ${DOCKERHUB_USER}/caratflow:ui-${APP_VERSION}
     container_name: caratflow_ui

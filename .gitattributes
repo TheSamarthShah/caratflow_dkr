@@ -1,0 +1,2 @@
+# Shell scripts run inside Linux containers (bind-mounted from this folder): LF even in a Windows checkout.
+*.sh text eol=lf

@@ -20,6 +20,9 @@ yarn-error.log*
 *.tar
 *.tar.gz
 
+# --- Backups (O1): customer data, never in git ---
+/backups/
+
 # --- Secrets & Local Overrides ---
 .env
 .env.*

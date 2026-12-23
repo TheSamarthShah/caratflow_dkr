@@ -22,6 +22,11 @@ var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentCla
 
 try
 {
+    // Dapper snake_case -> PascalCase mapping. BEFORE the admin commands: they read control.client too (a positional
+    // record such as ClientDbRow(Id, Code, DbName) only maps db_name with this on; `migrate clients` failed without it).
+    DefaultTypeMap.MatchNamesWithUnderscores = true;
+    DapperTypeHandlers.Register();
+
     // Admin commands (migrate control | migrate clients | client create) run instead of the web API.
     // Environment.ExitCode + plain return: top-level statements cannot return a value from one branch only.
     if (CliArgs.IsCliInvocation(args))
@@ -45,9 +50,6 @@ try
         options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
     });
 
-    // 3. Dapper snake_case -> PascalCase mapping
-    DefaultTypeMap.MatchNamesWithUnderscores = true;
-    DapperTypeHandlers.Register();
 
     // 4. Databases (D1): one control DB, one database per client.
     //    There is deliberately NO NpgsqlDataSource in DI: client data is reached only through IClientDb,
