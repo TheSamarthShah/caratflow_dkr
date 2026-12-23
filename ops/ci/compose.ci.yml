@@ -36,6 +36,12 @@ services:
     container_name: cfci2_backup
     profiles: [cfci2-never]
 
+  # O2's off-site copy: not part of the test either (it reads ./backups and talks to S3). It depends on backup, so
+  # it must be switched off with it, or `docker compose config` fails (a dependency on a service that is off).
+  offsite:
+    container_name: cfci2_offsite
+    profiles: [cfci2-never]
+
 volumes:
   pgdata:
     name: cfci2_pgdata
