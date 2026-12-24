@@ -1,4 +1,5 @@
 using System.Reflection;
+using CaratFlow.Api.Cash;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Services;
 using CaratFlow.Api.Core.Rates;
@@ -46,6 +47,15 @@ public sealed class ClientTextTests(PostgresFixture db)
         { "stock count reasons", new[] { "REMOVED", "MOVED_OUT", "MOVED_IN", "SALE_VOID", "ENTRY", "CATEGORY", "OTHER_BRANCH", "OTHER_CATEGORY", "UNKNOWN", "MOVED" }
             .Select(v => $"COUNT_WHY_{v}").ToArray() },
         { "top bar rate chips", RateService.TopBarPurityCodes.Select(v => $"RATE_CHIP_{v}").ToArray() },
+        // Day close (D21). The entry kinds the server stores (cash entries, closing screen, day page).
+        { "cash entry kinds", CashKinds.All.Select(v => $"CASH_KIND_{v}").ToArray() },
+        // Lists of the browser itself (cash.defs.ts ENTRY_CHOICES and NOTES): the screen builds the code from them.
+        { "cash entry choices", new[] { "OPENING", "ADDED", "EXPENSE", "OTHER_IN", "OTHER_OUT", "BANK", "OWNER" }.Select(v => $"CASH_CHOICE_{v}").ToArray() },
+        { "cash count notes", new[] { 500, 200, 100, 50, 20, 10 }.Select(v => $"CASH_NOTES_{v}").ToArray() },
+        // Marks on an entry, from its correctsId / correctedById / closingId / afterFirstCount / afterClosing.
+        { "cash entry marks", ["CASH_MARK_CORRECTS", "CASH_MARK_CORRECTED", "CASH_MARK_AT_CLOSING", "CASH_MARK_AFTER_FIRST_COUNT", "CASH_MARK_AFTER_CLOSING"] },
+        // InvoiceListSums.CashHidden: the bills strip says why the cash and net payable are missing.
+        { "bills strip, cash hidden", ["BILLS_CASH_HIDDEN", "BILLS_NET_HIDDEN"] },
     };
 
     [Theory]
