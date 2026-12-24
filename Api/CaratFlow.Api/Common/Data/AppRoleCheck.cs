@@ -26,6 +26,9 @@ public static class AppRoleCheck
         ["core.daily_rates"] = [Select, Insert],            // D12: add-only
         ["sales.invoice_print"] = [Select, Insert],         // D18: append-only copy count (client script 115)
         ["sales.invoice_refund"] = [Select, Insert],        // D18: append-only refunds of a void (client script 116)
+        ["sales.estimate"] = [Select, Insert],              // D19: an estimate never changes (client script 118)
+        ["sales.estimate_line"] = [Select, Insert],
+        ["sales.estimate_old_gold"] = [Select, Insert],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 
