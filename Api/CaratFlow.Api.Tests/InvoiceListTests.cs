@@ -41,7 +41,7 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
         var theirs = await PostBillAsync([tag], token: token);
         var mine = await PostBillAsync([await NewTagAsync(2m)]);
 
-        var list = await ListAsync(new { });
+        var list = await ListAsync(new { }, await SignInAsync(RoleLogins.Manager, _branch)); // the sums: as one who may see them (D21)
         Assert.Equal([Id(mine)], Rows(list).Select(r => (long)r["id"]!));
         Assert.Equal((1, Net(mine)), ((int)list["sums"]!["bills"]!, (decimal)list["sums"]!["netPayable"]!));
         Assert.Empty(Rows(await ListAsync(new { tagNo = await TagNoAsync(tag) })));
@@ -71,6 +71,43 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
         Assert.Equal("CARD, CASH, UPI", (string)Rows(await ListAsync(new { }))[0]["paymentModes"]!);
     }
 
+    /// <summary>
+    /// D21: a cashier (no <c>cash.view</c>) must not be able to work out the day's cash from the sums. Not one amount in
+    /// the answer's sums, nor one amount minus any of the others, may equal the cash: net payable minus the other modes
+    /// IS the cash, so with the cash hidden the net payable goes too. (Single bills stay visible: a known limit in D21.)
+    /// </summary>
+    [Fact]
+    public async Task From_the_sums_a_cashier_gets_the_cash_cannot_be_worked_out()
+    {
+        await PostBillAsync([await NewTagAsync(2m), await NewTagAsync(3m)], split: true,
+            customer: new { custName = "Meena", custAddress = "4 Ring Road" }); // ₹1,000 cash, ₹2,000 UPI, the rest by card
+        var manager = (await ListAsync(new { }, await SignInAsync(RoleLogins.Manager, _branch)))["sums"]!;
+        var cash = manager["drawer"]!.AsArray().Where(m => (string)m!["mode"]! == "CASH").Sum(m => (decimal)m!["amount"]!);
+        Assert.True(cash >= 1000m);
+
+        var sums = (await ListAsync(new { }))["sums"]!;
+        Assert.True((bool)sums["cashHidden"]!);
+        Assert.Null(sums["netPayable"]);
+        var amounts = Amounts(sums).ToList();
+        Assert.DoesNotContain(cash, amounts);
+        for (var mask = 1; mask < 1 << amounts.Count; mask++)
+        for (var i = 0; i < amounts.Count; i++)
+        {
+            if ((mask & (1 << i)) != 0) continue;
+            var others = amounts.Where((_, j) => (mask & (1 << j)) != 0).Sum();
+            Assert.False(amounts[i] - others == cash, $"{amounts[i]} minus {others} is the cash: {sums.ToJsonString()}");
+        }
+
+        // Every money amount in the sums (counts of bills are not money).
+        static IEnumerable<decimal> Amounts(JsonNode node) => node switch
+        {
+            JsonObject o => o.Where(kv => kv.Key is not ("bills" or "voided")).SelectMany(kv => kv.Value is null ? [] : Amounts(kv.Value)),
+            JsonArray a => a.SelectMany(n => n is null ? [] : Amounts(n)),
+            JsonValue v when v.TryGetValue(out decimal d) => [d],
+            _ => [],
+        };
+    }
+
     [Fact]
     public async Task The_sums_cover_every_page_and_equal_the_rows()
     {
@@ -78,9 +115,10 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
 
         var rows = new List<JsonNode>();
         JsonNode? first = null;
+        var manager = await SignInAsync(RoleLogins.Manager, _branch); // the sums: as one who may see them (D21)
         for (var page = 0; page < 3; page++)
         {
-            var list = await ListAsync(new { page = new { index = page, size = 2 } });
+            var list = await ListAsync(new { page = new { index = page, size = 2 } }, manager);
             first ??= list;
             Assert.True(JsonNode.DeepEquals(first["sums"], list["sums"])); // the same on every page
             rows.AddRange(Rows(list));
@@ -105,7 +143,7 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
             rowVersion = (int)voided["rowVersion"]!, reason = "test", refunds = new[] { new { mode = "CARD", amount = Net(voided) } },
         }, manager));
 
-        var list = await ListAsync(new { });
+        var list = await ListAsync(new { }, manager); // the sums: as one who may see them (D21)
         var sums = list["sums"]!;
         Assert.Equal(["VOID", "POSTED"], Rows(list).Select(r => (string)r["status"]!));
         Assert.Equal((1, Net(kept), 1), ((int)sums["bills"]!, (decimal)sums["netPayable"]!, (int)sums["voided"]!));

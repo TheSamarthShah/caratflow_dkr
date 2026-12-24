@@ -36,7 +36,8 @@
         <span class="bills-sum__label">{{ 'BILLS_COUNT' | msg }}</span><span>{{ s.bills }}</span>
       </div>
       <div class="bills-sum bills-sum--main" data-cf-field="sum.netPayable">
-        <span class="bills-sum__label">{{ 'BILLS_NET' | msg }}</span><span>₹{{ s.net }}</span>
+        <span class="bills-sum__label">{{ 'BILLS_NET' | msg }}</span>
+        @if (s.net !== null) { <span>₹{{ s.net }}</span> } @else { <span class="bills-sums__note">{{ 'BILLS_NET_HIDDEN' | msg }}</span> }
       </div>
       <!-- Bills VOIDED on these days (whatever their own date): pressing it lists exactly those. -->
       <button type="button" class="bills-sum bills-sum--button" data-cf-field="sum.voided" data-cf-action="showVoided"

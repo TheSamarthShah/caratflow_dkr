@@ -47,13 +47,13 @@ interface ModeTotal { mode: string; amount: number }
  * C# InvoiceListResponse: the page, the sums of the dates (D18 "Posted bills list") and the dates the server used.
  * bills/netPayable: POSTED bills of those days; received: payments of bills of those days, also ones voided later;
  * refunded: refunds made on those days; drawer: received − refunded; voided: bills voided on those days.
- * cashHidden: the server left every CASH row out (D21): this user may not see the day close's figures and the dates touch a
+ * cashHidden: the server left every CASH row out, and netPayable (minus the other modes it is the cash) (D21): this user may not see the day close's figures and the dates touch a
  * day that is not closed yet, so the strip would show the counter what the drawer should hold before the count.
  */
 export interface PostedBillsResponse {
   rows: PostedBillRow[];
   sums: {
-    bills: number; netPayable: number; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null;
+    bills: number; netPayable: number | null; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null;
     cashHidden?: boolean;
   };
   from: string | null;
@@ -114,7 +114,8 @@ export class PostedBills {
     if (!sums) return null;
     return {
       bills: sums.bills,
-      net: formatNumber(sums.netPayable, 2),
+      // Null when the cash is hidden (D21): net payable minus the other modes would be the cash.
+      net: sums.netPayable === null ? null : formatNumber(sums.netPayable, 2),
       voided: sums.voided ?? 0,
       received: modeSums(sums.received),
       refunded: modeSums(sums.refunded ?? []),

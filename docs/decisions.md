@@ -652,6 +652,7 @@ Counts and closings lock the branch row FOR NO KEY UPDATE; entries and bill post
 | Type any numbers to see the expected amount, then count again "right" | Both counts stay; the first difference is shown to the owner. **Not prevented** |
 | Open the screen after somebody else counted | The latest count of the day is shown with its expected amount (it was sent already). Two people at closing |
 | Add up single bills, or remember the cash taken | Works: the bills list hides only the cash SUMS (from roles without `cash.view`, whenever the days hold one not closed), and every bill and its payments stay visible |
+| Work the cash out from the strip's other sums | Not possible: with the cash hidden the server also leaves out net payable (net payable minus card, UPI, bank and cheque IS the cash); the strip shows "Shown once the day is closed" there. What stays (bill count, voided count, the other modes received, given back and in the drawer) does not give it: `InvoiceListTests` checks that no amount in a cashier's sums, nor one minus any of the others, equals the cash |
 | Take cash for a sale and never bill it | Not seen by the day close: the drawer is right. The stock count (D20) finds the missing piece |
 | Record a made-up expense and pocket the money | Shown with name, note and time; a correction is shown beside the entry it corrects |
 | Type a wrong card or UPI slip total | Only a difference is shown; no bank connection. Check the slips |
@@ -666,4 +667,4 @@ Enough for now. Several drawers would need: a `drawer_id` on payments and refund
 
 ### Known limits
 - The business day is the server's IST date at the moment of the write; a bill begun before midnight and posted after belongs to the new day.
-- The bills list hides cash only from its sums; anything that adds up bills (an export, a report) must do the same.
+- The bills list hides cash only from its sums (the CASH rows and net payable); anything that adds up bills (an export, a report) must do the same. Checked for what a cashier can open today: reports (rate history averages rates, change history has no totals), the estimates list (no sums), the closing screen (no expected amount before the count) and cash entries (today's and yesterday's entries, no bill money). None adds up a day's bills.

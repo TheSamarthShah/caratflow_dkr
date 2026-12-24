@@ -247,6 +247,29 @@ describe('PostedBillsState', () => {
   });
 });
 
+describe('PostedBills: cash hidden (D21)', () => {
+  it('without the cash, net payable is not shown either: the note stands in its place', async () => {
+    const fixture = await open();
+    pending()[0].flush({
+      success: true, traceId: 'T', timestamp: '', messages: [],
+      data: {
+        rows: [bill(1)],
+        sums: { bills: 1, netPayable: null, voided: 0, received: [{ mode: 'UPI', amount: 2000 }], refunded: [], drawer: [{ mode: 'UPI', amount: 2000 }],
+          cashHidden: true },
+        from: '2026-12-23', to: '2026-12-23', allDates: false,
+      },
+      pagination: { totalCount: 1, pageIndex: 0, pageSize: 50 },
+    });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const net = root.querySelector('[data-cf-field="sum.netPayable"]')!.textContent!;
+    expect(net).toContain('BILLS_NET_HIDDEN');
+    expect(net).not.toContain('₹');
+    expect(root.querySelector('[data-cf-field="sum.cashHidden"]')).not.toBeNull();
+    expect(root.querySelector('[data-cf-field="sum.CASH"]')).toBeNull();
+  });
+});
+
 describe('PostedBills: voids', () => {
   it('the strip shows given back and in the drawer per mode; "Voided" lists the bills voided on those days', async () => {
     const fixture = await open();
