@@ -24,14 +24,16 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         AuditHistory,
         StockList, StockGet, StockSave, StockRemove, PurityList, PuritySave, CategorySave, StoneTypeSave,
         SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
+        EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
     }
 
     private static readonly Act[] ReadOnly =
         [Act.SessionMe, Act.Lookup, Act.RatesList, Act.RatesGet, Act.RatesHistory, Act.PartiesList, Act.PartiesGet,
-         Act.StockList, Act.StockGet, Act.PurityList, Act.SalesGet, Act.SalesDrafts];
+         Act.StockList, Act.StockGet, Act.PurityList, Act.SalesGet, Act.SalesDrafts, Act.EstimatesList, Act.EstimatesGet];
 
     /// <summary>Everyone at the counter, but not AUDITOR.</summary>
-    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete, Act.SalesPost];
+    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete, Act.SalesPost,
+        Act.EstimatesSave, Act.EstimatesPrint, Act.EstimatesForBill];
 
     private static readonly Act[] ManagerWrites =
         [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate,
@@ -111,9 +113,15 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         if (Allowed[login].Contains(act))
         {
             // No document type can be voided yet: the owner passes the permission check and then gets 404.
-            // The empty test draft passes it too, and is then refused for its old version.
-            var expected = act == Act.Void ? HttpStatusCode.NotFound
-                : act == Act.SalesPost ? HttpStatusCode.Conflict : HttpStatusCode.OK;
+            // The empty test draft passes it too, and is then refused for its old version. No estimate has id 0, and an
+            // empty one is refused by its checks: both come after the permission.
+            var expected = act switch
+            {
+                Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
+                Act.SalesPost => HttpStatusCode.Conflict,
+                Act.EstimatesSave => HttpStatusCode.UnprocessableEntity,
+                _ => HttpStatusCode.OK,
+            };
             Assert.True(response.StatusCode == expected, $"{login} {act}: expected {expected}, got {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         }
         else
@@ -217,6 +225,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.SalesSave => _http.SendJsonAsync("/api/sales/invoices/save", new { lines = new[] { new { tagId = _tag, tagRowVersion = 1 } } }, token),
             Act.SalesDelete => _http.SendJsonAsync($"/api/sales/invoices/{_draft}?rowVersion=1", null, token, HttpMethod.Delete),
             Act.SalesPost => _http.SendJsonAsync($"/api/sales/invoices/{_draft}/post", new { rowVersion = 99 }, token),
+            Act.EstimatesList => _http.SendJsonAsync("/api/sales/estimates/list", new { }, token),
+            Act.EstimatesGet => _http.SendJsonAsync("/api/sales/estimates/0", null, token, HttpMethod.Get),
+            Act.EstimatesSave => _http.SendJsonAsync("/api/sales/estimates/save", new { }, token),
+            Act.EstimatesPrint => _http.SendJsonAsync("/api/sales/estimates/0/print", null, token, HttpMethod.Get),
+            Act.EstimatesForBill => _http.SendJsonAsync("/api/sales/estimates/0/for-bill", null, token, HttpMethod.Get),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

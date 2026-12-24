@@ -28,8 +28,11 @@ export interface BillContent {
   oldGold: OldGoldInput[];
   payments: PaymentInput[];
 }
-/** `saveKey`: a new bill's key (save only, while `id` is null): the server holds one bill per key, so a repeat is safe. */
-export type InvoiceRequest = BillContent & { id: number | null; rowVersion: number | null; saveKey?: string | null };
+/**
+ * `saveKey`: a new bill's key (save only, while `id` is null): the server holds one bill per key, so a repeat is safe.
+ * `estimateId`: the estimate a new bill was made from (D19). Set by the first save only; it never changes after that.
+ */
+export type InvoiceRequest = BillContent & { id: number | null; rowVersion: number | null; saveKey?: string | null; estimateId?: number | null };
 
 export interface BillTotals {
   isInterState: boolean;
@@ -67,6 +70,9 @@ export interface InvoiceDto {
   /** When it was posted and by whom (null on a draft). */
   postedAt?: string | null;
   postedBy?: string | null;
+  /** The estimate this bill was made from (D19); null for every other bill. */
+  estimateId?: number | null;
+  estimateNo?: string | null;
   /** A VOID bill's void: who, when, why, the refunds. Null on every other bill. */
   void?: InvoiceVoid | null;
 }

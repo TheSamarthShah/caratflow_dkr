@@ -93,10 +93,14 @@ public sealed class BranchRepository(IClientDb db) : BaseRepository<Branch, long
             "SELECT EXISTS (SELECT 1 FROM core.branches WHERE invoice_prefix = @prefix AND id <> @exceptId)",
             new { prefix, exceptId }, scope.Transaction, cancellationToken: ct));
 
-    /// <summary>Whether a bill of this branch was posted (or voided) in this financial year. Call it holding the row lock.</summary>
-    public static Task<bool> HasBillsInYearAsync(long id, short fiscalYear, ClientWriteScope scope, CancellationToken ct) =>
+    /// <summary>
+    /// Whether a number of this branch's series was used in this financial year: a posted (or voided) bill, or an estimate
+    /// (D19). Call it holding the row lock.
+    /// </summary>
+    public static Task<bool> HasNumbersInYearAsync(long id, short fiscalYear, ClientWriteScope scope, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
             SELECT EXISTS (SELECT 1 FROM sales.invoice WHERE branch_id = @id AND status <> 'DRAFT' AND fiscal_year = @fiscalYear)
+                OR EXISTS (SELECT 1 FROM sales.estimate WHERE branch_id = @id AND fiscal_year = @fiscalYear)
             """, new { id, fiscalYear }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>What still lives at the branch: IN_STOCK tags, held drafts, and active users whose home branch it is (up to 5 named).</summary>

@@ -26,7 +26,7 @@ public sealed class InvoiceService(
     private const int MaxRows = 500;
 
     public async Task<PricedInvoice> CalculateAsync(InvoiceRequest request, CancellationToken ct) =>
-        ToResult(await PriceAsync(request, forSave: false, ct));
+        ToResult((await PriceAsync(request, forSave: false, scope: null, ct)).Priced);
 
     /// <summary>
     /// Creates a draft, or replaces the draft <c>Id</c> names. Pricing runs BEFORE the transaction, so no lock is held
@@ -49,7 +49,7 @@ public sealed class InvoiceService(
 
         if (saveKey is { } key && await AlreadySavedAsync(key, ct) is { } stored) return stored;
 
-        var priced = await PriceAsync(request, forSave: true, ct);
+        var (priced, _) = await PriceAsync(request, forSave: true, scope: null, ct);
         var header = priced.Header;
         header.Id = request.Id ?? 0;
         header.RowVersion = request.RowVersion;
@@ -57,9 +57,11 @@ public sealed class InvoiceService(
 
         long id;
         int version;
+        long? estimateId;
+        string? estimateNo;
         try
         {
-            (id, version) = await transactions.ExecuteAsync(async (scope, token) =>
+            (id, version, estimateId, estimateNo) = await transactions.ExecuteAsync(async (scope, token) =>
             {
                 var changes = new SaveObj<Invoice>();
                 if (request.Id is null)
@@ -71,12 +73,15 @@ public sealed class InvoiceService(
                     await RequireThisBranchAsync(header.Id, scope, token);
                     changes.Update.Add(header);
                 }
+                // The estimate it was made from (D19): fixed by the first save, and always this branch's.
+                header.EstimateId = request.Id is null ? request.EstimateId : await InvoiceRepository.EstimateOfAsync(header.Id, scope, token);
+                var fromEstimate = await RequireEstimateAsync(header.EstimateId, context.BranchId, scope, token);
                 // Always writes the header, also when only a line changed: that moves row_version, so of two users saving
                 // one draft the second gets CONCURRENCY_CONFLICT. A posted bill is refused here (DOCUMENT_POSTED).
                 var saved = await invoices.SaveAsync(changes, scope, token);
                 var invoiceId = request.Id ?? saved.InsertedKeys[0];
                 await InvoiceRepository.ReplaceChildrenAsync(invoiceId, priced.Result, priced.Bill.Payments, scope, token);
-                return (invoiceId, saved.RowVersions![invoiceId]);
+                return (invoiceId, saved.RowVersions![invoiceId], header.EstimateId, fromEstimate);
             }, ct);
         }
         // The same save arrived twice at once, and the other one committed first. This transaction is aborted (and
@@ -89,7 +94,22 @@ public sealed class InvoiceService(
                    ?? throw Conflict();
         }
 
-        return ToResult(priced with { Bill = priced.Bill with { Id = id, RowVersion = version } });
+        return ToResult(priced with
+        {
+            Bill = priced.Bill with { Id = id, RowVersion = version, EstimateId = estimateId, EstimateNo = estimateNo },
+        });
+    }
+
+    /// <summary>
+    /// The number of the estimate a bill names (D19), checked on every save and on post; null when it names none. The
+    /// foreign key only proves that it exists: that it is THIS branch's is checked here (D2).
+    /// </summary>
+    public static async Task<string?> RequireEstimateAsync(long? estimateId, long branchId, ClientWriteScope scope, CancellationToken ct)
+    {
+        if (estimateId is not { } id) return null;
+        var number = await InvoiceRepository.EstimateNoAsync(id, branchId, scope, ct);
+        if (number is null) AppErrors.Validation(MessageCodes.EstimateNotFound, field: "estimateId");
+        return number;
     }
 
     /// <summary>The unique index of migration 114.</summary>
@@ -145,26 +165,32 @@ public sealed class InvoiceService(
 
     // ---- pricing ---------------------------------------------------------------------------------------------
 
-    private async Task<PricedBill> PriceAsync(InvoiceRequest request, bool forSave, CancellationToken ct)
+    /// <summary>
+    /// Checks and prices what the counter sent. Also how an ESTIMATE is priced (EstimateService, D19): one path, so an
+    /// estimate and a bill of the same pieces can't differ. With a scope every read runs in that transaction, and the
+    /// branch row returned stays locked FOR SHARE until it ends.
+    /// </summary>
+    public async Task<(PricedBill Priced, BillingBranch Branch)> PriceAsync(
+        InvoiceRequest request, bool forSave, ClientWriteScope? scope, CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
         var input = Validate(request, forSave);
-        var branch = await pricer.BranchAsync(scope: null, ct);
+        var branch = await pricer.BranchAsync(scope, ct);
+        var now = clock.GetUtcNow(); // after the wait for the branch lock: the date and the rates are those of the save
         var customer = request.PartyId is { } partyId
-            ? await pricer.PartyAsync(partyId, scope: null, ct)
+            ? await pricer.PartyAsync(partyId, scope, ct)
             : InvoicePricer.WalkIn(request.CustName, request.CustPhone, request.CustAddress, request.CustStateCode);
-        var scanned = await TagsAsync(input.Lines, ct);
+        var scanned = await TagsAsync(input.Lines, scope, ct);
         // earlierCashToday is 0 here: cash on the person's other bills today is added up when the bill is POSTED.
-        return await pricer.PriceAsync(input, customer, branch, scanned, now, earlierCashToday: 0m, scope: null, ct);
+        return (await pricer.PriceAsync(input, customer, branch, scanned, now, earlierCashToday: 0m, scope, ct), branch);
     }
 
     /// <summary>
     /// The scanned tags, in scan order. Reports every bad line at once (409), with the codes of
     /// <see cref="TagStockService.ClaimAsync"/>. Another branch's tag is named by its id: its number never leaks.
     /// </summary>
-    private async Task<IReadOnlyList<BillableTag>> TagsAsync(IReadOnlyList<ScannedLine> lines, CancellationToken ct)
+    private async Task<IReadOnlyList<BillableTag>> TagsAsync(IReadOnlyList<ScannedLine> lines, ClientWriteScope? scope, CancellationToken ct)
     {
-        var found = await tags.ForBillingAsync(lines.Select(l => l.TagId).ToArray(), context.BranchId, scope: null, ct);
+        var found = await tags.ForBillingAsync(lines.Select(l => l.TagId).ToArray(), context.BranchId, scope, ct);
         var problems = new List<AppErrorDetail>();
         var result = new List<BillableTag>(lines.Count);
         for (var i = 0; i < lines.Count; i++)

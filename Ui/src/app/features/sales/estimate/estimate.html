@@ -1,0 +1,118 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'ESTIMATE_TITLE' | msg }}</h2>
+  @if (estimate(); as e) {
+    <span class="cf-screenbar__doc">{{ e.estimateNo }}</span>
+    <span class="cf-badge" data-cf-field="status">{{ 'ESTIMATE_STATUS_' + e.status | msg }}</span>
+  }
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="estimates" (click)="registry.run('estimates')">
+      {{ 'ESTIMATES_TITLE' | msg }}<kbd class="cf-kbd">{{ estimateKeys.estimates }}</kbd>
+    </button>
+    @if (canBill) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="nextBill" (click)="registry.run('nextBill')">
+        {{ 'BILL_NEXT' | msg }}<kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
+      </button>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="toBill" [disabled]="!estimate() || printing()" (click)="registry.run('toBill')">
+        {{ 'ESTIMATE_TO_BILL' | msg }}<kbd class="cf-kbd">{{ estimateKeys.toBill }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="est-work" [attr.aria-busy]="loading()">
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="loadError">
+      {{ text }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="retry" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ estimateKeys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  }
+  @if (estimate(); as e) {
+    @if (paidNotSaved(); as amount) {
+      <cf-banner kind="info" icon="warning" data-cf-field="paidNotSaved">{{ 'ESTIMATE_PAID_NOT_SAVED' | msg: { amount } }}</cf-banner>
+    }
+    @if (head()?.pan; as limit) {
+      <cf-banner kind="info" icon="warning" data-cf-field="panNeeded">{{ 'ESTIMATE_PAN_NEEDED' | msg: { limit } }}</cf-banner>
+    }
+    <section #panel class="cf-panel est-head" tabindex="-1" data-cf-part="estimate">
+      <div>
+        <div class="est-label">{{ 'ESTIMATE_NOT_A_BILL' | msg }}</div>
+        <div class="est-no" data-cf-field="estimateNo">{{ e.estimateNo }}</div>
+      </div>
+      <dl class="est-dl">
+        <dt>{{ 'ESTIMATE_DATE' | msg }}</dt><dd>{{ head()?.date }}</dd>
+        <dt>{{ 'ESTIMATE_VALID_UNTIL' | msg }}</dt><dd data-cf-field="validUntil">{{ head()?.validUntil }}</dd>
+        <dt>{{ 'ESTIMATE_BY' | msg }}</dt><dd>{{ e.createdBy }}</dd>
+      </dl>
+      <dl class="est-dl" data-cf-field="customer">
+        <dt>{{ 'BILL_CUST_NAME' | msg }}</dt><dd>{{ e.custName || ('BILL_WALK_IN' | msg) }}</dd>
+        @if (e.custPhone) { <dt>{{ 'BILL_CUST_PHONE' | msg }}</dt><dd>{{ e.custPhone }}</dd> }
+        @if (e.custAddress) { <dt>{{ 'BILL_CUST_ADDRESS' | msg }}</dt><dd>{{ e.custAddress }}</dd> }
+      </dl>
+      @if (e.bills.length) {
+        <div data-cf-field="bills">
+          <div class="est-label">{{ 'ESTIMATE_BILLS' | msg }}</div>
+          @for (b of e.bills; track b.id) {
+            <a class="est-bill" [routerLink]="['/sales/bill', b.id]">{{ b.invoiceNo || ('BILL_STATUS_HELD' | msg) }}@if (b.status === 'VOID') { · {{ 'BILL_STATUS_VOID' | msg }} }</a>
+          }
+        </div>
+      }
+      @if (canBill) {
+        <div class="est-print">
+          <div class="est-paper" role="group" [attr.aria-label]="'BILL_PAPER' | msg">
+            @for (size of papers; track size) {
+              <button type="button" class="cf-btn cf-btn--secondary est-paper__size" [attr.data-cf-action]="'paper' + size"
+                [attr.aria-pressed]="paperSize() === size" [class.is-on]="paperSize() === size" (click)="setPaper(size)">{{ 'BILL_PAPER_' + size | msg }}</button>
+            }
+          </div>
+          <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="printing()" (click)="registry.run('print')">
+            <mat-icon fontSet="material-symbols-outlined">print</mat-icon>
+            {{ (printing() ? 'BILL_PRINTING' : 'BILL_PRINT') | msg }}<kbd class="cf-kbd">{{ estimateKeys.print }}</kbd>
+          </button>
+        </div>
+      }
+    </section>
+
+    <div class="est-layout">
+      <div class="est-main">
+        <section class="cf-panel" data-cf-part="lines">
+          <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'BILL_LINES' | msg }}</h3></header>
+          <cf-grid [def]="lineDef" mode="Detail" [rows]="e.lines" />
+        </section>
+        @if (e.oldGold.length) {
+          <section class="cf-panel" data-cf-part="oldGold">
+            <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'BILL_OLD_GOLD' | msg }}</h3></header>
+            <cf-grid [def]="goldDef" mode="Detail" [rows]="e.oldGold" />
+          </section>
+        }
+      </div>
+      @if (totals(); as t) {
+        <aside class="cf-panel" data-cf-part="totals">
+          <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'BILL_TOTALS' | msg }}</h3></header>
+          <div class="cf-panel__body cf-totals">
+            <div class="cf-totals__row"><span>{{ 'BILL_TAXABLE' | msg }}</span><span>{{ t.taxable }}</span></div>
+            @if (t.interState) {
+              <div class="cf-totals__row"><span>{{ 'BILL_IGST' | msg }}</span><span>{{ t.igst }}</span></div>
+            } @else {
+              <div class="cf-totals__row"><span>{{ 'BILL_CGST' | msg }}</span><span>{{ t.cgst }}</span></div>
+              <div class="cf-totals__row"><span>{{ 'BILL_SGST' | msg }}</span><span>{{ t.sgst }}</span></div>
+            }
+            <div class="cf-totals__row"><span>{{ 'ESTIMATE_TOTAL_WITH_GST' | msg }}</span><span>{{ t.invoice }}</span></div>
+            @if (t.hasOldGold) {
+              <div class="cf-totals__row cf-totals__row--less"><span>{{ 'BILL_LESS_OLD_GOLD' | msg }}</span><span>− {{ t.oldGold }}</span></div>
+            }
+            <div class="cf-totals__row"><span>{{ 'BILL_ROUND_OFF' | msg }}</span><span>{{ t.roundOff }}</span></div>
+            <div class="cf-totals__sep"></div>
+            <div class="cf-totals__grand"><span>{{ 'ESTIMATE_PRICE' | msg }}</span><span data-cf-field="netPayable">₹ {{ t.net }}</span></div>
+            <p class="est-note">{{ 'ESTIMATE_PRICE_NOTE' | msg }}</p>
+          </div>
+        </aside>
+      }
+    </div>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" />

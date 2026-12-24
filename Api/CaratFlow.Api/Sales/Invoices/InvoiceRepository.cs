@@ -33,9 +33,12 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     protected override string KeyColumn => "id";
 
     /// <summary>No status (the column default is DRAFT), number or financial year: only posting sets those.</summary>
-    protected override IReadOnlyList<string> InsertColumns { get; } = ["branch_id", "save_key", .. Editable];
+    protected override IReadOnlyList<string> InsertColumns { get; } = ["branch_id", "save_key", "estimate_id", .. Editable];
 
-    /// <summary>No branch_id: a bill never moves to another branch. No save_key: a bill keeps the key it was inserted with.</summary>
+    /// <summary>
+    /// No branch_id: a bill never moves to another branch. No save_key or estimate_id: a bill keeps the ones it was
+    /// inserted with.
+    /// </summary>
     protected override IReadOnlyList<string> UpdateColumns { get; } = Editable;
 
     protected override long GetKey(Invoice entity) => entity.Id;
@@ -45,6 +48,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
         id = i.Id,
         branch_id = i.BranchId,
         save_key = i.SaveKey,
+        estimate_id = i.EstimateId,
         invoice_date = i.InvoiceDate,
         party_id = i.PartyId,
         cust_name = i.CustName,
@@ -66,6 +70,17 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     };
 
     // ---- draft writes (inside the caller's transaction) ------------------------------------------------------
+
+    /// <summary>The number of this branch's estimate (D19), or null when the branch has none with this id. An estimate never changes, so no lock.</summary>
+    public static Task<string?> EstimateNoAsync(long estimateId, long branchId, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT estimate_no FROM sales.estimate WHERE id = @Id AND branch_id = @Branch",
+            new { Id = estimateId, Branch = branchId }, scope.Transaction, cancellationToken: ct));
+
+    /// <summary>The estimate this bill was inserted with, if any.</summary>
+    public static Task<long?> EstimateOfAsync(long id, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.ExecuteScalarAsync<long?>(new CommandDefinition(
+            "SELECT estimate_id FROM sales.invoice WHERE id = @Id", new { Id = id }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>Whether the bill is this branch's (D2). Its branch never changes, so no lock is needed.</summary>
     public static Task<bool> ExistsAsync(long id, long branchId, ClientWriteScope scope, CancellationToken ct) =>
@@ -255,9 +270,10 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     public static async Task<InvoiceDto?> ReadStoredAsync(
         long id, long branchId, DateOnly today, NpgsqlConnection conn, NpgsqlTransaction tx, CancellationToken ct)
     {
-        var h = await conn.QuerySingleOrDefaultAsync<Invoice>(new CommandDefinition(
-            "SELECT * FROM sales.invoice WHERE id = @Id AND branch_id = @Branch",
-            new { Id = id, Branch = branchId }, tx, cancellationToken: ct));
+        var h = await conn.QuerySingleOrDefaultAsync<Invoice>(new CommandDefinition("""
+            SELECT i.*, (SELECT e.estimate_no FROM sales.estimate e WHERE e.id = i.estimate_id) AS estimate_no
+            FROM sales.invoice i WHERE i.id = @Id AND i.branch_id = @Branch
+            """, new { Id = id, Branch = branchId }, tx, cancellationToken: ct));
         if (h is null) return null;
 
         // Two objects per row: Dapper starts the second one at the "splitOn" column.
@@ -335,6 +351,8 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             // is the poster; a VOID row's last writer is whoever voided it, so it names nobody (never the voider as poster).
             PostedBy = posted ? h.PostedBy ?? (h.Status == DocumentStatus.Posted ? h.UpdatedBy : null) : null,
             Void = voided,
+            EstimateId = h.EstimateId,
+            EstimateNo = h.EstimateNo,
         };
     }
 

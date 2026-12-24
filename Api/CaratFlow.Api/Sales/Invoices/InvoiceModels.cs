@@ -52,6 +52,10 @@ public sealed class Invoice : IPostedDocument
     public int? RowVersion { get; set; }
     /// <summary>The counter's key for a new bill (migration 114). Written by the insert only.</summary>
     public Guid? SaveKey { get; set; }
+    /// <summary>The estimate this bill was made from (migration 118). Written by the insert only.</summary>
+    public long? EstimateId { get; set; }
+    /// <summary>Read only: sales.estimate.estimate_no of <see cref="EstimateId"/>.</summary>
+    public string? EstimateNo { get; set; }
 }
 
 // ---- Request -----------------------------------------------------------------------------------------------
@@ -68,6 +72,10 @@ public sealed class Invoice : IPostedDocument
 /// has an id. A repeat of a save that already arrived answers the stored bill (<c>alreadySaved</c>) and writes nothing.
 /// Ignored with an <c>Id</c>; never changed after the insert. Null: no repeat protection (the previous counter).
 /// </param>
+/// <param name="EstimateId">
+/// Save of a NEW bill only: the estimate it was made from (D19), which must be this branch's. Ignored with an <c>Id</c>:
+/// a bill keeps the estimate of its first save. Calculate ignores it.
+/// </param>
 public sealed record InvoiceRequest(
     long? Id,
     int? RowVersion,
@@ -79,7 +87,8 @@ public sealed record InvoiceRequest(
     IReadOnlyList<InvoiceLineInput?>? Lines,
     IReadOnlyList<InvoiceOldGoldInput?>? OldGold,
     IReadOnlyList<InvoicePaymentInput?>? Payments,
-    Guid? SaveKey = null);
+    Guid? SaveKey = null,
+    long? EstimateId = null);
 
 /// <param name="TagRowVersion">The tag's row_version as scanned.</param>
 public sealed record InvoiceLineInput(long? TagId, int? TagRowVersion, decimal? DiscountAmount);
@@ -122,6 +131,9 @@ public sealed record InvoiceDto(
     public string? PostedBy { get; init; }
     /// <summary>A VOID bill's void: who, when, why, the refunds and the old-gold answer. Null on every other bill.</summary>
     public InvoiceVoid? Void { get; init; }
+    /// <summary>The estimate the bill was made from (D19), once saved; a calculation doesn't know it.</summary>
+    public long? EstimateId { get; init; }
+    public string? EstimateNo { get; init; }
 }
 
 /// <param name="OldGoldReturned">The cashier confirmed the old gold went back. Null: the bill took no old gold.</param>

@@ -84,8 +84,8 @@ public sealed partial class BranchService(BranchRepository repository, Transacti
     }
 
     /// <summary>
-    /// Unique, and fixed once the branch has a posted or void bill in this financial year (IST): the GST series must keep
-    /// one look all year. Next April it may change again, before the first bill of the new year.
+    /// Unique, and fixed once the branch has a posted or void bill, or an estimate, in this financial year (IST): a number
+    /// series must keep one look all year. Next April it may change again, before the first number of the new year.
     /// </summary>
     private async Task CheckPrefixAsync(Branch branch, Branch? stored, ClientWriteScope scope, FieldErrors errors, CancellationToken ct)
     {
@@ -95,7 +95,7 @@ public sealed partial class BranchService(BranchRepository repository, Transacti
             errors.Add(MessageCodes.InvoicePrefixExists, "invoicePrefix", new { prefix });
 
         var year = clock.TodayIst().FiscalYear();
-        if (stored is not null && await BranchRepository.HasBillsInYearAsync(stored.Id, year, scope, ct))
+        if (stored is not null && await BranchRepository.HasNumbersInYearAsync(stored.Id, year, scope, ct))
             errors.Add(MessageCodes.InvoicePrefixLocked, "invoicePrefix", new { year = $"{year}-{(year + 1) % 100:D2}" });
     }
 

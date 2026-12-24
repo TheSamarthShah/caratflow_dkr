@@ -29,7 +29,13 @@ export class BillPrint {
 
   readonly bill = computed(() => this.data().bill);
   readonly seller = computed(() => this.bill().seller!); // the service never prints a bill without one
-  readonly sample = computed(() => isSample(this.bill().totals.taxRuleVersion));
+  /** An estimate on the bill's sheet (D19): its number and last day, or null for a bill. */
+  readonly estimate = computed(() => {
+    const e = this.data().estimate;
+    return e ? { no: e.no, validUntil: displayDate(e.validUntil) } : null;
+  });
+  /** An estimate is no tax invoice at all: its own band says more than "sample". */
+  readonly sample = computed(() => !this.estimate() && isSample(this.bill().totals.taxRuleVersion));
   readonly isVoid = computed(() => this.bill().status === 'VOID');
   readonly interState = computed(() => this.bill().totals.isInterState);
   /** The seller's display name, and the legal name under it only when it says something else. */
@@ -71,7 +77,8 @@ export class BillPrint {
     touch: percent(o['touchPercent'] as number), fine: weight(o['fineWt']), rate: rate(o['ratePerGram']), amount: money(o['amount']),
   })));
 
-  readonly payments = computed(() => this.bill().payments.map((p) => ({
+  /** Never on an estimate, whatever the data says. */
+  readonly payments = computed(() => (this.estimate() ? [] : this.bill().payments).map((p) => ({
     mode: p['mode'] as string, amount: money(p['amount']), reference: (p['reference'] as string | null) ?? null,
   })));
 

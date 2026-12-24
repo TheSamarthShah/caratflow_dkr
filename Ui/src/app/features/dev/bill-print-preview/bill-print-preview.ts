@@ -2,6 +2,7 @@ import { Component, DestroyRef, inject, OnInit, ViewEncapsulation } from '@angul
 import { ActivatedRoute } from '@angular/router';
 import { Decimal } from '@cf/ui/core';
 import { InvoiceDto, Row } from '../../sales/bill/bill-model';
+import { estimateAsPrint } from '../../sales/estimate/estimate-model';
 import { BillPrintService } from '../../sales/bill-print/bill-print.service';
 import { InvoicePrint, PaperSize } from '../../sales/bill-print/print-model';
 
@@ -9,7 +10,7 @@ import { InvoicePrint, PaperSize } from '../../sales/bill-print/print-model';
  * Dev only (/dev/bill-print, isDevMode): mounts the printed tax invoice with a MADE-UP bill, through the same
  * BillPrintService.mount() a real print uses, so headless Chrome can print it to PDF and every page can be looked at.
  * Query: size=A4|A5, items=N, igst=1, gold=1, sample=1, void=1, copy=N, max=1 (every money total 99,99,99,999.99 and the
- * weight sums 9,999.999: the widest figures the totals must fit), walkin=1 (no customer name). Nothing here talks to the API.
+ * weight sums 9,999.999: the widest figures the totals must fit), walkin=1 (no customer name), estimate=1. Nothing here talks to the API.
  * Sets body[data-print-ready] once the page is in place.
  */
 @Component({
@@ -26,12 +27,14 @@ export class BillPrintPreview implements OnInit {
   async ngOnInit() {
     const q = this.route.snapshot.queryParamMap;
     const size: PaperSize = q.get('size')?.toUpperCase() === 'A5' ? 'A5' : 'A4';
-    const data = fakeBill({
+    let data = fakeBill({
       items: Number(q.get('items') ?? 12), igst: q.get('igst') === '1', gold: q.get('gold') === '1',
       sample: q.get('sample') === '1', void: q.get('void') === '1', copy: Number(q.get('copy') ?? 1),
     });
     if (q.get('max') === '1') widest(data);
     if (q.get('walkin') === '1') Object.assign(data.bill, { partyId: null, custName: null, custPhone: null, custAddress: null });
+    // An estimate (D19) through the same mapping a real one takes, from data that still HAS payments and a GSTIN.
+    if (q.get('estimate') === '1') data = asEstimate(data);
     document.body.classList.add('cf-print-preview');
     const unmount = await this.printer.mount(data, size);
     document.body.dataset['printReady'] = 'true';
@@ -41,6 +44,17 @@ export class BillPrintPreview implements OnInit {
       delete document.body.dataset['printReady'];
     });
   }
+}
+
+function asEstimate({ bill, taxSummary, sums }: InvoicePrint): InvoicePrint {
+  return estimateAsPrint({
+    taxSummary, sums,
+    estimate: {
+      ...bill, id: 1, estimateNo: 'MAIN/E2627/000123', estimateDate: bill.invoiceDate, validUntil: '2026-12-26', status: 'OPEN',
+      pieces: bill.lines.length, piecesSold: 0, createdAt: '2026-12-23T10:00:00Z', createdBy: 'Cashier', panNeededAbove: 200000, bills: [],
+      seller: { name: bill.seller!.name!, legalName: bill.seller!.legalName, address: bill.seller!.address!, phone: bill.seller!.phone },
+    },
+  });
 }
 
 const NAMES = [

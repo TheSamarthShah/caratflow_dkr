@@ -47,6 +47,12 @@ public static class PostgresErrorMap
     public const string InvoiceRefundNotInVoid = "CFV06";
     /// <summary>A VOID bill whose refunds, returned pieces or old-gold answer are incomplete (deferred, at COMMIT; migration 116).</summary>
     public const string InvoiceVoidIncomplete = "CFV07";
+    /// <summary>sales.estimate and its rows: UPDATE, DELETE or TRUNCATE refused (migration 118).</summary>
+    public const string EstimateAppendOnly = "CFV08";
+    /// <summary>A line or old gold row outside the transaction that creates its estimate (migration 118).</summary>
+    public const string EstimateAlreadySaved = "CFV09";
+    /// <summary>An estimate with no line, or whose totals differ from its rows (deferred, at COMMIT; migration 118).</summary>
+    public const string EstimateIncomplete = "CFV10";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -62,6 +68,9 @@ public static class PostgresErrorMap
         InvoiceRefundAppendOnly => new AppException(MessageCodes.InvoiceRefundAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         InvoiceRefundNotInVoid => new AppException(MessageCodes.InvoiceRefundNotInVoid, StatusCodes.Status409Conflict, innerException: ex),
         InvoiceVoidIncomplete => new AppException(MessageCodes.InvoiceVoidIncomplete, StatusCodes.Status422UnprocessableEntity, innerException: ex),
+        EstimateAppendOnly => new AppException(MessageCodes.EstimateAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        EstimateAlreadySaved => new AppException(MessageCodes.EstimateAlreadySaved, StatusCodes.Status409Conflict, innerException: ex),
+        EstimateIncomplete => new AppException(MessageCodes.EstimateIncomplete, StatusCodes.Status422UnprocessableEntity, innerException: ex),
         VoidRoleNotAllowed => new AppException(MessageCodes.VoidRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
         HistoryAppendOnly => new AppException(MessageCodes.HistoryAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         HistoryTruncateRefused => new AppException(MessageCodes.HistoryTruncateRefused, StatusCodes.Status409Conflict, innerException: ex),

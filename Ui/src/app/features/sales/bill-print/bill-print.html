@@ -17,13 +17,17 @@
   <!-- The outer table exists for its <thead>: Chrome repeats a table header on every page AND gives it its own space,
        so the bands never cover the line table (position: fixed did, from page 2 on). Its one row may split. -->
   <table class="bp-frame">
-    @if (sample() || isVoid()) {
+    @if (sample() || isVoid() || estimate()) {
       <thead>
         <tr>
           <td>
             <!-- ONE compact band: Chrome stops repeating a table header that takes more than a quarter of the page,
                  and two full bands on A5 landscape did. -->
-            <div class="bp-band" role="note">
+            <div class="bp-band" [class.bp-band--estimate]="estimate()" role="note">
+              @if (estimate(); as e) {
+                <strong data-cf-field="estimateBand">{{ 'PRINT_ESTIMATE_BAND' | msg }}</strong>
+                <span data-cf-field="validUntil">{{ 'PRINT_ESTIMATE_VALID_UNTIL' | msg: { date: e.validUntil } }}</span>
+              }
               @if (isVoid()) {
                 <strong data-cf-field="voidBand">{{ 'PRINT_VOID_BAND' | msg }}</strong>
               }
@@ -52,12 +56,23 @@
               @if (seller().phone) {
                 <div>{{ 'PRINT_PHONE' | msg }} {{ seller().phone }}</div>
               }
-              <div>{{ 'PRINT_STATE' | msg }} {{ 'GST_STATE_' + seller().stateCode | msg }}</div>
-              <div>{{ 'PRINT_GSTIN' | msg }} <strong>{{ seller().gstin }}</strong></div>
-              @if (seller().bisNo) {
-                <div>{{ 'PRINT_BIS_LICENCE' | msg }} {{ seller().bisNo }}</div>
+              @if (!estimate()) {
+                <div>{{ 'PRINT_STATE' | msg }} {{ 'GST_STATE_' + seller().stateCode | msg }}</div>
+                <div>{{ 'PRINT_GSTIN' | msg }} <strong>{{ seller().gstin }}</strong></div>
+                @if (seller().bisNo) {
+                  <div>{{ 'PRINT_BIS_LICENCE' | msg }} {{ seller().bisNo }}</div>
+                }
               }
             </div>
+            @if (estimate(); as e) {
+            <div class="bp-meta">
+              <div class="bp-meta__title">{{ 'PRINT_ESTIMATE' | msg }}</div>
+              <dl class="bp-dl">
+                <dt>{{ 'PRINT_ESTIMATE_NO' | msg }}</dt><dd data-cf-field="estimateNo"><strong>{{ e.no }}</strong></dd>
+                <dt>{{ 'PRINT_DATE' | msg }}</dt><dd>{{ date() }}</dd>
+              </dl>
+            </div>
+            } @else {
             <div class="bp-meta">
               <div class="bp-meta__title">{{ 'PRINT_TAX_INVOICE' | msg }}</div>
               <div class="bp-meta__copy" data-cf-field="copyLabel">
@@ -73,11 +88,12 @@
                 <dt>{{ 'PRINT_REVERSE_CHARGE' | msg }}</dt><dd>{{ 'PRINT_NO' | msg }}</dd>
               </dl>
             </div>
+            }
           </header>
 
           <section class="bp-parties">
             <div class="bp-buyer" data-cf-field="buyer">
-              <div class="bp-label">{{ 'PRINT_BILL_TO' | msg }}</div>
+              <div class="bp-label">{{ (estimate() ? 'PRINT_ESTIMATE_FOR' : 'PRINT_BILL_TO') | msg }}</div>
               <!-- A walk-in with no name: the counter's walk-in text, never an empty line. -->
               <div class="bp-buyer__name">{{ bill().custName?.trim() || ('BILL_WALK_IN' | msg) }}</div>
               @if (bill().custAddress) {
@@ -86,13 +102,17 @@
               @if (bill().custPhone) {
                 <div>{{ 'PRINT_PHONE' | msg }} {{ bill().custPhone }}</div>
               }
-              <div>{{ 'PRINT_STATE' | msg }} {{ 'GST_STATE_' + bill().custStateCode | msg }}</div>
-              <div>{{ 'PRINT_GSTIN' | msg }} {{ bill().custGstin || ('PRINT_UNREGISTERED' | msg) }}</div>
+              @if (!estimate()) {
+                <div>{{ 'PRINT_STATE' | msg }} {{ 'GST_STATE_' + bill().custStateCode | msg }}</div>
+                <div>{{ 'PRINT_GSTIN' | msg }} {{ bill().custGstin || ('PRINT_UNREGISTERED' | msg) }}</div>
+              }
             </div>
-            <div class="bp-supply">
-              <div class="bp-label">{{ 'PRINT_PLACE_OF_SUPPLY' | msg }}</div>
-              <div data-cf-field="placeOfSupply">{{ 'GST_STATE_' + bill().custStateCode | msg }}</div>
-            </div>
+            @if (!estimate()) {
+              <div class="bp-supply">
+                <div class="bp-label">{{ 'PRINT_PLACE_OF_SUPPLY' | msg }}</div>
+                <div data-cf-field="placeOfSupply">{{ 'GST_STATE_' + bill().custStateCode | msg }}</div>
+              </div>
+            }
           </section>
 
           <!-- Two rows per piece: item, HUIDs, HSN and quantity on the first, weights and amounts on the second, so the
@@ -220,14 +240,17 @@
                 }
                 <!-- The hallmarking charge goes here once the shop and the CA decide how it is billed (BIS HUID fee, with
                      its own GST). Nothing is invented until then. -->
-                <dt class="bp-strong">{{ 'PRINT_INVOICE_TOTAL' | msg }}</dt><dd class="bp-strong">{{ totals().invoice }}</dd>
+                <dt class="bp-strong">{{ (estimate() ? 'PRINT_ESTIMATE_TOTAL' : 'PRINT_INVOICE_TOTAL') | msg }}</dt><dd class="bp-strong">{{ totals().invoice }}</dd>
                 @if (totals().hasOldGold) {
                   <dt>{{ 'PRINT_LESS_OLD_GOLD' | msg }}</dt><dd>-{{ totals().oldGold }}</dd>
                 }
                 <dt>{{ 'PRINT_ROUND_OFF' | msg }}</dt><dd>{{ totals().roundOff }}</dd>
-                <dt class="bp-net">{{ 'PRINT_NET_PAYABLE' | msg }}</dt><dd class="bp-net" data-cf-field="netPayable">{{ totals().net }}</dd>
+                <dt class="bp-net">{{ (estimate() ? 'PRINT_ESTIMATE_PRICE' : 'PRINT_NET_PAYABLE') | msg }}</dt><dd class="bp-net" data-cf-field="netPayable">{{ totals().net }}</dd>
               </dl>
               <p class="bp-words" data-cf-field="amountInWords">{{ words() }}</p>
+              @if (estimate()) {
+                <p class="bp-estimate-note" data-cf-field="estimateNote">{{ 'PRINT_ESTIMATE_NOTE' | msg }}</p>
+              }
               @if (payments().length) {
                 <div class="bp-payments" data-cf-part="payments">
                   <div class="bp-label">{{ 'PRINT_PAID' | msg }}</div>
@@ -244,7 +267,8 @@
 
             @if (oldGold().length) {
               <table class="bp-small bp-gold" data-cf-part="oldGold">
-                <caption>{{ 'PRINT_OLD_GOLD' | msg }}</caption>
+                <!-- An estimate takes no gold: it must never read like a receipt for it. -->
+                <caption>{{ (estimate() ? 'PRINT_ESTIMATE_OLD_GOLD' : 'PRINT_OLD_GOLD') | msg }}</caption>
                 
                 <thead>
                   <tr>
@@ -275,6 +299,7 @@
               </table>
             }
 
+          @if (!estimate()) {
           <footer class="bp-sign">
             <div class="bp-sign__box">
               <div class="bp-sign__line"></div>
@@ -286,6 +311,7 @@
               {{ 'PRINT_AUTHORISED_SIGNATORY' | msg }}
             </div>
           </footer>
+          }
           </div>
         </td>
       </tr>

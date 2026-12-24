@@ -31,6 +31,7 @@ import {
   samePrice, ScannedTag, VoidRequest,
 } from './bill-model';
 import { BillPricer } from './bill-pricer';
+import { EstimateForBill, estimateRequest, EstimateRequest, fromEstimateTexts } from '../estimate/estimate-model';
 import { BILL_CASH, BILL_CUSTOMER, BILL_CUSTOMER_LAYOUT, BILL_LINES, BILL_OLD_GOLD, BILL_PAYMENTS } from './bill.entity';
 import { ScanQueue, ScanResult } from './scan-queue';
 import { VoidPanel } from './void-panel/void-panel';
@@ -49,7 +50,7 @@ interface NewSave { body: InvoiceRequest; content: BillContent; index: RowIndex;
 
 /** A write we don't know the result of. The bill stays locked until it is known. */
 type Unknown = { kind: 'saveNew'; sent: NewSave } | { kind: 'saveCheck'; sent: SentSave } | { kind: 'post'; id: number; rowVersion: number }
-  | { kind: 'void'; id: number; body: VoidRequest };
+  | { kind: 'void'; id: number; body: VoidRequest } | { kind: 'estimate'; sent: EstimateRequest; paid: string | null };
 
 /** The result of tryAgain(): an answer, or the last failure (`refused`: a real refusal, not "no answer"). Null: the bill was left. */
 type Tried<T> = { value: T } | { failure: ApiFailure; refused: boolean } | null;
@@ -57,18 +58,19 @@ type Tried<T> = { value: T } | { failure: ApiFailure; refused: boolean } | null;
 /**
  * Keys of this screen only; the rest comes from CF_KEYMAP. Only Ctrl+P belongs to the browser, on purpose: on this
  * screen it prints the bill (or says why not), never the screen. F4 (void) belongs to no browser on its own: F3 finds,
- * F5 reloads, F7 is caret browsing, Alt+V opens Firefox's View menu.
+ * F5 reloads, F7 is caret browsing, Alt+V opens Firefox's View menu. Alt+Q (quote) and Alt+O belong to no browser either.
  */
 export const BILL_KEYS = {
   fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', postedBills: 'Alt+P', print: 'Ctrl+P',
-  void: 'F4',
+  void: 'F4', estimate: 'Alt+Q', estimates: 'Alt+O',
 };
 
 const NO_ERRORS: CellErrors = new Map();
 /** Buttons whose own action takes the text typed in the scan box: leaving the box for one of them must not add it too. */
-const SCAN_TAKERS = '[data-cf-action="addTag"], [data-cf-action="post"], [data-cf-action="hold"], [data-cf-action="fillDue"]';
+const SCAN_TAKERS = '[data-cf-action="addTag"], [data-cf-action="post"], [data-cf-action="hold"], [data-cf-action="fillDue"], '
+  + '[data-cf-action="saveEstimate"]';
 /** The keys that first add a tag typed in the scan box (B3e). */
-type TypedAction = 'post' | 'hold' | 'fillDue';
+type TypedAction = 'post' | 'hold' | 'fillDue' | 'estimate';
 const LINE_VALUES = ['purityCode', 'grossWt', 'stoneWt', 'netWt', 'ratePerGram', 'makingAmount', 'stoneAmount', 'lineTotal'];
 const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
 
@@ -90,6 +92,8 @@ const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
 export class Bill implements CfScreenTemplate {
   /** Route parameter: 'new' or a bill id. */
   readonly id = input.required<string>();
+  /** Query parameter: `bill/new?estimate=42` starts from that estimate (D19). Bound by withComponentInputBinding. */
+  readonly estimate = input<string>();
 
   private readonly api = inject(SalesApi);
   private readonly printer = inject(BillPrintService);
@@ -172,6 +176,8 @@ export class Bill implements CfScreenTemplate {
    * repeated save with the same key gets the bill the server already stored (`alreadySaved`), never a second one.
    */
   private saveKey: string | null = null;
+  /** The estimate THIS bill is made from (D19). load() drops it, so it never reaches another bill. */
+  readonly fromEstimate = signal<EstimateForBill | null>(null);
   /** Raised for every bill shown, and on leaving: an answer meant for the previous bill is dropped. */
   private shown = 0;
   /** The work that set `busy`: work left behind on the previous bill must not unlock this one. */
@@ -179,7 +185,7 @@ export class Bill implements CfScreenTemplate {
 
   // ---- state
   readonly ready = signal(false);
-  readonly busy = signal<'opening' | 'saving' | 'posting' | 'voiding' | null>(null);
+  readonly busy = signal<'opening' | 'saving' | 'posting' | 'voiding' | 'estimating' | null>(null);
   readonly unknown = signal<Unknown | null>(null);
   /** The server's own words for that write, with the trace id to read out on the phone. */
   readonly unknownDetail = signal<string | null>(null);
@@ -236,7 +242,8 @@ export class Bill implements CfScreenTemplate {
   readonly unavailable = signal<readonly RowKey[]>([]);
   /** Lines to look at: scanned twice, or repriced because their tag changed. */
   readonly highlight = signal<readonly RowKey[]>([]);
-  private readonly attempted = signal(false);
+  /** What the user last tried to save: an estimate takes no payments, so it never complains about them. */
+  private readonly attempted = signal<false | 'bill' | 'estimate'>(false);
 
   // ---- content and price
   private readonly content = computed(() => billContent(
@@ -302,6 +309,12 @@ export class Bill implements CfScreenTemplate {
       ...(answer.stateAssumed ? [this.text('BILL_STATE_ASSUMED')] : []),
     ];
   });
+  /** What the cashier must know about a bill made from an estimate; the new total follows the price on the screen. */
+  readonly estimateTexts = computed(() => {
+    const from = this.fromEstimate();
+    const now = this.hasContent() && this.pricer.fresh() ? this.pricer.answer()!.response.bill.totals.netPayable : null;
+    return from && fromEstimateTexts(from, now, (code, params) => this.text(code, params));
+  });
   readonly changedPrice = computed(() => {
     const change = this.priceChange();
     if (!change) return null;
@@ -318,6 +331,7 @@ export class Bill implements CfScreenTemplate {
       ...this.customerMessages().map((m) => m.field), ...this.lineErrors().keys(), ...this.goldErrors().keys(), ...this.paymentErrors().keys(),
     ]);
     return this.parts.errors()
+      .filter((e) => this.attempted() !== 'estimate' || e.part !== 'payments')
       .filter((e) => this.attempted() || fromServer.has(e.rowKey === undefined ? e.field : cellKey(e.rowKey, e.field)))
       .map((e) => ({ ...e, context: this.where(e) }));
   });
@@ -346,13 +360,13 @@ export class Bill implements CfScreenTemplate {
   readonly mayVoid = computed(() => this.canVoid && this.ready() && !this.busy() && !this.unknown() && !this.prompt() &&
     !this.voidOpen() && !this.editable() && this.stored()?.status === 'POSTED');
   readonly actions = [
-    'post', 'hold', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable',
+    'post', 'hold', 'saveEstimate', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable',
     'print', 'void',
   ];
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), [
     ...(this.prompt() ? ['confirmPost', 'cancelPost'] : []),
     ...(this.voidOpen() ? ['confirmVoid', 'cancelVoid'] : []),
-    'retry', 'post', 'hold', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []),
+    'retry', 'post', 'hold', 'saveEstimate', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []),
     ...(this.canBill && this.printable() ? ['print'] : []), ...(this.mayVoid() ? ['void'] : []), 'nextPart', 'heldBills', 'nextBill',
   ]));
   /** A VOID bill's void as shown: who, when (IST), why, and what went back. */
@@ -370,7 +384,7 @@ export class Bill implements CfScreenTemplate {
   readonly statusText = computed(() => {
     const tries = this.tries();
     if (tries) return [this.text('BILL_TRYING_AGAIN', tries)];
-    if (this.busy() === 'saving') return [this.text('BILL_SAVING')];
+    if (this.busy() === 'saving' || this.busy() === 'estimating') return [this.text('BILL_SAVING')];
     if (this.busy() === 'posting') return [this.text('BILL_POSTING')];
     if (this.busy() === 'voiding') return [this.text('BILL_VOIDING')];
     return this.ready() && this.dirty() ? [this.text('BILL_UNSAVED')] : [];
@@ -390,6 +404,10 @@ export class Bill implements CfScreenTemplate {
     this.registry.register([
       { id: 'post', label: 'BILL_POST', enabled: this.canPost, shortcut: fKeysFirst(this.keys.run), run: () => this.askPost() },
       { id: 'hold', label: 'BILL_HOLD', enabled: this.canHold, shortcut: this.holdKeys, run: () => this.hold() },
+      // An estimate needs a price on the screen, as a post does, but no payment.
+      { id: 'saveEstimate', label: 'BILL_SAVE_ESTIMATE', enabled: this.canPost, shortcut: BILL_KEYS.estimate, run: () => this.saveEstimate() },
+      { id: 'estimates', label: 'ESTIMATES_TITLE', enabled: always, shortcut: BILL_KEYS.estimates,
+        run: () => { void this.router.navigate(['/sales/estimates']); } },
       { id: 'fillDue', label: 'BILL_FILL_DUE', enabled: this.canFillDue, shortcut: BILL_KEYS.fillDue, run: () => this.fillDue() },
       { id: 'nextBill', label: 'BILL_NEXT', enabled: always, shortcut: this.keys.newRecord, run: () => this.nextBill() },
       { id: 'heldBills', label: 'HELD_TITLE', enabled: always, shortcut: BILL_KEYS.held, run: () => this.openHeld() },
@@ -445,7 +463,8 @@ export class Bill implements CfScreenTemplate {
     afterNextRender(() => this.ready.set(true));
     effect(() => {
       const id = this.id();
-      untracked(() => this.route(id));
+      const estimate = this.estimate();
+      untracked(() => this.route(id, estimate));
     });
     effect(() => {
       if (this.dirty()) untracked(() => this.forgetHeldPrice());
@@ -472,9 +491,10 @@ export class Bill implements CfScreenTemplate {
   }
 
   /** A write whose result is not known (yet). Leaving the bill does not take it back. */
-  private unanswered(): 'post' | 'save' | 'void' | null {
+  private unanswered(): 'post' | 'save' | 'void' | 'estimate' | null {
     if (this.busy() === 'posting' || this.unknown()?.kind === 'post') return 'post';
     if (this.busy() === 'voiding' || this.unknown()?.kind === 'void') return 'void';
+    if (this.busy() === 'estimating' || this.unknown()?.kind === 'estimate') return 'estimate';
     return this.busy() === 'saving' || this.unknown() ? 'save' : null;
   }
 
@@ -484,7 +504,7 @@ export class Bill implements CfScreenTemplate {
     const write = this.unanswered();
     if (!write) return this.confirm.discardChanges();
     return this.confirm.ask({
-      title: 'BILL_LEAVE_TITLE', message: write === 'post' ? 'BILL_LEAVE_POST' : write === 'void' ? 'BILL_LEAVE_VOID' : 'BILL_LEAVE_SAVE',
+      title: 'BILL_LEAVE_TITLE', message: LEAVE_TEXT[write],
       confirm: 'BILL_LEAVE', cancel: 'BILL_STAY', danger: true,
     });
   }
@@ -495,8 +515,9 @@ export class Bill implements CfScreenTemplate {
 
   // ------------------------------------------------------------------------------------------------ open a bill
 
-  private route(id: string) {
-    if (id === 'new') this.startNew();
+  private route(id: string, estimate?: string) {
+    if (id === 'new' && estimate && this.canBill) void this.openEstimate(Number(estimate));
+    else if (id === 'new') this.startNew();
     else if (Number(id) !== this.billId()) void this.open(Number(id)); // equal: our own move after a save
   }
 
@@ -522,6 +543,40 @@ export class Bill implements CfScreenTemplate {
       if (mine !== this.shown) return;
       const failure = failureOf(error);
       this.openFailed.set(failure.unknown);
+      this.screenMessages.set(this.textsOf(failure));
+    } finally {
+      if (this.busyWork === work) this.busy.set(null);
+    }
+    if (this.busyWork === work) this.focusLater(() => this.scanInput()?.nativeElement.focus());
+  }
+
+  /**
+   * A new bill from an estimate (D19): its pieces still in stock, customer, discounts and old gold, priced at today's
+   * rate like scanned ones. Nothing is written until Hold or F9.
+   */
+  private async openEstimate(id: number) {
+    this.load(null, 'Detail');
+    const work = (this.busyWork = {});
+    this.busy.set('opening');
+    const mine = this.shown;
+    try {
+      const from = await this.api.estimateForBill(id);
+      if (mine !== this.shown) return;
+      this.mode.set('Add');
+      this.fromEstimate.set(from);
+      const { partyId, custName, custPhone, custAddress, custStateCode, custGstin } = from;
+      this.customerInitial.set({ partyId, partyName: partyId ? custName : null, custName, custPhone, custAddress, custStateCode, custGstin });
+      this.lineRows.set(from.lines.map((l) => ({ ...l })));
+      this.goldRows.set(from.oldGold.map((o) => ({ ...o })));
+      this.goldOpen.set(from.oldGold.length > 0);
+      await this.rendered(); // as in open(): nothing may be priced before the grids hold the rows
+      if (mine !== this.shown) return;
+      this.highlight.set(from.changed.map((piece) => this.lineOf(piece.tagNo)).filter((key) => key !== undefined));
+    } catch (error) {
+      if (mine !== this.shown) return;
+      const failure = failureOf(error);
+      this.openFailed.set(failure.unknown); // Alt+R opens it again
+      if (!failure.unknown) this.mode.set('Add'); // not found: an ordinary blank bill, with no link
       this.screenMessages.set(this.textsOf(failure));
     } finally {
       if (this.busyWork === work) this.busy.set(null);
@@ -562,6 +617,7 @@ export class Bill implements CfScreenTemplate {
 
     // A blank bill gets its own key; a stored one has an id and needs none.
     this.saveKey = bill ? null : newUuid();
+    this.fromEstimate.set(null);
     this.billId.set(bill?.id ?? null);
     this.rowVersion.set(bill?.rowVersion ?? null);
     this.stored.set(bill);
@@ -655,7 +711,7 @@ export class Bill implements CfScreenTemplate {
       await this.pricer.settled();
       if (mine !== this.shown) return 'stop';
       if (action === 'fillDue') return 'go';
-      const key = action === 'post' ? this.confirmKeys[0] : this.holdKey;
+      const key = action === 'post' ? this.confirmKeys[0] : action === 'estimate' ? BILL_KEYS.estimate : this.holdKey;
       this.notices.set([this.text('BILL_TAG_ADDED_CHECK', { tagNo, key })]);
       return 'stop';
     } finally {
@@ -855,16 +911,61 @@ export class Bill implements CfScreenTemplate {
     });
   }
 
+  // ------------------------------------------------------------------------------------------------ estimate
+
+  /**
+   * Alt+Q: saves what is on the screen as an estimate (D19) and shows it. Payments are left out, and the estimate's page
+   * says so. A held bill stays as it was last held. No tag is claimed.
+   */
+  private async saveEstimate() {
+    if ((await this.addTypedFirst('estimate')) !== 'none') return;
+    const mine = this.shown;
+    if (!(await this.checked('estimate'))) return;
+    await this.pricer.settled();
+    if (mine !== this.shown || !this.canPost() || !this.notNegative()) return;
+    const totals = this.bill()!.totals;
+    const paid = totals.paidTotal ? money(totals.paidTotal) : null;
+    const sent = estimateRequest(this.content(), this.billId(), newUuid(), totals);
+    void this.whileBusy('estimating', () => this.sendEstimate(sent, paid));
+  }
+
+  /** Like saveNew(): a lost answer is repeated with the same key, so there is never a second estimate. */
+  private async sendEstimate(sent: EstimateRequest, paid: string | null) {
+    const index = this.index();
+    const tried = await this.tryAgain(() => this.api.saveEstimate(sent), (failure) => !failure.unknown);
+    if (!tried) return;
+    if ('value' in tried) return this.showEstimate(tried.value.estimate.id, tried.value.estimate.estimateNo, paid);
+    if (!tried.refused) return this.setUnknown({ kind: 'estimate', sent, paid }, tried.failure);
+    this.unknown.set(null);
+    if (tried.failure.messages.some((m) => m.code === 'ESTIMATE_PRICE_CHANGED')) {
+      // A notice, not a server message: the new price on its way clears those.
+      this.notices.set(this.textsOf(tried.failure));
+      this.pricer.refresh();
+    } else {
+      void this.refused(tried.failure, index);
+    }
+  }
+
+  private async showEstimate(id: number, no: string, paid: string | null) {
+    this.unknown.set(null);
+    this.ownNavigation = true; // the work on the screen is in the estimate now: no "discard changes?"
+    // state: kept by the browser with this history entry, never in the address.
+    const shown = await this.router.navigate(['/sales/estimate', id], { state: { paidNotSaved: paid } }).catch(() => false);
+    this.ownNavigation = false;
+    // Its page didn't load: say that it is saved, or the cashier makes a second one.
+    if (!shown) this.notices.set([this.text('ESTIMATE_SAVED', { no })]);
+  }
+
   /** Shows what is missing (reference, description, unresolved customer). Server messages of the last try go first. */
-  private async checked(): Promise<boolean> {
+  private async checked(what: 'bill' | 'estimate' = 'bill'): Promise<boolean> {
     this.clearMessages();
     this.notices.set([]);
     // A lookup whose text was typed but not resolved yet (e.g. the customer) resolves first; a failure stops here,
     // with the cursor in that field and its message.
     if (!(await this.parts.flushAll())) return false;
     await this.rendered(); // an old server message would still count as an error of its grid
-    this.attempted.set(true);
-    if (this.parts.submitAll()) return true;
+    this.attempted.set(what);
+    if (what === 'bill' ? this.parts.submitAll() : [this.customer(), this.lines(), this.gold()].map((part) => part.submit()).every(Boolean)) return true;
     if (!this.gold().valid()) this.goldOpen.set(true);
     await this.rendered();
     const first = this.summaryErrors()[0];
@@ -883,7 +984,10 @@ export class Bill implements CfScreenTemplate {
     const index = this.index();
     const id = this.billId();
     const rowVersion = this.rowVersion();
-    if (id === null) return this.saveNew({ body: { ...content, id, rowVersion, saveKey: this.saveKey }, content, index, forPost });
+    if (id === null) {
+      const estimateId = this.fromEstimate()?.id ?? null;
+      return this.saveNew({ body: { ...content, id, rowVersion, saveKey: this.saveKey, estimateId }, content, index, forPost });
+    }
     let bill: InvoiceDto;
     try {
       bill = (await this.api.save({ ...content, id, rowVersion })).bill;
@@ -1042,17 +1146,21 @@ export class Bill implements CfScreenTemplate {
 
   /** Still due or overpaid: says so now instead of after a save. The server checks it again when it posts. */
   private paidExactly(): boolean {
-    const net = Decimal.from(this.bill()!.totals.netPayable)!;
+    if (!this.notNegative()) return false;
     const due = this.due()!;
-    if (net.compare(Decimal.ZERO) < 0) {
-      this.screenMessages.set([this.text('BILL_STOP_OLD_GOLD', { amount: money(net.abs().toNumber()) })]);
-      this.focusLater(() => void this.goTo('oldGold'));
-      return false;
-    }
     if (due.isZero()) return true;
     const code = due.compare(Decimal.ZERO) > 0 ? 'BILL_STOP_DUE' : 'BILL_STOP_OVERPAID';
     this.screenMessages.set([this.text(code, { amount: money(due.abs().toNumber()) })]);
     this.focusLater(() => this.payments().focusFirst());
+    return false;
+  }
+
+  /** Old gold worth more than the pieces: neither a bill nor an estimate. */
+  private notNegative(): boolean {
+    const net = Decimal.from(this.bill()!.totals.netPayable)!;
+    if (net.compare(Decimal.ZERO) >= 0) return true;
+    this.screenMessages.set([this.text('BILL_STOP_OLD_GOLD', { amount: money(net.abs().toNumber()) })]);
+    this.focusLater(() => void this.goTo('oldGold'));
     return false;
   }
 
@@ -1332,8 +1440,11 @@ export class Bill implements CfScreenTemplate {
         const held = unknown.kind === 'saveNew' ? await this.saveNew(unknown.sent) : await this.checkSave(unknown.sent);
         if (held) this.notices.set([unknown.sent.forPost ? this.text('BILL_HELD_POST_NOW', { key: this.postKey }) : this.text('BILL_HELD')]);
       });
+    } else if (unknown?.kind === 'estimate') {
+      void this.whileBusy('estimating', () => this.sendEstimate(unknown.sent, unknown.paid));
     } else if (this.openFailed()) {
-      void this.open(Number(this.id()));
+      if (this.id() === 'new') this.route('new', this.estimate());
+      else void this.open(Number(this.id()));
     } else {
       if (this.noPrice()) this.pricer.refresh();
       if (this.scans.stopped()) void this.scans.retry();
@@ -1341,7 +1452,8 @@ export class Bill implements CfScreenTemplate {
   }
 
   private async nextBill() {
-    if (this.id() !== 'new') {
+    // Also from `new?estimate=42`: the next bill must not carry that estimate, nor bring it back on a reload.
+    if (this.id() !== 'new' || this.estimate()) {
       await this.router.navigate(['/sales/bill', 'new']); // the unsaved-changes guard asks
       return;
     }
@@ -1409,7 +1521,7 @@ export class Bill implements CfScreenTemplate {
   }
 
   /** Locks the bill while it is being saved or posted, then gives the focus back if nothing else took it. */
-  private async whileBusy(kind: 'saving' | 'posting' | 'voiding', work: () => Promise<void>) {
+  private async whileBusy(kind: 'saving' | 'posting' | 'voiding' | 'estimating', work: () => Promise<void>) {
     const before = this.document.activeElement as HTMLElement | null;
     const mine = (this.busyWork = {});
     this.busy.set(kind);
@@ -1477,6 +1589,8 @@ export class Bill implements CfScreenTemplate {
 const PART_LABEL: Record<Part, string> = {
   scan: 'BILL_SCAN', customer: 'BILL_CUSTOMER', lines: 'BILL_LINES', oldGold: 'BILL_OLD_GOLD', payments: 'BILL_PAYMENTS',
 };
+
+const LEAVE_TEXT = { post: 'BILL_LEAVE_POST', void: 'BILL_LEAVE_VOID', save: 'BILL_LEAVE_SAVE', estimate: 'BILL_LEAVE_ESTIMATE' };
 
 const isFKey = (key: string) => /^F\d+$/.test(key);
 const fKeysFirst = (keys: readonly string[]) => [...keys.filter(isFKey), ...keys.filter((k) => !isFKey(k))];

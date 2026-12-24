@@ -22,6 +22,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment, plus a read-only one for backups: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates); the backup service connects as `caratflow_backup`, which may only read (explicit SELECT grants, not `pg_read_all_data`, so no password hashes from `pg_authid`). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
 | D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. A POSTED or VOID bill prints from what it stored, with an append-only copy count (migration 115). |
+| D19 | Estimates | See **D19 in detail** below. A price without a sale (migration 118): own tables and numbers (`PPPP/EYYYY/NNNNNN`), stored as shown, never changed or deleted, no paid amount anywhere, no tag claimed. Priced only by `InvoicePricer`. Turning one into a bill opens a new bill at today's rate and shows old and new total; the bill keeps `estimate_id`. The owner can list estimates whose pieces were never billed. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -43,6 +44,8 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Read the change history (`audit.view`, D15) | ✓ | ✓ | | | ✓ |
 | View bills and held drafts (`sales.view`, D18) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Price a bill, hold and delete drafts, print posted bills (`sales.bill`, D18) | ✓ | ✓ | ✓ | ✓ | |
+| List and open estimates (`sales.view`, D19) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Save and print an estimate, turn one into a bill (`sales.bill`, D19) | ✓ | ✓ | ✓ | ✓ | |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -102,7 +105,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 
 ### Where
 - Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
-- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history) and the text tables (`app_messages`, translations, languages).
+- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
 ### Append-only and its limit
@@ -145,7 +148,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 ## D17 in detail: database logins (client migrations 111, 117; control migrations 007, 008)
 
 ### Two logins
-- **Owner** (`POSTGRES_USER`; `ConnectionStrings:ControlOwner` + `ClientTemplateOwner`): owns every schema, table and function. Runs migrations, seeds and the CLI (`migrate control`, `migrate clients`, `client create`, `client set-branch-state`, `user reset-password`).
+- **Owner** (`POSTGRES_USER`; `ConnectionStrings:ControlOwner` + `ClientTemplateOwner`): owns every schema, table and function. Runs migrations, seeds and the CLI (`migrate control`, `migrate clients`, `client create`, `client set-branch-state`, `client set-estimate-days`, `user reset-password`).
 - **`caratflow_app`** (`ConnectionStrings:Control` + `ClientTemplate`, password `APP_DB_PASSWORD`): the running API. Owns nothing. Created `NOLOGIN` by the migrations (no password in git); every `migrate` gives it LOGIN and the password of `ConnectionStrings:Control`, sent to the server as a SCRAM-SHA-256 verifier, so the password never reaches the PostgreSQL log. The role is cluster-wide; one VPS per client (D13) means one cluster per client.
 - **`caratflow_backup`** (password `BACKUP_DB_PASSWORD`, O2): the backup service, read-only. Same lifecycle as `caratflow_app`: created `NOLOGIN` by control migration 008, given LOGIN and its password by every `migrate` (as a SCRAM verifier, with the same length and placeholder checks; it must differ from the owner and app passwords). See "The backup login" below.
 
@@ -154,7 +157,7 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18) | SELECT, INSERT |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19) | SELECT, INSERT |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
 | Control | `control.client` | SELECT (clients are created and migrated by the CLI) |
@@ -327,7 +330,7 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
 - **Branches master** (`Masters > Branches`, `api/branches`, permission `branches.manage`, OWNER and ADMIN). Add and edit; `row_version` checked (D4). A branch is never deleted.
 - **State.** Decides CGST + SGST or IGST. Chosen when the branch is added, read-only afterwards: the screen shows it, the API never updates it. `client create --state-code NN` sets it on the MAIN branch; creating an existing client again never changes it. `client set-branch-state --client X --branch MAIN --state-code NN` corrects it, refused once the branch has a POSTED or VOID bill (taxed for the old state), while it has held drafts (a walk-in's draft stores the branch's state as the customer's), and when it contradicts the branch's GSTIN.
 - **GSTIN.** The shared format rule (`Common/Validation/Gstin`, also used for parties), and its first two digits must be the branch's state (`GSTIN_STATE_MISMATCH`).
-- **Invoice prefix.** 1 to 4 capital letters, unique across branches (`INVOICE_PREFIX_EXISTS`, also caught from the unique index). Locked once the branch has a POSTED or VOID bill in the current financial year (`INVOICE_PREFIX_LOCKED`): one financial year's series keeps one prefix. The save locks the branch row `FOR UPDATE`; a post holds it `FOR SHARE`, so a prefix can't change under a running post.
+- **Invoice prefix.** 1 to 4 capital letters, unique across branches (`INVOICE_PREFIX_EXISTS`, also caught from the unique index). Locked once the branch has a POSTED or VOID bill, or an estimate (D19), in the current financial year (`INVOICE_PREFIX_LOCKED`): one financial year's series keeps one prefix. The save locks the branch row `FOR UPDATE`; a post holds it `FOR SHARE`, so a prefix can't change under a running post.
 - **Deactivation** is refused for the default branch (`BRANCH_DEFAULT_ACTIVE`), a branch with IN_STOCK tags (`BRANCH_HAS_STOCK`), held drafts (`BRANCH_HAS_DRAFTS`) or active users whose home branch it is (`BRANCH_HAS_USERS`).
 - The seed gives the MAIN branch the prefix `MAIN` where it has none. The development seeder (`DevClientSeeder`, Development only) fills the default branch's missing shop details with made-up ones and a fake GSTIN of its state; test fixtures do the same (`PostgresFixture.FakeGstin`). With `DevClient:DemoData` it also loads `Database/Client/Dev/DemoData.sql` (`DevDemoData`): a second branch `MUM` (state 27), one user per role, parties, rates and IN_STOCK tags. It is not a DbUp seed, so no other client database gets it; each part skips what already exists.
 
@@ -451,3 +454,47 @@ A wrong posted bill stays, marked VOID with who, when and why; its pieces go bac
 **What can still let a void go unseen.** Nobody is alerted: the owner sees a void only by looking (the strip's "Voided" count, the VOID filter, the two signals). The refund mode and the old-gold confirmation are taken on trust: a cashier could void a cash bill after the customer left, record a CASH refund and keep the cash; the drawer then balances. The signals ("voided by the person who posted it", "after N copies printed": the customer took a paper) point at exactly that case, but don't stop it. A voided piece is back IN_STOCK even if it physically left with the customer: only a stock count finds that. The owner database login can disable triggers (as everywhere, D17).
 
 **Known limits.** `voided_at` is the database clock, `refunded_on` the API's (read once): around IST midnight, or with a test clock, the void's day and the refund's day can differ. A print that took the bill's lock before the void counts as a copy before it. Voiding an earlier month's bill only warns: GSTR-1 for that month may be filed, and the correction route (credit note) does not exist yet.
+
+## D19 in detail: estimates (migration 118)
+
+A price given to a customer without selling. It can be printed, found again and turned into a bill. API `Sales/Estimates` (`api/sales/estimates`), screens `Ui/src/app/features/sales/estimate` and `estimates`, and the billing counter itself.
+
+### What it is
+- **Tables**: `sales.estimate`, `estimate_line`, `estimate_old_gold`, `estimate_number_series`. An estimate stores what was shown: shop name, address and phone, customer, item names, HUIDs, weights, rates, making, stones, discounts, tax and totals. Renaming the shop later changes no estimate.
+- **Never changed or deleted.** The app has SELECT and INSERT only, `sales.guard_estimate()` refuses UPDATE and DELETE for every login (`ESTIMATE_APPEND_ONLY`), lines are accepted only in the transaction that made the header, and a deferred check at COMMIT refuses totals that don't match the lines (`ESTIMATE_INCOMPLETE`). A changed offer is a new estimate. It is its own history, so no change-history trigger (D15).
+- **No paid amount** anywhere: no column, no request field, no line on the paper. Payments typed on the counter are left out, and the estimate's page says how much.
+- **Number** `PPPP/EYYYY/NNNNNN` (`MAIN/E2627/000123`), its own series per branch and financial year, never mixed with bill numbers. The branch prefix is therefore locked by the first estimate of the year too.
+- **Shop details**: needs the prefix, a name and the address, not the GSTIN (`ESTIMATE_SHOP_DETAILS_MISSING` names only what an estimate needs). PAN, cash and buyer-detail rules never refuse one; the page says "the bill for this will need a PAN".
+- **Valid until**: the estimate's Indian date plus the client setting `estimate_valid_days` (0 to 30, default 0 = the same day). Set with `client set-estimate-days --client X --days N`; a missing or broken value counts as 0.
+
+### Price and save
+- Priced only by `InvoicePricer`, inside the saving transaction, with the branch row locked `FOR SHARE` as at a post. The counter sends the totals it showed; if the server's differ, nothing is saved (`ESTIMATE_PRICE_CHANGED`), because the customer has seen the other price.
+- It claims no tag: the pieces stay IN_STOCK and anyone can sell them. Two estimates may hold the same piece.
+- **Save key**, required and unique: a repeat after a lost answer gets the estimate already saved.
+- **From a held bill**: the bill stays as it was last held, because the customer may still buy and the hold is somebody's work. `source_invoice_id` has no foreign key on purpose: drafts are deleted for good, a key would refuse that, and `ON DELETE SET NULL` is an UPDATE the guard refuses.
+
+### Status
+Worked out in one place (`EstimateStatus`), in one statement, never stored: **Sold** (every piece is on a POSTED bill made from it, or on the held bill it came from), **Part sold** (some are; stays so after its date), **Expired**, **Open**. A void bill is no sale. A piece sold to someone else is not this estimate's sale.
+
+### Turning it into a bill
+- `Alt+I` on the estimate opens `sales/bill/new?estimate=42`. Not F9: F9 posts on the counter, so a quick second press would go on into the post. Nothing is written until Hold or F9.
+- `GET {id}/for-bill` gives the pieces still in stock at their versions now, customer, discounts and old gold; the counter prices them at today's rate like scanned ones. The banner shows old and new total, each piece left out (sold, with the bill number; removed; in another branch), each changed piece, the past date, an inactive customer account, and earlier bills.
+- `sales.invoice.estimate_id` is set by the first save only. The server checks on save and on post that the estimate is in this branch. In the counter the link belongs to one bill: next bill, a held bill, or a post drops it, and `?estimate=` with it.
+- **Two bills from one estimate** are allowed (a customer may take one piece now, one later). A piece can't be sold twice: the tag claim decides, and the second bill leaves it out by name. Old gold is offered only until a POSTED bill of the estimate took some. **Remaining gap**: if both bills are opened before either is posted, both can carry the same old gold. The counter names held bills of the estimate; the server does not refuse the second.
+
+### Print
+The bill's own page (`BillPrint`) with `estimate` set: "ESTIMATE - NOT A BILL" and the last day in the band that repeats on every page. No "Tax invoice", invoice number, copy count, payment, PAN, GSTIN, BIS licence or signature. The old-gold table says the gold is not taken yet, so the paper is no receipt for it. The totals say the final price follows the rate on the day of the bill. Copies are not counted.
+
+### Honest use: what still lets a sale go unseen
+The owner can filter the list by **Pieces never billed** (at least one piece on no POSTED bill, this estimate's or any other; the last 366 days when no date is given). The "Check" column names pieces removed from stock. What this does not catch:
+- The piece leaves the shop but its tag stays IN_STOCK. The estimate only looks unsold. Only a stock count finds it, and there is none yet. This is the biggest gap.
+- No estimate is made at all, or a held bill is used to show the price and then deleted (`sales.invoice` history keeps the deletion, but nobody is alerted).
+- The bill is made for less than was paid, for example with a discount.
+- Another piece, or one that was never tagged, is handed over.
+- No phone number was taken, so nobody can call the customer and ask. Name and phone are optional; the field hint says why to ask.
+
+### Rights
+`sales.view`: list and open. `sales.bill`: save, print, turn into a bill. This branch only; another branch's estimate is a 404.
+
+### Open legal question
+How long may the name, phone and address of someone who did **not** buy be kept (Digital Personal Data Protection Act, 2023)? Today: for good, as decided. The guard is written so that a later migration can allow blanking only `cust_name`, `cust_phone` and `cust_address` (`v_blankable`). Ask a lawyer before the first real client has a year of estimates.

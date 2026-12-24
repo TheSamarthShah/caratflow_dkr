@@ -1,6 +1,7 @@
 <div class="cf-screenbar">
   <h2 class="cf-screenbar__title">{{ 'BILL_TITLE' | msg }}</h2>
   @if (stored()?.invoiceNo; as no) { <span class="cf-screenbar__doc">{{ no }}</span> }
+  @if (stored()?.estimateNo; as no) { <span class="cf-badge" data-cf-field="estimateNo">{{ 'BILL_FROM_ESTIMATE' | msg: { no } }}</span> }
   <span class="cf-badge" [class.cf-badge--edit]="editable()" data-cf-field="status">
     {{ (stored()?.status === 'POSTED' ? 'BILL_STATUS_POSTED' : stored()?.status === 'VOID' ? 'BILL_STATUS_VOID'
       : billId() ? 'BILL_STATUS_HELD' : 'BILL_STATUS_NEW') | msg }}
@@ -17,6 +18,9 @@
     @if (editable()) {
       <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="hold" [disabled]="!canHold()" (click)="registry.run('hold')">
         {{ 'BILL_HOLD' | msg }}<kbd class="cf-kbd">{{ holdKey }}</kbd>
+      </button>
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="saveEstimate" [disabled]="!canPost()" (click)="registry.run('saveEstimate')">
+        {{ 'BILL_SAVE_ESTIMATE' | msg }}<kbd class="cf-kbd">{{ billKeys.estimate }}</kbd>
       </button>
       <button #postButton type="button" class="cf-btn cf-btn--primary" data-cf-action="post" [disabled]="!canPost()"
         (click)="registry.run('post')">
@@ -49,6 +53,16 @@
       <!-- Try again (Alt+R) sends the same void: the server answers a repeat of ours as done, never with a second refund. -->
       <cf-banner kind="error" data-cf-field="unknown" [heading]="'BILL_VOID_UNKNOWN_TITLE' | msg">{{ 'BILL_VOID_UNKNOWN' | msg }} {{ unknownDetail() }}</cf-banner>
     }
+  }
+  @if (unknown()?.kind === 'estimate') {
+    <cf-banner kind="error" data-cf-field="unknown" [heading]="'ESTIMATE_UNKNOWN_TITLE' | msg">{{ 'ESTIMATE_UNKNOWN' | msg }} {{ unknownDetail() }}</cf-banner>
+  }
+  @if (estimateTexts(); as e) {
+    <!-- Made from an estimate (D19): old and new total, then what is not as it was. Gone with this bill. -->
+    <cf-banner [kind]="e.kind" [icon]="e.check.length ? 'warning' : 'request_quote'" data-cf-field="fromEstimate" [heading]="e.heading">
+      <div data-cf-field="estimateTotals">{{ e.totals }}</div>
+      @for (line of e.check; track $index) { <div class="bill-warning" data-cf-field="estimateCheck">{{ line }}</div> }
+    </cf-banner>
   }
   @if (voidStop(); as stop) {
     <!-- Someone else voided this bill first: the server's words, including "do not give money back again". -->
