@@ -1,0 +1,37 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'ESTIMATES_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="search" [disabled]="loading()" (click)="registry.run('search')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">search</mat-icon>{{ 'BILLS_SEARCH' | msg }}
+      <kbd class="cf-kbd">{{ keys.run[0] }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="clear" [disabled]="loading()" (click)="registry.run('clear')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">filter_alt_off</mat-icon>{{ 'BILLS_CLEAR' | msg }}
+      <kbd class="cf-kbd">{{ clearKey }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="ests-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [initial]="filterInitial()"
+        [(value)]="filterValue" [messages]="filterMessages()" (exitEnd)="search()" />
+      @if (range(); as r) { <p class="ests-hint" data-cf-field="range">{{ 'ESTIMATES_SHOWN' | msg: { range: r } }}</p> }
+    </div>
+  </section>
+
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner>
+  }
+
+  <section class="cf-panel ests-grid" data-cf-part="estimates">
+    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
+      (rowActivated)="open($event)" (exitStart)="form().focusLast()" />
+    @if (!loading() && !rows().length && !error()) {
+      <p class="ests-hint">{{ 'ESTIMATES_EMPTY' | msg }}</p>
+    }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

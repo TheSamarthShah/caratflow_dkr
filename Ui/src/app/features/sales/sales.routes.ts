@@ -14,7 +14,16 @@ export const SALES_ROUTES: Routes = [
     loadComponent: () => import('./bill/bill').then((m) => m.Bill),
     // Not cfUnsavedChangesGuard: "discard changes?" is the wrong question while a post or save has no answer.
     canDeactivate: [(bill: Bill | null) => bill?.mayLeave() ?? true],
+    // `bill/new?estimate=42` starts a bill from an estimate (D19). Without this the router would drop or change that
+    // query parameter without asking canDeactivate, and with it the bill on the screen.
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
   },
+  // Estimates (D19): one as saved, read-only, and the list. Their own lazy chunks.
+  {
+    path: 'estimate/:id', title: 'ESTIMATE_TITLE',
+    loadComponent: () => import('./estimate/estimate').then((m) => m.EstimatePage),
+  },
+  { path: 'estimates', title: 'ESTIMATES_TITLE', loadComponent: () => import('./estimates/estimates').then((m) => m.Estimates) },
   // Posted bills list: its own lazy chunk. Its filters, page and row live in PostedBillsState (root), so back from a bill
   // finds the list as it was.
   { path: 'bills', title: 'BILLS_TITLE', loadComponent: () => import('./posted-bills/posted-bills').then((m) => m.PostedBills) },

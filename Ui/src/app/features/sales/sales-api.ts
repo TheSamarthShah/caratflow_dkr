@@ -8,6 +8,7 @@ import { HANDLES_OWN_MESSAGES } from '../../core/interceptors/handles-own-messag
 import { ApiMessage, ApiResponse } from '../../core/models/api.model';
 import { DraftListItem, InvoiceDto, InvoiceRequest, InvoiceResponse, ScannedTag, VoidRequest } from './bill/bill-model';
 import type { InvoicePrint } from './bill-print/print-model';
+import type { EstimateDto, EstimateForBill, EstimatePrint, EstimateRequest } from './estimate/estimate-model';
 
 /** A failed call, sorted by the one question that matters after a write: did the server refuse it, or don't we know? */
 export interface ApiFailure {
@@ -42,6 +43,7 @@ export const BILL_TIMEOUT_MS = 20_000;
 export class SalesApi {
   private readonly http = inject(HttpClient);
   private readonly bills = `${environment.apiBaseUrl}/sales/invoices`;
+  private readonly estimates = `${environment.apiBaseUrl}/sales/estimates`;
   private readonly tags = `${environment.apiBaseUrl}/stock/tags`;
 
   /** An Observable, not a Promise: unsubscribing cancels the request when a newer one replaces it. */
@@ -74,6 +76,28 @@ export class SalesApi {
 
   get(id: number): Promise<InvoiceDto> {
     return this.data(this.http.get<ApiResponse<InvoiceDto>>(`${this.bills}/${id}`, this.options()));
+  }
+
+  /**
+   * Saves an estimate (D19). Safe to send again with the same `saveKey`: the server keeps one estimate per key and
+   * answers a repeat with the one already saved.
+   */
+  saveEstimate(body: EstimateRequest): Promise<{ estimate: EstimateDto; alreadySaved: boolean }> {
+    return this.data(this.http.post<ApiResponse<{ estimate: EstimateDto; alreadySaved: boolean }>>(`${this.estimates}/save`, body, this.options()));
+  }
+
+  estimate(id: number): Promise<EstimateDto> {
+    return this.data(this.http.get<ApiResponse<EstimateDto>>(`${this.estimates}/${id}`, this.options()));
+  }
+
+  /** The estimate with the sums its page prints. Nothing is counted: an estimate has no copies. */
+  estimatePrint(id: number): Promise<EstimatePrint> {
+    return this.data(this.http.get<ApiResponse<EstimatePrint>>(`${this.estimates}/${id}/print`, this.options()));
+  }
+
+  /** What a new bill starts from. Reads only: nothing is reserved or written. */
+  estimateForBill(id: number): Promise<EstimateForBill> {
+    return this.data(this.http.get<ApiResponse<EstimateForBill>>(`${this.estimates}/${id}/for-bill`, this.options()));
   }
 
   async drafts(query: GridQuery): Promise<{ rows: DraftListItem[]; total: number }> {

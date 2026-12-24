@@ -1,0 +1,5 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ests-work { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.ests-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ests-hint { margin: var(--cf-space-2) 0 0; color: var(--cf-ink-muted); }
