@@ -177,3 +177,18 @@ it('starts from the Remove reason a stock count wrote, and removes only when the
   await tag.remove();
   expect(post).toHaveBeenCalledWith('stock/tags/7/remove', { rowVersion: 1, reason });
 });
+
+it.each([
+  ['a cashier (Detail)', [Permission.stockView], 'SOLD'],
+  ['a manager (Edit, the field read-only)', MANAGER, 'IN_STOCK'],
+] as const)('shows the status in words, never the stored code, to %s', async (_, can, status) => {
+  permissions = new Set(can);
+  get.mockReturnValue(ok(storedTag({ status })));
+  const { fixture } = await render(7);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  const field = (fixture.nativeElement as HTMLElement).querySelector('.cf-field[data-cf-field="status"]') as HTMLElement;
+  const shown = [field.textContent ?? '', ...[...field.querySelectorAll('input')].map((i) => i.value)].join(' ');
+  expect(shown).toContain(`TAG_STATUS_${status}`); // the text's key: tests have no texts, the app shows its words
+  expect(shown.replace(`TAG_STATUS_${status}`, '')).not.toContain(status);
+});

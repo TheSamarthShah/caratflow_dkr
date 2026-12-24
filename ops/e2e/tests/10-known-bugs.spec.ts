@@ -35,16 +35,14 @@ test('a piece saved without HUID: the warning is in words, not the raw key HUID_
 });
 
 test('a cashier looking at a piece sees its status in words, not the raw IN_STOCK', async ({ desks }) => {
-  // KNOWN BUG (low): the tag screen (read-only for a cashier) shows the Status field's stored code; the badge above it
-  // says "IN STOCK".
-  const reached = knownBug('tag screen shows status as raw IN_STOCK');
+  // Was a known bug: the Status field showed the stored code. It is a read-only select now, shown by its text.
   const [tag] = await prepare('7900', ['1.234']);
   const d = await desks('cashier1');
   await d.page.goto(`/stock/tag/${tag.id}`);
-  const status = d.page.getByRole('textbox', { name: 'Status', exact: true });
-  await expect(status).toBeVisible();
-  reached();
-  await expect(status).not.toHaveValue('IN_STOCK');
+  const status = d.page.locator('.cf-field[data-cf-field=status]');
+  await expect(status).toContainText('In stock');
+  await expect(status).not.toContainText('IN_STOCK');
+  await d.watch.visit('tag status in words');
 });
 
 test('a posted bill opened from the bills list by Enter has the cursor on the bill', async ({ desks }) => {
