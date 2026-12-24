@@ -8,7 +8,7 @@ import { prepare } from './support/setup';
  */
 
 test('a piece saved without HUID: the warning is in words, not the raw key HUID_MISSING', async ({ desks }) => {
-  // The warning comes as a bare code; its text is BOTH-scoped (seed 032), so the browser has it (ClientTextTests).
+  // The warning comes as a bare code; its text is BOTH-scoped (seed 036), so the browser has it (ClientTextTests).
   await prepare('7900', []);
   const d = await desks('owner');
   const p = d.page;
