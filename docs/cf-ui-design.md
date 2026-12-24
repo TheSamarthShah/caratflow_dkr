@@ -287,6 +287,7 @@ export interface CfDataSource<T> {
   list(query: GridQuery): Promise<{ rows: T[]; total: number }>;
   get(key: unknown): Promise<T>;
   save(changes: SaveObj<T>): Promise<SaveOutcome>;
+  describeError?(error: unknown): string | null;   // words for a failed list/get (a refusal says so)
 }
 export interface SaveOutcome {
   ok: boolean;
@@ -361,7 +362,7 @@ Inputs, outputs and content slots only; they never call services. Domain things 
 ### Templates (built from real screens, not in advance)
 Templates are the **containers**: they own mode, data loading, saving, actions and everything that spans parts. Components are the **presenters**.
 JSON-configured templates cover masters, lists and reports only (D12). They live in `@cf/ui/templates`:
-- `cf-master-screen`: list grid (server mode) + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Cancel. There is no Delete: masters are deactivated through their `isActive` field. `addOnly` configs (daily rates) open saved rows in Detail and offer only New/Save/Save & New/Cancel; after any Save they start the next new record with the cursor on its first field.
+- `cf-master-screen`: list grid (server mode) + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Cancel. There is no Delete: masters are deactivated through their `isActive` field. `addOnly` configs (daily rates) open saved rows in Detail and offer only New/Save/Save & New/Cancel; after any Save they start the next new record with the cursor on its first field. A list or record that can't be loaded says why in a banner of its own (`describeError`, else CF_LOAD_FAILED), never in the save summary.
 - `cf-report-screen`: filter form + read-only grid + server totals. Run = Ctrl+Enter. Export comes later.
 - `cf-screen-host`: the route component (`/s/:screenId`). Loads the config by id, validates it, renders the right template.
 

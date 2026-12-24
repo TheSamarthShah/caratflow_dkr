@@ -95,3 +95,32 @@ test('after saving a daily rate the cursor is back where the next rate is typed'
     await expect(field(p, 'purityId'), `after ${purity}: the cursor on the next rate's purity`).toBeFocused();
   }
 });
+
+test('bills list: F6 goes from the filters to the list and back', async ({ desks }) => {
+  const [tag] = await prepare('7900', ['1.468']);
+  const d = await desks('cashier1');
+  const p = d.page;
+  const c = new Counter(d); // a bill of its own, so the list is never empty
+  await c.ready([tag.tagNo]);
+  await c.askPost();
+  await c.confirmPost();
+  await readStrip(d, true);
+  await expect(p.locator('[data-cf-part=bills] td.cdk-column-invoiceNo').first()).toBeVisible();
+  const part = () => p.evaluate(() => document.activeElement?.closest('[data-cf-part]')?.getAttribute('data-cf-part') ?? 'BODY');
+  await expect.poll(part).toBe('filters');
+  await d.key('F6');
+  await expect.poll(part).toBe('bills');
+  await d.key('F6');
+  await expect.poll(part).toBe('filters');
+});
+
+for (const [screen, url] of [['users', '/s/user'], ['branches', '/s/branch']] as const) {
+  test(`a cashier who opens ${screen} by its address is told it is not allowed, not "fix these before saving"`, async ({ desks }) => {
+    const d = await desks('cashier1');
+    await d.page.goto(url);
+    const banner = d.page.locator('[data-cf-field=loadError]');
+    await expect(banner).toContainText(/not allow/i);
+    await expect(d.page.locator('cf-error-summary')).toHaveCount(0);
+    await d.watch.visit(`${screen} refused`);
+  });
+}

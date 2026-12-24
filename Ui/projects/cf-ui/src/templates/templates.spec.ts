@@ -65,14 +65,20 @@ class FakeItems implements CfDataSource<Row> {
   readonly queries: GridQuery[] = [];
   readonly saves: SaveObj<Row>[] = [];
   nextOutcome: SaveOutcome | null = null;
+  /** Set before setup(): the server refuses the list (e.g. 403, the role may not see these records). */
+  static refuseList = false;
   private nextId = 2;
 
   async list(query: GridQuery) {
     this.queries.push(query);
+    if (FakeItems.refuseList) throw new Error('refused');
     return { rows: [...this.db.values()].map((r) => ({ ...r })), total: this.db.size };
   }
   async get(key: unknown) {
     return { ...this.db.get(Number(key))! };
+  }
+  describeError(error: unknown) {
+    return error instanceof Error && error.message === 'refused' ? 'Your role does not allow this.' : null;
   }
   async save(changes: SaveObj<Row>): Promise<SaveOutcome> {
     this.saves.push(structuredClone(changes));
@@ -180,6 +186,7 @@ const host = () => fixture.debugElement.children[0].componentInstance as CfScree
 
 beforeEach(() => {
   localStorage.clear();
+  FakeItems.refuseList = false;
   confirmAnswer = true;
   confirm.discardChanges.mockClear();
 });
@@ -294,6 +301,25 @@ describe('cf-master-screen (through cf-screen-host)', () => {
     await type('name', 'Bangle');
     await new Promise((r) => setTimeout(r, 1100));
     expect(localStorage.length).toBe(0);
+  });
+
+  it('a refused list says why in a banner of its own, not in the "fix these before saving" summary', async () => {
+    FakeItems.refuseList = true;
+    setup('item', 'ACME:u1', () => ({ actions: [] }));
+    await settle();
+    const banner = el().querySelector('[data-cf-field="loadError"]');
+    expect(banner?.textContent).toContain('Your role does not allow this.');
+    expect(el().querySelector('cf-error-summary')).toBeNull();
+  });
+
+  it('a list that fails for no stated reason: the general load text, also in its own banner', async () => {
+    setup('item');
+    await settle();
+    vi.spyOn(items(), 'list').mockRejectedValueOnce(new Error('offline'));
+    el().querySelector<HTMLElement>('cf-grid th[data-cf-field="name"]')!.click(); // a sort reloads the list
+    await settle();
+    expect(el().querySelector('[data-cf-field="loadError"]')?.textContent).toContain('CF_LOAD_FAILED');
+    expect(el().querySelector('cf-error-summary')).toBeNull();
   });
 
   it('addOnly: saved rows open read-only and Edit / Copy are not offered', async () => {

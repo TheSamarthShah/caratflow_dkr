@@ -45,6 +45,10 @@
   </cf-banner>
 }
 
+@if (loadError(); as text) {
+  <cf-banner class="cf-master__banner" kind="error" data-cf-field="loadError">{{ text }}</cf-banner>
+}
+
 <div class="cf-master__work">
   <section class="cf-panel cf-master__list" data-cf-part="list" [class.cf-panel--focused]="current() === 'list'"
     (focusin)="current.set('list')">

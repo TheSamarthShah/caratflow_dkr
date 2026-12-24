@@ -144,6 +144,9 @@ export class PostedBills {
       { id: 'clear', label: 'BILLS_CLEAR', shortcut: BILLS_KEYS.clear, enabled: computed(() => !this.loading()), run: () => this.clear() },
       { id: 'reload', label: 'BILLS_RELOAD', enabled: computed(() => !this.loading()),
         run: () => void this.load(this.applied(), this.query()) },
+      // Two parts, so F6 and Shift+F6 both go to the other one.
+      { id: 'nextPart', label: 'ACTION_NEXT_PART', shortcut: this.keys.nextPart, enabled: signal(true), run: () => this.otherPart() },
+      { id: 'prevPart', label: 'ACTION_PREV_PART', shortcut: this.keys.prevPart, enabled: signal(true), run: () => this.otherPart() },
     ], { destroyRef });
 
     destroyRef.onDestroy(() => this.state.save({ filters: this.applied(), query: this.query(), openedId: this.openedId }));
@@ -191,6 +194,13 @@ export class PostedBills {
     this.filterInitial.set(filters);
     this.applied.set(filters);
     this.query.update((q) => ({ ...q, page: q.page ? { ...q.page, index: 0 } : q.page }));
+  }
+
+  /** F6 / Shift+F6: from the list to the filters, from anywhere else to the list (an empty list keeps the cursor). */
+  private otherPart(): void {
+    const inList = !!(document.activeElement as Element | null)?.closest('[data-cf-part="bills"]');
+    if (inList) this.form().focusFirst();
+    else this.grid()?.focusFirst();
   }
 
   /** Enter past the last filter searches. */

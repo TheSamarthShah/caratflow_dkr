@@ -132,6 +132,8 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
   protected readonly formMessages = signal<readonly FieldMessage[]>([]);
   /** Server messages without a field (conflict, not found…), resolved text. */
   protected readonly screenMessages = signal<readonly string[]>([]);
+  /** Why the list or the record could not be loaded: a banner of its own, never the save summary ("fix these"). */
+  protected readonly loadError = signal<string | null>(null);
   /** The error summary shows only after a save attempt, never while the user is still typing. */
   protected readonly showSummary = signal(false);
   protected readonly saving = signal(false);
@@ -397,10 +399,11 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
     try {
       const record = await this.dataSource().get(key);
       this.load(this.config().addOnly ? 'Detail' : 'Edit', record);
+      this.loadError.set(null);
       if (offerDraft) this.offerDraft(key);
     } catch (error) {
       this.logError(error, `cf-master-screen ${this.config().id}: get ${String(key)}`);
-      this.screenMessages.set([this.text('CF_LOAD_FAILED')]);
+      this.loadError.set(this.loadFailure(error));
     } finally {
       this.loadingRecord.set(false);
     }
@@ -414,11 +417,12 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
       if (request !== this.listRequest) return;
       this.rows.set(result.rows);
       this.total.set(result.total);
+      this.loadError.set(null);
       if (this.firstListLoad && this.readOnly()) this.focusListOnce();
     } catch (error) {
       if (request !== this.listRequest) return;
       this.logError(error, `cf-master-screen ${this.config().id}: list`);
-      this.screenMessages.set([this.text('CF_LOAD_FAILED')]);
+      this.loadError.set(this.loadFailure(error));
     } finally {
       if (request === this.listRequest) {
         this.listLoading.set(false);
@@ -441,6 +445,11 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
     this.formMessages.set(inline.map((m) => ({ ...m, field: stripPart(m.field!) })));
     this.screenMessages.set(messages.filter((m) => !inline.includes(m)).map((m) => m.text));
     afterNextRender(() => this.parts.focusFirstInvalid(), { injector: this.injector });
+  }
+
+  /** The data source's words for a failed load (a refusal says so), else the general text. */
+  private loadFailure(error: unknown): string {
+    return this.dataSource().describeError?.(error) || this.text('CF_LOAD_FAILED');
   }
 
   private clearMessages(): void {

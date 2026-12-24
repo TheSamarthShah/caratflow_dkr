@@ -39,6 +39,12 @@ export abstract class MasterApiDataSource implements CfDataSource<Row> {
     return res.data ?? {};
   }
 
+  /** A failed list / get: the server's words (e.g. 403 PERMISSION_DENIED "your role does not allow this"). */
+  describeError(error: unknown): string | null {
+    const texts = (apiResponseOf(error)?.messages ?? []).map((m) => m.text).filter(Boolean);
+    return texts.length ? texts.join(' ') : null;
+  }
+
   /**
    * After a successful save, before the screen moves on (the save stays "busy" until this resolves). For a
    * slice whose answer carries more than the master fields, e.g. the users' first password. Default: nothing.

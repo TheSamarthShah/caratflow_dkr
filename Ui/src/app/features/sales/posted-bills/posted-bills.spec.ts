@@ -88,6 +88,28 @@ describe('PostedBills', () => {
     expect(document.activeElement?.closest('[data-cf-field]')?.getAttribute('data-cf-field')).toBe('number');
   });
 
+  it('F6 moves the cursor from the filters to the list and back; Shift+F6 too', async () => {
+    const fixture = await open();
+    answer(pending()[0], [bill(1), bill(2)]);
+    await settle(fixture);
+    const where = () => document.activeElement?.closest('[data-cf-part]')?.getAttribute('data-cf-part');
+    const press = async (shiftKey = false) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', code: 'F6', shiftKey, bubbles: true, cancelable: true }));
+      await settle(fixture);
+    };
+    expect(where()).toBe('filters');
+    await press();
+    expect(where()).toBe('bills');
+    expect(document.activeElement?.closest('tr')?.textContent).toContain('MAIN/2627/000001');
+    await press();
+    expect(where()).toBe('filters');
+    await press(true);
+    expect(where()).toBe('bills');
+    await press(true);
+    expect(where()).toBe('filters');
+    expect(pending()).toHaveLength(0); // moving the cursor searches nothing
+  });
+
   it('back from a bill on page 2: same filters, page, size and sort, and the cursor on that bill', async () => {
     const focus = vi.spyOn(CfGrid.prototype, 'focusCell');
     const first = await open();
