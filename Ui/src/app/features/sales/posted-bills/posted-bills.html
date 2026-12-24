@@ -67,6 +67,10 @@
           }
         </div>
       }
+      @if (s.cashHidden) {
+        <!-- D21: the server sent no cash figure; the person counting the drawer sees it after the count. -->
+        <p class="bills-sums__note" data-cf-field="sum.cashHidden">{{ 'BILLS_CASH_HIDDEN' | msg }}</p>
+      }
       <p class="bills-sums__note">{{ 'BILLS_SUMS_NOTE' | msg }}</p>
     </section>
   }

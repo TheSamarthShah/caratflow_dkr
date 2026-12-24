@@ -1,0 +1,111 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'CASH_CLOSE_TITLE' | msg }}</h2>
+  <span class="cclose-day" data-cf-field="cash.day">{{ branch }} · {{ dayText() }}</span>
+  @if (otherDay() && phase() !== 'result') {
+    <div class="cf-screenbar__actions">
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="otherDay" [disabled]="busy()" (click)="registry.run('otherDay')">
+        {{ (otherDay() === state()?.today ? 'CASH_CLOSE_TODAY' : 'CASH_CLOSE_YESTERDAY') | msg }}<kbd class="cf-kbd">{{ keys.otherDay }}</kbd>
+      </button>
+    </div>
+  }
+</div>
+
+<div class="cclose-work">
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="cash.error">{{ text }}@if (lostAnswer()) { {{ 'CASH_SEND_AGAIN' | msg: { key: keys.retry } }} }</cf-banner>
+  }
+
+  @switch (phase()) {
+    @case ('closed') {
+      <cf-banner kind="info" data-cf-field="cash.closed">{{ closedText() }}</cf-banner>
+    }
+
+    @case ('count') {
+      @if (state(); as s) {
+        @if (severalDays()) {
+          <cf-banner kind="info" data-cf-field="cash.severalDays">{{ 'CASH_COVERS_DAYS' | msg: { range: dayText() } }}</cf-banner>
+        }
+        @if (s.todaysCashBills > 0) {
+          <cf-banner kind="info" data-cf-field="cash.todaysBills">{{ 'CASH_TODAYS_BILLS_NOT_IN' | msg: { count: s.todaysCashBills } }}</cf-banner>
+        }
+        @if (isToday()) {
+          <p class="cclose-hint" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE' | msg }}</p>
+        }
+      }
+      <!-- BLIND: no expected amount exists on this page yet. It comes only with the answer to the count. -->
+      <section class="cf-panel" data-cf-part="count">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'CASH_COUNT_NOTES' | msg }}</h3></header>
+        <div class="cf-panel__body">
+          <cf-form #count [entity]="countEntity" [layout]="countLayout" mode="Add" [(value)]="countValue" [messages]="countMessages()"
+            (exitEnd)="registry.run('send')" />
+          <p class="cclose-hint">{{ 'CASH_BLIND_HINT' | msg }}</p>
+          <button type="button" class="cf-btn cf-btn--primary" data-cf-action="send" [disabled]="busy()" (click)="registry.run('send')">
+            {{ 'CASH_SEND_COUNT' | msg }}<kbd class="cf-kbd">{{ keys.send }}</kbd>
+          </button>
+        </div>
+      </section>
+    }
+
+    @case ('result') {
+      @if (breakdown(); as b) {
+        <section class="cf-panel" data-cf-part="result">
+          <header class="cf-panel__head">
+            <h3 class="cf-panel__title">{{ 'CASH_COUNT_SENT' | msg: { no: b.no, by: b.by, at: b.at } }}</h3>
+          </header>
+          <div class="cf-panel__body cclose-result">
+            <table class="cclose-table">
+              <tbody>
+                <tr><th>{{ (b.openingFrom ? 'CASH_OPENING_FROM' : 'CASH_OPENING_FIRST') | msg: { day: b.openingFrom } }}</th><td>{{ b.opening }}</td></tr>
+                @if (b.late) { <tr data-cf-field="cash.late"><th>{{ 'CASH_LATE_FROM' | msg: { day: b.openingFrom } }}</th><td>{{ b.late }}</td></tr> }
+                <tr><th>{{ 'CASH_PLUS_BILLS' | msg }}</th><td>{{ b.billsCash }}</td></tr>
+                <tr><th>{{ 'CASH_MINUS_REFUNDS' | msg }}</th><td>{{ b.refundsCash }}</td></tr>
+                <tr><th>{{ 'CASH_PLUS_IN' | msg }}</th><td>{{ b.otherIn }}</td></tr>
+                <tr><th>{{ 'CASH_MINUS_OUT' | msg }}</th><td>{{ b.otherOut }}</td></tr>
+                <tr class="cclose-total" data-cf-field="cash.expected"><th>{{ 'CASH_EXPECTED' | msg }}</th><td>{{ b.expected }}</td></tr>
+                <tr data-cf-field="cash.counted"><th>{{ 'CASH_COUNTED' | msg }}</th><td>{{ b.counted }}</td></tr>
+                <tr class="cclose-total" data-cf-field="cash.difference" [class.cclose-short]="b.short" [class.cclose-over]="b.over">
+                  <th>{{ 'CASH_DIFFERENCE' | msg }}</th><td>{{ b.difference }}</td>
+                </tr>
+                @if (b.first) { <tr data-cf-field="cash.firstDifference"><th>{{ 'CASH_FIRST_DIFFERENCE' | msg }}</th><td>{{ b.first }}</td></tr> }
+              </tbody>
+            </table>
+            <table class="cclose-table" data-cf-field="cash.slips">
+              <thead><tr><th></th><th>{{ 'CASH_DAY_SUM' | msg }}</th><th>{{ 'CASH_SLIP' | msg }}</th><th>{{ 'CASH_DIFFERENCE' | msg }}</th></tr></thead>
+              <tbody>
+                @for (l of b.slips; track l.label) { <tr><th>{{ l.label | msg }}</th><td>{{ l.total }}</td><td>{{ l.slip }}</td><td>{{ l.diff }}</td></tr> }
+              </tbody>
+            </table>
+          </div>
+          @if (b.after.length) {
+            <div class="cclose-after" data-cf-field="cash.afterFirstCount">
+              <strong>{{ 'CASH_AFTER_FIRST_COUNT' | msg }}</strong>
+              <ul>@for (e of b.after; track e.id) { <li>{{ e.text }} <span class="cclose-who">{{ e.who }}</span></li> }</ul>
+            </div>
+          }
+        </section>
+
+        @if (sinceText(); as text) { <cf-banner kind="error" data-cf-field="cash.sinceCount">{{ text }}</cf-banner> }
+        @if (isToday()) { <cf-banner kind="info" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE' | msg }}</cf-banner> }
+
+        <section class="cf-panel" data-cf-part="close">
+          <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'CASH_CLOSE_DAY' | msg }}</h3></header>
+          <div class="cf-panel__body">
+            @if (b.reasonNeeded) { <p class="cclose-hint cclose-short" data-cf-field="cash.reasonNeeded">{{ 'CASH_REASON_NEEDED' | msg: { limit: b.limit } }}</p> }
+            <cf-form #close [entity]="closeEntity" [layout]="closeLayout" mode="Add" [(value)]="closeValue" [messages]="closeMessages()" />
+            <p class="cclose-hint" data-cf-field="cash.stays">{{ 'CASH_STAYS' | msg: { amount: staysText() } }}</p>
+            <div class="cclose-keys">
+              <button type="button" class="cf-btn cf-btn--primary" data-cf-action="send" [disabled]="busy()" (click)="registry.run('send')">
+                {{ 'CASH_CLOSE_DAY' | msg }}<kbd class="cf-kbd">{{ keys.send }}</kbd>
+              </button>
+              <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="again" [disabled]="busy()" (click)="registry.run('again')">
+                {{ 'CASH_COUNT_AGAIN' | msg }}<kbd class="cf-kbd">{{ keys.again }}</kbd>
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

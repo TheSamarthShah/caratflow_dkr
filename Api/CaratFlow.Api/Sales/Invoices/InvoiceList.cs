@@ -5,8 +5,11 @@ using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
+using CaratFlow.Api.Cash;
+using CaratFlow.Api.Sales.Billing;
 using Dapper;
 
 namespace CaratFlow.Api.Sales.Invoices;
@@ -47,11 +50,14 @@ public sealed record ModeTotal(string Mode, decimal Amount);
 /// <item><c>Received</c>: payments of bills dated in the range, POSTED or VOID: a bill voided later was still paid that day;</item>
 /// <item><c>Refunded</c>: refunds made on those days (refunded_on), whatever the bill's date;</item>
 /// <item><c>Drawer</c>: received minus refunded, per mode. Voiding yesterday's bill today leaves yesterday's strip as it was.</item>
+/// <item><c>CashHidden</c>: the CASH rows are left out of the three lists (D21), because the user may not see the day
+/// close's figures (no <c>cash.view</c>) and the dates touch a day that is not closed yet: the strip would give the
+/// counter the expected amount before the count.</item>
 /// </list>
 /// </summary>
 public sealed record InvoiceListSums(
     int Bills, decimal NetPayable, IReadOnlyList<ModeTotal> Received, int Voided = 0,
-    IReadOnlyList<ModeTotal>? Refunded = null, IReadOnlyList<ModeTotal>? Drawer = null);
+    IReadOnlyList<ModeTotal>? Refunded = null, IReadOnlyList<ModeTotal>? Drawer = null, bool CashHidden = false);
 
 /// <param name="From">The dates the server used (null when a number, tag or HUID made it search all dates): the screen
 /// shows the server's day, not the counter PC's clock.</param>
@@ -65,7 +71,7 @@ public sealed record InvoiceListResponse(
 /// the sums run in ONE read-only REPEATABLE READ transaction, so a bill posted meanwhile is in all of them or in none.
 /// </summary>
 [Scoped]
-public sealed partial class InvoiceList(IClientDb db, IClientContext context, TimeProvider clock)
+public sealed partial class InvoiceList(IClientDb db, IClientContext context, TimeProvider clock, IUserAccessService access)
 {
     private const int MaxDays = 366;
 
@@ -135,26 +141,26 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         var voided = await conn.ExecuteScalarAsync<int>(new CommandDefinition($"""
             SELECT count(*)::int FROM sales.invoice i WHERE {f.Where} AND {voidDays}
             """, p, tx, cancellationToken: ct));
-        var received = (await conn.QueryAsync<ModeTotal>(new CommandDefinition($"""
-            SELECT pm.mode AS "Mode", sum(pm.amount) AS "Amount"
-            FROM sales.invoice_payment pm JOIN sales.invoice i ON i.id = pm.invoice_id
-            WHERE {f.Where} AND {billDays}
-            GROUP BY pm.mode ORDER BY pm.mode
-            """, p, tx, cancellationToken: ct))).AsList();
-        var refunded = (await conn.QueryAsync<ModeTotal>(new CommandDefinition($"""
-            SELECT r.mode AS "Mode", sum(r.amount) AS "Amount"
-            FROM sales.invoice_refund r JOIN sales.invoice i ON i.id = r.invoice_id
-            WHERE {f.Where} AND {refundDays}
-            GROUP BY r.mode ORDER BY r.mode
-            """, p, tx, cancellationToken: ct))).AsList();
+        // The same queries as the day close's expected cash (D21): DrawerSums is their one copy.
+        var received = (await conn.QueryAsync<ModeTotal>(new CommandDefinition(
+            DrawerSums.Received(f.Where, billDays) + " ORDER BY 1", p, tx, cancellationToken: ct))).AsList();
+        var refunded = (await conn.QueryAsync<ModeTotal>(new CommandDefinition(
+            DrawerSums.Refunded(f.Where, refundDays) + " ORDER BY 1", p, tx, cancellationToken: ct))).AsList();
+        // D21: without cash.view, no cash figure of a day that is not closed yet (all dates, with a number, tag or HUID,
+        // always touch today). Decided by the server: the CASH rows are simply not in the answer.
+        var hideCash = !(await access.GetAsync(ct)).Has(Permissions.CashView)
+                       && (f.From is null || await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+                           CashSql.TouchesOpenDay, new { cf_branch = context.BranchId, from = f.From, to = f.To }, tx, cancellationToken: ct)));
         await tx.CommitAsync(ct);
 
-        // In the drawer = received - refunded, per mode. A subtraction of stored two-decimal sums: nothing to round.
-        var drawer = received.Select(m => m.Mode).Union(refunded.Select(m => m.Mode)).Order(StringComparer.Ordinal)
-            .Select(mode => new ModeTotal(mode,
-                received.Where(m => m.Mode == mode).Sum(m => m.Amount) - refunded.Where(m => m.Mode == mode).Sum(m => m.Amount)))
-            .ToList();
-        var sums = new InvoiceListSums(bills.Bills, bills.Net, received, voided, refunded, drawer);
+        var drawer = DrawerSums.Drawer(received, refunded);
+        if (hideCash)
+        {
+            received.RemoveAll(m => m.Mode == PaymentModes.Cash);
+            refunded.RemoveAll(m => m.Mode == PaymentModes.Cash);
+            drawer.RemoveAll(m => m.Mode == PaymentModes.Cash);
+        }
+        var sums = new InvoiceListSums(bills.Bills, bills.Net, received, voided, refunded, drawer, hideCash);
         return (new InvoiceListResponse(page.Rows, sums, f.From, f.To, AllDates: f.From is null), page.Meta);
     }
 
@@ -177,7 +183,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
     private Filtered Filters(InvoiceListRequest r, DynamicParameters p)
     {
         var errors = new FieldErrors();
-        var where = new List<string> { "i.branch_id = @cf_branch", "i.status IN ('POSTED', 'VOID')" };
+        var where = new List<string> { DrawerSums.BranchBills };
 
         var number = FieldErrors.Clean(r.Number)?.ToUpperInvariant();
         var tagNo = FieldErrors.Clean(r.TagNo)?.ToUpperInvariant();

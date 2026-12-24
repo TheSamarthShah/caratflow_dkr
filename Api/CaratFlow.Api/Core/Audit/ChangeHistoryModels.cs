@@ -65,5 +65,7 @@ public static class ChangeHistoryTables
         "sales.invoice_refund",
         // Migration 119 (stock counts): the count itself. Its scans, start list and result are append-only.
         "inventory.stock_count",
+        // Migration 120 (day close, D21). Append-only, attached so the owner sees them in the same report.
+        "cash.movement", "cash.count", "cash.closing",
     };
 }

@@ -33,6 +33,9 @@ public static class AppRoleCheck
         ["inventory.stock_count_start"] = [Select, Insert],     // D20: append-only
         ["inventory.stock_count_scan"] = [Select, Insert],
         ["inventory.stock_count_piece"] = [Select, Insert],
+        ["cash.movement"] = [Select, Insert],               // D21: append-only (client script 120)
+        ["cash.count"] = [Select, Insert],
+        ["cash.closing"] = [Select, Insert],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

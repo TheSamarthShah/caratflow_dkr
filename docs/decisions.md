@@ -24,6 +24,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. A POSTED or VOID bill prints from what it stored, with an append-only copy count (migration 115). |
 | D19 | Estimates | See **D19 in detail** below. A price without a sale (migration 118): own tables and numbers (`PPPP/EYYYY/NNNNNN`), stored as shown, never changed or deleted, no paid amount anywhere, no tag claimed. Priced only by `InvoicePricer`. Turning one into a bill opens a new bill at today's rate and shows old and new total; the bill keeps `estimate_id`. The owner can list estimates whose pieces were never billed. |
 | D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
+| D21 | Day close | See **D21 in detail** below. At the end of the day the drawer is counted and CaratFlow says whether it is right (migration 120, schema `cash`). Cash without a bill, counts and closings are append-only; a mistake is corrected by an opposite entry. Expected = opening + late cash + cash on bills − cash given back + other cash in − cash out, from the bills list's own sums (`DrawerSums`). The count is blind: the browser has no expected amount until the server answers the count. One closing per branch and day, never changed; the next opening is what was counted less what was taken out. One drawer per branch. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -50,6 +51,9 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Scan into the open stock count (`stock.count`, D20) | ✓ | ✓ | ✓ | ✓ | |
 | Start, close and cancel a stock count; see what is missing while it is open (`stock.countManage`, D20) | ✓ | ✓ | ✓ | | |
 | List stock counts, open and print the result of an ended one (`stock.countView`, D20) | ✓ | ✓ | ✓ | | ✓ |
+| Count the drawer and close the day; record opening money (first day only), money added, small expenses and other cash; correct an entry (`cash.count`, D21) | ✓ | ✓ | ✓ | ✓ | |
+| Record money taken to the bank or by the owner, also at the closing (`cash.takeOut`, D21) | ✓ | ✓ | ✓ | | |
+| List the days, every count and difference, print a day; see the bills list's cash sums for days not yet closed (`cash.view`, D21) | ✓ | ✓ | ✓ | | ✓ |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -170,7 +174,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20) | SELECT, INSERT |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21) | SELECT, INSERT |
 | Client | `inventory.stock_count` (D20) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
@@ -358,6 +362,7 @@ The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete �
   - **Bills and net payable**: POSTED bills of those days; **Voided** beside them: bills VOIDED on those days, whatever their own date. Pressing "Voided" sets the VOID filter, so the rows are exactly the bills counted.
   - **Received** per mode: payments of the bills of those days, including bills voided later (the money did come in that day).
   - **Given back** per mode: refunds made on those days (`refunded_on`), whatever the bill's date. **In the drawer** = received − given back, per mode. Voiding yesterday's bill today leaves yesterday's strip as it was and shows the refund today.
+  - **Cash is hidden** (D21) from a role without `cash.view` whenever the chosen days hold a day that is not closed yet: the server leaves the CASH rows out of Received, Given back and In the drawer and says `cashHidden`; the screen says the cash sums come once the day is closed. Bills and net payable stay. The same queries (`DrawerSums`) make the day close's expected amount.
   - Bills, payments and refunds are added up in separate subqueries, each filtered by conditions on the bill only (EXISTS for tags and HUIDs), so a bill paid cash + UPI + card, or refunded in two modes, is counted once, and the customer/phone/number/tag/HUID filters narrow refunds too. The strip ignores the status filter. The count, the page and the sums run in ONE `REPEATABLE READ READ ONLY` transaction: a bill posted or voided meanwhile is in all of them or in none.
 - **Status VOID** lists the bills voided on the chosen days (the date of the void, not of the bill; index `idx_sales_invoice_voided`), so the owner can look over any dates. A void row shows who voided it, when (IST), why, and two signals: "voided after N copies printed" (the customer may hold a paper) and "voided by the person who posted it". Posted by always stays the poster.
 - **Back keeps the list.** Enter or a double click opens `sales/bill/:id`. `PostedBillsState` (root, memory only) keeps the applied filters, the grid's page, page size and sort, and the opened bill; back puts the cursor on that bill if it is still on the page, else selects nothing. An untouched date stays null ("today"), never a fixed day. The state belongs to one client, user and branch (the token's `cid`, `uid`, `bid`): sign-out, an expired session or another token drops it.
@@ -592,3 +597,73 @@ Table in D14. This branch only; another branch's count is a 404. While a count i
 "Typed" is judged by the browser from the speed of the keys (40 ms apart or slower) or a paste. It is a mark, never a refusal: a slow wireless scanner may be marked by mistake. When one scan of a piece, by anyone, came from a scanner, the mark goes away.
 
 **The server can't see scans that wait on a PC without a connection.** Before closing, the screen shows each person's last scan and asks to check that every PC has 0 waiting.
+
+## D21 in detail: day close (migration 120)
+
+At the end of the day the shop counts its cash, and CaratFlow says whether it is right. Server: `Api/CaratFlow.Api/Cash` (`api/cash`). Screens: `Ui/src/app/features/cash` (menu Cash: Close the day, Cash in and out, Closed days).
+
+### Tables (schema `cash`, all append-only)
+- `cash.movement`: cash without a bill. IN or OUT, amount > 0, kind, note, who, when (`clock_timestamp()`), business day (the IST day of the write, set by the server). Kinds: `OPENING` (IN, only until the branch's first closing), `ADDED` (IN: from the safe, change from the bank; note required), `EXPENSE` (OUT, note required), `BANK` and `OWNER` (OUT), `OTHER` (either way, note required). A correction names the entry it corrects (`corrects_id`, UNIQUE: once only), has the opposite direction, the same kind and amount, and a note; a correction is never corrected, and money taken out at a closing is never corrected. `closing_id` marks the money taken out AT a closing (BANK/OWNER OUT): written only in the closing's own transaction (xmin check, CFC04), and a deferred check makes them add up to the closing's `taken_out`.
+- `cash.count`: one row per count. Notes 500/200/100/50/20/10 (whole numbers 0..100000), coins (₹, 2 decimals), `counted` (generated from them), and the snapshot taken in the same statement: `opening`, `late`, `bills_cash`, `refunds_cash`, `other_in`, `other_out`, `expected` (a CHECK says it equals the formula), `difference` (generated: counted − expected), the rows it saw (`bills_seen`, `refunds_seen`, `entries_seen`), card/UPI/bank/cheque sums of the day and the slip totals typed by the counter. `count_no` per branch and day; `prev_closing_id` and `from_day` fix the range.
+- `cash.closing`: one per branch and day (UNIQUE), names its count (UNIQUE), the reason, `taken_out` and `carried_forward` (= counted − taken out, set by the guard, never by the API).
+- Guards (CFC01..CFC08, mapped in `PostgresErrorMap`): no UPDATE, DELETE or TRUNCATE for anybody (owner login too); an active user; BANK/OWNER only for OWNER/ADMIN/MANAGER; the correction rules; OPENING after the first closing refused ("the opening money comes from yesterday's count"); a count only after the last closing, with the right `prev_closing_id` and `from_day`; a closing only of the latest count of its day with the same previous closing; a reason when |difference| > the shop setting. The app login has only SELECT, INSERT (D17); the trigger functions are not executable by PUBLIC. Change history (D15) on all three.
+
+### The expected amount
+`expected = opening + late + cash on bills − cash given back + other cash in − cash out`, for the closing's range `from_day..day`:
+- **Opening** = the previous closing's `carried_forward` (what was counted, less what was taken to the bank or by the owner). Before the first closing: 0, and the opening money is an `OPENING` entry (it is "other cash in").
+- **Cash on bills / given back** come from `DrawerSums`, the SAME queries as the bills list's "In the drawer" strip (D18): payments of the bills dated in the range (also bills voided later: the money did come in), refunds made in the range. Never a second copy. A test compares the count with the strip.
+- **Other cash in / out**: entries of the range, without the rows taken out at a closing (the closing already took those off what it carried forward).
+- **Late cash**: the previous closing's days summed again NOW, minus what its count stored. That is everything dated a day that was already counted (a bill after an early closing, a void, an entry). Closing rows are left out here too, so money taken to the bank at a closing is never counted twice. It is final once that day is over, because every date is the day of the write.
+- **UPI, card, bank, cheque**: the day's sums (received − given back) beside a box for the slip's total; the difference is shown. No bank connection.
+
+### Which days may be closed
+- Never a future day, never a day on or before the branch's last closing (`CASH_DAY_CLOSED`, 409).
+- From the screen, only today or yesterday (`CASH_DAY_NOT_CLOSABLE`); the screen offers the other one with Alt+Y.
+- A closing covers every day since the last one: `from_day = last closing + 1` (the first closing: the branch's first cash entry, else the day itself). A range of several days says so before counting ("covers several days").
+- A day can be closed only once, so closing too early hurts. When today is closed while the shop may still sell, the screen says "Bills after this are counted tomorrow"; closing yesterday says how many cash bills of today are not in it.
+
+### Cases
+| Case | What happens |
+|---|---|
+| Today a bill of yesterday is voided, cash given back | The refund is dated today: today's "given back". Yesterday's stored count stays as it was |
+| A void (or a bill, or an entry) after today was closed | Dated today, which is closed: late cash in the next closing, shown on its own line |
+| A bill posted while somebody counts | Posting holds the branch row FOR SHARE, the count takes it FOR NO KEY UPDATE: the bill is either in the count's snapshot or comes after it. After it, it is named before closing ("since this count: N cash bills") with the advice to count again; F9 again closes anyway and the bill is late cash next time |
+| An entry between the last count and the closing | The same: named before closing, marked "entered after the first count", late cash in the next closing (tested) |
+| A bill at 23:59 IST and one at 00:01 IST | Two business days (the IST date given at posting). 20:00 UTC is already 01:30 IST of the next day (tested) |
+| A day nobody closed | The next closing covers it (several days, said before counting). It can no longer be closed on its own |
+| Two people close at once | The branch lock makes them wait for each other; the second gets "closed by X at T. Do not take out or bank the money again" |
+| The answer is lost | The screen sends the same key again (Alt+R): `count_key`, `close_key`, `entry_key` are UNIQUE, a repeat returns the stored row |
+| Somebody counted again before the closing | Only the latest count closes the day; the screen shows that count |
+
+**Cash that moves after a day is closed** is never lost and never changes the closed day: it is dated today (or the closed today) and turns up as late cash in the next closing.
+
+### Locking and one snapshot
+Counts and closings lock the branch row FOR NO KEY UPDATE; entries and bill posting take FOR SHARE. The transaction is READ COMMITTED, so the one `INSERT .. SELECT` that writes the count after the lock is its snapshot: everything committed before the lock was granted is in it, nothing after. The closing does not add up again: it uses its count. The marks "entered after the first count" and "after the closing" compare `clock_timestamp()` values taken under that lock, so their order is the commit order.
+
+### The blind count
+- The request carries notes, coins and slips only; the browser has no expected amount before the answer (Vitest: nothing is sent or shown before, and after a lost answer).
+- After the answer the difference is shown and stored. Counting again (Alt+N) is a second count, never instead of the first: the owner sees every count, and the days list and the print show the FIRST count's difference whenever there was more than one.
+- A difference above the shop setting `cash_difference_limit` (₹100 by default; `client set-cash-limit --client X --amount N`, 0..100000) needs a reason. A broken setting counts as 0.
+- Every cash entry or correction made after count #1 and before the closing is marked "entered after the first count", with who and when, in the answer, the days list and the print. Never refused.
+
+### What a dishonest cashier could still do
+| Trick | What we do |
+|---|---|
+| Type any numbers to see the expected amount, then count again "right" | Both counts stay; the first difference is shown to the owner. **Not prevented** |
+| Open the screen after somebody else counted | The latest count of the day is shown with its expected amount (it was sent already). Two people at closing |
+| Add up single bills, or remember the cash taken | Works: the bills list hides only the cash SUMS (from roles without `cash.view`, whenever the days hold one not closed), and every bill and its payments stay visible |
+| Take cash for a sale and never bill it | Not seen by the day close: the drawer is right. The stock count (D20) finds the missing piece |
+| Record a made-up expense and pocket the money | Shown with name, note and time; a correction is shown beside the entry it corrects |
+| Type a wrong card or UPI slip total | Only a difference is shown; no bank connection. Check the slips |
+| Close early when short, hoping the evening's bills cover it | They go to the next closing as late cash, on their own line |
+| Send made-up requests | Not detectable; name and time remain |
+
+### Rights
+Table in D14. This branch only; another branch's day or count is a 404. A cashier lists only today's and yesterday's entries; the days list and a day's page need `cash.view`.
+
+### One drawer per branch
+Enough for now. Several drawers would need: a `drawer_id` on payments and refunds (the counter knows its drawer), on entries, counts and closings; per-drawer opening and carried-forward; UNIQUE (branch, drawer, day); the lock on the drawer row instead of the branch; the bills list's strip per drawer; a move between drawers as two linked entries; and a branch view that adds the drawers up.
+
+### Known limits
+- The business day is the server's IST date at the moment of the write; a bill begun before midnight and posted after belongs to the new day.
+- The bills list hides cash only from its sums; anything that adds up bills (an export, a report) must do the same.

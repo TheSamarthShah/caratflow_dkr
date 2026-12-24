@@ -58,6 +58,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
       },
       {
+        path: 'cash',
+        canActivate: [signedInGuard],
+        loadChildren: () => import('./features/cash/cash.routes').then((m) => m.CASH_ROUTES),
+      },
+      {
         path: 'account/password',
         title: 'PASSWORD_CHANGE_TITLE',
         canActivate: [signedInGuard],

@@ -1,0 +1,6 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.centries-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.centries-grid { flex: 1; min-height: 240px; display: flex; flex-direction: column; }
+.centries-hint { margin: var(--cf-space-1) var(--cf-space-2); color: var(--cf-ink-muted); }
+.centries-keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-2); }

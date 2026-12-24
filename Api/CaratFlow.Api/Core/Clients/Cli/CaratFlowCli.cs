@@ -1,3 +1,4 @@
+using CaratFlow.Api.Cash;
 using System.Globalization;
 using System.Security.Cryptography;
 using CaratFlow.Api.Common.Clients;
@@ -108,6 +109,7 @@ public static class CaratFlowCli
                 CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
                 CliArgs.ClientSetBranchState => await SetBranchStateAsync(command, ctx, factory, runner, ct),
                 CliArgs.ClientSetEstimateDays => await SetEstimateDaysAsync(command, ctx, factory, runner, ct),
+                CliArgs.ClientSetCashLimit => await SetCashLimitAsync(command, ctx, factory, runner, ct),
                 CliArgs.UserResetPassword => await ResetPasswordAsync(command, ctx, controlDb, factory, ct),
                 _ => ExitUsage,
             };
@@ -316,6 +318,38 @@ public static class CaratFlowCli
             """, new { Key = EstimateSettings.ValidDaysKey, Days = days, Description = "Days an estimate's price is good for (0 = that day only, at most 30)" },
             cancellationToken: ct));
         await ctx.Out.WriteLineAsync($"Client {clientCode}: new estimates are valid for {days} day(s) after their date.");
+        return ExitOk;
+    }
+
+    /// <summary>
+    /// The largest cash difference a day may close with without a reason (D21), 0 to 100000 rupees, at most 2 decimals. The
+    /// one place that checks the range; the API and the database read anything else as 0 (every difference needs a reason).
+    /// A closing already stored keeps its reason or its lack of one.
+    /// </summary>
+    private static async Task<int> SetCashLimitAsync(
+        CliCommand command, CliContext ctx, IDbConnectionFactory factory, ClientMigrationRunner runner, CancellationToken ct)
+    {
+        var clientCode = command.Option("--client")!.Trim().ToUpperInvariant();
+        if (!decimal.TryParse(command.Option("--amount"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
+            || amount > CashSettings.MaxLimit || amount != Math.Round(amount, 2))
+        {
+            await ctx.Error.WriteLineAsync($"--amount must be a number of rupees from 0 to {CashSettings.MaxLimit}, with at most 2 decimals.");
+            return ExitUsage;
+        }
+        if ((await runner.ListClientsAsync(clientCode, ct)).SingleOrDefault() is not { } client)
+        {
+            await ctx.Error.WriteLineAsync($"Unknown client '{clientCode}'.");
+            return ExitUsage;
+        }
+
+        await using var conn = await factory.DataSourceFor(client.DbName).OpenConnectionAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO core.system_settings (key, value, description) VALUES (@Key, to_jsonb(@Amount), @Description)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+            """, new { Key = CashSettings.DifferenceLimitKey, Amount = amount,
+                       Description = "Largest cash difference (₹) a day may close with, without a reason (D21)" },
+            cancellationToken: ct));
+        await ctx.Out.WriteLineAsync($"Client {clientCode}: a cash difference above ₹{amount.ToString("0.00", CultureInfo.InvariantCulture)} needs a reason.");
         return ExitOk;
     }
 

@@ -57,11 +57,17 @@ public sealed class InvoiceListTests(PostgresFixture db) : InvoiceTestBase(db)
             customer: new { custName = "Meena", custAddress = "4 Ring Road" }); // above the rule 46 limit
         var net = Net(bill);
 
-        var sums = (await ListAsync(new { }))["sums"]!;
+        // A manager may see the day close's figures (cash.view): every mode. The cashier gets no CASH row while the day is
+        // not closed (D21), decided by the server.
+        var sums = (await ListAsync(new { }, await SignInAsync(RoleLogins.Manager, _branch)))["sums"]!;
         Assert.Equal((1, net), ((int)sums["bills"]!, (decimal)sums["netPayable"]!));
         var received = sums["received"]!.AsArray().ToDictionary(m => (string)m!["mode"]!, m => (decimal)m!["amount"]!);
         Assert.Equal(["CARD", "CASH", "UPI"], received.Keys.Order());
         Assert.Equal((1000m, 2000m, net - 3000m), (received["CASH"], received["UPI"], received["CARD"]));
+        var cashier = (await ListAsync(new { }))["sums"]!;
+        Assert.True((bool)cashier["cashHidden"]!);
+        Assert.Equal(["CARD", "UPI"], cashier["received"]!.AsArray().Select(m => (string)m!["mode"]!).Order());
+        Assert.DoesNotContain("CASH", cashier["drawer"]!.ToJsonString());
         Assert.Equal("CARD, CASH, UPI", (string)Rows(await ListAsync(new { }))[0]["paymentModes"]!);
     }
 

@@ -47,10 +47,15 @@ interface ModeTotal { mode: string; amount: number }
  * C# InvoiceListResponse: the page, the sums of the dates (D18 "Posted bills list") and the dates the server used.
  * bills/netPayable: POSTED bills of those days; received: payments of bills of those days, also ones voided later;
  * refunded: refunds made on those days; drawer: received − refunded; voided: bills voided on those days.
+ * cashHidden: the server left every CASH row out (D21): this user may not see the day close's figures and the dates touch a
+ * day that is not closed yet, so the strip would show the counter what the drawer should hold before the count.
  */
 export interface PostedBillsResponse {
   rows: PostedBillRow[];
-  sums: { bills: number; netPayable: number; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null };
+  sums: {
+    bills: number; netPayable: number; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null;
+    cashHidden?: boolean;
+  };
   from: string | null;
   to: string | null;
   allDates: boolean;
@@ -115,6 +120,7 @@ export class PostedBills {
       refunded: modeSums(sums.refunded ?? []),
       // Only worth a line of its own when something went back.
       drawer: sums.refunded?.length ? modeSums(sums.drawer ?? []) : [],
+      cashHidden: sums.cashHidden === true,
     };
   });
   /** The server's day(s), not this PC's clock; null when a number, tag or HUID searched every date. */

@@ -30,6 +30,12 @@ export const Permission = {
   salesBill: 'sales.bill',
   /** Void a posted bill of this branch (D18 "Void"): OWNER, ADMIN, MANAGER, CASHIER. */
   salesVoid: 'sales.void',
+  /** Day close (D21): count and close the drawer, small cash entries: OWNER, ADMIN, MANAGER, CASHIER. */
+  cashCount: 'cash.count',
+  /** Every day with its counts and differences, the print, cash sums of open days: OWNER, ADMIN, MANAGER, AUDITOR. */
+  cashView: 'cash.view',
+  /** Taken to the bank or by the owner, also at closing: OWNER, ADMIN, MANAGER. */
+  cashTakeOut: 'cash.takeOut',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

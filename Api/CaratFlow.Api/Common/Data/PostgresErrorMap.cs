@@ -63,8 +63,33 @@ public static class PostgresErrorMap
     /// <summary>An estimate with no line, or whose totals differ from its rows (deferred, at COMMIT; migration 118).</summary>
     public const string EstimateIncomplete = "CFV10";
 
+    /// <summary>cash.movement, count, closing: UPDATE, DELETE or TRUNCATE refused (migration 120).</summary>
+    public const string CashAppendOnly = "CFC01";
+    /// <summary>A correction that is not the opposite of an uncorrected entry (migration 120).</summary>
+    public const string CashCorrectionInvalid = "CFC02";
+    /// <summary>A cash row by an inactive user, or a bank / owner entry by a role other than OWNER, ADMIN, MANAGER (migration 120).</summary>
+    public const string CashRoleNotAllowed = "CFC03";
+    /// <summary>Money taken out at a closing outside its transaction, or not adding up at COMMIT (migration 120).</summary>
+    public const string CashClosingRowsLate = "CFC04";
+    /// <summary>An OPENING entry after the branch's first closing (migration 120).</summary>
+    public const string CashOpeningAfterClosing = "CFC05";
+    /// <summary>A count for a day on or before the last closing, or built on an older closing (migration 120).</summary>
+    public const string CashDayClosed = "CFC06";
+    /// <summary>A closing with a count that is not the latest of its day (migration 120).</summary>
+    public const string CashCountNotLatest = "CFC07";
+    /// <summary>A closing whose difference is above cash_difference_limit, without a reason (migration 120).</summary>
+    public const string CashReasonRequired = "CFC08";
+
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
+        CashAppendOnly => new AppException(MessageCodes.CashAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        CashCorrectionInvalid => new AppException(MessageCodes.CashCorrectionInvalid, StatusCodes.Status422UnprocessableEntity, field: "correctsId", innerException: ex),
+        CashRoleNotAllowed => new AppException(MessageCodes.CashRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
+        CashClosingRowsLate => new AppException(MessageCodes.CashClosingRowsLate, StatusCodes.Status409Conflict, innerException: ex),
+        CashOpeningAfterClosing => new AppException(MessageCodes.CashOpeningAfterClosing, StatusCodes.Status422UnprocessableEntity, field: "kind", innerException: ex),
+        CashDayClosed => new AppException(MessageCodes.CashDayClosed, StatusCodes.Status409Conflict, innerException: ex),
+        CashCountNotLatest => new AppException(MessageCodes.CashCountNotLatest, StatusCodes.Status409Conflict, innerException: ex),
+        CashReasonRequired => new AppException(MessageCodes.CashReasonRequired, StatusCodes.Status422UnprocessableEntity, field: "reason", innerException: ex),
         TagNotEditable => new AppException(MessageCodes.TagNotEditable, StatusCodes.Status409Conflict, innerException: ex),
         StockMovementAppendOnly => new AppException(MessageCodes.StockMovementAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         PurityInUse => new AppException(MessageCodes.PurityInUse, StatusCodes.Status409Conflict, field: "touchPercent", innerException: ex),
