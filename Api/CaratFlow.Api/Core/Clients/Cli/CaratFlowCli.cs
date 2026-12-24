@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Core.Auth;
+using CaratFlow.Api.Sales.Estimates;
 using Dapper;
 
 namespace CaratFlow.Api.Core.Clients.Cli;
@@ -105,6 +107,7 @@ public static class CaratFlowCli
                 CliArgs.MigrateClients => await MigrateClientsAsync(command, ctx, runner, ct),
                 CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
                 CliArgs.ClientSetBranchState => await SetBranchStateAsync(command, ctx, factory, runner, ct),
+                CliArgs.ClientSetEstimateDays => await SetEstimateDaysAsync(command, ctx, factory, runner, ct),
                 CliArgs.UserResetPassword => await ResetPasswordAsync(command, ctx, controlDb, factory, ct),
                 _ => ExitUsage,
             };
@@ -283,6 +286,36 @@ public static class CaratFlowCli
             new { state, branch.Id }, tx, cancellationToken: ct));
         await tx.CommitAsync(ct);
         await ctx.Out.WriteLineAsync($"Branch {branchCode} ({branch.Name}): GST state {branch.StateCode ?? "(none)"} -> {state}.");
+        return ExitOk;
+    }
+
+    /// <summary>
+    /// How many days the price of a new estimate is good for (D19), 0 to 30. The one place that checks the range; the API
+    /// reads anything else as 0. Estimates already saved keep their own date.
+    /// </summary>
+    private static async Task<int> SetEstimateDaysAsync(
+        CliCommand command, CliContext ctx, IDbConnectionFactory factory, ClientMigrationRunner runner, CancellationToken ct)
+    {
+        var clientCode = command.Option("--client")!.Trim().ToUpperInvariant();
+        if (!int.TryParse(command.Option("--days"), NumberStyles.None, CultureInfo.InvariantCulture, out var days)
+            || days > EstimateSettings.MaxValidDays)
+        {
+            await ctx.Error.WriteLineAsync($"--days must be a whole number from 0 to {EstimateSettings.MaxValidDays}.");
+            return ExitUsage;
+        }
+        if ((await runner.ListClientsAsync(clientCode, ct)).SingleOrDefault() is not { } client)
+        {
+            await ctx.Error.WriteLineAsync($"Unknown client '{clientCode}'.");
+            return ExitUsage;
+        }
+
+        await using var conn = await factory.DataSourceFor(client.DbName).OpenConnectionAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO core.system_settings (key, value, description) VALUES (@Key, to_jsonb(@Days), @Description)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+            """, new { Key = EstimateSettings.ValidDaysKey, Days = days, Description = "Days an estimate's price is good for (0 = that day only, at most 30)" },
+            cancellationToken: ct));
+        await ctx.Out.WriteLineAsync($"Client {clientCode}: new estimates are valid for {days} day(s) after their date.");
         return ExitOk;
     }
 

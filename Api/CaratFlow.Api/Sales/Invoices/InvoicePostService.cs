@@ -60,6 +60,7 @@ public sealed class InvoicePostService(
         var branch = await pricer.BranchAsync(scope, ct);
         var shop = ShopDetails.Problems(branch);
         if (shop.Count > 0) throw new AppException(shop, StatusCodes.Status422UnprocessableEntity);
+        await InvoiceService.RequireEstimateAsync(draft.EstimateId, context.BranchId, scope, ct);
 
         // The party is read ONCE, before the cash locks: the phone that is locked must be the phone stored on the bill.
         var customer = draft.PartyId is { } partyId

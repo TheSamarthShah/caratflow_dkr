@@ -333,6 +333,26 @@ public static class MessageCodes
     /// <summary>At COMMIT: a VOID bill's refunds differ from what was paid, a piece is not back, or old gold not confirmed (CFV07 → 422).</summary>
     public const string InvoiceVoidIncomplete = "INVOICE_VOID_INCOMPLETE";
 
+    // Estimates (Sales/Estimates, migration 118, D19)
+    /// <summary>An estimate is never changed or deleted: a changed offer is a new estimate (DB guard CFV08 → 409).</summary>
+    public const string EstimateAppendOnly = "ESTIMATE_APPEND_ONLY";
+    /// <summary>A line written after its estimate was saved (DB guard CFV09 → 409).</summary>
+    public const string EstimateAlreadySaved = "ESTIMATE_ALREADY_SAVED";
+    /// <summary>At COMMIT: no line, or totals that are not the sums of the rows (CFV10 → 422).</summary>
+    public const string EstimateIncomplete = "ESTIMATE_INCOMPLETE";
+    /// <summary>The price is not the one on the screen any more; nothing was saved (HTTP 409, params <c>oldNet</c>, <c>newNet</c>).</summary>
+    public const string EstimatePriceChanged = "ESTIMATE_PRICE_CHANGED";
+    /// <summary>An estimate needs the shop's name, address and number prefix, but no GSTIN (params <c>branch</c>, <c>missing</c>).</summary>
+    public const string EstimateShopDetailsMissing = "ESTIMATE_SHOP_DETAILS_MISSING";
+    /// <summary>The branch used up its 999999 estimate numbers of the financial year (param <c>branch</c>).</summary>
+    public const string EstimateSeriesFull = "ESTIMATE_SERIES_FULL";
+    /// <summary>The save key belongs to an estimate of another branch (HTTP 409).</summary>
+    public const string EstimateSaveKeyOtherBranch = "ESTIMATE_SAVE_KEY_OTHER_BRANCH";
+    /// <summary>A bill names an estimate that this branch does not have (field <c>estimateId</c>).</summary>
+    public const string EstimateNotFound = "ESTIMATE_NOT_FOUND";
+    /// <summary>An estimate number search ends in at most 6 digits (field <c>number</c>).</summary>
+    public const string EstimateNumberTooLong = "ESTIMATE_NUMBER_TOO_LONG";
+
     // Posted bills list
     /// <summary>A bill number search ends in at most 6 digits (field <c>number</c>).</summary>
     public const string InvoiceNumberTooLong = "INVOICE_NUMBER_TOO_LONG";
