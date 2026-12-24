@@ -63,5 +63,7 @@ public static class ChangeHistoryTables
         "sales.invoice", "sales.invoice_line", "sales.invoice_old_gold", "sales.invoice_payment",
         // Migration 116 (void). Append-only, but attached so the owner sees the refunds next to the void.
         "sales.invoice_refund",
+        // Migration 119 (stock counts): the count itself. Its scans, start list and result are append-only.
+        "inventory.stock_count",
     };
 }
