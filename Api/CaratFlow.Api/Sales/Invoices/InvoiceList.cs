@@ -162,6 +162,15 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
     private sealed record Filtered(string Where, DateOnly? From, DateOnly? To, string? Status);
 
     /// <summary>
+    /// The tag-number filter: the bills with a line of that tag. The number is upper-cased in C# and stored in capitals
+    /// (category prefix <c>^[A-Z]{1,6}$</c> plus digits), so <c>tag_no = @f_tag</c> finds the tag by its unique index.
+    /// </summary>
+    public const string TagFilter = """
+        EXISTS (SELECT 1 FROM sales.invoice_line l JOIN inventory.tag t ON t.id = l.tag_id
+                WHERE l.invoice_id = i.id AND t.tag_no = @f_tag)
+        """;
+
+    /// <summary>
     /// The conditions on the bill shared by the page and every sum, with their parameters (every value is a parameter).
     /// The dates and the status are applied by the caller, because rows, sums and refunds use them differently.
     /// </summary>
@@ -215,10 +224,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         if (tagNo is not null)
         {
             p.Add("f_tag", tagNo);
-            where.Add("""
-                EXISTS (SELECT 1 FROM sales.invoice_line l JOIN inventory.tag t ON t.id = l.tag_id
-                        WHERE l.invoice_id = i.id AND upper(t.tag_no) = @f_tag)
-                """);
+            where.Add(TagFilter);
         }
         if (huid is not null)
         {
