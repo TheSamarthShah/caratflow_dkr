@@ -1,0 +1,53 @@
+# Override for the browser tests (ops/e2e/run.sh), used on top of docker-compose.prod.yml:
+#   docker compose -p cfe2e --env-file <throwaway env> -f docker-compose.prod.yml -f ops/e2e/compose.e2e.yml ...
+# Everything is named cfe2e, so the tests never meet a real deployment, a dev stack or the CI smoke test (cfci2) on
+# the same Docker. run.sh checks the merged result before it creates anything (lib/e2e-helpers.mjs check-config).
+# `!override` (Compose 2.24+) replaces a list instead of merging it with the production file's list.
+name: cfe2e
+
+services:
+  db:
+    container_name: cfe2e_db
+
+  migrate:
+    container_name: cfe2e_migrate
+    image: cfe2e-caratflow:api   # built by run.sh; never pulled, never pushed
+    pull_policy: never
+
+  api:
+    container_name: cfe2e_api
+    image: cfe2e-caratflow:api
+    pull_policy: never
+
+  ui:
+    container_name: cfe2e_ui
+    image: cfe2e-caratflow:ui
+    pull_policy: never
+    volumes: !override
+      - ${CFE2E_CERT_DIR:?CFE2E_CERT_DIR is not set}:/etc/nginx/certs:ro
+    ports: !override
+      # Loopback only: the test's NGINX is never reachable from the network.
+      - "127.0.0.1:${UI_PORT:?}:80"
+      - "127.0.0.1:${UI_HTTPS_PORT:?}:443"
+
+  # Not part of the test (bind mounts of ./ops/backup and ./backups, S3): a profile nobody enables keeps them out of
+  # `up`, and the names keep even an accidental start away from caratflow_backup / cfci2_backup.
+  backup:
+    container_name: cfe2e_backup
+    profiles: [cfe2e-never]
+
+  offsite:
+    container_name: cfe2e_offsite
+    profiles: [cfe2e-never]
+
+volumes:
+  pgdata:
+    name: cfe2e_pgdata
+  offsite_state:
+    name: cfe2e_offsite_state
+
+networks:
+  internal_network:
+    name: cfe2e_internal_network
+  offsite_network:
+    name: cfe2e_offsite_network

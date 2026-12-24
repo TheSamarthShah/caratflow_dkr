@@ -1,0 +1,37 @@
+# Browser e2e tests (the counter, end to end)
+
+Playwright drives the real app as in production (NGINX + UI + API + PostgreSQL, built from this checkout) the way a
+cashier does: Chromium at 1366×768, keyboard first. Data is set up through the app's screens or its API, never SQL.
+
+```bash
+bash ops/e2e/run.sh            # build, start, create client E2ESHOP, run every test, clean up (also after a failure)
+bash ops/e2e/run.sh up         # build and start only, keep it running
+bash ops/e2e/run.sh test [-- <playwright args>]   # run tests against the running stack, e.g. -- tests/03-two-counters.spec.ts
+bash ops/e2e/run.sh --cleanup  # remove what `up` left
+```
+
+Needs Docker, Node 20+, bash, openssl. Everything it makes is named `cfe2e*` (compose project, containers, volumes,
+networks, images `cfe2e-caratflow:*`), listens on 127.0.0.1:38280/38643, subnet 172.31.232.0/24; it refuses to start
+if any of these exist or collide, and removes only those. Throwaway passwords and certificates live in a temp folder
+outside the repo; `.env`, the dev stack and other containers are never touched. Set `CFE2E_BUILD=0` to reuse built images.
+
+Results: `test-results/` (screenshot of every screen in `screens/`, the stack's redacted log, `results.json`) and
+`playwright-report/`. A **known bug** is a test marked `test.fail` (`knownBug()`): it states what should happen and
+passes while the app still fails that check; `lib/known-bugs.mjs` makes sure it failed at the bug's own check. When the
+bug is fixed, that test turns red: remove its `knownBug()` line.
+
+| Spec | What |
+|---|---|
+| 01 | The day by keyboard only: shop details, rate, three pieces, bill, post, list, print, void with refund, resale |
+| 02 | The same bill by mouse only (no Enter) |
+| 03 | Two counters post the same piece / void the same bill at the same moment |
+| 04 | Answers to save, post and void lost once |
+| 05 | Rate changes between hold and post |
+| 06 | F9 / F4 held down or hit fast (also repeats without the repeat flag) |
+| 07 | Back, reload, closing the tab with a half-made bill |
+| 08 | A cashier types the addresses of manager screens: never the cost price |
+| 09 | The sign-in ends in the middle of a bill (known bug) |
+| 10 | Small known bugs (raw text keys, cursor lost) |
+
+Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
+what the test did. Every test fails on a console error or a text key shown without its text.
