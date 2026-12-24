@@ -18,6 +18,8 @@ import { BillPrintService } from '../bill-print/bill-print.service';
 import { InvoicePrint } from '../bill-print/print-model';
 import { SalesApi } from '../sales-api';
 import { SALES_ROUTES } from '../sales.routes';
+import { EstimateDto, EstimateForBill, EstimateRequest } from '../estimate/estimate-model';
+import { EstimatePage } from '../estimate/estimate';
 import { Bill } from './bill';
 import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag, VoidRequest } from './bill-model';
 
@@ -82,6 +84,9 @@ const api = {
   drafts: vi.fn<() => Promise<{ rows: Row[]; total: number }>>(),
   print: vi.fn<(id: number) => Promise<InvoicePrint>>(),
   void: vi.fn<(id: number, body: VoidRequest) => Promise<{ bill: InvoiceDto; alreadyVoided: boolean }>>(),
+  saveEstimate: vi.fn<(body: EstimateRequest) => Promise<{ estimate: EstimateDto; alreadySaved: boolean }>>(),
+  estimate: vi.fn<(id: number) => Promise<EstimateDto>>(),
+  estimateForBill: vi.fn<(id: number) => Promise<EstimateForBill>>(),
 };
 /** The print page itself is BillPrint's spec; here only what the counter hands it. */
 const printer = {
@@ -1658,3 +1663,229 @@ describe('voiding (F4)', () => {
     expect(printer.print.mock.calls[0][0].bill.status).toBe('VOID');
   });
 });
+
+describe('estimates (D19)', () => {
+  const ESTIMATE = {
+    id: 7, estimateNo: 'MAIN/E2627/000007', estimateDate: '2026-12-21', validUntil: '2026-12-21', status: 'OPEN', pieces: 1, piecesSold: 0,
+    seller: { name: 'Shree Jewellers', legalName: null, address: '1 MG Road', phone: null }, partyId: null, custName: null, custPhone: null,
+    custAddress: null, custStateCode: '24', lines: [], oldGold: [], createdAt: '2026-12-21T10:00:00Z', createdBy: 'Cashier', panNeededAbove: null, bills: [],
+    totals: { isInterState: false, taxableTotal: 1000, cgstTotal: 0, sgstTotal: 0, igstTotal: 0, invoiceTotal: 1000, oldGoldTotal: 0, roundOff: 0, netPayable: 1000 },
+  } as EstimateDto;
+  /** Estimate 7 as a new bill: R1 is still there, R9 is sold, R1's weight changed. */
+  const forBill = (over: Partial<EstimateForBill> = {}): EstimateForBill => ({
+    id: 7, estimateNo: ESTIMATE.estimateNo, estimateDate: '2026-12-21', validUntil: '2026-12-21', expired: false, oldNet: 2800,
+    partyId: null, partyInactive: false, custName: 'Ravi', custPhone: '98765', custAddress: null, custStateCode: '24', custGstin: null,
+    lines: [{ tagId: 1, tagNo: 'R1', tagRowVersion: 4, discountAmount: 100 }], leftOut: [], changed: [], oldGold: [], oldGoldTakenOn: null, bills: [], ...over,
+  });
+  const ALT_Q = ['q', { altKey: true }] as const;
+  const page = (selector: string) => document.querySelector(`app-estimate ${selector}`);
+
+  beforeEach(() => {
+    api.saveEstimate.mockImplementation(async () => ({ estimate: ESTIMATE, alreadySaved: false }));
+    api.estimate.mockImplementation(async () => ESTIMATE);
+    api.estimateForBill.mockImplementation(async () => forBill());
+  });
+
+  it('Alt+Q saves the pieces without any payment, says so, asks nothing and never saves or posts a bill', async () => {
+    const r = await render();
+    await r.paidBill();
+    await r.press(...ALT_Q);
+    const body = api.saveEstimate.mock.calls[0][0];
+    expect(body).toMatchObject({
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], sourceInvoiceId: null, shown: { netPayable: 1000, invoiceTotal: 1000 },
+    });
+    expect(body.saveKey).toBeTruthy();
+    expect(JSON.stringify(body)).not.toMatch(/pa(id|yment)/i);
+    expect(r.url()).toBe('/sales/estimate/7');
+    expect(page('[data-cf-field="paidNotSaved"]')).not.toBeNull();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(discardChanges).not.toHaveBeenCalled();
+  });
+
+  it('a payment without its reference stops a bill, not an estimate', async () => {
+    const r = await render();
+    await r.scan('R1');
+    r.bill.payments().addRow({ mode: 'UPI', amount: 1000 });
+    await r.settle();
+    await r.press('F10');
+    expect(api.save).not.toHaveBeenCalled();
+    await r.press(...ALT_Q);
+    expect(api.saveEstimate).toHaveBeenCalledOnce();
+  });
+
+  it('a tag typed in the box is added first; the second Alt+Q saves', async () => {
+    const r = await render();
+    await r.scan('R1');
+    await r.type('R2');
+    await r.press(...ALT_Q);
+    expect(tagNos(r.bill)).toEqual(['R1', 'R2']);
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+    await r.press(...ALT_Q);
+    expect(api.saveEstimate.mock.calls[0][0].lines).toHaveLength(2);
+  });
+
+  it('from a held bill: the bill is named, not saved again', async () => {
+    const r = await render();
+    await r.scan('R1');
+    await r.press('F10');
+    await r.scan('R2');
+    await r.press(...ALT_Q);
+    expect(api.saveEstimate.mock.calls[0][0]).toMatchObject({ sourceInvoiceId: 42 });
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(stored!.lines).toHaveLength(1);
+  });
+
+  it('no answer: the same save with the same key again by itself, then Alt+R; the bill stays locked', async () => {
+    api.saveEstimate.mockRejectedValue(LOST);
+    const r = await render();
+    await r.scan('R1');
+    await r.press(...ALT_Q);
+    await r.settle();
+    expect(api.saveEstimate).toHaveBeenCalledTimes(4);
+    expect(r.at('[data-cf-field="unknown"]')).not.toBeNull();
+    expect(r.bill.locked()).toBe(true);
+    expect(r.bill.hasUnsavedChanges()).toBe(true);
+    api.saveEstimate.mockResolvedValue({ estimate: ESTIMATE, alreadySaved: true });
+    await r.press('r', { altKey: true });
+    expect(new Set(api.saveEstimate.mock.calls.map(([body]) => body.saveKey)).size).toBe(1);
+    expect(new Set(api.saveEstimate.mock.calls.map(([body]) => JSON.stringify(body))).size).toBe(1);
+    expect(r.url()).toBe('/sales/estimate/7');
+  });
+
+  it('a changed price is refused: the server says old and new, the bill is priced again and nothing is saved', async () => {
+    api.saveEstimate.mockRejectedValueOnce(refusal(409, 'ESTIMATE_PRICE_CHANGED', undefined, { oldNet: 1000, newNet: 1100 }));
+    const r = await render();
+    await r.scan('R1');
+    price[1] = 1100;
+    await r.press(...ALT_Q);
+    expect(r.field('notice')).toContain('ESTIMATE_PRICE_CHANGED');
+    expect(r.field('netPayable')).toBe('₹ 1,100.00');
+    await r.press(...ALT_Q);
+    expect(api.saveEstimate.mock.calls[1][0].shown.netPayable).toBe(1100);
+  });
+
+  it('a bill from an estimate: its pieces, customer and discount at today\'s price, old and new total; nothing is written', async () => {
+    const resolve = vi.spyOn(TestBed.inject(MessageService), 'resolve');
+    const r = await render('new?estimate=7');
+    expect(api.estimateForBill).toHaveBeenCalledExactlyOnceWith(7);
+    expect(tagNos(r.bill)).toEqual(['R1']);
+    expect(api.calculate.mock.lastCall![0]).toMatchObject({ custName: 'Ravi', lines: [{ tagId: 1, tagRowVersion: 4, discountAmount: 100 }] });
+    expect(r.field('netPayable')).toBe('₹ 900.00');
+    expect(resolve).toHaveBeenCalledWith('ESTIMATE_OLD_NEW_TOTAL', { old: '2,800.00', now: '900.00' });
+    expect(r.at('[data-cf-field="estimateCheck"]')).toBeNull();
+    expect(api.save).not.toHaveBeenCalled();
+    await r.press('F10');
+    expect(api.save.mock.calls[0][0]).toMatchObject({ estimateId: 7 });
+    expect(r.url()).toBe('/sales/bill/42');
+  });
+
+  it('names a left-out piece with its bill, marks a changed one, and says what else is different', async () => {
+    api.estimateForBill.mockResolvedValue(forBill({
+      expired: true, partyInactive: true, oldGoldTakenOn: 'MAIN/2627/000002',
+      leftOut: [{ tagNo: 'R9', reason: 'SOLD', invoiceNo: 'MAIN/2627/000001' }, { tagNo: 'R8', reason: 'REMOVED', invoiceNo: null }],
+      changed: [{ tagNo: 'R1', changes: ['WEIGHT', 'MAKING'] }],
+      bills: [{ id: 3, status: 'POSTED', invoiceNo: 'MAIN/2627/000002', invoiceDate: '2026-12-21', oldGoldTotal: 5 }],
+    }));
+    const resolve = vi.spyOn(TestBed.inject(MessageService), 'resolve');
+    const r = await render('new?estimate=7');
+    expect(resolve).toHaveBeenCalledWith('ESTIMATE_LEFT_OUT_SOLD', { tagNo: 'R9', no: 'MAIN/2627/000001' });
+    expect(resolve).toHaveBeenCalledWith('ESTIMATE_LEFT_OUT_REMOVED', { tagNo: 'R8', no: null });
+    expect(resolve).toHaveBeenCalledWith('ESTIMATE_PIECE_CHANGED', { tagNo: 'R1', what: 'ESTIMATE_CHANGE_WEIGHT, ESTIMATE_CHANGE_MAKING' });
+    const said = r.at('[data-cf-field="fromEstimate"]')!.textContent!;
+    for (const code of ['ESTIMATE_GOLD_TAKEN', 'ESTIMATE_ALREADY_BILLED', 'ESTIMATE_EXPIRED_ON', 'ESTIMATE_PARTY_INACTIVE']) expect(said).toContain(code);
+    expect(r.bill.highlight()).toEqual([keyOf(r.bill, 1)]);
+  });
+
+  it('post it, then the next bill: no link, no banner, no ?estimate', async () => {
+    const r = await render('new?estimate=7');
+    await r.press('F8');
+    await r.post();
+    expect(api.save.mock.calls[0][0]).toMatchObject({ estimateId: 7 });
+    expect(r.field('invoiceNo')).toBe('MAIN/2627/000123');
+    expect(r.at('[data-cf-field="fromEstimate"]')).toBeNull();
+    await r.press('n', { altKey: true });
+    expect(r.url()).toBe('/sales/bill/new');
+    await r.scan('R2');
+    await r.press('F10');
+    expect(api.save.mock.lastCall![0]).toMatchObject({ estimateId: null, lines: [{ tagId: 2 }] });
+    expect(api.estimateForBill).toHaveBeenCalledOnce();
+  });
+
+  it('Alt+N on a bill from an estimate asks first, then drops the pieces, the link and ?estimate', async () => {
+    const r = await render('new?estimate=7');
+    discardChanges.mockResolvedValueOnce(false);
+    await r.press('n', { altKey: true });
+    expect(r.url()).toBe('/sales/bill/new?estimate=7');
+    expect(tagNos(r.bill)).toEqual(['R1']);
+    discardChanges.mockResolvedValueOnce(true);
+    await r.press('n', { altKey: true });
+    expect(r.url()).toBe('/sales/bill/new');
+    expect(tagNos(r.bill)).toEqual([]);
+    expect(r.bill.fromEstimate()).toBeNull();
+  });
+
+  it('opening a held bill drops the link', async () => {
+    stored = priced({ ...EMPTY, lines: [{ tagId: 2, tagRowVersion: 1, discountAmount: 0 }] }, { id: 17, rowVersion: 1 });
+    const r = await render('new?estimate=7');
+    discardChanges.mockResolvedValue(true);
+    await r.goTo('/sales/bill/17');
+    expect(r.url()).toBe('/sales/bill/17');
+    expect(r.bill.fromEstimate()).toBeNull();
+    expect(tagNos(r.bill)).toEqual(['R2']);
+  });
+
+  it('a reload with ?estimate starts the same bill again, with its own key; after Hold the address is the held bill\'s', async () => {
+    const r = await render('new?estimate=7');
+    await r.press('F10');
+    expect(r.url()).toBe('/sales/bill/42');
+    // Away and back to the same address makes a new screen, which is all a browser reload leaves too.
+    await r.goTo('/elsewhere');
+    await r.goTo('/sales/bill/new?estimate=7');
+    expect(api.estimateForBill).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('[data-cf-field="fromEstimate"]')).not.toBeNull();
+    await r.press('F10');
+    const [first, again] = api.save.mock.calls.map(([body]) => body);
+    expect(again).toMatchObject({ id: null, estimateId: 7, lines: first.lines });
+    expect(again.saveKey).not.toBe(first.saveKey);
+  });
+
+  it('no answer for the estimate: nothing can be billed until Alt+R opens it; an unknown one gives a blank bill with no link', async () => {
+    api.estimateForBill.mockRejectedValueOnce(LOST);
+    const r = await render('new?estimate=7');
+    expect(r.bill.editable()).toBe(false);
+    await r.press('r', { altKey: true });
+    expect(tagNos(r.bill)).toEqual(['R1']);
+    api.estimateForBill.mockRejectedValueOnce(refusal(404, 'NOT_FOUND'));
+    discardChanges.mockResolvedValueOnce(true); // another estimate in the address asks about this bill first
+    await r.goTo('/sales/bill/new?estimate=8');
+    expect(discardChanges).toHaveBeenCalledOnce();
+    expect(r.bill.editable()).toBe(true);
+    expect(tagNos(r.bill)).toEqual([]);
+    await r.scan('R1');
+    await r.press('F10');
+    expect(api.save.mock.lastCall![0]).toMatchObject({ estimateId: null });
+  });
+
+  it('"Turn into bill" held down opens the bill and never saves or posts anything', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/sales/estimate/7', EstimatePage);
+    const settle = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r)); await harness.fixture.whenStable(); } };
+    await settle();
+    // The first press, then the repeats: some with the flag, some without it (a remote desktop).
+    for (let i = 0; i < 12; i++) {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'i', altKey: true, repeat: i % 2 === 1, bubbles: true, cancelable: true }));
+      await settle();
+    }
+    expect(TestBed.inject(Router).url).toBe('/sales/bill/new?estimate=7');
+    expect(document.querySelector('app-bill [data-cf-part="confirmPost"]')).toBeNull();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
+});
+
+const EMPTY: InvoiceRequest = {
+  id: null, rowVersion: null, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null, lines: [], oldGold: [], payments: [],
+};

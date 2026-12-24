@@ -27,7 +27,7 @@ export const BILL_CUSTOMER: EntityDef = {
     { name: 'partyId', label: 'BILL_PARTY', type: 'lookup', storage: 'number', lookup: CUSTOMER_LOOKUP, hint: 'BILL_PARTY_HINT' },
     { name: 'partyName', label: 'BILL_PARTY', type: 'text', access: 'hidden' },
     { name: 'custName', label: 'BILL_CUST_NAME', type: 'text', maxLength: 200, ...lockedByParty },
-    { name: 'custPhone', label: 'BILL_CUST_PHONE', type: 'text', maxLength: 20, ...lockedByParty },
+    { name: 'custPhone', label: 'BILL_CUST_PHONE', type: 'text', maxLength: 20, hint: 'BILL_CUST_PHONE_HINT', ...lockedByParty },
     { name: 'custAddress', label: 'BILL_CUST_ADDRESS', type: 'text', maxLength: 500, ...lockedByParty },
     { name: 'custStateCode', label: 'BILL_CUST_STATE', type: 'select', options: STATES, ...lockedByParty },
     { name: 'custGstin', label: 'BILL_CUST_GSTIN', type: 'text', access: 'read' },
