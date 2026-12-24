@@ -1,4 +1,4 @@
-import { Counter, expect, readStrip, test } from './support/fixtures';
+import { Counter, expect, openBillsList, test } from './support/fixtures';
 import { field } from './support/screen';
 import { prepare } from './support/setup';
 
@@ -54,7 +54,7 @@ test('a posted bill opened from the bills list by Enter has the cursor on the bi
   await c.ready([tag.tagNo]);
   await c.askPost();
   await c.confirmPost();
-  await readStrip(d, true);
+  await openBillsList(d, true);
   await expect(p.locator('[data-cf-part=bills] td.cdk-column-invoiceNo').first()).toBeVisible();
   await p.locator('[data-cf-part=bills] td.cdk-column-invoiceNo').first().focus();
   await d.key('Enter');
@@ -104,7 +104,7 @@ test('bills list: F6 goes from the filters to the list and back', async ({ desks
   await c.ready([tag.tagNo]);
   await c.askPost();
   await c.confirmPost();
-  await readStrip(d, true);
+  await openBillsList(d, true);
   await expect(p.locator('[data-cf-part=bills] td.cdk-column-invoiceNo').first()).toBeVisible();
   const part = () => p.evaluate(() => document.activeElement?.closest('[data-cf-part]')?.getAttribute('data-cf-part') ?? 'BODY');
   await expect.poll(part).toBe('filters');

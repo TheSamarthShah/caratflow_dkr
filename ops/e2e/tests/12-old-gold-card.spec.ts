@@ -1,4 +1,4 @@
-import { Counter, expect, expectStrip, Ledger, readStrip, test } from './support/fixtures';
+import { Counter, expect, expectCashHidden, expectStrip, Ledger, readStrip, test } from './support/fixtures';
 import { Api } from './support/api';
 import { dec } from './support/money';
 import { field } from './support/screen';
@@ -20,7 +20,9 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
 
   const d = await desks('cashier1');
   const p = d.page;
-  const before = await readStrip(d);
+  // The drawer strip is read by the manager in a window of their own: the cashier may not see the day's cash (D21).
+  const office = await desks('manager');
+  const before = await readStrip(office);
   const c = new Counter(d);
   await c.openNew();
   await c.scan(tag.tagNo);
@@ -101,5 +103,6 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
 
   const ledger = new Ledger();
   ledger.sale(net, { CARD: net });
-  expectStrip(before, await readStrip(d, true), ledger);
+  expectStrip(before, await readStrip(office), ledger);
+  await expectCashHidden(d, true);
 });

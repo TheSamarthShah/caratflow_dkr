@@ -250,13 +250,26 @@ export class Counter {
 
 export interface Strip { bills: number; net: Dec; voided: number; received: Record<string, Dec>; refunded: Record<string, Dec>; drawer: Record<string, Dec> }
 
-/** Opens today's posted bills list (by the menu with `keys`, else as a typed address) and reads its sums strip. */
-export async function readStrip(desk: Desk, keys = false): Promise<Strip> {
+/** Opens today's posted bills list: by the menu with `keys`, else as a typed address. Returns its sums strip. */
+export async function openBillsList(desk: Desk, keys = false) {
   const p = desk.page;
   if (keys) await desk.go('Posted bills', /\/sales\/bills$/);
   else await p.goto('/sales/bills');
   const sums = p.locator('[data-cf-part=sums]');
   await expect(sums).toBeVisible();
+  return sums;
+}
+
+/**
+ * Opens today's posted bills list and reads its sums strip. Only for someone who may see the day's cash (`cash.view`:
+ * owner, admin, manager, auditor): for anyone else the server leaves the cash and net payable out (D21), so a strip read
+ * from there would compare without the cash. That is refused here; check it with expectCashHidden() instead.
+ */
+export async function readStrip(desk: Desk, keys = false): Promise<Strip> {
+  const sums = await openBillsList(desk, keys);
+  if (await sums.locator('[data-cf-field="sum.cashHidden"]').count()) {
+    throw new Error(`${desk.who} may not see the day's cash (D21): read the strip as the owner or a manager`);
+  }
   const num = async (f: string) => Number((await sums.locator(`[data-cf-field="${f}"] span`).last().innerText()).trim());
   const byMode = async (prefix: string) => {
     const out: Record<string, Dec> = {};
@@ -275,6 +288,20 @@ export async function readStrip(desk: Desk, keys = false): Promise<Strip> {
     refunded: await byMode('refund.'),
     drawer: await byMode('drawer.'),
   };
+}
+
+/**
+ * D21: someone without `cash.view` (a cashier) sees no cash figure of a day that is not closed: no CASH line received,
+ * given back or in the drawer, and no net payable (it minus the other modes would be the cash). The note says why.
+ */
+export async function expectCashHidden(desk: Desk, keys = false) {
+  const sums = await openBillsList(desk, keys);
+  await expect(sums.locator('[data-cf-field="sum.cashHidden"]')).toBeVisible();
+  await expect(sums.locator('[data-cf-field="sum.CASH"], [data-cf-field="refund.CASH"], [data-cf-field="drawer.CASH"]')).toHaveCount(0);
+  const net = sums.locator('[data-cf-field="sum.netPayable"]');
+  await expect(net).toContainText('Shown once the day is closed');
+  await expect(net).not.toContainText('₹');
+  await desk.watch.visit('bills list, cash hidden');
 }
 
 /** What a test did with money, to compare with the strip's change (task item 5). */

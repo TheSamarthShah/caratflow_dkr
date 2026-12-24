@@ -1,5 +1,5 @@
 import { Api, Tag } from './support/api';
-import { Counter, expect, expectStrip, Ledger, readStrip, test } from './support/fixtures';
+import { Counter, expect, expectCashHidden, expectStrip, Ledger, readStrip, test } from './support/fixtures';
 import { dec, expectedBill, inr, parseInr } from './support/money';
 import { field } from './support/screen';
 
@@ -40,7 +40,9 @@ test('the same bill with the mouse only, never pressing Enter', async ({ desks }
   await p.locator('[data-cf-action=signIn]').click();
   await expect(p.getByRole('heading', { name: /Welcome/ })).toBeVisible();
   await desk.watch.visit('home (mouse)');
-  const before = await readStrip(desk);
+  // The drawer strip is read by the manager in a window of their own: the cashier may not see the day's cash (D21).
+  const office = await desks('manager');
+  const before = await readStrip(office);
 
   // ---- to the counter through the home card
   await p.goto('/');
@@ -140,7 +142,8 @@ test('the same bill with the mouse only, never pressing Enter', async ({ desks }
   l.sale(net, { CASH: net });
   l.void(net, { CASH: net });
   l.sale(net2, { CASH: net2 });
-  expectStrip(before, await readStrip(desk), l);
+  expectStrip(before, await readStrip(office), l);
+  await expectCashHidden(desk); // by its address: no keys
   expect(parseInr(inr(net))).toBe(net);
   expect(await p.evaluate(() => Number(sessionStorage.getItem('e2eEnters') ?? 0)), 'Enter presses that reached the page').toBe(0);
 });

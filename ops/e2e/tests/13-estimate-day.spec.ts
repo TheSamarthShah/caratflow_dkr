@@ -1,4 +1,4 @@
-import { Counter, expect, expectStrip, Ledger, readStrip, test } from './support/fixtures';
+import { Counter, expect, expectCashHidden, expectStrip, Ledger, readStrip, test } from './support/fixtures';
 import { printByKeys } from './support/print';
 import { prepare } from './support/setup';
 
@@ -10,7 +10,9 @@ test('an estimate: saved, printed, turned into a bill of one of its two pieces, 
   const [ring, chain] = await prepare('7900', ['3.000', '4.000']);
   const d = await desks('cashier1');
   const p = d.page;
-  const before = await readStrip(d);
+  // The drawer strip is read by the manager in a window of their own: the cashier may not see the day's cash (D21).
+  const office = await desks('manager');
+  const before = await readStrip(office);
   const c = new Counter(d);
 
   await c.openNew();
@@ -69,5 +71,6 @@ test('an estimate: saved, printed, turned into a bill of one of its two pieces, 
 
   const ledger = new Ledger();
   ledger.sale(net, { CASH: net });
-  expectStrip(before, await readStrip(d, true), ledger);
+  expectStrip(before, await readStrip(office), ledger);
+  await expectCashHidden(d, true);
 });
