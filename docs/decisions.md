@@ -23,6 +23,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment, plus a read-only one for backups: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates); the backup service connects as `caratflow_backup`, which may only read (explicit SELECT grants, not `pg_read_all_data`, so no password hashes from `pg_authid`). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
 | D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. A POSTED or VOID bill prints from what it stored, with an append-only copy count (migration 115). |
 | D19 | Estimates | See **D19 in detail** below. A price without a sale (migration 118): own tables and numbers (`PPPP/EYYYY/NNNNNN`), stored as shown, never changed or deleted, no paid amount anywhere, no tag claimed. Priced only by `InvoicePricer`. Turning one into a bill opens a new bill at today's rate and shows old and new total; the bill keeps `estimate_id`. The owner can list estimates whose pieces were never billed. |
+| D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -46,6 +47,9 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Price a bill, hold and delete drafts, print posted bills (`sales.bill`, D18) | ✓ | ✓ | ✓ | ✓ | |
 | List and open estimates (`sales.view`, D19) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Save and print an estimate, turn one into a bill (`sales.bill`, D19) | ✓ | ✓ | ✓ | ✓ | |
+| Scan into the open stock count (`stock.count`, D20) | ✓ | ✓ | ✓ | ✓ | |
+| Start, close and cancel a stock count; see what is missing while it is open (`stock.countManage`, D20) | ✓ | ✓ | ✓ | | |
+| List stock counts, open and print the result of an ended one (`stock.countView`, D20) | ✓ | ✓ | ✓ | | ✓ |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -104,8 +108,8 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 - **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
 
 ### Where
-- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
-- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason) and the text tables (`app_messages`, translations, languages).
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`. Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason), the other three stock count tables (append-only, D20) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
 ### Append-only and its limit
@@ -157,7 +161,8 @@ What a thief gains: only someone who already holds a copy of a token rotated les
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19) | SELECT, INSERT |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20) | SELECT, INSERT |
+| Client | `inventory.stock_count` (D20) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
 | Control | `control.client` | SELECT (clients are created and migrated by the CLI) |
@@ -487,7 +492,7 @@ The bill's own page (`BillPrint`) with `estimate` set: "ESTIMATE - NOT A BILL" a
 
 ### Honest use: what still lets a sale go unseen
 The owner can filter the list by **Pieces never billed** (at least one piece on no POSTED bill, this estimate's or any other; the last 366 days when no date is given). The "Check" column names pieces removed from stock. What this does not catch:
-- The piece leaves the shop but its tag stays IN_STOCK. The estimate only looks unsold. Only a stock count finds it, and there is none yet. This is the biggest gap.
+- The piece leaves the shop but its tag stays IN_STOCK. The estimate only looks unsold. Only a stock count finds it (D20): the missing piece is then listed with this estimate beside it. Until somebody counts, this is the biggest gap.
 - No estimate is made at all, or a held bill is used to show the price and then deleted (`sales.invoice` history keeps the deletion, but nobody is alerted).
 - The bill is made for less than was paid, for example with a discount.
 - Another piece, or one that was never tagged, is handed over.
@@ -498,3 +503,79 @@ The owner can filter the list by **Pieces never billed** (at least one piece on 
 
 ### Open legal question
 How long may the name, phone and address of someone who did **not** buy be kept (Digital Personal Data Protection Act, 2023)? Today: for good, as decided. The guard is written so that a later migration can allow blanking only `cust_name`, `cust_phone` and `cust_address` (`v_blankable`). Ask a lawyer before the first real client has a year of estimates.
+
+## D20 in detail: stock counts (migration 119)
+
+Staff scan every piece in the shop; CaratFlow says what is missing and what should not be there. API `Inventory/Counts` (`api/stock/counts`), screens `Ui/src/app/features/stock/count`.
+
+### Tables
+| Table (`inventory.`) | Holds |
+|---|---|
+| `stock_count` | branch, optional category, status OPEN → CLOSED or CANCELLED (once), who and when, cancel reason. Its id is the count's number |
+| `stock_count_start` | every piece in stock at the start, with the id of its latest movement |
+| `stock_count_scan` | every scan: text as read, code, tag if known, the answer given, repeat, typed, who, when |
+| `stock_count_piece` | the result: one row per piece or unknown code, with names and weights copied |
+
+- **One open count per branch** (partial unique index, so two people starting at once can't both succeed). Any number of people and PCs scan into it. With two open counts, "which one does this scan belong to?" would be a daily mistake.
+- **Guards, for every login**: an ended count never changes and no count is deleted (`CFS06`); a scan only while OPEN (`CFS07`); scans, start list and result are never changed (`CFS08`); start and result rows are written only by the transaction that starts or ends the count (`CFS09`). Rights: see D17.
+
+### Scanning
+- **One request per scan with a random `scan_key`.** The same key again answers what was stored, also after the count was closed. So a lost answer is simply sent again and never counts twice.
+- **The same piece counts once** (unique index on count and code). A second scan, also at the same moment on another PC, is stored as a repeat and says who counted it and when.
+- Codes lose control characters and blanks around them and are upper-cased before that index: `rg00042` and `RG00042` are one piece. A text longer than a tag number is "unknown" and is cut for storing; it is never an error.
+- Answers: found, sold (with the bill), removed (with the reason), other branch (only the code, D16), other category, unknown; and "already counted". **An answer is only what was true at that moment**; the result is worked out from the piece at closing. A piece answered "sold" whose bill is voided later is found, without a second scan.
+- The tag is found by `tag_no = code`, which uses its unique index. The counter's `tags/by-no` uses `upper(tag_no)` and reads every tag; it is unchanged, but worth an index if a shop grows.
+- **Lost connection**: every waiting scan is kept in the browser's storage under the person who made it, sent again by itself or with Alt+R, and survives a refresh. Someone else who signs in on that PC is told that scans wait. If the count ends first, the screen lists the codes that were not counted.
+
+### What is expected
+The moment is the start. A piece has **moved** when its latest movement id differs from the one in the start list. The start list and the result use the same SQL for "latest movement" (`StockCountSql.LatestMovement`), which leaves out ADJUST: a corrected weight is not a move. Movement ids are used instead of times because `created_at` is when a transaction began, not when it committed; every stock change locks the tag before it writes its movement, so the ids of one piece are always in order.
+
+**Expected = found + missing.** "To check" = in stock and not scanned, but it came or moved during the count. "Left" = it went during the count.
+
+| Case | Not scanned | Scanned |
+|---|---|---|
+| In stock, never moved | **Missing** | Found |
+| Sold during the count | Left (sold, bill no.) | Before the sale: Left. After: Unexpected (sold) |
+| Sold before the start | not listed | Unexpected (sold) |
+| Sold before, voided during | To check | Found |
+| Sold and voided during | To check | Found, marked |
+| New piece, or moved in from another branch | To check | Found |
+| Moved out during | Left (moved) | Before: Left. After: Unexpected (other branch) |
+| Moved out and back | To check | Found, marked |
+| Removed during | Left (removed, reason) | Before: Left. After: Unexpected (removed) |
+| Category changed out of the count | **Missing**: the category at the start decides | Found |
+| Category changed into the count | To check | Found |
+| Weight corrected | Missing | Found, with the weight at closing |
+| Sale running at the start, committed after | Left (sold) | As "sold during" |
+| Sale committed just after closing | Missing; the page adds "since the count: sold, bill no." | Found |
+| Other category, other branch, unknown code | not listed | Unexpected |
+
+- A scan sends how long it waited on its PC. If the piece was sold in that time, it counts as read before the sale.
+- A sold piece still in the shop is normal when the customer collects it later: the text asks "Not collected yet?".
+
+### Closing
+- One transaction, which **must stay READ COMMITTED**: lock the count FOR UPDATE, set the status, then one `INSERT .. SELECT` for the whole result. Under READ COMMITTED each statement gets its own snapshot, so the result is worked out after the wait for the lock and holds the scans that committed meanwhile. Under REPEATABLE READ the snapshot would be older than the lock and lose them.
+- Scans lock the count FOR SHARE. A scan that arrives while closing still **waits** shares that lock and counts; one that arrives while closing **writes** waits and is refused. Never lost silently.
+- No tag is locked: closing and selling never wait for each other. Two people closing at once: the second gets the stored result.
+- **It changes no stock.** A missing piece is removed later by hand on its own page, with a reason. "Open piece" fills in `Missing at stock count 12 (24/12/2026)`. REMOVED is final, so search first.
+- Cancelling needs a reason and stores the result too; otherwise a count that looks bad could be cancelled without a trace.
+- Totals per purity are sums of the stored rows and are not stored themselves. Unknown codes and other branches' pieces count as pieces without weight.
+- Each missing piece shows its last movement (who, when, bill, reason) and the estimates that never became a bill for it (D19).
+- A count still open on the next Indian day shows a warning: the more happens during a count, the more pieces are only "to check".
+
+### Rights
+Table in D14. This branch only; another branch's count is a 404. While a count is open, the server sends expected, missing and pieces only with `stock.countManage`: an AUDITOR sees that it is running, a cashier how many were scanned. No answer contains a cost price. The scanning screen needs no list and no number, so a cashier opens it straight from the menu.
+
+### How a loss can still be hidden
+| Trick | What we do |
+|---|---|
+| Scan a loose tag, or a photo of a barcode | **Not detectable.** Weigh a few pieces at random; two people per tray |
+| Type numbers read from the stock list | The result marks pieces that nobody read with a scanner ("typed"). **Known gap, left on purpose**: every role sees the stock list and its totals, also during a count, because the counter needs it |
+| Sell and void, move out and back, or remove during the count | Shown under To check or Left with who did it, or marked "moved" when found |
+| Lend a piece between branches | Count all branches at the same time |
+| Someone who may close reads the missing list and types those codes | Typed mark, with name and time |
+| Send made-up requests | Not detectable; name and time remain |
+
+"Typed" is judged by the browser from the speed of the keys (40 ms apart or slower) or a paste. It is a mark, never a refusal: a slow wireless scanner may be marked by mistake. When one scan of a piece, by anyone, came from a scanner, the mark goes away.
+
+**The server can't see scans that wait on a PC without a connection.** Before closing, the screen shows each person's last scan and asks to check that every PC has 0 waiting.
