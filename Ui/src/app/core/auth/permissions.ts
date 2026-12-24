@@ -18,6 +18,12 @@ export const Permission = {
   stockEdit: 'stock.edit',
   stockMove: 'stock.move',
   stockViewCost: 'stock.viewCost',
+  /** Scan into the open stock count (D20): OWNER, ADMIN, MANAGER, CASHIER. */
+  stockCount: 'stock.count',
+  /** Start, close and cancel a count, and see what is missing while it is open: OWNER, ADMIN, MANAGER. */
+  stockCountManage: 'stock.countManage',
+  /** The list of counts and the results of ended ones: OWNER, ADMIN, MANAGER, AUDITOR. */
+  stockCountView: 'stock.countView',
   inventoryMasters: 'inventory.masters',
   puritiesEdit: 'purities.edit',
   salesView: 'sales.view',

@@ -1,0 +1,40 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+
+.count-started { font: 400 13px/18px var(--font-sans); color: var(--cf-ink-muted); }
+.count-work { overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.count-codes { overflow-wrap: anywhere; font-weight: 600; }
+
+.count-box { display: flex; align-items: center; gap: var(--cf-space-3); padding: var(--cf-space-3); }
+.count-box__label { font: 600 15px/20px var(--font-sans); }
+.count-box__input { width: 340px; height: 44px; font-size: 20px; input { font-size: 20px; } }
+.count-box__waiting { color: var(--cf-ink-muted); font-variant-numeric: tabular-nums; }
+
+// Read from arm's length, with a tray in one hand.
+.count-result {
+  display: flex; align-items: center; gap: var(--cf-space-4); min-height: 132px; padding: var(--cf-space-4); border-left: 10px solid var(--cf-line-strong);
+}
+.count-result--good { border-left-color: var(--cf-success); background: var(--cf-success-soft); }
+.count-result--problem { border-left-color: var(--cf-error); background: var(--cf-error-soft); }
+.count-result__icon { width: 64px; height: 64px; font-size: 64px; }
+.count-result--good .count-result__icon { color: var(--cf-success); }
+.count-result--problem .count-result__icon { color: var(--cf-error); }
+.count-result__code { font: 700 34px/40px var(--font-sans); overflow-wrap: anywhere; }
+.count-result__text { font: 600 22px/28px var(--font-sans); }
+.count-result__piece { font: 400 16px/22px var(--font-sans); color: var(--cf-ink-muted); }
+
+.count-numbers { margin: 0; font: 600 16px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.count-none { padding: var(--cf-space-4); }
+
+.count-last { margin: 0; padding: var(--cf-space-2) var(--cf-space-3); list-style: none; font: 400 13px/20px var(--font-sans); }
+.count-last__code { display: inline-block; min-width: 110px; font-weight: 600; }
+.count-last--problem { color: var(--cf-error); }
+
+.count-end { padding: var(--cf-space-4); border: 2px solid var(--cf-error); }
+.count-end__title { margin: 0 0 var(--cf-space-2); font: 700 18px/24px var(--font-sans); }
+.count-end__line { margin: 0 0 var(--cf-space-1); }
+.count-end__people { margin: 0 0 var(--cf-space-2); padding-left: var(--cf-space-5); }
+.count-end__label { display: block; font: 600 13px/18px var(--font-sans); }
+.count-end__reason { max-width: 520px; }
+.count-end__error { margin: var(--cf-space-2) 0 0; color: var(--cf-error); font-weight: 600; }
+.count-end__keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
