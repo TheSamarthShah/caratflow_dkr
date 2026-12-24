@@ -154,8 +154,10 @@ async function render(id: string | number = 'new') {
   /** A key where the focus is, exactly like the keyboard. */
   const key = (name: string, init: KeyboardEventInit = {}) =>
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+  /** A press: down and, unless it is a repeat, up again (the registry holds back a commit while its key is held). */
   const press = async (name: string, init: KeyboardEventInit = {}) => {
     key(name, init);
+    if (!init.repeat) document.activeElement!.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true, cancelable: true }));
     await settle();
   };
   const type = async (value: string) => {
@@ -518,6 +520,23 @@ describe('posting', () => {
     expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 1);
     expect(field('invoiceNo')).toBe('MAIN/2627/000123');
     expect(bill.mode()).toBe('Detail');
+  });
+
+  it('F9 held where the repeats carry no repeat flag opens the question once and never posts; a fresh press does', async () => {
+    const { bill, paidBill, key, press, settle, at } = await render();
+    await paidBill();
+    key('F9'); // down, held: no key-up
+    await settle();
+    expect(at('[data-cf-part="confirmPost"]')).toBeTruthy();
+    for (let i = 0; i < 5; i++) {
+      key('F9'); // a remote desktop's or a USB keyboard's repeat: no flag, no key-up
+      await settle();
+    }
+    expect(api.save).not.toHaveBeenCalled();
+    expect(bill.prompt()).not.toBeNull();
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keyup', { key: 'F9', bubbles: true }));
+    await press('F9');
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(42, 1);
   });
 
   it.each([
@@ -1552,19 +1571,21 @@ describe('voiding (F4)', () => {
 
   it('F4 opens the panel at the reason; Enter never voids; a second F4 only after the first was let go', async () => {
     const r = await openPosted();
-    const { at, press, type, field } = r;
+    const { at, key, press, settle, type, field } = r;
     expect(at('[data-cf-action="void"]')).not.toBeNull();
-    await press('F4');
+    key('F4'); // down, and not let go
+    await settle();
     expect(at('[data-cf-part="void"]')).not.toBeNull();
     expect(at('[data-cf-part="void"]')!.contains(document.activeElement)).toBe(true); // the reason
     await type('Wrong customer');
     await press('Enter');
-    await press('F4'); // the first F4 was never let go
+    key('F4'); // the first F4 was never let go
+    await settle();
     expect(api.void).not.toHaveBeenCalled();
 
-    release();
     await press('F4', { repeat: true }); // a held key's repeats never count
     expect(api.void).not.toHaveBeenCalled();
+    release();
     await press('F4');
     expect(api.void).toHaveBeenCalledExactlyOnceWith(42, SENT);
     expect(at('[data-cf-part="void"]')).toBeNull();
@@ -1575,10 +1596,12 @@ describe('voiding (F4)', () => {
   });
 
   it('holding F4 on the posted bill opens the panel once and never confirms', async () => {
-    const { press, bill } = await openPosted();
-    await press('F4');
+    const { press, key, settle, bill } = await openPosted();
+    key('F4'); // down, and held: no key-up
+    await settle();
     for (let i = 0; i < 5; i++) await press('F4', { repeat: true });
-    await press('F4'); // a remote desktop's repeat without the flag: still no release
+    key('F4'); // a remote desktop's repeat without the flag: still no release
+    await settle();
     expect(bill.voidOpen()).toBe(true);
     expect(api.void).not.toHaveBeenCalled();
   });
@@ -1607,10 +1630,12 @@ describe('voiding (F4)', () => {
     api.void.mockRejectedValueOnce(refusal(422, 'VOID_REFUND_MISMATCH', 'refunds'));
     const r = await openPosted();
     await askVoid(r);
-    await r.press('F4');
+    r.key('F4'); // down, and still held when the refusal comes
+    await r.settle();
     expect(r.bill.voidOpen()).toBe(true);
     expect(r.field('voidMessages')).toContain('VOID_REFUND_MISMATCH');
-    await r.press('F4');
+    r.key('F4'); // the same key, still held (a repeat without the flag)
+    await r.settle();
     expect(api.void).toHaveBeenCalledTimes(1);
     release();
     await r.press('F4');

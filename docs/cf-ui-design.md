@@ -501,6 +501,9 @@ CaratFlow's resolver reads static JSON per language (`en`, `hi`, `gu`), generate
 | Ctrl+Insert / Ctrl+Delete | add / delete grid row |
 | Ctrl+Z | undo last grid delete |
 
+**Held keys (`ScreenActionRegistry`).** A key-down flagged `repeat` never runs an action. An action with `releaseFirst` (a second press that commits: post, void, closing or cancelling a stock count) also ignores a key-down of a key that is still held: the registry notes each key-down in the capture phase and forgets the key on its key-up, so repeats WITHOUT the flag (remote desktop, some USB keyboards and scanner wedges) don't count either. A key-up can get lost when the window or the tab loses the focus, so both forget every key; any other lost key-up lapses 2 s after that key's last key-down. 2 s and not 1 s: Windows waits up to about 1 s before a held key starts repeating, and the first repeat must never look like a new press. A click or `run(id)` is a deliberate action of its own and is not held back.
+**Limit:** a remote desktop that sends a key-down AND a key-up for every repeat can't be told apart from real presses; there a held F9 can still confirm. The confirm panels show what will be committed, and Enter never confirms.
+
 ---
 
 ## 8. Theming

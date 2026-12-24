@@ -32,9 +32,24 @@ interface Scope {
  * A held-down Ctrl+S (key repeat) or a double-tapped F9 can't post the same bill twice.
  * The server must still be idempotent; this just stops the obvious double submit.
  */
+/**
+ * How long a key counts as held after its last key-down when no key-up came. Longer than the longest delay before a
+ * held key starts repeating (Windows: about 1 s), so the first repeat is never taken for a new press; short enough that
+ * a lost key-up never leaves a key dead for long.
+ */
+const HELD_LAPSE_MS = 2_000;
+
 @Injectable({ providedIn: 'root' })
 export class ScreenActionRegistry {
   private readonly errorHandler = inject(ErrorHandler);
+  /**
+   * Keys down now (by `event.code`, the physical key) → time of their last key-down. Filled in the CAPTURE phase, so a
+   * component that handles the key first can't hide it. A key-up removes it; so does losing the window or the tab,
+   * because the key-up then goes elsewhere. The 2 s lapse covers every other lost key-up.
+   */
+  private readonly down = new Map<string, number>();
+  /** The keydown being handled was of a key already held (set in capture, read in bubble). */
+  private readonly held = new WeakSet<KeyboardEvent>();
   private readonly scopes = signal<readonly Scope[]>([]);
   private readonly runningIds = signal<ReadonlySet<string>>(new Set());
 
@@ -70,8 +85,23 @@ export class ScreenActionRegistry {
     // Bubble phase on purpose: a focused component (mat-select, autocomplete, a field's F2 lookup)
     // that handles a key calls preventDefault() first, and we then leave it alone.
     doc.addEventListener('keydown', onKeydown);
+    const onDown = (e: KeyboardEvent) => this.trackDown(e);
+    const onUp = (e: KeyboardEvent) => this.down.delete(keyOf(e));
+    const forget = () => this.down.clear();
+    const onVisibility = () => { if (doc.visibilityState === 'hidden') forget(); };
+    const view = doc.defaultView;
+    doc.addEventListener('keydown', onDown, true);
+    doc.addEventListener('keyup', onUp, true);
+    doc.addEventListener('visibilitychange', onVisibility);
+    view?.addEventListener('blur', forget);
     // DestroyRef: Angular's hook to run cleanup when this injector is destroyed (here: app/TestBed teardown).
-    inject(DestroyRef).onDestroy(() => doc.removeEventListener('keydown', onKeydown));
+    inject(DestroyRef).onDestroy(() => {
+      doc.removeEventListener('keydown', onKeydown);
+      doc.removeEventListener('keydown', onDown, true);
+      doc.removeEventListener('keyup', onUp, true);
+      doc.removeEventListener('visibilitychange', onVisibility);
+      view?.removeEventListener('blur', forget);
+    });
   }
 
   /**
@@ -159,8 +189,18 @@ export class ScreenActionRegistry {
     // Claim the key even if we won't run: a disabled Save must not fall through to the browser's "Save page" (or Print, or Help on F1).
     e.preventDefault();
     if (e.repeat) return; // holding the key down must not fire it again and again
+    // Repeats without the flag look like presses; a second press that commits waits for the key to be let go.
+    if (action.releaseFirst && this.held.has(e)) return;
 
     this.execute(action).catch((err) => this.errorHandler.handleError(err));
+  }
+
+  private trackDown(e: KeyboardEvent): void {
+    const key = keyOf(e);
+    const now = Date.now();
+    const last = this.down.get(key);
+    if (last !== undefined && now - last < HELD_LAPSE_MS) this.held.add(e);
+    this.down.set(key, now);
   }
 
   private findByShortcut(combo: string): ScreenAction | undefined {
@@ -179,4 +219,9 @@ export class ScreenActionRegistry {
       return next;
     });
   }
+}
+
+/** The physical key (F9, KeyS); `key` for synthetic events without a code. */
+function keyOf(e: KeyboardEvent): string {
+  return e.code || e.key;
 }

@@ -1,4 +1,4 @@
-import { Counter, expect, expectStrip, knownBug, Ledger, readStrip, test } from './support/fixtures';
+import { Counter, expect, expectStrip, Ledger, readStrip, test } from './support/fixtures';
 import { billsWithTag, prepare } from './support/setup';
 
 /**
@@ -66,14 +66,12 @@ test('F9 hit six times fast: one bill, posted once', async ({ desks }) => {
  * A held key whose repeats carry no repeat flag (remote desktop, some USB keyboards and barcode-scanner wedges send plain
  * key-downs): Chrome DevTools keeps sending F9 key-downs with autoRepeat false and no key-up, as long as the key is down.
  *
- * KNOWN BUG (medium): the bill posts. The first key-down opens the confirm panel, the next one confirms it: the posting
- * shortcut ignores only events flagged as repeats, while the void's second F4 waits for the key to be let go. A cashier
- * on such a keyboard who rests a finger on F9 posts a bill they meant only to look at in the confirm panel.
+ * Only a fresh press confirms (ScreenAction.releaseFirst): the registry notes the key-down and ignores further key-downs
+ * of the same key until its key-up. (Before the fix the second key-down posted the bill.)
  */
 test('F9 held where the repeats carry no repeat flag: still not posted without a second, deliberate press', async ({ desks }) => {
   const [tag] = await prepare('7700', ['5.505']); // under ₹50,000: more cash needs a phone number first
   const c = new Counter(await desks('cashier1'));
-  const reached = knownBug('F9 held where repeats carry no repeat flag posts the bill without a second press');
   await c.ready([tag.tagNo]);
 
   const cdp = await c.page.context().newCDPSession(c.page);
@@ -84,7 +82,6 @@ test('F9 held where the repeats carry no repeat flag: still not posted without a
     await down();
     return (await c.prompt.isVisible()) || (await c.posted.isVisible());
   }, { message: 'the confirm panel opens while F9 is held', intervals: [30] }).toBe(true);
-  reached();
   for (let i = 0; i < 5; i++) await down();
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...f9 });
   // A post under way marks the bill busy: wait until it is not.

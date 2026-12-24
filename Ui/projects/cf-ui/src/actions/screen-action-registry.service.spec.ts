@@ -1,6 +1,6 @@
 import { ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenAction, firesWhileTyping, normalizeShortcut, shortcutFromEvent } from './screen-action';
 import { ScreenActionRegistry } from './screen-action-registry.service';
 
@@ -14,6 +14,10 @@ function press(key: string, init: KeyboardEventInit & { target?: EventTarget } =
   const e = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...init });
   (init.target ?? document.body).dispatchEvent(e);
   return e;
+}
+
+function release(key: string) {
+  document.body.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, cancelable: true }));
 }
 
 function deferred() {
@@ -222,6 +226,94 @@ describe('ScreenActionRegistry', () => {
       expect(await registry.run('delete', 'user')).toEqual({ ok: true });
       expect(await registry.run('nope')).toEqual({ ok: false, reason: 'unknownAction' });
       expect(del.run).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('releaseFirst: a fresh press only (post, void, closing a count)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** F9 opens a panel whose own F9 confirms, as on the billing counter. */
+    function postLike() {
+      const confirm = action('confirm', { shortcut: 'F9', releaseFirst: true });
+      const ask = action('ask', { shortcut: 'F9', run: vi.fn(() => { registry.register([confirm], { modal: true }); }) });
+      registry.register([ask]);
+      return { ask, confirm };
+    }
+
+    it('a held key whose repeats carry no repeat flag never confirms; after letting go, the next press does', () => {
+      const { ask, confirm } = postLike();
+      press('F9');
+      expect(ask.run).toHaveBeenCalledTimes(1);
+      for (let i = 0; i < 5; i++) expect(press('F9').defaultPrevented).toBe(true); // still claimed from the browser
+      expect(confirm.run).not.toHaveBeenCalled();
+      release('F9');
+      press('F9');
+      expect(confirm.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('the flagged repeat is ignored too', () => {
+      const { confirm } = postLike();
+      press('F9');
+      press('F9', { repeat: true });
+      expect(confirm.run).not.toHaveBeenCalled();
+    });
+
+    it('a first repeat after 1.1 s (Windows\' longest repeat delay is about 1 s) still counts as held', () => {
+      vi.useFakeTimers();
+      const { confirm } = postLike();
+      press('F9');
+      vi.advanceTimersByTime(1_100);
+      press('F9');
+      expect(confirm.run).not.toHaveBeenCalled();
+    });
+
+    it('a lost key-up never leaves the key dead: the mark lapses 2 s after the last key-down', () => {
+      vi.useFakeTimers();
+      const { confirm } = postLike();
+      press('F9');
+      vi.advanceTimersByTime(2_001);
+      press('F9');
+      expect(confirm.run).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['the window loses the focus', () => window.dispatchEvent(new Event('blur'))],
+      ['the tab is hidden', () => {
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      }],
+    ])('a key-up lost because %s: the next press counts at once', (_, lose) => {
+      const { confirm } = postLike();
+      press('F9');
+      lose();
+      press('F9');
+      expect(confirm.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('a click or run(id) is a deliberate action of its own and is not held back', async () => {
+      const { confirm } = postLike();
+      press('F9');
+      await registry.run('confirm');
+      expect(confirm.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('without the option a key-down without the repeat flag runs the action again, as before', async () => {
+      const next = action('next', { shortcut: 'F8' });
+      registry.register([next]);
+      press('F8');
+      await Promise.resolve(); // the first run has ended
+      press('F8');
+      expect(next.run).toHaveBeenCalledTimes(2);
+    });
+
+    it('another key held does not hold this one back', () => {
+      const { confirm } = postLike();
+      press('F9');
+      release('F9');
+      press('F8');
+      press('F9');
+      expect(confirm.run).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -132,7 +132,9 @@ export class CountScan {
       { id: 'noted', label: 'COUNT_NOTED', shortcut: COUNT_KEYS.noted, enabled: computed(() => this.outbox.refused().length > 0),
         run: () => { this.outbox.forgetRefused(); this.focusBox(); } },
       ...(this.canManage ? [
-        { id: 'end', label: 'COUNT_CLOSE', shortcut: COUNT_KEYS.end, enabled: open, run: () => this.end() },
+        // releaseFirst: F9 asks, and a FRESH F9 closes or cancels. A held F9, also where its repeats come without the
+        // `repeat` flag, never asks and confirms in one go (ScreenAction.releaseFirst).
+        { id: 'end', label: 'COUNT_CLOSE', shortcut: COUNT_KEYS.end, enabled: open, releaseFirst: true, run: () => this.end() },
         { id: 'cancelCount', label: 'COUNT_CANCEL', shortcut: COUNT_KEYS.cancelCount, enabled: open, run: () => this.askCancel() },
         { id: 'back', label: 'BILL_BACK', shortcut: this.keys.cancel, enabled: computed(() => !!this.panel() && !this.ending()), run: () => this.back() },
       ] : []),
@@ -343,7 +345,8 @@ export class CountScan {
   }
 
   /**
-   * F9: the first press asks, with fresh numbers; the second one closes. A held key repeats, which the registry ignores.
+   * F9: the first press asks, with fresh numbers; the second, fresh one closes. A held key, flagged as a repeat or not,
+   * is ignored by the registry (releaseFirst).
    * With text in the box it only sends that, whatever is open: the person has not seen its answer yet.
    */
   private async end(): Promise<void> {
