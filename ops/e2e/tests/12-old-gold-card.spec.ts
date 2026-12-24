@@ -29,13 +29,19 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
   // Alt+4 opens the old-gold part on its blank line. Typing starts a cell, Enter takes it and moves right.
   await d.key('Alt+4');
   const gold = p.locator('[data-cf-part=oldGold]');
-  await expect(gold.locator('td.is-active')).toBeVisible();
+  // Each key waits until the cursor is on the cell it is meant for: Enter moves on only once the cell is taken.
+  const at = (f: string) => expect(gold.locator(`td.is-active[data-cf-field="${f}"]`)).toBeFocused();
+  await at('description');
   await d.type('Old chain');
   await d.key('Enter');
+  await at('metalType');
   await d.key('ArrowRight'); // metal: gold by default
+  await at('grossWt');
   await d.type('2.000');
   await d.key('Enter');
+  await at('lessWt');
   await d.key('ArrowRight'); // less weight: none
+  await at('touchPercent');
   await d.type('91.6');
   await d.key('Enter');
   await c.priced();
@@ -47,12 +53,19 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
   expect(sale - net > dec('15388') && sale - net < dec('15389.80'), 'the old gold comes off the bill').toBe(true);
   await d.watch.visit('bill with old gold');
 
-  // Alt+5: the payment line. Its mode starts as cash; typing changes it to card. F8 puts what is due on it and the cursor
+  // Alt+5: the payment line. Its mode starts as cash and is changed to card. F8 puts what is due on it and the cursor
   // goes to its slip number.
   await d.key('Alt+5');
   const pay = p.locator('[data-cf-part=payments]');
   await expect(pay.locator('td.is-active')).toBeVisible();
-  await d.type('Card'); // a select cell picks the option that starts with what is typed
+  // F2 starts the cell (Enter on the blank last line's first cell would leave the grid). Its select editor loads lazily,
+  // so wait until it has the cursor before choosing (keys typed while it loads can land elsewhere). ↓ on the closed
+  // select is the next mode, card; Enter takes it.
+  await d.key('F2');
+  const modeBox = pay.locator('mat-select[data-cf-input]');
+  await expect(modeBox).toBeFocused();
+  await d.key('ArrowDown');
+  await expect(modeBox).toContainText('Card');
   await d.key('Enter');
   await expect(pay.locator('tbody tr').first()).toContainText('Card');
   await d.key('F8');
