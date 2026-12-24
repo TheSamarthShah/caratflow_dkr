@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { MatIcon } from '@angular/material/icon';
 import { isTypingTarget } from '@cf/ui/actions';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { SessionService } from '../../core/auth/session.service';
+import { isSignInAgainPage, SessionService } from '../../core/auth/session.service';
 import { apiResponseOf } from '../../core/data/api-error';
 import { MessageService } from '../../core/services/message.service';
 import { menuFor } from '../../layout/app-menu';
@@ -111,6 +111,13 @@ export class Home {
       this.newPassword.set('');
       this.repeatPassword.set('');
       this.mustChange.set(false);
+      if (isSignInAgainPage()) {
+        // Opened by another tab's "Sign in again": that tab goes on by itself now. A window a script opened may close
+        // itself; if the browser refuses, this tab just shows the menu.
+        window.close();
+        await this.router.navigateByUrl('/');
+        return;
+      }
       const next = this.route.snapshot.queryParamMap.get('next');
       // Only an in-app path: never follow an absolute URL someone put in the link.
       if (next?.startsWith('/') && !next.startsWith('//')) await this.router.navigateByUrl(next);

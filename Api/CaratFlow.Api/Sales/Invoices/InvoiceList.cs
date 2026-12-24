@@ -52,11 +52,12 @@ public sealed record ModeTotal(string Mode, decimal Amount);
 /// <item><c>Drawer</c>: received minus refunded, per mode. Voiding yesterday's bill today leaves yesterday's strip as it was.</item>
 /// <item><c>CashHidden</c>: the CASH rows are left out of the three lists (D21), because the user may not see the day
 /// close's figures (no <c>cash.view</c>) and the dates touch a day that is not closed yet: the strip would give the
-/// counter the expected amount before the count.</item>
+/// counter the expected amount before the count. <c>NetPayable</c> is then null too: net payable minus the other modes
+/// IS the cash.</item>
 /// </list>
 /// </summary>
 public sealed record InvoiceListSums(
-    int Bills, decimal NetPayable, IReadOnlyList<ModeTotal> Received, int Voided = 0,
+    int Bills, decimal? NetPayable, IReadOnlyList<ModeTotal> Received, int Voided = 0,
     IReadOnlyList<ModeTotal>? Refunded = null, IReadOnlyList<ModeTotal>? Drawer = null, bool CashHidden = false);
 
 /// <param name="From">The dates the server used (null when a number, tag or HUID made it search all dates): the screen
@@ -160,12 +161,22 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
             refunded.RemoveAll(m => m.Mode == PaymentModes.Cash);
             drawer.RemoveAll(m => m.Mode == PaymentModes.Cash);
         }
-        var sums = new InvoiceListSums(bills.Bills, bills.Net, received, voided, refunded, drawer, hideCash);
+        // Net payable minus the other modes is the cash: it goes with the cash.
+        var sums = new InvoiceListSums(bills.Bills, hideCash ? null : bills.Net, received, voided, refunded, drawer, hideCash);
         return (new InvoiceListResponse(page.Rows, sums, f.From, f.To, AllDates: f.From is null), page.Meta);
     }
 
     /// <summary>What the filters decided: the conditions on the bill without its dates or status, and the dates used.</summary>
     private sealed record Filtered(string Where, DateOnly? From, DateOnly? To, string? Status);
+
+    /// <summary>
+    /// The tag-number filter: the bills with a line of that tag. The number is upper-cased in C# and stored in capitals
+    /// (category prefix <c>^[A-Z]{1,6}$</c> plus digits), so <c>tag_no = @f_tag</c> finds the tag by its unique index.
+    /// </summary>
+    public const string TagFilter = """
+        EXISTS (SELECT 1 FROM sales.invoice_line l JOIN inventory.tag t ON t.id = l.tag_id
+                WHERE l.invoice_id = i.id AND t.tag_no = @f_tag)
+        """;
 
     /// <summary>
     /// The conditions on the bill shared by the page and every sum, with their parameters (every value is a parameter).
@@ -221,10 +232,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         if (tagNo is not null)
         {
             p.Add("f_tag", tagNo);
-            where.Add("""
-                EXISTS (SELECT 1 FROM sales.invoice_line l JOIN inventory.tag t ON t.id = l.tag_id
-                        WHERE l.invoice_id = i.id AND upper(t.tag_no) = @f_tag)
-                """);
+            where.Add(TagFilter);
         }
         if (huid is not null)
         {

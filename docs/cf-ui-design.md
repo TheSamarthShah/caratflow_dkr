@@ -287,6 +287,7 @@ export interface CfDataSource<T> {
   list(query: GridQuery): Promise<{ rows: T[]; total: number }>;
   get(key: unknown): Promise<T>;
   save(changes: SaveObj<T>): Promise<SaveOutcome>;
+  describeError?(error: unknown): string | null;   // words for a failed list/get (a refusal says so)
 }
 export interface SaveOutcome {
   ok: boolean;
@@ -361,7 +362,7 @@ Inputs, outputs and content slots only; they never call services. Domain things 
 ### Templates (built from real screens, not in advance)
 Templates are the **containers**: they own mode, data loading, saving, actions and everything that spans parts. Components are the **presenters**.
 JSON-configured templates cover masters, lists and reports only (D12). They live in `@cf/ui/templates`:
-- `cf-master-screen`: list grid (server mode) + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Cancel. There is no Delete: masters are deactivated through their `isActive` field. `addOnly` configs (daily rates) open saved rows in Detail and offer only New/Save/Save & New/Cancel.
+- `cf-master-screen`: list grid (server mode) + form with Add/Edit/Copy/Detail. **Owns mode and actions**: New, Edit, Copy, Save, Save & New, Cancel. There is no Delete: masters are deactivated through their `isActive` field. `addOnly` configs (daily rates) open saved rows in Detail and offer only New/Save/Save & New/Cancel; after any Save they start the next new record with the cursor on its first field. A list or record that can't be loaded says why in a banner of its own (`describeError`, else CF_LOAD_FAILED), never in the save summary.
 - `cf-report-screen`: filter form + read-only grid + server totals. Run = Ctrl+Enter. Export comes later.
 - `cf-screen-host`: the route component (`/s/:screenId`). Loads the config by id, validates it, renders the right template.
 
@@ -500,6 +501,9 @@ CaratFlow's resolver reads static JSON per language (`en`, `hi`, `gu`), generate
 | Esc | cancel edit / close |
 | Ctrl+Insert / Ctrl+Delete | add / delete grid row |
 | Ctrl+Z | undo last grid delete |
+
+**Held keys (`ScreenActionRegistry`).** A key-down flagged `repeat` never runs an action. An action with `releaseFirst` (a second press that commits: post, void, closing or cancelling a stock count) also ignores a key-down of a key that is still held: the registry notes each key-down in the capture phase and forgets the key on its key-up, so repeats WITHOUT the flag (remote desktop, some USB keyboards and scanner wedges) don't count either. A key-up can get lost when the window or the tab loses the focus, so both forget every key; any other lost key-up lapses 2 s after that key's last key-down. 2 s and not 1 s: Windows waits up to about 1 s before a held key starts repeating, and the first repeat must never look like a new press. A click or `run(id)` is a deliberate action of its own and is not held back.
+**Limit:** a remote desktop that sends a key-down AND a key-up for every repeat can't be told apart from real presses; there a held F9 can still confirm. The confirm panels show what will be committed, and Enter never confirms.
 
 ---
 

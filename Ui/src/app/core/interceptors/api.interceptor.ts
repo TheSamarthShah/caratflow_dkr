@@ -20,7 +20,8 @@ const isAuthCall = (req: HttpRequest<unknown>) => /\/auth\/(login|refresh|logout
  * A 401 while signed in means the access token ran out (or was cut short): the interceptor gets a new one
  * through the refresh cookie and sends the SAME request once more, so a save in progress goes through and
  * the open form never resets. If the refresh fails, the session is over (SessionService returns to sign-in;
- * the form's browser draft keeps the unsaved work).
+ * the form's browser draft keeps the unsaved work). A tab whose browser now belongs to another person gets no refresh
+ * at all (SessionService.refresh answers false), so a request is never repeated as somebody else.
  */
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.context.get(SKIP_GLOBAL_ERROR)) {
@@ -68,6 +69,13 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
               text: 'Unable to reach the CaratFlow server. Check your network connection.',
             },
           ],
+        };
+      } else if (err.status === 401 && session.tabOwner() && (!session.signedIn() || session.otherUser()) && !isAuthCall(req)) {
+        // This tab's sign-in is over or another person is signed in in this browser: say so in words. The screen
+        // keeps its work; the banner at the top offers to sign in again.
+        apiError = {
+          success: false, data: null, traceId: NO_SERVER_ANSWER.http, timestamp: new Date().toISOString(),
+          messages: [messageService.resolve('SESSION_NOT_SIGNED_IN')],
         };
       } else if (err.error && typeof err.error === 'object' && 'messages' in err.error) {
         apiError = err.error as ApiResponse<null>;

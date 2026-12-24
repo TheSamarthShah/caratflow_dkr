@@ -47,13 +47,13 @@ interface ModeTotal { mode: string; amount: number }
  * C# InvoiceListResponse: the page, the sums of the dates (D18 "Posted bills list") and the dates the server used.
  * bills/netPayable: POSTED bills of those days; received: payments of bills of those days, also ones voided later;
  * refunded: refunds made on those days; drawer: received − refunded; voided: bills voided on those days.
- * cashHidden: the server left every CASH row out (D21): this user may not see the day close's figures and the dates touch a
+ * cashHidden: the server left every CASH row out, and netPayable (minus the other modes it is the cash) (D21): this user may not see the day close's figures and the dates touch a
  * day that is not closed yet, so the strip would show the counter what the drawer should hold before the count.
  */
 export interface PostedBillsResponse {
   rows: PostedBillRow[];
   sums: {
-    bills: number; netPayable: number; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null;
+    bills: number; netPayable: number | null; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null;
     cashHidden?: boolean;
   };
   from: string | null;
@@ -114,7 +114,8 @@ export class PostedBills {
     if (!sums) return null;
     return {
       bills: sums.bills,
-      net: formatNumber(sums.netPayable, 2),
+      // Null when the cash is hidden (D21): net payable minus the other modes would be the cash.
+      net: sums.netPayable === null ? null : formatNumber(sums.netPayable, 2),
       voided: sums.voided ?? 0,
       received: modeSums(sums.received),
       refunded: modeSums(sums.refunded ?? []),
@@ -150,6 +151,9 @@ export class PostedBills {
       { id: 'clear', label: 'BILLS_CLEAR', shortcut: BILLS_KEYS.clear, enabled: computed(() => !this.loading()), run: () => this.clear() },
       { id: 'reload', label: 'BILLS_RELOAD', enabled: computed(() => !this.loading()),
         run: () => void this.load(this.applied(), this.query()) },
+      // Two parts, so F6 and Shift+F6 both go to the other one.
+      { id: 'nextPart', label: 'ACTION_NEXT_PART', shortcut: this.keys.nextPart, enabled: signal(true), run: () => this.otherPart() },
+      { id: 'prevPart', label: 'ACTION_PREV_PART', shortcut: this.keys.prevPart, enabled: signal(true), run: () => this.otherPart() },
     ], { destroyRef });
 
     destroyRef.onDestroy(() => this.state.save({ filters: this.applied(), query: this.query(), openedId: this.openedId }));
@@ -197,6 +201,13 @@ export class PostedBills {
     this.filterInitial.set(filters);
     this.applied.set(filters);
     this.query.update((q) => ({ ...q, page: q.page ? { ...q.page, index: 0 } : q.page }));
+  }
+
+  /** F6 / Shift+F6: from the list to the filters, from anywhere else to the list (an empty list keeps the cursor). */
+  private otherPart(): void {
+    const inList = !!(document.activeElement as Element | null)?.closest('[data-cf-part="bills"]');
+    if (inList) this.form().focusFirst();
+    else this.grid()?.focusFirst();
   }
 
   /** Enter past the last filter searches. */

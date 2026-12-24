@@ -101,7 +101,14 @@ function keys(f: ComponentFixture<CountScan>, text: string, gap = 10, end: strin
   return end ? press(end) : null;
 }
 const sent = () => api.scan.mock.calls.map(([, b]) => b.code);
-const press = (key: string, init: KeyboardEventInit = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, ...init }));
+/** Down and up again (unless a repeat): the registry holds back F9's commit while the key is held. */
+const press = (key: string, init: KeyboardEventInit = {}) => {
+  const down = document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, ...init }));
+  if (!init.repeat) document.body.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, cancelable: true }));
+  return down;
+};
+/** Down only: the key stays held. */
+const hold = (key: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
 const stored = () => Object.keys(localStorage).filter((k) => k.startsWith('cf.count.scan.'));
 
 describe('scanning', () => {
@@ -311,8 +318,9 @@ describe('closing', () => {
   it('takes F9 twice; a held F9 and Enter do nothing', async () => {
     const f = await open();
     expect(f.componentInstance.progress()).toEqual({ expected: '1,950', missing: '746', toCheck: '0' });
-    press('F9');
+    hold('F9');
     press('F9', { repeat: true });
+    document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'F9', code: 'F9', bubbles: true }));
     await settle(f);
     expect(f.componentInstance.panel()).toBe('close');
     expect(el(f, 'scanners')?.children).toHaveLength(1);
@@ -325,6 +333,36 @@ describe('closing', () => {
     await settle(f);
     expect(api.end).toHaveBeenCalledExactlyOnceWith(12, 'close', null);
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/stock/counts', 12]);
+  });
+
+  it('F9 held where the repeats carry no repeat flag asks once and never closes; a fresh press does', async () => {
+    const f = await open();
+    hold('F9');
+    await settle(f);
+    expect(f.componentInstance.panel()).toBe('close');
+    for (let i = 0; i < 5; i++) hold('F9');
+    await settle(f);
+    expect(api.end).not.toHaveBeenCalled();
+    document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'F9', code: 'F9', bubbles: true }));
+    press('F9');
+    await settle(f);
+    expect(api.end).toHaveBeenCalledExactlyOnceWith(12, 'close', null);
+  });
+
+  it('cancelling: Alt+X asks for the reason; a held F9 never cancels, a fresh one does', async () => {
+    const f = await open();
+    press('x', { altKey: true, code: 'KeyX' });
+    await settle(f);
+    expect(f.componentInstance.panel()).toBe('cancel');
+    f.componentInstance.reason.set('Wrong tray');
+    hold('F9');
+    hold('F9');
+    await settle(f);
+    expect(api.end).toHaveBeenCalledTimes(1);
+    expect(api.end).toHaveBeenCalledWith(12, 'cancel', 'Wrong tray');
+    hold('F9');
+    await settle(f);
+    expect(api.end).toHaveBeenCalledTimes(1);
   });
 
   it('a scan while it asks is counted and takes the question away; waiting scans stop the close', async () => {

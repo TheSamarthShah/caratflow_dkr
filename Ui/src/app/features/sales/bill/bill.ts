@@ -219,11 +219,6 @@ export class Bill implements CfScreenTemplate {
   readonly todayIst = signal(toDateOnly(new Date())!);
   readonly voidKey = BILL_KEYS.void;
   private closeVoid: (() => void) | null = null;
-  /**
-   * The confirm key counts only after it was RELEASED once since the panel opened: holding F4 down can never open and
-   * confirm in one go, even where the browser or a remote desktop sends repeats without the `repeat` flag.
-   */
-  private voidArmed = false;
   /** Waits between the automatic repeats of a post without an answer. */
   retryDelays: readonly number[] = [1000, 2000, 4000];
 
@@ -436,13 +431,6 @@ export class Bill implements CfScreenTemplate {
       ...(this.canVoid ? [{ id: 'void', label: 'BILL_VOID', enabled: this.mayVoid, shortcut: BILL_KEYS.void, run: () => this.askVoid() }] : []),
     ], { destroyRef });
 
-    // Arms the void's confirm key once it is released (see voidArmed).
-    const onKeyup = (e: KeyboardEvent) => {
-      if (e.key === BILL_KEYS.void && this.voidOpen()) this.voidArmed = true;
-    };
-    this.document.addEventListener('keyup', onKeyup);
-    destroyRef.onDestroy(() => this.document.removeEventListener('keyup', onKeyup));
-
     // What prints when the browser prints anything but the bill (its own menu, a Ctrl+P a dialog swallowed): one line,
     // never a blank page or the screen. The CSS is global (styles.scss), the text comes from here, as a CSS string.
     const body = this.document.body;
@@ -547,7 +535,8 @@ export class Bill implements CfScreenTemplate {
     } finally {
       if (this.busyWork === work) this.busy.set(null);
     }
-    if (this.busyWork === work) this.focusLater(() => this.scanInput()?.nativeElement.focus());
+    // A POSTED or VOID bill has no scan box: the cursor goes to its posted panel, so Tab, F4 and Ctrl+P start there.
+    if (this.busyWork === work) this.focusLater(() => (this.scanInput() ?? this.postedPanel())?.nativeElement.focus());
   }
 
   /**
@@ -1131,7 +1120,10 @@ export class Bill implements CfScreenTemplate {
     const unregister = this.registry.register([
       // Not awaited, like in hold(). A second confirm of this bill finds the panel closed (confirmPost) and Post
       // disabled (busy), both set before the first one returns.
-      { id: 'confirmPost', label: 'BILL_POST', enabled: signal(true), shortcut: this.confirmKeys, run: () => { void this.confirmPost(); } },
+      // releaseFirst: the F9 that opened this panel may still be down, and some keyboards repeat it without the
+      // `repeat` flag; only a fresh press posts (ScreenAction.releaseFirst).
+      { id: 'confirmPost', label: 'BILL_POST', enabled: signal(true), shortcut: this.confirmKeys, releaseFirst: true,
+        run: () => { void this.confirmPost(); } },
       { id: 'cancelPost', label: 'BILL_BACK', enabled: signal(true), shortcut: this.keys.cancel, run: () => this.cancelPost() },
       // The modal scope hides the screen's Ctrl+P: without this one the browser would print the screen.
       { id: 'print', label: 'BILL_PRINT', enabled: signal(true), shortcut: BILL_KEYS.print, run: () => this.print() },
@@ -1302,11 +1294,12 @@ export class Bill implements CfScreenTemplate {
     if (!this.mayVoid()) return;
     this.voidMessages.set([]);
     this.voidStop.set(null);
-    this.voidArmed = false; // the F4 that opened the panel is still down
     this.voidOpen.set(true);
     const unregister = this.registry.register([
-      // Not awaited, like confirmPost: busy and the armed flag guard a second press.
-      { id: 'confirmVoid', label: 'VOID_CONFIRM', enabled: signal(true), shortcut: BILL_KEYS.void, run: () => { void this.confirmVoid(); } },
+      // Not awaited, like confirmPost: busy guards a second press. releaseFirst: the F4 that opened the panel is still
+      // down, and holding it can never open and confirm in one go, even where repeats come without the `repeat` flag.
+      { id: 'confirmVoid', label: 'VOID_CONFIRM', enabled: signal(true), shortcut: BILL_KEYS.void, releaseFirst: true,
+        run: () => { void this.confirmVoid(); } },
       { id: 'cancelVoid', label: 'BILL_BACK', enabled: signal(true), shortcut: this.keys.cancel, run: () => this.cancelVoid() },
       { id: 'print', label: 'BILL_PRINT', enabled: signal(true), shortcut: BILL_KEYS.print, run: () => this.print() },
     ], { modal: true });
@@ -1325,19 +1318,17 @@ export class Bill implements CfScreenTemplate {
     this.focusLater(() => this.postedPanel()?.nativeElement.focus());
   }
 
-  /** The panel's Void button: a click is a deliberate second action, as the released-and-pressed key is. */
+  /** The panel's Void button: a click is a deliberate second action, as a fresh press of the key is. */
   clickVoid() {
-    this.voidArmed = true;
     void this.registry.run('confirmVoid');
   }
 
   /** Second F4: send the void, once. Enter never gets here. */
   async confirmVoid() {
-    if (!this.closeVoid || !this.voidArmed || this.busy()) return;
+    if (!this.closeVoid || this.busy()) return;
     const stored = this.stored();
     const input = this.voidPanel()?.request();
     if (!stored?.id || stored.rowVersion === null || !input) return;
-    this.voidArmed = false; // a refusal needs a new, released press
     this.voidMessages.set([]);
     await this.whileBusy('voiding', () => this.sendVoid(stored.id!, { ...input, rowVersion: stored.rowVersion! }, false));
   }

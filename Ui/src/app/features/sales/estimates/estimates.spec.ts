@@ -55,6 +55,14 @@ describe('Estimates', () => {
     expect(await answer(fixture)).toMatchObject({ neverBilled: true });
   });
 
+  it('offers no column filters: the server takes only the form above the list', async () => {
+    const fixture = TestBed.createComponent(Estimates);
+    await answer(fixture);
+    const grid = (fixture.nativeElement as HTMLElement).querySelector('cf-grid')!;
+    expect(grid.querySelectorAll('th').length).toBeGreaterThan(0);
+    expect(grid.querySelector('[data-cf-action="filter"]')).toBeNull();
+  });
+
   it('opens an estimate, and comes back to the same filters', async () => {
     const first = TestBed.createComponent(Estimates);
     await answer(first);

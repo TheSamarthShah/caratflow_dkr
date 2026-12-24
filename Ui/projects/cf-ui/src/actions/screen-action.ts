@@ -14,6 +14,13 @@ export interface ScreenAction {
   /** Opt-in: may an AI agent run this? Default false, so a new "Delete" or "Post to ledger"
    *  button is never AI-runnable by accident. Data entry goes through the engine instead. */
   allowAi?: boolean;
+  /**
+   * Its shortcut fires only on a FRESH press: a key-down of that key while it is still held is ignored, also when the
+   * browser does not flag it as a repeat (remote desktop, some USB keyboards and scanner wedges send plain key-downs).
+   * For a second press that commits something (post, void, closing a count) after a first press of the same key opened
+   * the question. A click or `run(id)` is a deliberate action of its own and is not held back. See the registry.
+   */
+  releaseFirst?: boolean;
 }
 
 /** Plain snapshot for describe()/AI: no functions, no signals, JSON-safe. */

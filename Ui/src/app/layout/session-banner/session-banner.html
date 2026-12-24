@@ -1,0 +1,10 @@
+@if (state(); as s) {
+  <cf-banner kind="error" icon="person" data-cf-part="sessionBanner">
+    <span data-cf-field="sessionState">{{ s.code | msg: s.params }}</span>
+    <ng-container cfBannerActions>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="signInAgain" (click)="signInAgain()">
+        {{ 'SESSION_SIGN_IN_AGAIN' | msg }}
+      </button>
+    </ng-container>
+  </cf-banner>
+}

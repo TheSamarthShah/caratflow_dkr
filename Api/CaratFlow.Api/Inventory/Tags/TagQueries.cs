@@ -75,18 +75,30 @@ public sealed class TagQueries(IClientDb db)
         return (new StockListResponse(page.Rows, totals.AsList()), page.Meta);
     }
 
+    private const string Head = $"""
+        SELECT t.id, t.tag_no, t.branch_id, b.name AS branch_name, t.category_id, c.name AS category_name,
+               t.purity_id, m.code AS purity_code, m.metal_type, t.touch_percent, t.gross_wt, t.stone_wt, t.net_wt,
+               t.fine_wt, t.making_type, t.making_value, t.supplier_id, p.name AS supplier_name, t.cost_amount,
+               t.status, t.received_on, t.removed_reason, t.remarks, t.row_version
+        FROM {From} JOIN core.branches b ON b.id = t.branch_id
+        """;
+
+    /// <summary>The head by id.</summary>
+    public const string HeadById = Head + "\nWHERE t.branch_id = @Branch AND t.id = @Id";
+
+    /// <summary>
+    /// The head by a scanned or typed tag number, in any case. Tag numbers are stored in capitals (the category prefix is
+    /// <c>^[A-Z]{1,6}$</c> plus digits, and never change), so <c>tag_no = upper(@TagNo)</c> uses the unique index;
+    /// <c>upper(tag_no)</c> would read every tag.
+    /// </summary>
+    public const string HeadByNo = Head + "\nWHERE t.branch_id = @Branch AND t.tag_no = upper(@TagNo)";
+
     /// <summary>The tag with its lines and movements, or null when it is not in this branch.</summary>
     public async Task<TagDto?> GetAsync(long? id, string? tagNo, long branchId, bool withCost, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
-        var head = await conn.QuerySingleOrDefaultAsync<TagHead>(new CommandDefinition($"""
-            SELECT t.id, t.tag_no, t.branch_id, b.name AS branch_name, t.category_id, c.name AS category_name,
-                   t.purity_id, m.code AS purity_code, m.metal_type, t.touch_percent, t.gross_wt, t.stone_wt, t.net_wt,
-                   t.fine_wt, t.making_type, t.making_value, t.supplier_id, p.name AS supplier_name, t.cost_amount,
-                   t.status, t.received_on, t.removed_reason, t.remarks, t.row_version
-            FROM {From} JOIN core.branches b ON b.id = t.branch_id
-            WHERE t.branch_id = @Branch AND (t.id = @Id OR upper(t.tag_no) = upper(@TagNo))
-            """, new { Id = id, TagNo = tagNo, Branch = branchId }, cancellationToken: ct));
+        var head = await conn.QuerySingleOrDefaultAsync<TagHead>(new CommandDefinition(id is not null ? HeadById : HeadByNo,
+            new { Id = id, TagNo = tagNo, Branch = branchId }, cancellationToken: ct));
         if (head is null) return null;
 
         var stones = await conn.QueryAsync<TagStoneDto>(new CommandDefinition("""

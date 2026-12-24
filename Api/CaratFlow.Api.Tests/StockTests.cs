@@ -266,6 +266,44 @@ public sealed class StockTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(12345.50m, auditor.Data!.CostAmount);
     }
 
+    // ---- finding a tag by its number ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_tag_typed_in_lower_case_is_found_by_its_number()
+    {
+        var tag = (await SaveOk(Header(2m))).Tag;
+        var response = await _http.SendJsonAsync($"/api/stock/tags/by-no/{tag.TagNo.ToLowerInvariant()}", null, _cashier, HttpMethod.Get);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        Assert.Equal(tag.Id, (await response.ReadAsync<TagDto>()).Data!.Id);
+    }
+
+    /// <summary>
+    /// The counter's lookup and the bills list's tag filter use the unique index on tag_no; <c>upper(tag_no)</c> could
+    /// not, and read every tag of the branch.
+    /// </summary>
+    [Theory]
+    [InlineData("counter")]
+    [InlineData("bills list")]
+    public async Task Finding_a_tag_by_number_uses_the_unique_index(string where)
+    {
+        await using var conn = db.OpenClient(Client);
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        // A shop's worth of tags, so the planner has a choice; all of it (statistics included) is rolled back.
+        await conn.ExecuteAsync("""
+            INSERT INTO inventory.tag (tag_no, branch_id, category_id, purity_id, touch_percent, gross_wt, stone_wt, net_wt, fine_wt, making_type, making_value, received_on)
+            SELECT @Prefix || lpad(n::text, 5, '0'), @Branch, @Category, @Purity, 91.6, 5, 0, 5, 4.58, 'FIXED', 100, CURRENT_DATE
+            FROM generate_series(1, 5000) n;
+            ANALYZE inventory.tag;
+            """, new { Prefix = _prefix, Branch = Client.HomeBranchId, Category = _category, Purity = _purity }, tx);
+        var sql = where == "counter"
+            ? TagQueries.HeadByNo
+            : $"SELECT i.id FROM sales.invoice i WHERE i.branch_id = @Branch AND {CaratFlow.Api.Sales.Invoices.InvoiceList.TagFilter}";
+        var plan = string.Join('\n', await conn.QueryAsync<string>("EXPLAIN " + sql,
+            new { Branch = Client.HomeBranchId, TagNo = $"{_prefix.ToLowerInvariant()}00042", f_tag = $"{_prefix}00042" }, tx));
+        Assert.True(plan.Contains("tag_tag_no_key") && !plan.Contains("Seq Scan on tag t"), plan);
+    }
+
     // ---- edit, movements, guards ------------------------------------------------------------------------------
 
     [Fact]

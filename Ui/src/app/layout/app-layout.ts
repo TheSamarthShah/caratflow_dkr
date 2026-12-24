@@ -7,6 +7,7 @@ import { MsgPipe } from '../shared/pipes/msg.pipe';
 import { APP_MENU_PANEL_ID, AppMenuPanel } from './app-menu-panel/app-menu-panel';
 import { menuFor } from './app-menu';
 import { RateChips } from './rate-chips/rate-chips';
+import { SessionBanner } from './session-banner/session-banner';
 
 /**
  * The app frame: a top bar (brand → home, the screen menu, the user) above the routed screen.
@@ -15,7 +16,7 @@ import { RateChips } from './rate-chips/rate-chips';
  */
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, MatIcon, MsgPipe, AppMenuPanel, RateChips],
+  imports: [RouterOutlet, RouterLink, MatIcon, MsgPipe, AppMenuPanel, RateChips, SessionBanner],
   templateUrl: './app-layout.html',
   styleUrl: './app-layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

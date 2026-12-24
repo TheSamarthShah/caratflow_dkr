@@ -49,7 +49,15 @@ export const TAG_ENTITY: EntityDef = {
   fields: [
     { name: 'id', label: 'TAG_ID', type: 'number', key: 'auto', access: 'hidden' },
     { name: 'tagNo', label: 'TAG_NO', type: 'text', access: 'read', modes: { Add: 'hidden', Copy: 'hidden' } },
-    { name: 'status', label: 'TAG_STATUS', type: 'text', access: 'read', modes: { Add: 'hidden', Copy: 'hidden' } },
+    // A select, read only, so the stored code is shown in words (its formatter shows the option's text).
+    {
+      name: 'status', label: 'TAG_STATUS', type: 'select', access: 'read', modes: { Add: 'hidden', Copy: 'hidden' },
+      options: [
+        { code: 'IN_STOCK', label: 'TAG_STATUS_IN_STOCK' },
+        { code: 'SOLD', label: 'TAG_STATUS_SOLD' },
+        { code: 'REMOVED', label: 'TAG_STATUS_REMOVED' },
+      ],
+    },
     { name: 'categoryId', label: 'TAG_CATEGORY', type: 'lookup', storage: 'number', required: true, lookup: CATEGORY_LOOKUP },
     { name: 'categoryName', label: 'TAG_CATEGORY', type: 'text', access: 'hidden' },
     { name: 'metalType', label: 'TAG_METAL', type: 'text', access: 'hidden' },

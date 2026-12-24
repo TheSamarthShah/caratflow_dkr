@@ -1,0 +1,11 @@
+{
+  "name": "caratflow-e2e",
+  "private": true,
+  "description": "Browser tests of the real app (UI + NGINX + API + PostgreSQL). Run through ./run.sh.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

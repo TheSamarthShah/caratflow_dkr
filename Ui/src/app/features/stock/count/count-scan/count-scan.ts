@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
@@ -69,7 +69,9 @@ export class CountScan {
   readonly countKeys = COUNT_KEYS;
   readonly canManage = this.session.can(Permission.stockCountManage);
 
-  readonly outbox = new CountOutbox(branchScopeFromToken(this.session.accessToken()) ?? '', this.session.session()?.fullName ?? '');
+  /** Who scans here (`{client}:{user}:{branch}`): the scans are only ever sent with this person's own token. */
+  private readonly person = branchScopeFromToken(this.session.accessToken()) ?? '';
+  readonly outbox = new CountOutbox(this.person, this.session.session()?.fullName ?? '');
   /** Items are scan keys; the scans themselves are in the outbox. */
   readonly queue = new ScanQueue((key) => this.send(key));
   private readonly timing = new KeyTiming();
@@ -130,7 +132,9 @@ export class CountScan {
       { id: 'noted', label: 'COUNT_NOTED', shortcut: COUNT_KEYS.noted, enabled: computed(() => this.outbox.refused().length > 0),
         run: () => { this.outbox.forgetRefused(); this.focusBox(); } },
       ...(this.canManage ? [
-        { id: 'end', label: 'COUNT_CLOSE', shortcut: COUNT_KEYS.end, enabled: open, run: () => this.end() },
+        // releaseFirst: F9 asks, and a FRESH F9 closes or cancels. A held F9, also where its repeats come without the
+        // `repeat` flag, never asks and confirms in one go (ScreenAction.releaseFirst).
+        { id: 'end', label: 'COUNT_CLOSE', shortcut: COUNT_KEYS.end, enabled: open, releaseFirst: true, run: () => this.end() },
         { id: 'cancelCount', label: 'COUNT_CANCEL', shortcut: COUNT_KEYS.cancelCount, enabled: open, run: () => this.askCancel() },
         { id: 'back', label: 'BILL_BACK', shortcut: this.keys.cancel, enabled: computed(() => !!this.panel() && !this.ending()), run: () => this.back() },
       ] : []),
@@ -139,6 +143,11 @@ export class CountScan {
     // Scans this person left behind (a refresh, a lost connection, an expired session): sent first, in their order.
     for (const key of this.outbox.waiting()) this.lastSent = this.queue.push(key);
     void this.refresh();
+
+    // The one thing sent by itself when a sign-in comes back (SessionService): this person's waiting scans.
+    effect(() => {
+      if (branchScopeFromToken(this.session.accessToken()) === this.person) untracked(() => void this.queue.retry());
+    });
 
     const poll = setInterval(() => { if (!this.document.hidden) void this.refresh(); }, COUNT_POLL_MS);
     const online = () => void this.queue.retry();
@@ -250,6 +259,12 @@ export class CountScan {
   private async send(key: string): Promise<ScanResult> {
     const scan = this.outbox.get(key);
     if (!scan) return 'refused';
+    if (branchScopeFromToken(this.session.accessToken()) !== this.person) {
+      // This tab's sign-in is over, or the browser now belongs to someone else (SessionService "Another user"): the
+      // scan waits, and goes by itself once its own person is signed in again (the effect in the constructor).
+      if (!this.gone) this.stopText.set(this.text('SESSION_NOT_SIGNED_IN'));
+      return 'keep';
+    }
     try {
       const answer = await this.api.scan(scan.countId, { scanKey: key, code: scan.code, typed: scan.typed, waitedMs: Math.max(0, Date.now() - scan.at) });
       this.outbox.remove(key);
@@ -330,7 +345,8 @@ export class CountScan {
   }
 
   /**
-   * F9: the first press asks, with fresh numbers; the second one closes. A held key repeats, which the registry ignores.
+   * F9: the first press asks, with fresh numbers; the second, fresh one closes. A held key, flagged as a repeat or not,
+   * is ignored by the registry (releaseFirst).
    * With text in the box it only sends that, whatever is open: the person has not seen its answer yet.
    */
   private async end(): Promise<void> {

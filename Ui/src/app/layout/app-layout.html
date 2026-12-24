@@ -22,15 +22,20 @@
         <span class="app-topbar__sep" aria-hidden="true">·</span>
         <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">storefront</mat-icon>{{ s.branchName }}
       </span>
-      <a class="app-topbar__btn" routerLink="/account/password" data-cf-action="changePassword">
-        <mat-icon fontSet="material-symbols-outlined">key</mat-icon>{{ 'MENU_CHANGE_PASSWORD' | msg }}
-      </a>
+      <!-- Not while another person is signed in in this browser: a password change sets a new cookie, theirs. -->
+      @if (!session.otherUser()) {
+        <a class="app-topbar__btn" routerLink="/account/password" data-cf-action="changePassword">
+          <mat-icon fontSet="material-symbols-outlined">key</mat-icon>{{ 'MENU_CHANGE_PASSWORD' | msg }}
+        </a>
+      }
       <button type="button" class="app-topbar__btn" data-cf-action="signOut" (click)="signOut()">
         <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>{{ 'MENU_SIGN_OUT' | msg }}
       </button>
     }
   </div>
 </header>
+
+<app-session-banner />
 
 @if (session.signedIn()) {
   <app-menu-panel [groups]="menu()" />

@@ -101,6 +101,11 @@ export interface CfDataSource<T> {
   list(query: GridQuery): Promise<{ rows: T[]; total: number }>;
   get(key: unknown): Promise<T>;
   save(changes: SaveObj<T>): Promise<SaveOutcome>;
+  /**
+   * Optional: words for an error `list` or `get` threw, e.g. the server's "your role does not allow this". Null or
+   * absent: the template's general "could not load" text.
+   */
+  describeError?(error: unknown): string | null;
 }
 
 export interface SaveOutcome {
