@@ -63,7 +63,8 @@ test('Ravi signs in in a second tab: a save of Meena\'s that meets a 401 is neve
   const banner = c.page.locator('[data-cf-part=sessionBanner]');
   await expect(banner).toContainText(staff().cashier2.fullName);
   await expect(banner).toContainText(staff().cashier1.fullName);
-  await expect(c.page.locator('[data-cf-field=user]')).toContainText(staff().cashier1.fullName);
+  // Her token is gone (dropped, never refreshed as Ravi): the top bar names nobody; the banner says who is who.
+  await expect(c.page.locator('[data-cf-field=user]')).toHaveCount(0);
   await meena.watch.visit('another user signed in in tab 2');
 
   // Meena signs in again from the banner (a new tab, filled with HER login): her tab goes on by itself, and the bill
