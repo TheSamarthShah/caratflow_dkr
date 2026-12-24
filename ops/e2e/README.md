@@ -30,9 +30,12 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 06 | F9 / F4 held down or hit fast (also repeats without the repeat flag) |
 | 07 | Back, reload, closing the tab with a half-made bill |
 | 08 | A cashier types the addresses of manager screens: never the cost price |
-| 09 | The sign-in ends in the middle of a bill (known bug) |
-| 10 | Small known bugs (raw text keys, cursor lost) |
+| 09 | The sign-in ends in the middle of a bill: Keep editing, Sign in again in a new tab, the bill held under the same name |
+| 10 | Small bugs that were found here, now fixed: texts in words, the cursor, F6 on the bills list, screens a cashier may not open |
 | 11 | Two people in one browser: another user signs in in a second tab; sign-out in the wrong tab; the same person in two tabs |
+| 12 | A bill with old gold taken in (valued at the fine gold's buy rate) and the rest paid by card with its slip number |
+| 13 | An estimate: saved, printed, turned into a bill of one of its two pieces, "Part sold" |
+| 14 | A stock count day: two windows, a lost connection, a piece sold meanwhile, one missing; the cashier sees nothing expected |
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.

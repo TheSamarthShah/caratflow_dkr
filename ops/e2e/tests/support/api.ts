@@ -120,6 +120,23 @@ export class Api {
     return { id: saved.tag.id, tagNo: saved.tag.tagNo, gross: p.gross, makingPerGram: p.makingPerGram };
   }
 
+  /** A gold category of the spec's own, so a stock count of it holds only the spec's pieces. Returns its code. */
+  async addCategory(name: string): Promise<string> {
+    const letters = () => Array.from({ length: 6 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
+    const code = `E2E${letters()}`;
+    await this.post('inventory/categories/save', {
+      add: [{ code, name, metalType: 'GOLD', tagPrefix: letters(), defaultMakingType: 'PER_GRAM', defaultMakingValue: '450', isActive: true }],
+      update: [], delete: [],
+    });
+    return code;
+  }
+
+  /** Cancels the branch's open stock count, if any (one left by a failed run would stop the next one starting). */
+  async cancelOpenCount(reason: string): Promise<void> {
+    const counts = await this.post<{ id: number; status: string }[]>('stock/counts/list', { page: { index: 0, size: 20 } });
+    for (const c of counts ?? []) if (c.status === 'OPEN') await this.post(`stock/counts/${c.id}/cancel`, { reason });
+  }
+
   async tag(id: number): Promise<any> {
     return this.get(`stock/tags/${id}`);
   }

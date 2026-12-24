@@ -1,10 +1,10 @@
-import { Counter, expect, test, readStrip } from './support/fixtures';
+import { Counter, expect, readStrip, test } from './support/fixtures';
 import { field } from './support/screen';
 import { prepare } from './support/setup';
 
 /**
- * Small app bugs found while building these tests, one test each, marked as expected failures (test.fail). Each states
- * what SHOULD happen. When the bug is fixed the test turns red ("expected to fail but passed"): then remove knownBug().
+ * Small app bugs found while building these tests, one test each: they were marked as expected failures (knownBug())
+ * until fixed on fixes-1. Each states what should happen. A new one starts with knownBug() again (support/fixtures.ts).
  */
 
 test('a piece saved without HUID: the warning is in words, not the raw key HUID_MISSING', async ({ desks }) => {
