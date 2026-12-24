@@ -20,7 +20,11 @@ export const CASH_COUNT: EntityDef = {
   rowKey: 'countKey',
   fields: [
     ...noteFields,
-    { name: 'coins', label: 'CASH_COINS', type: 'number', scale: 2, min: 0, prefix: 'UNIT_INR', defaults: { add: 0 } },
+    // A rupee amount, not a count: coins come in too many kinds to count one by one (₹1, 2, 5, 10, 20).
+    {
+      name: 'coins', label: 'CASH_COINS_TOTAL', type: 'number', scale: 2, min: 0, prefix: 'UNIT_INR', hint: 'CASH_COINS_HINT',
+      defaults: { add: 0 },
+    },
     {
       name: 'counted', label: 'CASH_COUNTED', type: 'number', scale: 2, access: 'read', prefix: 'UNIT_INR',
       formula: 'line500 + line200 + line100 + line50 + line20 + line10 + coins',
