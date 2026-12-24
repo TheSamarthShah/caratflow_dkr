@@ -25,6 +25,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         StockList, StockGet, StockSave, StockRemove, PurityList, PuritySave, CategorySave, StoneTypeSave,
         SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
         EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
+        CountOpen, CountScan, CountStart, CountClose, CountCancel, CountList, CountGet, CountPieces,
     }
 
     private static readonly Act[] ReadOnly =
@@ -39,17 +40,22 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate,
          Act.StockSave, Act.StockRemove, Act.CategorySave, Act.StoneTypeSave, .. Billing];
 
+    /// <summary>Stock counts (D20): a cashier scans, only these start and end one, and an auditor looks.</summary>
+    private static readonly Act[] CountScanning = [Act.CountOpen, Act.CountScan];
+    private static readonly Act[] CountLooking = [Act.CountList, Act.CountGet, Act.CountPieces];
+    private static readonly Act[] CountManaging = [.. CountScanning, Act.CountStart, Act.CountClose, Act.CountCancel, .. CountLooking];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
     /// <summary>The approved table.</summary>
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
-        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave],
-        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave],
-        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites],
-        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing],
-        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory],
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging],
+        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning],
+        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
 
@@ -118,8 +124,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             var expected = act switch
             {
                 Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
+                // No count has id 0, and no category: both are looked up after the permission. Nothing is really started.
+                Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces => HttpStatusCode.NotFound,
                 Act.SalesPost => HttpStatusCode.Conflict,
-                Act.EstimatesSave => HttpStatusCode.UnprocessableEntity,
+                Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 _ => HttpStatusCode.OK,
             };
             Assert.True(response.StatusCode == expected, $"{login} {act}: expected {expected}, got {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
@@ -230,6 +238,14 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.EstimatesSave => _http.SendJsonAsync("/api/sales/estimates/save", new { }, token),
             Act.EstimatesPrint => _http.SendJsonAsync("/api/sales/estimates/0/print", null, token, HttpMethod.Get),
             Act.EstimatesForBill => _http.SendJsonAsync("/api/sales/estimates/0/for-bill", null, token, HttpMethod.Get),
+            Act.CountOpen => _http.SendJsonAsync("/api/stock/counts/open", null, token, HttpMethod.Get),
+            Act.CountScan => _http.SendJsonAsync("/api/stock/counts/0/scans", new { scanKey = Guid.NewGuid(), code = "X" }, token),
+            Act.CountStart => _http.SendJsonAsync("/api/stock/counts/start", new { categoryId = 0 }, token),
+            Act.CountClose => _http.SendJsonAsync("/api/stock/counts/0/close", new { }, token),
+            Act.CountCancel => _http.SendJsonAsync("/api/stock/counts/0/cancel", new { reason = "test" }, token),
+            Act.CountList => _http.SendJsonAsync("/api/stock/counts/list", new { }, token),
+            Act.CountGet => _http.SendJsonAsync("/api/stock/counts/0", null, token, HttpMethod.Get),
+            Act.CountPieces => _http.SendJsonAsync("/api/stock/counts/0/pieces", new { }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }
