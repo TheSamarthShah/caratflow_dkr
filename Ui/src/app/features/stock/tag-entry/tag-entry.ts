@@ -130,6 +130,8 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   private readonly attempted = signal(false);
 
   readonly moveValue = signal<Row>({});
+  /** A Remove reason to start from, e.g. "Missing at stock count 12 (24/12/2026)" (D20). The person still presses Remove. */
+  readonly moveInitial = signal<Row>({});
   readonly moveMessages = signal<readonly FieldMessage[]>([]);
   readonly moving = signal(false);
   readonly showMove = computed(() => this.canMove && this.tag()?.status === 'IN_STOCK');
@@ -246,6 +248,8 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     this.stoneRows.set(tag.stones);
     this.huidRows.set(tag.huids);
     this.moveValue.set({});
+    const reason = (this.location.getState() as { removeReason?: unknown } | null)?.removeReason;
+    this.moveInitial.set(typeof reason === 'string' ? { reason } : {});
   }
 
   /** A blank tag, prefilled with `keep` (Save and next keeps category, purity, making, supplier, date). */

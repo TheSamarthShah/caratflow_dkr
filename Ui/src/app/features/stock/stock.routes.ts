@@ -7,6 +7,10 @@ import { cfUnsavedChangesGuard } from '@cf/ui/templates';
  */
 export const STOCK_ROUTES: Routes = [
   { path: '', title: 'STOCK_TITLE', loadComponent: () => import('./stock-list/stock-list').then((m) => m.StockList) },
+  // The scanning screen has no id: it always works on the branch's one open count, so a cashier can open it without the list.
+  { path: 'count', title: 'COUNT_MENU', loadComponent: () => import('./count/count-scan/count-scan').then((m) => m.CountScan) },
+  { path: 'counts', title: 'COUNTS_TITLE', loadComponent: () => import('./count/count-list/count-list').then((m) => m.CountList) },
+  { path: 'counts/:id', title: 'COUNT_RESULT', loadComponent: () => import('./count/count-result/count-result').then((m) => m.CountResult) },
   {
     path: 'tag/new',
     title: 'TAG_NEW',
