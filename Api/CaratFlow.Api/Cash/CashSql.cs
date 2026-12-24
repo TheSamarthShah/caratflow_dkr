@@ -1,0 +1,178 @@
+using CaratFlow.Api.Sales.Invoices;
+
+namespace CaratFlow.Api.Cash;
+
+/// <summary>
+/// The day close's SQL (D21). Expected cash is built from <see cref="DrawerSums"/>, the bills list's own queries, never from
+/// a second copy. Parameters: <c>@cf_branch</c>; the range <c>@d_from</c>..<c>@d_to</c>; the previous closing <c>@prev</c>
+/// and its range <c>@p_from</c>..<c>@p_to</c> (NULL for the first closing: then nothing is late).
+/// </summary>
+public static class CashSql
+{
+    private const string Bills = DrawerSums.BranchBills;
+
+    private static string Received(string from, string to) =>
+        DrawerSums.Received(Bills, $"i.invoice_date BETWEEN {from}::date AND {to}::date");
+
+    private static string Refunded(string from, string to) =>
+        DrawerSums.Refunded(Bills, $"r.refunded_on BETWEEN {from}::date AND {to}::date");
+
+    /// <summary>
+    /// Entries of a range. Money taken out AT a closing (closing_id) is left out everywhere, also from late cash: the
+    /// closing already took it off what it carried forward.
+    /// </summary>
+    private static string Entries(string from, string to) => $"""
+        SELECT COALESCE(sum(amount) FILTER (WHERE direction = 'IN'), 0) AS amt_in,
+               COALESCE(sum(amount) FILTER (WHERE direction = 'OUT'), 0) AS amt_out, count(*)::int AS n
+        FROM cash.movement
+        WHERE branch_id = @cf_branch AND closing_id IS NULL AND business_day BETWEEN {from}::date AND {to}::date
+        """;
+
+    private static string Mode(string cte, string mode) => $"""COALESCE((SELECT "Amount" FROM {cte} WHERE "Mode" = '{mode}'), 0)""";
+
+    /// <summary>
+    /// The CTEs that end in <c>parts</c>: one row with every part of the expected amount and the rows it saw. Used in ONE
+    /// statement, so it is one snapshot: as the count's <c>INSERT .. SELECT</c>, or to compare a count with now.
+    /// <para>
+    /// Late cash = the previous closing's days summed again now, minus what its count stored: a bill, a void or an entry dated
+    /// a day that was already counted. It is final once that day is over, because every date is the day of the write.
+    /// </para>
+    /// </summary>
+    private static readonly string Parts = $"""
+        rec AS ({Received("@d_from", "@d_to")}),
+        ref AS ({Refunded("@d_from", "@d_to")}),
+        mv AS ({Entries("@d_from", "@d_to")}),
+        prec AS ({Received("@p_from", "@p_to")}),
+        pref AS ({Refunded("@p_from", "@p_to")}),
+        pmv AS ({Entries("@p_from", "@p_to")}),
+        prev AS (
+            SELECT k.bills_cash, k.refunds_cash, k.other_in, k.other_out, cl.carried_forward
+            FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
+            WHERE cl.id = @prev::bigint AND cl.branch_id = @cf_branch),
+        parts AS (
+            SELECT COALESCE((SELECT carried_forward FROM prev), 0) AS opening,
+                   CASE WHEN EXISTS (SELECT 1 FROM prev) THEN
+                         ({Mode("prec", "CASH")} - (SELECT bills_cash FROM prev))
+                       - ({Mode("pref", "CASH")} - (SELECT refunds_cash FROM prev))
+                       + ((SELECT amt_in FROM pmv) - (SELECT other_in FROM prev))
+                       - ((SELECT amt_out FROM pmv) - (SELECT other_out FROM prev))
+                   ELSE 0 END AS late,
+                   {Mode("rec", "CASH")} AS bills_cash,
+                   {Mode("ref", "CASH")} AS refunds_cash,
+                   (SELECT amt_in FROM mv) AS other_in,
+                   (SELECT amt_out FROM mv) AS other_out,
+                   {Mode("rec", "CARD")} - {Mode("ref", "CARD")} AS card_total,
+                   {Mode("rec", "UPI")} - {Mode("ref", "UPI")} AS upi_total,
+                   {Mode("rec", "BANK")} - {Mode("ref", "BANK")} AS bank_total,
+                   {Mode("rec", "CHEQUE")} - {Mode("ref", "CHEQUE")} AS cheque_total,
+                   (SELECT count(DISTINCT i.id)::int FROM sales.invoice i JOIN sales.invoice_payment pm ON pm.invoice_id = i.id
+                    WHERE {Bills} AND pm.mode = 'CASH' AND i.invoice_date BETWEEN @d_from::date AND @d_to::date) AS bills_seen,
+                   (SELECT count(*)::int FROM sales.invoice_refund r JOIN sales.invoice i ON i.id = r.invoice_id
+                    WHERE {Bills} AND r.mode = 'CASH' AND r.refunded_on BETWEEN @d_from::date AND @d_to::date) AS refunds_seen,
+                   (SELECT n FROM mv) AS entries_seen)
+        """;
+
+    /// <summary>The count: its notes, and the snapshot, in one statement under the branch lock.</summary>
+    public static readonly string InsertCount = $"""
+        WITH {Parts}
+        INSERT INTO cash.count (branch_id, business_day, count_no, count_key, notes_500, notes_200, notes_100, notes_50, notes_20,
+                                notes_10, coins, prev_closing_id, from_day, opening, late, bills_cash, refunds_cash, other_in,
+                                other_out, expected, bills_seen, refunds_seen, entries_seen, card_total, upi_total, bank_total,
+                                cheque_total, card_slip, upi_slip)
+        SELECT @cf_branch, @d_to::date, @CountNo, @CountKey, @Notes500, @Notes200, @Notes100, @Notes50, @Notes20, @Notes10, @Coins,
+               @prev::bigint, @d_from::date, p.opening, p.late, p.bills_cash, p.refunds_cash, p.other_in, p.other_out,
+               p.opening + p.late + p.bills_cash - p.refunds_cash + p.other_in - p.other_out,
+               p.bills_seen, p.refunds_seen, p.entries_seen, p.card_total, p.upi_total, p.bank_total, p.cheque_total,
+               @CardSlip, @UpiSlip
+        FROM parts p
+        RETURNING id
+        """;
+
+    /// <summary>The rows a count's range holds now, to say what came after the count.</summary>
+    public static readonly string SeenNow = $"""
+        WITH {Parts}
+        SELECT bills_seen AS "Bills", refunds_seen AS "Refunds", entries_seen AS "Entries" FROM parts
+        """;
+
+    /// <summary>Does <c>@from</c>..<c>@to</c> hold a day no closing covers? Closings' ranges never overlap (each starts the day
+    /// after the one before), so the days covered can simply be added up.</summary>
+    public const string TouchesOpenDay = """
+        SELECT COALESCE(sum(LEAST(k.business_day, @to::date) - GREATEST(k.from_day, @from::date) + 1), 0) < (@to::date - @from::date + 1)
+        FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
+        WHERE cl.branch_id = @cf_branch AND k.from_day <= @to::date AND k.business_day >= @from::date
+        """;
+
+    /// <summary>The branch's last closing, with its range.</summary>
+    public const string LastClosing = """
+        SELECT cl.id AS "Id", cl.business_day AS "Day", k.from_day AS "FromDay",
+               (SELECT u.full_name FROM core.users u WHERE u.id = cl.created_by) AS "By", cl.created_at AS "At"
+        FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
+        WHERE cl.branch_id = @cf_branch
+        ORDER BY cl.business_day DESC LIMIT 1
+        """;
+
+    public const string CountColumns = """
+        k.id AS "Id", k.business_day AS "BusinessDay", k.count_no::int AS "CountNo",
+        k.notes_500 AS "Notes500", k.notes_200 AS "Notes200", k.notes_100 AS "Notes100", k.notes_50 AS "Notes50",
+        k.notes_20 AS "Notes20", k.notes_10 AS "Notes10", k.coins AS "Coins", k.counted AS "Counted",
+        k.from_day AS "FromDay", k.prev_closing_id AS "PrevClosingId",
+        (SELECT pc.business_day FROM cash.closing pc WHERE pc.id = k.prev_closing_id) AS "PrevDay",
+        k.opening AS "Opening", k.late AS "Late", k.bills_cash AS "BillsCash", k.refunds_cash AS "RefundsCash",
+        k.other_in AS "OtherIn", k.other_out AS "OtherOut", k.expected AS "Expected", k.difference AS "Difference",
+        k.card_total AS "CardTotal", k.upi_total AS "UpiTotal", k.bank_total AS "BankTotal", k.cheque_total AS "ChequeTotal",
+        k.card_slip AS "CardSlip", k.upi_slip AS "UpiSlip",
+        k.bills_seen AS "BillsSeen", k.refunds_seen AS "RefundsSeen", k.entries_seen AS "EntriesSeen",
+        k.created_at AS "CreatedAt", (SELECT u.full_name FROM core.users u WHERE u.id = k.created_by) AS "CreatedBy"
+        """;
+
+    public const string ClosingColumns = """
+        cl.id AS "Id", cl.business_day AS "BusinessDay", cl.count_id AS "CountId", cl.reason AS "Reason",
+        cl.taken_out AS "TakenOut", cl.carried_forward AS "CarriedForward", cl.created_at AS "CreatedAt",
+        (SELECT u.full_name FROM core.users u WHERE u.id = cl.created_by) AS "CreatedBy"
+        """;
+
+    /// <summary>
+    /// An entry with its marks. "After the first count": a count of its day came before it, and the day's closing did not.
+    /// "After closing": its day was closed before it (late cash). Both compare clock_timestamp() values that were taken
+    /// under the branch lock (entries FOR SHARE, counts and closings FOR NO KEY UPDATE), so their order is the commit order.
+    /// </summary>
+    public const string MovementColumns = """
+        m.id AS "Id", m.business_day AS "BusinessDay", m.direction AS "Direction", m.kind AS "Kind", m.amount AS "Amount",
+        m.note AS "Note", m.corrects_id AS "CorrectsId",
+        (SELECT c.id FROM cash.movement c WHERE c.corrects_id = m.id) AS "CorrectedById", m.closing_id AS "ClosingId",
+        m.created_at AS "CreatedAt", (SELECT u.full_name FROM core.users u WHERE u.id = m.created_by) AS "CreatedBy",
+        (m.closing_id IS NULL
+         AND EXISTS (SELECT 1 FROM cash.count k WHERE k.branch_id = m.branch_id AND k.business_day = m.business_day AND k.created_at < m.created_at)
+         AND NOT EXISTS (SELECT 1 FROM cash.closing cl WHERE cl.branch_id = m.branch_id AND cl.business_day = m.business_day AND cl.created_at < m.created_at)) AS "AfterFirstCount",
+        (m.closing_id IS NULL
+         AND EXISTS (SELECT 1 FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
+                     WHERE cl.branch_id = m.branch_id AND m.business_day BETWEEN k.from_day AND cl.business_day AND cl.created_at < m.created_at)) AS "AfterClosing"
+        """;
+
+    /// <summary>
+    /// One row per day that has a count, with its latest count and its closing (if any). A day covered by a closing of
+    /// several days is in that closing's row (FromDay).
+    /// </summary>
+    public const string DayRows = """
+        SELECT k.business_day AS "BusinessDay", k.from_day AS "FromDay",
+               (SELECT count(*)::int FROM cash.count a WHERE a.branch_id = k.branch_id AND a.business_day = k.business_day) AS "Counts",
+               CASE WHEN k.count_no > 1 THEN (SELECT f.difference FROM cash.count f WHERE f.branch_id = k.branch_id
+                                              AND f.business_day = k.business_day AND f.count_no = 1) END AS "FirstDifference",
+               k.expected AS "Expected", k.counted AS "Counted", k.difference AS "Difference", k.late AS "Late",
+               k.card_slip - k.card_total AS "CardDiff", k.upi_slip - k.upi_total AS "UpiDiff",
+               (SELECT count(*)::int FROM cash.movement m
+                WHERE m.branch_id = k.branch_id AND m.closing_id IS NULL AND m.business_day = k.business_day
+                  AND m.created_at > (SELECT f.created_at FROM cash.count f WHERE f.branch_id = k.branch_id
+                                      AND f.business_day = k.business_day AND f.count_no = 1)
+                  AND (cl.id IS NULL OR m.created_at < cl.created_at)) AS "EntriesAfterFirstCount",
+               cl.id AS "ClosingId", cl.reason AS "Reason", cl.taken_out AS "TakenOut", cl.carried_forward AS "CarriedForward",
+               (SELECT u.full_name FROM core.users u WHERE u.id = cl.created_by) AS "ClosedBy", cl.created_at AS "ClosedAt"
+        FROM cash.count k
+        LEFT JOIN cash.closing cl ON cl.branch_id = k.branch_id AND cl.business_day = k.business_day
+        WHERE k.branch_id = @cf_branch AND k.business_day BETWEEN @from::date AND @to::date
+          -- the count the closing used, or the latest one of a day not closed
+          AND (k.id = cl.count_id OR (cl.id IS NULL AND k.count_no = (SELECT max(a.count_no) FROM cash.count a
+                                                                      WHERE a.branch_id = k.branch_id AND a.business_day = k.business_day)))
+        ORDER BY k.business_day DESC
+        """;
+}

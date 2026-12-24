@@ -370,4 +370,32 @@ public static class MessageCodes
     // Posted bills list
     /// <summary>A bill number search ends in at most 6 digits (field <c>number</c>).</summary>
     public const string InvoiceNumberTooLong = "INVOICE_NUMBER_TOO_LONG";
+
+    // Day close (Cash, migration 120, D21)
+    /// <summary>Cash entries, counts and closings never change (DB guard CFC01 → 409).</summary>
+    public const string CashAppendOnly = "CASH_APPEND_ONLY";
+    /// <summary>A correction must be the opposite of an entry that is not itself a correction (CFC02, field <c>correctsId</c>).</summary>
+    public const string CashCorrectionInvalid = "CASH_CORRECTION_INVALID";
+    /// <summary>The entry was corrected before (field <c>correctsId</c>, params <c>by</c>, <c>at</c>).</summary>
+    public const string CashAlreadyCorrected = "CASH_ALREADY_CORRECTED";
+    /// <summary>Bank and owner entries need OWNER, ADMIN or MANAGER (cash.takeOut; DB guard CFC03 → 403).</summary>
+    public const string CashRoleNotAllowed = "CASH_ROLE_NOT_ALLOWED";
+    /// <summary>Money taken out at a closing outside that closing, or not adding up (DB guard CFC04 → 409).</summary>
+    public const string CashClosingRowsLate = "CASH_CLOSING_ROWS_LATE";
+    /// <summary>Opening money once the branch has a closing: it comes from the last count (CFC05, field <c>kind</c>).</summary>
+    public const string CashOpeningAfterClosing = "CASH_OPENING_AFTER_CLOSING";
+    /// <summary>The day is on or before the branch's last closing (CFC06 → 409, params <c>day</c>).</summary>
+    public const string CashDayClosed = "CASH_DAY_CLOSED";
+    /// <summary>The count is not the latest of its day, or a closing came after it: count again (CFC07 → 409).</summary>
+    public const string CashCountNotLatest = "CASH_COUNT_NOT_LATEST";
+    /// <summary>The difference is above the shop's limit: say why (CFC08, field <c>reason</c>, params <c>limit</c>).</summary>
+    public const string CashReasonRequired = "CASH_REASON_REQUIRED";
+    /// <summary>Only today or yesterday can be closed, never a future day (field <c>day</c>).</summary>
+    public const string CashDayNotClosable = "CASH_DAY_NOT_CLOSABLE";
+    /// <summary>Someone else closed the day (HTTP 409, params <c>day</c>, <c>by</c>, <c>at</c> (IST)).</summary>
+    public const string CashAlreadyClosed = "CASH_ALREADY_CLOSED";
+    /// <summary>More taken out than was counted (field <c>toBank</c>, params <c>counted</c>).</summary>
+    public const string CashTakeOutTooMuch = "CASH_TAKE_OUT_TOO_MUCH";
+    /// <summary>The kind and direction of a new entry don't go together (field <c>kind</c>).</summary>
+    public const string CashKindInvalid = "CASH_KIND_INVALID";
 }

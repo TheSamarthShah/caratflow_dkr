@@ -71,6 +71,17 @@ public static class Permissions
     /// this list may shrink, never grow past that.
     /// </summary>
     public const string SalesVoid = "sales.void";
+
+    /// <summary>
+    /// Day close (D21): count the drawer and close the day, record opening money, money added, expenses and "other", and
+    /// correct them. The count is blind: the expected amount comes only in the answer to a count.
+    /// </summary>
+    public const string CashCount = "cash.count";
+    /// <summary>See every day with its counts, differences and entries, print it; and the bills list's cash sums of days
+    /// that are not closed yet (D21).</summary>
+    public const string CashView = "cash.view";
+    /// <summary>Money taken to the bank or by the owner, also at a closing (D21). The database checks the role too.</summary>
+    public const string CashTakeOut = "cash.takeOut";
 }
 
 /// <summary>
@@ -87,6 +98,9 @@ public static class RolePermissions
         [Permissions.StockEdit, Permissions.StockMove, Permissions.StockViewCost, Permissions.InventoryMasters,
          Permissions.StockCount, Permissions.StockCountManage, Permissions.StockCountView];
 
+    /// <summary>Day close of OWNER, ADMIN and MANAGER (D21). A CASHIER only counts; an AUDITOR only looks.</summary>
+    private static readonly string[] CashWork = [Permissions.CashCount, Permissions.CashView, Permissions.CashTakeOut];
+
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>
     {
@@ -95,23 +109,23 @@ public static class RolePermissions
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
-            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid,
+            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
         ],
         [Roles.Admin] =
         [
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
-            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid,
+            .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
         ],
         [Roles.Manager] =
         [
             .. ReadOnly, Permissions.RatesAdd,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid,
+            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
         ],
-        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid, Permissions.StockCount],
-        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost, Permissions.StockCountView],
+        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid, Permissions.StockCount, Permissions.CashCount],
+        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost, Permissions.StockCountView, Permissions.CashView],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> ReadOnlySet = ReadOnly.ToFrozenSet(StringComparer.Ordinal);

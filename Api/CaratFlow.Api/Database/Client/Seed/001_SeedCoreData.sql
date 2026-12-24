@@ -49,5 +49,6 @@ INSERT INTO core.system_settings (key, value, description)
 VALUES
     ('enabled_modules', '["core","inventory","sales","purchase","labour","orders","ledger","ai"]'::jsonb, 'Active modules for this deployment'),
     ('kyc_pan_threshold_inr', '200000'::jsonb, 'Transaction value in INR requiring customer PAN'),
-    ('estimate_valid_days', '0'::jsonb, 'Days an estimate''s price is good for (0 = that day only, at most 30)')
+    ('estimate_valid_days', '0'::jsonb, 'Days an estimate''s price is good for (0 = that day only, at most 30)'),
+    ('cash_difference_limit', '100'::jsonb, 'Largest cash difference (₹) a day may close with, without a reason (D21)')
 ON CONFLICT (key) DO NOTHING;
