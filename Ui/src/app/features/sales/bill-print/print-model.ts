@@ -11,6 +11,11 @@ export interface InvoicePrint {
   bill: InvoiceDto;
   taxSummary: TaxSummaryRow[];
   sums: LineSums;
+  /**
+   * Set = the page is an ESTIMATE (D19), not a bill: the same sheet with the band "ESTIMATE - NOT A BILL" and without
+   * everything that would make it look like a tax invoice. Made by estimateAsPrint().
+   */
+  estimate?: { no: string; validUntil: string };
 }
 
 export interface TaxSummaryRow {

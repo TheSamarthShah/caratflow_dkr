@@ -503,6 +503,24 @@
   }
 }
 
+// An estimate's band (D19): larger, and it must stay as low as the other bands (a quarter of the page at most).
+.bp-band--estimate strong,
+.bp[data-size='A5'] .bp-band--estimate strong {
+  font-size: 16pt;
+}
+
+.bp-band--estimate span {
+  font-size: 10pt;
+  font-weight: 600;
+}
+
+.bp-estimate-note {
+  margin: 1.5mm 0 0;
+  padding-top: 1mm;
+  border-top: 0.75pt solid #000;
+  font-weight: 600;
+}
+
 .bp-gold {
   margin-top: 2.5mm;
 

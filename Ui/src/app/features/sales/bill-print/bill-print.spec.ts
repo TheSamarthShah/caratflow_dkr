@@ -6,6 +6,7 @@ import { MessageService } from '../../../core/services/message.service';
 import { InvoiceDto } from '../bill/bill-model';
 import { BillPrint } from './bill-print';
 import { BillPrintService } from './bill-print.service';
+import { estimateAsPrint, EstimatePrint } from '../estimate/estimate-model';
 import { InvoicePrint } from './print-model';
 
 /** A posted bill as the print call answers it: two pieces, old gold, two payments, intra-state. */
@@ -167,6 +168,38 @@ describe('BillPrint', () => {
 
   it('shows the paper size as a named page', () => {
     expect(render(printData(), 'A5').at('.bp')!.dataset['size']).toBe('A5');
+  });
+});
+
+describe('an estimate on the same page (D19)', () => {
+  const estimate = (): InvoicePrint => {
+    const { bill, taxSummary, sums } = printData({ custGstin: '27AAAAA0000A1Z5' });
+    // Built from a paid bill on purpose: whatever is there, none of it may reach the estimate's page.
+    return estimateAsPrint({
+      taxSummary, sums,
+      estimate: { ...bill, estimateNo: 'MAIN/E2627/000007', estimateDate: '2026-12-23', validUntil: '2026-12-25' },
+    } as unknown as EstimatePrint);
+  };
+
+  it('repeats its band with the last day; no tax invoice, number, copy, payment, GSTIN, BIS licence or signature', () => {
+    const { root, text, at } = render(estimate());
+    expect(text('thead [data-cf-field="estimateBand"]')).toBe('PRINT_ESTIMATE_BAND');
+    expect(at('.bp-frame > thead [data-cf-field="validUntil"]')).not.toBeNull();
+    expect(text('[data-cf-field="estimateNo"]')).toBe('MAIN/E2627/000007');
+    expect(text('[data-cf-field="netPayable"]')).toBe('3,44,470.00');
+    expect(at('[data-cf-field="estimateNote"]')).not.toBeNull();
+    expect(text('[data-cf-part="oldGold"] caption')).toBe('PRINT_ESTIMATE_OLD_GOLD'); // not "received": the customer keeps it
+    for (const gone of ['[data-cf-part="payments"]', '[data-cf-field="invoiceNo"]', '[data-cf-field="copyLabel"]', '[data-cf-field="sampleBand"]',
+      '[data-cf-field="placeOfSupply"]', '.bp-sign']) expect(at(gone)).toBeNull();
+    const all = root.textContent!;
+    for (const word of ['PRINT_TAX_INVOICE', 'PRINT_GSTIN', 'PRINT_PAID', 'PRINT_BIS', 'PRINT_INVOICE', 'PRINT_NET_PAYABLE', 'UTR4321',
+      '24AAACG1234F1Z5', '27AAAAA0000A1Z5', 'HM/C-1234567', 'PAN']) expect(all).not.toContain(word);
+  });
+
+  it('shows no payment even when the data has one', () => {
+    const data = estimate();
+    data.bill.payments = [{ mode: 'CASH', amount: 500, reference: null }];
+    expect(render(data).at('[data-cf-part="payments"]')).toBeNull();
   });
 });
 
