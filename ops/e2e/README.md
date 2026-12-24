@@ -23,7 +23,7 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | Spec | What |
 |---|---|
 | 01 | The day by keyboard only: shop details, rate, three pieces, bill, post, list, print, void with refund, resale |
-| 02 | The same bill by mouse only (no Enter) |
+| 02 | The same bill by mouse only (no Enter); the manager reads the day's money, the cashier is shown it is hidden (D21) |
 | 03 | Two counters post the same piece / void the same bill at the same moment |
 | 04 | Answers to save, post and void lost once |
 | 05 | Rate changes between hold and post |
@@ -33,9 +33,10 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 09 | The sign-in ends in the middle of a bill: Keep editing, Sign in again in a new tab, the bill held under the same name |
 | 10 | Small bugs that were found here, now fixed: texts in words, the cursor, F6 on the bills list, screens a cashier may not open |
 | 11 | Two people in one browser: another user signs in in a second tab; sign-out in the wrong tab; the same person in two tabs |
-| 12 | A bill with old gold taken in (valued at the fine gold's buy rate) and the rest paid by card with its slip number |
-| 13 | An estimate: saved, printed, turned into a bill of one of its two pieces, "Part sold" |
+| 12 | A bill with old gold taken in (valued at the fine gold's buy rate) and the rest paid by card with its slip number; money read as the manager |
+| 13 | An estimate: saved, printed, turned into a bill of one of its two pieces, "Part sold"; money read as the manager |
 | 14 | A stock count day: two windows, a lost connection, a piece sold meanwhile, one missing; the cashier sees nothing expected |
+| 15 | A day close (D21): opening money, a cash bill, a UPI bill, a void, an expense; the cashier counts wrong, then right; the owner sees both counts and closes; a bill and an entry after the closing ("After the closing"). Runs last: it closes today. Late cash on the NEXT closing needs tomorrow, which the real clock can't give: CashDayTests covers it |
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.
