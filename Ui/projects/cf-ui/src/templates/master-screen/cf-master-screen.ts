@@ -367,7 +367,8 @@ export class CfMasterScreen implements CfScreenTemplate, CfDirtyAware {
       const key = mode === 'Edit' ? this.recordKey() : outcome.insertedKeys?.[0];
       void this.loadList(this.dataSource(), this.query());
 
-      if (andNew || key === undefined || key === null) {
+      // addOnly: a saved row can't be edited, so the next new one starts (22K, 18K, silver typed one after another).
+      if (andNew || this.config().addOnly || key === undefined || key === null) {
         this.load('Add', {});
       } else {
         // Save & Stay: reload, so the form shows what the SERVER stored (normalised code, new rowVersion).

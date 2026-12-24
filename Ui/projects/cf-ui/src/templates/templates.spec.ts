@@ -362,6 +362,20 @@ describe('cf-master-screen: the cursor when the screen opens', () => {
     expect(items().queries.length).toBe(2);
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('addOnly: after Save the next new record is open with the cursor on its first field', async () => {
+    setup('rates');
+    await settle();
+    await type('code', 'k22');
+    await type('name', '22 carat');
+    (document.activeElement as HTMLElement | null)?.blur();
+    await run('save');
+
+    expect(items().saves.length).toBe(1);
+    expect(mode()).toBe('CF_MODE_ADD'); // a saved rate can't be edited, so the next one starts
+    expect(input('code').value).toBe('');
+    expect(activeField()).toBe('code');
+  });
 });
 
 // ------------------------------------------------------------------ config.commands (provideCfMasterCommands)

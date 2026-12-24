@@ -1348,6 +1348,12 @@ describe('printing', () => {
     return render(42);
   };
 
+  it('a posted bill opened by its address has the cursor on the bill (its posted panel), not nowhere', async () => {
+    const { at } = await openPosted();
+    expect(at('[data-cf-part="posted"]')).not.toBeNull();
+    expect(document.activeElement).toBe(at('[data-cf-part="posted"]'));
+  });
+
   it('Ctrl+P on a draft says "Post the bill first", prints nothing and never lets the browser print the screen', async () => {
     const codes = shownCodes();
     const { scan, key, settle } = await render();

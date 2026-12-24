@@ -535,7 +535,8 @@ export class Bill implements CfScreenTemplate {
     } finally {
       if (this.busyWork === work) this.busy.set(null);
     }
-    if (this.busyWork === work) this.focusLater(() => this.scanInput()?.nativeElement.focus());
+    // A POSTED or VOID bill has no scan box: the cursor goes to its posted panel, so Tab, F4 and Ctrl+P start there.
+    if (this.busyWork === work) this.focusLater(() => (this.scanInput() ?? this.postedPanel())?.nativeElement.focus());
   }
 
   /**
