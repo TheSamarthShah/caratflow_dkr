@@ -32,4 +32,13 @@ export class SessionBanner {
     }
     return this.session.signedIn() ? null : { code: 'SESSION_TAB_ENDED', params: { owner: owner.fullName, other: '', until: '' } };
   });
+
+  /**
+   * The sign-in in a NEW tab, so this one keeps its screen and its work. When the same person signs in there, this tab
+   * goes on by itself (SessionService); nothing is sent by itself. `noopener`: the new tab gets no handle on this one.
+   */
+  protected signInAgain(): void {
+    this.session.prepareSignInAgain();
+    window.open('/?again=1', '_blank', 'noopener');
+  }
 }

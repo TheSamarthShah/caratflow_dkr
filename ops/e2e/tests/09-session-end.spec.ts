@@ -1,19 +1,18 @@
 import { randomBytes } from 'node:crypto';
-import { Counter, expect, knownBug, test } from './support/fixtures';
+import { Counter, expect, test } from './support/fixtures';
 import { Api } from './support/api';
-import { draftsWithTag, prepare } from './support/setup';
+import { billIdOf, createdBy, draftsWithTag, prepare } from './support/setup';
 
 /**
  * The sign-in ends in the middle of a bill (here: the owner resets the cashier's password, which ends every session of
  * that login). Is the half-made bill lost?
  *
- * KNOWN BUG (medium): the counter keeps the bill on screen ("Keep editing"), but after the cashier signs in again in
- * another tab of the same browser, the bill's tab still sends the old, ended session: every hold answers 401, so the bill
- * can never be saved and is lost. (session.service follows the other tab's sign-OUT through the storage event, not its
- * sign-in.) Expected: once signed in again, the kept bill can be held. A login of its own, so other tests keep theirs.
+ * The counter keeps the bill on screen ("Keep editing"); a banner offers "Sign in again", which opens the sign-in in a
+ * new tab. Once the same person signs in there, the bill's tab goes on by itself and F10 holds the bill, under that
+ * person's name. (Before the fix the tab kept the ended session: every hold answered 401.) A login of its own, so other
+ * tests keep theirs.
  */
 test('sign-in ends in the middle of a bill: the bill is kept and can be held after signing in again', async ({ desks }) => {
-  const reached = knownBug('a bill kept after the session ended cannot be saved even after signing in again (401)');
   const [tag] = await prepare('7900', ['2.222']);
   const login = `e2e.late${randomBytes(2).toString('hex')}`;
   const first = `E2e-${randomBytes(8).toString('hex')}`;
@@ -42,21 +41,30 @@ test('sign-in ends in the middle of a bill: the bill is kept and can be held aft
   await c.desk.key('Enter');
   await expect(c.lineRow(tag.tagNo)).toBeVisible();
 
-  // Signing in again, in a second tab of the same browser (the bill's tab keeps the bill).
-  const tab = await desk.context.newPage();
-  await tab.goto('/');
-  await expect(tab.locator('[data-cf-field=loginName]')).toBeVisible();
-  await tab.locator('[data-cf-field=loginName]').fill(login);
+  // The banner says the sign-in ended and offers to sign in again, in a new tab (the bill's tab keeps the bill).
+  const banner = p.locator('[data-cf-part=sessionBanner]');
+  await expect(banner).toBeVisible();
+  await c.desk.watch.visit('sign-in ended, bill kept');
+  const opened = desk.context.waitForEvent('page');
+  await banner.locator('[data-cf-action=signInAgain]').click();
+  const tab = await opened;
+  await tab.waitForLoadState();
+  expect(new URL(tab.url()).search, 'no login name in the address').toBe('?again=1');
+  const loginBox = tab.locator('[data-cf-field=loginName]');
+  await expect(loginBox).toBeVisible();
+  await expect(loginBox, 'the form fills in this tab\'s login').toHaveValue(login);
   await tab.locator('[data-cf-field=password]').fill(second);
+  const closed = tab.waitForEvent('close', { timeout: 15_000 }).then(() => true, () => false);
   await tab.keyboard.press('Enter');
-  await expect(tab.locator('[data-cf-field=loginName]')).toBeHidden();
-  await tab.close();
+  if (!(await closed)) await expect(loginBox).toBeHidden(); // a browser may refuse to close it: then it shows the menu
 
-  // Back on the bill: hold it.
+  // Back on the bill: it went on by itself; F10 holds it, under the cashier's own name. Nothing was sent by itself.
   await p.bringToFront();
+  await expect(banner).toBeHidden();
+  expect(await draftsWithTag(tag.id), 'nothing held by itself').toEqual([]);
   await c.scanBox.focus();
-  reached();
   await c.desk.key('F10');
   await expect(p, 'the kept bill is held after signing in again').toHaveURL(/\/sales\/bill\/\d+$/, { timeout: 30_000 });
   expect(await draftsWithTag(tag.id)).toHaveLength(1);
+  expect(await createdBy(billIdOf(p)), 'held under the cashier\'s own name').toBe(login);
 });

@@ -283,4 +283,42 @@ describe('SessionService', () => {
       expect(session.signedIn()).toBe(false);
     });
   });
+  describe('signing in again after the session ended (the screen kept its work)', () => {
+    const refreshUrl = `${environment.apiBaseUrl}/auth/refresh`;
+
+    it('the tab keeps its owner when the session ends, and goes on by itself once the same person signs in elsewhere', async () => {
+      const session = await signedIn();
+      const done = session.refresh();
+      http.expectOne(refreshUrl).flush({ success: false, messages: [] }, { status: 401, statusText: 'Unauthorized' });
+      await done;
+      expect(session.signedIn()).toBe(false);
+      expect(session.tabOwner()?.userId).toBe('admin');
+
+      const raw = JSON.stringify({ clientCode: 'DEV', userId: 'admin', fullName: 'Admin', branchId: 1, branchName: 'Main', role: 'MANAGER', permissions: [] });
+      localStorage.setItem('cf_session', raw);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'cf_session', newValue: raw }));
+      http.expectOne(refreshUrl).flush(ok(loginData(token + 'back')));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(session.accessToken()).toBe(token + 'back');
+    });
+
+    it('prepareSignInAgain(): the sign-in form of the new tab is filled with this tab\'s login, never through the address', async () => {
+      const session = await signedIn();
+      localStorage.setItem('cf_last_login', JSON.stringify({ clientCode: 'DEV', loginName: 'ravi' }));
+      session.prepareSignInAgain();
+      expect(session.lastLogin()).toEqual({ clientCode: 'DEV', loginName: 'admin' });
+    });
+
+    it('restore() on the "sign in again" page (?again=1) sends no refresh: the cookie may be someone else\'s', async () => {
+      localStorage.setItem('cf_session', JSON.stringify({ clientCode: 'DEV', userId: 'ravi', fullName: 'Ravi' }));
+      history.replaceState(null, '', '/?again=1');
+      try {
+        await TestBed.inject(SessionService).restore();
+        http.expectNone(refreshUrl);
+      } finally {
+        history.replaceState(null, '', '/');
+      }
+    });
+  });
 });

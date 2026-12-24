@@ -166,6 +166,9 @@ export class SessionService {
   /** App start: a browser that was signed in gets a fresh access token from the refresh cookie. */
   async restore(): Promise<void> {
     removeStorage(LEGACY_TOKEN_KEY);
+    // The "Sign in again" page another tab opened (?again=1): it shows the sign-in form and must not take the
+    // session of whoever the cookie belongs to now.
+    if (isSignInAgainPage()) return;
     if (readStorage(SESSION_KEY) === null) return; // never signed in here: don't send a pointless refresh
     await this.refresh();
   }
@@ -187,6 +190,15 @@ export class SessionService {
     } catch {
       return { clientCode: '', loginName: '' };
     }
+  }
+
+  /**
+   * Before this tab opens the "Sign in again" page: that page's form fills in the last login from storage, so it is
+   * set to this tab's own user here. Not in the address: addresses end up in the history and in server logs.
+   */
+  prepareSignInAgain(): void {
+    const owner = this.owner();
+    if (owner) writeStorage(LAST_LOGIN_KEY, JSON.stringify({ clientCode: owner.clientCode, loginName: owner.userId }));
   }
 
   /**
@@ -426,6 +438,11 @@ export class SessionService {
     }
     this.otherUser.set(null);
   }
+}
+
+/** The page a tab opens with "Sign in again": `/?again=1`. */
+export function isSignInAgainPage(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('again') === '1';
 }
 
 /** Refresh and sign-out: the header the API requires (CSRF guard), the cookie, and no global error toast. */

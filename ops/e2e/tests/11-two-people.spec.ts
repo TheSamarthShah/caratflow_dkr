@@ -65,6 +65,27 @@ test('Ravi signs in in a second tab: a save of Meena\'s that meets a 401 is neve
   await expect(banner).toContainText(staff().cashier1.fullName);
   await expect(c.page.locator('[data-cf-field=user]')).toContainText(staff().cashier1.fullName);
   await meena.watch.visit('another user signed in in tab 2');
+
+  // Meena signs in again from the banner (a new tab, filled with HER login): her tab goes on by itself, and the bill
+  // holds under her name. Ravi's tab now shows the banner instead.
+  await c.page.unroute('**/api/sales/invoices/save');
+  const opened = meena.context.waitForEvent('page');
+  await banner.locator('[data-cf-action=signInAgain]').click();
+  const again = await opened;
+  await again.waitForLoadState();
+  await expect(again.locator('[data-cf-field=loginName]')).toHaveValue(staff().cashier1.login);
+  await again.locator('[data-cf-field=password]').fill(staff().cashier1.password);
+  await again.keyboard.press('Enter');
+  await again.waitForEvent('close', { timeout: 15_000 }).catch(() => undefined);
+  await c.page.bringToFront();
+  await expect(banner).toBeHidden();
+  expect(await draftsWithTag(tag.id), 'nothing sent by itself').toEqual([]);
+  await c.scanBox.focus();
+  await meena.key('F10');
+  await expect(c.page).toHaveURL(/\/sales\/bill\/\d+$/, { timeout: 30_000 });
+  expect(await createdBy(billIdOf(c.page)), 'held under Meena\'s own name').toBe(staff().cashier1.login);
+  await tab2.bringToFront();
+  await expect(tab2.locator('[data-cf-part=sessionBanner]')).toContainText(staff().cashier1.fullName);
   watch.assertClean();
 });
 
