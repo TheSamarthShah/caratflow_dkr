@@ -1,0 +1,42 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'CASH_ENTRIES_TITLE' | msg }}</h2>
+</div>
+
+<div class="centries-work">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="entries.error">{{ text }}</cf-banner> }
+  @if (notice(); as text) { <cf-banner kind="info" data-cf-field="entries.notice">{{ text }}</cf-banner> }
+
+  <section class="cf-panel" data-cf-part="entry">
+    <header class="cf-panel__head">
+      <h3 class="cf-panel__title">{{ (correcting() ? 'CASH_CORRECT_TITLE' : 'CASH_NEW_ENTRY') | msg }}</h3>
+    </header>
+    <div class="cf-panel__body">
+      @if (correcting()) {
+        <p class="centries-hint" data-cf-field="entries.correcting">{{ 'CASH_CORRECTING' | msg: { entry: correctingText() } }}</p>
+        <cf-form #form [entity]="correctEntity" [layout]="correctLayout" mode="Add" [(value)]="value" [messages]="formMessages()"
+          (exitEnd)="registry.run('save')" />
+      } @else {
+        <cf-form #form [entity]="entity()" [layout]="layout" mode="Add" [(value)]="value" [messages]="formMessages()"
+          (exitEnd)="registry.run('save')" />
+      }
+      <div class="centries-keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="save" [disabled]="busy()" (click)="registry.run('save')">
+          {{ 'CASH_SAVE_ENTRY' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+        </button>
+        @if (correcting()) {
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="back" [disabled]="busy()" (click)="registry.run('back')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="cf-panel centries-grid" data-cf-part="entries">
+    <cf-grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="correct($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="centries-hint">{{ 'CASH_ENTRIES_EMPTY' | msg }}</p> }
+    <p class="centries-hint">{{ 'CASH_ENTRIES_HINT' | msg }}</p>
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

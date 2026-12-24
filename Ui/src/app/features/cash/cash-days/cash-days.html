@@ -1,0 +1,19 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'CASH_DAYS_TITLE' | msg }}</h2>
+</div>
+
+<div class="cdays-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [(value)]="filter" (exitEnd)="registry.run('search')" />
+      <p class="cdays-hint">{{ 'CASH_DAYS_HINT' | msg }}</p>
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="days.error">{{ text }}</cf-banner> }
+  <section class="cf-panel cdays-grid" data-cf-part="days">
+    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="cdays-hint">{{ 'CASH_DAYS_EMPTY' | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

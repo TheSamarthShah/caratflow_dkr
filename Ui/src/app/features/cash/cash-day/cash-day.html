@@ -1,0 +1,80 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'CASH_DAY_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="!report() || printing()" (click)="registry.run('print')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'CASH_PRINT' | msg }}<kbd class="cf-kbd">{{ keys.print }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="cday-work">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="day.error">{{ text }}</cf-banner> }
+  @if (view(); as v) {
+    <!-- The page is the paper: Ctrl+P prints exactly this (print-node.ts). -->
+    <article #paper class="cf-panel cday-paper" data-cf-part="paper">
+      <h1>{{ 'CASH_DAY_PRINT_TITLE' | msg: { days: v.days } }}</h1>
+      <p>{{ branch }}</p>
+
+      @if (v.closing; as c) {
+        <p data-cf-field="day.closing">{{ 'CASH_CLOSED_LINE' | msg: { by: c.by, at: c.at, out: c.takenOut, stays: c.stays } }}
+          @if (c.reason) { <br />{{ 'CASH_REASON' | msg }}: {{ c.reason }} }</p>
+      } @else {
+        <p data-cf-field="day.notClosed">{{ 'CASH_NOT_CLOSED' | msg }}</p>
+      }
+
+      <h2>{{ 'CASH_COUNTS' | msg }} ({{ v.counts.length }})</h2>
+      <table class="cday-table" data-cf-field="day.counts">
+        <thead>
+          <tr><th>#</th><th>{{ 'CASH_BY' | msg }}</th>
+            @for (n of notes; track n) { <th>{{ n }}</th> }
+            <th>{{ 'CASH_COINS' | msg }}</th><th>{{ 'CASH_COUNTED' | msg }}</th><th>{{ 'CASH_EXPECTED' | msg }}</th><th>{{ 'CASH_DIFFERENCE' | msg }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (k of v.counts; track k.no) {
+            <tr [class.cday-used]="k.used"><td>{{ k.no }}</td><td>{{ k.by }} · {{ k.at }}</td>
+              @for (q of k.notes; track $index) { <td class="num">{{ q }}</td> }
+              <td class="num">{{ k.coins }}</td><td class="num">{{ k.counted }}</td><td class="num">{{ k.expected }}</td><td class="num">{{ k.difference }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @for (k of v.counts; track k.no) {
+        @if (k.used) {
+          <table class="cday-table" data-cf-field="day.breakdown">
+            <tbody>
+              <tr><th>{{ 'CASH_OPENING' | msg }}</th><td class="num">{{ k.opening }}</td></tr>
+              <tr><th>{{ 'CASH_LATE' | msg }}</th><td class="num">{{ k.late }}</td></tr>
+              <tr><th>{{ 'CASH_PLUS_BILLS' | msg }}</th><td class="num">{{ k.billsCash }}</td></tr>
+              <tr><th>{{ 'CASH_MINUS_REFUNDS' | msg }}</th><td class="num">{{ k.refundsCash }}</td></tr>
+              <tr><th>{{ 'CASH_PLUS_IN' | msg }}</th><td class="num">{{ k.otherIn }}</td></tr>
+              <tr><th>{{ 'CASH_MINUS_OUT' | msg }}</th><td class="num">{{ k.otherOut }}</td></tr>
+              <tr><th>{{ 'CASH_EXPECTED' | msg }}</th><td class="num">{{ k.expected }}</td></tr>
+              <tr><th>{{ 'CASH_CARD' | msg }} ({{ 'CASH_DAY_SUM' | msg }} / {{ 'CASH_SLIP' | msg }})</th><td class="num">{{ k.card }}</td></tr>
+              <tr><th>{{ 'CASH_UPI' | msg }} ({{ 'CASH_DAY_SUM' | msg }} / {{ 'CASH_SLIP' | msg }})</th><td class="num">{{ k.upi }}</td></tr>
+              <tr><th>{{ 'CASH_BANK' | msg }}</th><td class="num">{{ k.bank }}</td></tr>
+              <tr><th>{{ 'CASH_CHEQUE' | msg }}</th><td class="num">{{ k.cheque }}</td></tr>
+            </tbody>
+          </table>
+        }
+      }
+
+      <h2>{{ 'CASH_ENTRIES_TITLE' | msg }} ({{ v.entries.length }})</h2>
+      <table class="cday-table cday-entries" data-cf-field="day.entries">
+        <thead><tr><th>{{ 'CASH_TIME' | msg }}</th><th>{{ 'CASH_KIND' | msg }}</th><th>{{ 'CASH_AMOUNT' | msg }}</th><th>{{ 'CASH_NOTE' | msg }}</th>
+          <th>{{ 'CASH_BY' | msg }}</th><th>{{ 'CASH_MARKS' | msg }}</th></tr></thead>
+        <tbody>
+          @for (e of v.entries; track e.id) {
+            <tr><td>{{ e.time }}</td><td>{{ 'CASH_KIND_' + e.kind | msg }}</td><td class="num">{{ e.amountText }}</td><td>{{ e.note }}</td>
+              <td>{{ e.createdBy }}</td><td>{{ e.marks }}</td></tr>
+          }
+        </tbody>
+      </table>
+
+      <p class="cday-sign">{{ 'CASH_SIGN_COUNTED' | msg }} ____________________ &nbsp; {{ 'CASH_SIGN_CHECKED' | msg }} ____________________</p>
+    </article>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

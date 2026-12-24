@@ -34,6 +34,14 @@ export const APP_MENU: readonly AppMenuGroup[] = [
     ],
   },
   {
+    label: 'MENU_GROUP_CASH',
+    items: [
+      { label: 'CASH_CLOSE_TITLE', hint: 'MENU_CASH_CLOSE_HINT', icon: 'payments', link: '/cash/close', permission: Permission.cashCount },
+      { label: 'CASH_ENTRIES_TITLE', hint: 'MENU_CASH_ENTRIES_HINT', icon: 'swap_vert', link: '/cash/entries', permission: Permission.cashCount },
+      { label: 'CASH_DAYS_TITLE', hint: 'MENU_CASH_DAYS_HINT', icon: 'calendar_month', link: '/cash/days', permission: Permission.cashView },
+    ],
+  },
+  {
     label: 'MENU_GROUP_STOCK',
     items: [
       { label: 'STOCK_TITLE', hint: 'MENU_STOCK_HINT', icon: 'inventory_2', link: '/stock', permission: Permission.stockView },

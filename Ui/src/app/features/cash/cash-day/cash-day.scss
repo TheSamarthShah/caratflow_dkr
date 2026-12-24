@@ -1,0 +1,21 @@
+// Layout only, plus the paper: black on white when printed, hairlines, one page.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cday-work { flex: 1; min-height: 0; overflow: auto; padding: var(--cf-space-3); }
+.cday-paper {
+  padding: var(--cf-space-3); font: 400 13px/18px var(--font-sans);
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 12px 0 4px; break-after: avoid; }
+}
+.cday-table {
+  border-collapse: collapse; margin-bottom: 8px; font-variant-numeric: tabular-nums;
+  th, td { border: 1px solid var(--cf-border, #ccc); padding: 1px 6px; text-align: start; vertical-align: top; }
+  .num { text-align: end; }
+  tr { break-inside: avoid; }
+}
+.cday-used { font-weight: 600; }
+.cday-entries { width: 100%; }
+.cday-sign { margin-top: 24px; }
+@media print {
+  .cday-paper { color: #000; font-size: 9pt; line-height: 12pt; border: 0; }
+  .cday-table th, .cday-table td { border: 0.5pt solid #000; }
+}
