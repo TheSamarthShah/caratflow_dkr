@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
@@ -69,7 +69,9 @@ export class CountScan {
   readonly countKeys = COUNT_KEYS;
   readonly canManage = this.session.can(Permission.stockCountManage);
 
-  readonly outbox = new CountOutbox(branchScopeFromToken(this.session.accessToken()) ?? '', this.session.session()?.fullName ?? '');
+  /** Who scans here (`{client}:{user}:{branch}`): the scans are only ever sent with this person's own token. */
+  private readonly person = branchScopeFromToken(this.session.accessToken()) ?? '';
+  readonly outbox = new CountOutbox(this.person, this.session.session()?.fullName ?? '');
   /** Items are scan keys; the scans themselves are in the outbox. */
   readonly queue = new ScanQueue((key) => this.send(key));
   private readonly timing = new KeyTiming();
@@ -139,6 +141,11 @@ export class CountScan {
     // Scans this person left behind (a refresh, a lost connection, an expired session): sent first, in their order.
     for (const key of this.outbox.waiting()) this.lastSent = this.queue.push(key);
     void this.refresh();
+
+    // The one thing sent by itself when a sign-in comes back (SessionService): this person's waiting scans.
+    effect(() => {
+      if (branchScopeFromToken(this.session.accessToken()) === this.person) untracked(() => void this.queue.retry());
+    });
 
     const poll = setInterval(() => { if (!this.document.hidden) void this.refresh(); }, COUNT_POLL_MS);
     const online = () => void this.queue.retry();
@@ -250,6 +257,12 @@ export class CountScan {
   private async send(key: string): Promise<ScanResult> {
     const scan = this.outbox.get(key);
     if (!scan) return 'refused';
+    if (branchScopeFromToken(this.session.accessToken()) !== this.person) {
+      // This tab's sign-in is over, or the browser now belongs to someone else (SessionService "Another user"): the
+      // scan waits, and goes by itself once its own person is signed in again (the effect in the constructor).
+      if (!this.gone) this.stopText.set(this.text('SESSION_NOT_SIGNED_IN'));
+      return 'keep';
+    }
     try {
       const answer = await this.api.scan(scan.countId, { scanKey: key, code: scan.code, typed: scan.typed, waitedMs: Math.max(0, Date.now() - scan.at) });
       this.outbox.remove(key);

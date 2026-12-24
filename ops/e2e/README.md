@@ -32,6 +32,7 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 08 | A cashier types the addresses of manager screens: never the cost price |
 | 09 | The sign-in ends in the middle of a bill (known bug) |
 | 10 | Small known bugs (raw text keys, cursor lost) |
+| 11 | Two people in one browser: another user signs in in a second tab; sign-out in the wrong tab; the same person in two tabs |
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.

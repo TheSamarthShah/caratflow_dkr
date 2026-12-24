@@ -81,6 +81,14 @@ Password writes use the same order: client DB `tokens_valid_after` first (cuts o
 Refresh tokens rotate on every use. A rotated token used again **after** the grace window revokes the whole session (`REUSE`, theft). Used again **inside** the window it gets a new access token, and, while the replacement has never been used and the session has fewer than 4 live tokens, also a new sibling cookie, so a lost refresh response (Wi-Fi drop, reload) no longer signs the cashier out. Once either copy is rotated, the other copy is a rotated token and the normal rules apply.
 What a thief gains: only someone who already holds a copy of a token rotated less than 60 s ago, whose successor is still unused, gets a working sibling. That is the same as stealing the live cookie a minute later; the 24 h absolute limit still applies and the first rotation by either side makes the other side's next refresh look like reuse, which ends the session for both. Accepted: losing the cashier's session on a flaky counter Wi-Fi was a daily cost; this adds no new way to steal a cookie.
 
+### Two tabs, two people
+The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in tab 2, it is his. Meena's tab 1 must never become Ravi (`SessionService`):
+- Each tab remembers whose it is (client, user, branch) until it is signed out there or someone signs in there. A refresh that answers anyone else is not applied, so nothing is sent, or sent again after a 401, as somebody else.
+- The tab notices from the storage event on `cf_session`, which names who signed in; a missed event (a sleeping laptop, a frozen tab) is caught when the tab gets the focus or becomes visible again, and the refresh check is the last net. A banner then says who is signed in now and until when this tab's own access token still works. Until then Meena may go on; after it her work stays on the screen and can't be saved.
+- Such a tab never writes or removes `cf_session` (removing it signs out Ravi's tab), never calls logout (it ends the cookie's session, Ravi's) and never changes a password (that sets a new cookie): "Sign out" there is local only, and the top bar hides "Change password".
+- When `cf_session` names Meena again (she signed in in another tab), the tab takes the session back with one refresh, which is checked again. Nothing else is sent by itself, except the stock count's waiting scans, and only for the person who made them (D20).
+- The same person in two tabs works as before: one session, and signing out in one tab signs out the other.
+
 ### Lockout thresholds (S1, `LoginThrottle`, window 15 min, block 15 min, delay 1-2-4-8 s, max 8 s)
 | Key | Delay after | Block after |
 |---|---|---|

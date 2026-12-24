@@ -36,6 +36,19 @@ export async function billsWithTag(tagNo: string): Promise<{ invoiceNo: string; 
   }
 }
 
+/** Who created this bill, from the change history (D15): the user the server recorded, not what a screen says. */
+export async function createdBy(billId: number): Promise<string | null> {
+  const owner = await Api.owner();
+  try {
+    const rows = await owner.post<{ userId: string | null; action: string; tableName: string }[]>('audit/history', {
+      tableName: 'sales.invoice', rowKey: String(billId), query: { page: { index: 0, size: 50 } },
+    });
+    return rows.find((r) => r.action === 'CREATED')?.userId ?? null;
+  } finally {
+    await owner.dispose();
+  }
+}
+
 /** Held drafts that carry this tag (a lost save must not leave a second, stray draft behind). */
 export async function draftsWithTag(tagId: number): Promise<number[]> {
   const owner = await Api.owner();

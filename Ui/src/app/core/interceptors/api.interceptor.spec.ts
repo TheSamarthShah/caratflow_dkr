@@ -24,7 +24,7 @@ describe('apiInterceptor', () => {
       providers: [
         provideHttpClient(withInterceptors([apiInterceptor])),
         provideHttpClientTesting(),
-        { provide: MessageService, useValue: { currentLang: () => 'en', dispatchMany: vi.fn() } },
+        { provide: MessageService, useValue: { currentLang: () => 'en', dispatchMany: vi.fn(), resolve: (code: string) => ({ code, severity: 'ERROR', displayType: 'INLINE', text: `text of ${code}` }) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -121,5 +121,32 @@ describe('apiInterceptor', () => {
     http.expectOne(`${base}/auth/login`).flush({ success: false, messages: [{ code: 'LOGIN_FAILED' }] }, unauthorized);
     await expect(login).rejects.toBeTruthy();
     http.expectNone(`${base}/auth/refresh`);
+  });
+  it('a refresh that answers another user (they signed in in another tab): the save is NOT sent again, and says why', async () => {
+    const save = firstValueFrom(client.post(`${base}/sales/invoices`, { lines: [] }));
+    http.expectOne(`${base}/sales/invoices`).flush(null, unauthorized);
+    await settle();
+    http.expectOne(`${base}/auth/refresh`).flush(ok({
+      accessToken: 'ravi', expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      clientCode: 'DEV', userId: 'ravi', fullName: 'Ravi', branchId: 1, branchName: 'Main', role: 'CASHIER', permissions: [],
+    }));
+
+    await expect(save).rejects.toMatchObject({ status: 401, messages: [{ code: 'SESSION_NOT_SIGNED_IN' }] });
+    http.expectNone(`${base}/sales/invoices`);
+    expect(session.accessToken()).not.toBe('ravi');
+    expect(session.otherUser()).toBe('Ravi');
+  });
+
+  it('once another user is named in cf_session, a 401 gets no refresh at all: the cookie is theirs', async () => {
+    const raw = JSON.stringify({ clientCode: 'DEV', userId: 'ravi', fullName: 'Ravi', branchId: 1, branchName: 'Main', role: 'CASHIER', permissions: [] });
+    localStorage.setItem('cf_session', raw);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'cf_session', newValue: raw }));
+    const save = firstValueFrom(client.post(`${base}/sales/invoices`, { lines: [] }));
+    const first = http.expectOne(`${base}/sales/invoices`);
+    expect(first.request.headers.get('Authorization')).toBe('Bearer old'); // the tab's own token, while it lasts
+    first.flush(null, unauthorized);
+    await expect(save).rejects.toMatchObject({ status: 401, messages: [{ code: 'SESSION_NOT_SIGNED_IN' }] });
+    http.expectNone(`${base}/auth/refresh`);
+    http.expectNone(`${base}/sales/invoices`);
   });
 });

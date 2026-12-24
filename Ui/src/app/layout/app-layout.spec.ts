@@ -76,6 +76,9 @@ async function setup() {
         useValue: {
           signedIn: signal(true),
           session: () => ({ fullName: 'Owner', branchName: 'Main' }),
+          tabOwner: () => ({ fullName: 'Owner', branchName: 'Main' }),
+          otherUser: () => null,
+          ownUntil: () => null,
           can: () => true,
         },
       },
