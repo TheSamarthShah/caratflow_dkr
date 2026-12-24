@@ -82,6 +82,10 @@ INSERT INTO tmp_stock_count_texts (code, caption) VALUES
     ('COUNT_SCANNER',                 '{{name}}: {{pieces}} pieces, last scan {{at}}'),
     ('COUNT_WAITING_FIRST',           '{{n}} scans on this PC still wait to be sent. Wait until they are sent.'),
     -- the list
+    ('COUNT_ADDED_PRESS_AGAIN',       '{{code}} was added. Press F9 again.'),
+    ('COUNT_CHECK_PRESS_AGAIN',       '{{code}} was sent. Read its answer below, then press F9 again.'),
+    ('COUNT_LEAVE_TITLE',             'Leave with scans not sent?'),
+    ('COUNT_LEAVE_WAITING',           'Some scans still wait on this PC. They are only sent when you open this page again. If the count is closed before that, they are not counted.'),
     ('COUNT_START',                   'Start count'),
     ('COUNT_START_NOW',               'Start now'),
     ('COUNT_START_HINT',              'Selling can go on during the count. Each branch has one open count, and everyone scans into it.'),

@@ -57,6 +57,10 @@
       <cf-banner kind="info" icon="warning" data-cf-field="oldCount">{{ 'COUNT_FROM_EARLIER_DAY' | msg }}</cf-banner>
     }
 
+    @if (notice(); as n) {
+      <cf-banner kind="info" [icon]="n.good ? 'check' : 'warning'" data-cf-field="added">{{ n.text }}</cf-banner>
+    }
+
     @if (panel(); as how) {
       <!-- Enter does nothing here, also in the reason: a scanner sends it. F9 confirms, Esc goes back. -->
       <section class="cf-panel count-end" role="alertdialog" aria-labelledby="count-end-title" data-cf-part="end" [attr.aria-busy]="ending()"
@@ -70,7 +74,8 @@
         @if (how === 'cancel') {
           <label class="count-end__label" for="count-reason">{{ 'COUNT_CANCEL_REASON' | msg }}</label>
           <span class="cf-input count-end__reason">
-            <input #reasonBox id="count-reason" type="text" maxlength="200" autocomplete="off" data-cf-field="reason" [value]="reason()" (input)="reason.set(reasonBox.value)" />
+            <input #reasonBox id="count-reason" type="text" maxlength="200" autocomplete="off" data-cf-field="reason" [value]="reason()" (input)="reason.set(reasonBox.value)"
+              (keydown.escape)="onEscape($event)" />
           </span>
         }
         @if (panelError(); as text) { <p class="count-end__error" role="alert" data-cf-field="endError">{{ text }}</p> }
@@ -91,6 +96,10 @@
         <input #scan id="count-scan" type="text" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" data-cf-field="scan"
           (keydown)="onKey($event, scan)" (blur)="onBlur($event)" />
       </span>
+      <!-- The same as Enter, for the mouse. mousedown keeps the cursor in the box. -->
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="addScan" tabindex="-1" (mousedown)="$event.preventDefault()" (click)="addTyped()">
+        {{ 'BILL_SCAN_ADD' | msg }}<kbd class="cf-kbd">Enter</kbd>
+      </button>
       <span class="count-box__waiting" data-cf-field="waiting">{{ 'COUNT_WAITING' | msg: { n: queue.waiting().length } }}</span>
     </section>
 

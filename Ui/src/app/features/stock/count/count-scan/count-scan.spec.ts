@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ScreenActionRegistry } from '@cf/ui/actions';
+import { CfConfirm } from '@cf/ui/templates';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideCfUi } from '../../../../cf-ui.providers';
 import { Permission } from '../../../../core/auth/permissions';
@@ -11,6 +12,7 @@ import { SessionService } from '../../../../core/auth/session.service';
 import { CountApi, CountDto, OpenCount, ScanAnswer, ScanRequest } from '../count-api';
 import { CountSound } from '../count-sound';
 import { KeyTiming } from '../key-timing';
+import { STOCK_ROUTES } from '../../stock.routes';
 import { CountScan } from './count-scan';
 
 const jwt = (uid: string) => `h.${btoa(JSON.stringify({ cid: '1', uid, bid: '1' })).replace(/=+$/, '')}.s`;
@@ -38,6 +40,7 @@ const api = {
 const sound = { on: signal(true), toggle: vi.fn(), found: vi.fn(), problem: vi.fn() };
 let user: { uid: string; name: string; manager: boolean };
 let clock = 0;
+let token: ReturnType<typeof signal<string | null>>;
 
 beforeEach(() => {
   localStorage.clear();
@@ -52,13 +55,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 function setUp() {
+  token = signal<string | null>(jwt(user.uid));
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideCfUi(), provideRouter([]),
       { provide: CountApi, useValue: api }, { provide: CountSound, useValue: sound },
       { provide: SessionService, useValue: {
-        accessToken: signal(jwt(user.uid)), session: signal({ fullName: user.name }),
+        accessToken: token, session: signal({ fullName: user.name }),
         can: (p: string) => p === Permission.stockCount || user.manager,
       } },
     ],
@@ -82,19 +86,21 @@ const el = (f: ComponentFixture<CountScan>, field: string) => (f.nativeElement a
 const box = (f: ComponentFixture<CountScan>) => el(f, 'scan') as HTMLInputElement;
 
 /** What a scanner (or a person, with a slow `gap`) does: one keydown per character, then Enter. */
-function keys(f: ComponentFixture<CountScan>, text: string, gap = 10) {
+function keys(f: ComponentFixture<CountScan>, text: string, gap = 10, end: string | null = 'Enter') {
   const input = box(f);
   const press = (key: string) => {
     const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
     Object.defineProperty(e, 'timeStamp', { value: (clock += gap) });
     input.dispatchEvent(e);
+    return e;
   };
   for (const c of text) {
     press(c);
     input.value += c;
   }
-  press('Enter');
+  return end ? press(end) : null;
 }
+const sent = () => api.scan.mock.calls.map(([, b]) => b.code);
 const press = (key: string, init: KeyboardEventInit = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, ...init }));
 const stored = () => Object.keys(localStorage).filter((k) => k.startsWith('cf.count.scan.'));
 
@@ -374,5 +380,292 @@ describe('closing', () => {
     press('F9');
     await settle(f);
     expect(api.end).toHaveBeenCalledExactlyOnceWith(12, 'cancel', 'Fire drill');
+  });
+});
+
+/** docs/cf-ui-design.md 6b: typed text is never silently ignored. An ignored tag number would come out as MISSING. */
+describe('text in the box without Enter', () => {
+  const gate = () => {
+    let open!: (a: ScanAnswer) => void;
+    api.scan.mockImplementationOnce(() => new Promise((r) => (open = r)));
+    return (code: string) => open(found(code));
+  };
+  const click = (f: ComponentFixture<CountScan>, action: string) => {
+    const button = (f.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-cf-action="${action}"]`)!;
+    // As a browser does it: the button takes the cursor unless mousedown was prevented.
+    if (button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) button.focus();
+    button.click();
+  };
+
+  it('a click elsewhere sends it once, and the cursor comes back', async () => {
+    const f = await open();
+    box(f).focus();
+    keys(f, 'RG00042', 120, null);
+    box(f).blur();
+    await settle(f);
+    expect(sent()).toEqual(['RG00042']);
+    expect(api.scan.mock.calls[0][1].typed).toBe(true);
+    expect(box(f).value).toBe('');
+    expect(document.activeElement).toBe(box(f));
+  });
+
+  it('goes the way of every scan: kept without a connection', async () => {
+    const f = await open();
+    api.scan.mockRejectedValue(OFFLINE);
+    keys(f, 'RG00042', 120, null);
+    box(f).focus();
+    box(f).blur();
+    await settle(f);
+    expect(stored()).toHaveLength(1);
+    expect(el(f, 'kept')?.textContent).toBe('RG00042');
+  });
+
+  it('Tab sends it and stays; a scanner that ends with Tab is not "typed". On an empty box Tab moves on', async () => {
+    const f = await open();
+    box(f).focus();
+    expect(keys(f, 'RG00001', 10, 'Tab')!.defaultPrevented).toBe(true);
+    expect(keys(f, 'RG00002', 120, 'Tab')!.defaultPrevented).toBe(true);
+    expect(keys(f, '', 10, 'Tab')!.defaultPrevented).toBe(false);
+    await settle(f);
+    expect(api.scan.mock.calls.map(([, b]) => [b.code, b.typed])).toEqual([['RG00001', false], ['RG00002', true]]);
+    expect(document.activeElement).toBe(box(f));
+  });
+
+  it('stays when only the window lost the focus; blanks are not sent', async () => {
+    const f = await open();
+    box(f).focus();
+    keys(f, 'RG00042', 120, null);
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    box(f).dispatchEvent(new FocusEvent('blur'));
+    hasFocus.mockRestore();
+    await settle(f);
+    expect(box(f).value).toBe('RG00042');
+    expect(api.scan).not.toHaveBeenCalled();
+
+    box(f).value = '   ';
+    box(f).blur();
+    await settle(f);
+    expect(api.scan).not.toHaveBeenCalled();
+    expect(box(f).value).toBe('');
+  });
+
+  it('is sent once by Enter + blur and by Add + blur', async () => {
+    const f = await open();
+    box(f).focus();
+    keys(f, 'RG00001', 120);
+    box(f).blur();
+    await settle(f);
+    keys(f, 'RG00002', 120, null);
+    click(f, 'addScan');
+    box(f).blur();
+    await settle(f);
+    expect(sent()).toEqual(['RG00001', 'RG00002']);
+    expect(document.activeElement).toBe(box(f));
+  });
+
+  it('Esc empties the box, and starts the timing of the next scan afresh', async () => {
+    user.manager = true;
+    setUp();
+    const f = await open();
+    press('F9');
+    await settle(f);
+    keys(f, 'RG0', 120, 'Escape');
+    expect(box(f).value).toBe('');
+    expect(f.componentInstance.panel()).toBe('close'); // this Esc was for the text
+    keys(f, 'RG00001', 10);
+    await settle(f);
+    expect(api.scan.mock.calls.map(([, b]) => [b.code, b.typed])).toEqual([['RG00001', false]]);
+  });
+
+  it('is not lost when the count ends on another PC: it is listed as not counted', async () => {
+    const f = await open();
+    keys(f, 'RG00042', 120, null);
+    api.open.mockResolvedValue(null);
+    api.scan.mockRejectedValue(failure(409, 'STOCK_COUNT_ENDED'));
+    await f.componentInstance['refresh']();
+    await settle(f);
+    expect(el(f, 'notCounted')?.textContent).toContain('RG00042');
+  });
+
+  describe('F9 and Alt+X', () => {
+    beforeEach(() => {
+      user.manager = true;
+      setUp();
+    });
+
+    it.each(['key', 'button'])('F9 (%s) sends it, waits for the answer and stops; it needs F9 twice more', async (how) => {
+      const f = await open();
+      const answer = gate();
+      const f9 = () => (how === 'key' ? press('F9') : click(f, 'end'));
+      keys(f, 'RG00042', 120, null);
+      f9();
+      f9(); // while it waits: nothing
+      await settle(f);
+      expect(f.componentInstance.panel()).toBeNull();
+      expect(el(f, 'added')).toBeNull();
+      answer('RG00042');
+      await settle(f);
+      expect(sent()).toEqual(['RG00042']);
+      expect(el(f, 'added')?.textContent).toContain('COUNT_ADDED_PRESS_AGAIN');
+      expect(f.componentInstance.panel()).toBeNull();
+      expect(api.end).not.toHaveBeenCalled();
+
+      f9();
+      await settle(f);
+      expect(f.componentInstance.panel()).toBe('close');
+      expect(el(f, 'added')).toBeNull();
+      press('F9');
+      await settle(f);
+      expect(api.end).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not say "added" for a code nobody knows', async () => {
+      const f = await open();
+      api.scan.mockResolvedValueOnce({ ...found('RG0042'), answer: 'UNKNOWN' });
+      keys(f, 'RG0042', 120, null);
+      press('F9');
+      await settle(f);
+      expect(el(f, 'added')?.textContent).toContain('COUNT_CHECK_PRESS_AGAIN');
+      expect(f.componentInstance.panel()).toBeNull();
+    });
+
+    it('with the question open, F9 sends the text and does not close', async () => {
+      const f = await open();
+      press('F9');
+      await settle(f);
+      keys(f, 'RG00042', 120, null);
+      press('F9');
+      await settle(f);
+      expect(sent()).toEqual(['RG00042']);
+      expect(el(f, 'added')).not.toBeNull();
+      expect(api.end).not.toHaveBeenCalled();
+    });
+
+    it('without an answer it waits like any scan, and closing stays refused', async () => {
+      const f = await open();
+      api.scan.mockRejectedValue(OFFLINE);
+      keys(f, 'RG00042', 120, null);
+      for (let i = 0; i < 3; i++) {
+        press('F9');
+        await settle(f);
+      }
+      expect(el(f, 'added')).toBeNull();
+      expect(stored()).toHaveLength(1);
+      expect(el(f, 'endError')?.textContent).toBe('COUNT_WAITING_FIRST');
+      expect(api.end).not.toHaveBeenCalled();
+    });
+
+    it.each(['F9', 'Alt+X'])('Esc in the field itself goes back after %s, so the next text lands in the scan box', async (how) => {
+      const f = await open();
+      box(f).focus();
+      if (how === 'F9') press('F9');
+      else press('x', { altKey: true, code: 'KeyX' });
+      await settle(f);
+      expect(f.componentInstance.panel()).not.toBeNull();
+      const cursor = document.activeElement!;
+      expect(cursor).toBe(how === 'F9' ? box(f) : el(f, 'reason'));
+      cursor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await settle(f);
+      expect(f.componentInstance.panel()).toBeNull();
+      expect(document.activeElement).toBe(box(f));
+    });
+
+    it('Alt+X sends it first, then asks for the reason; F9 there sends a new text first too', async () => {
+      const f = await open();
+      const answer = gate();
+      keys(f, 'RG00042', 120, null);
+      press('x', { altKey: true, code: 'KeyX' });
+      await settle(f);
+      expect(f.componentInstance.panel()).toBeNull();
+      answer('RG00042');
+      await settle(f);
+      expect(sent()).toEqual(['RG00042']);
+      expect(f.componentInstance.panel()).toBe('cancel');
+      f.componentInstance.reason.set('Fire drill');
+      keys(f, 'RG00043', 120, null);
+      press('F9');
+      await settle(f);
+      expect(sent()).toEqual(['RG00042', 'RG00043']);
+      expect(api.end).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('leaving the screen', () => {
+    const ask = () => vi.spyOn(TestBed.inject(CfConfirm), 'ask');
+
+    it('the route asks the screen', async () => {
+      const guard = STOCK_ROUTES.find((r) => r.path === 'count')!.canDeactivate![0] as (c: unknown) => unknown;
+      expect(guard({ mayLeave: () => 'asked' })).toBe('asked');
+      expect(guard(null)).toBe(true);
+    });
+
+    it('sends the text and waits for its answer, without a question', async () => {
+      const f = await open();
+      const question = ask();
+      expect(await f.componentInstance.mayLeave()).toBe(true);
+      const answer = gate();
+      keys(f, 'RG00042', 120, null);
+      const leaving = f.componentInstance.mayLeave();
+      await settle(f);
+      answer('RG00042');
+      expect(await leaving).toBe(true);
+      expect(sent()).toEqual(['RG00042']);
+      expect(question).not.toHaveBeenCalled();
+    });
+
+    it('asks when it could not be sent', async () => {
+      const f = await open();
+      const question = ask().mockResolvedValue(false);
+      api.scan.mockRejectedValue(OFFLINE);
+      keys(f, 'RG00042', 120, null);
+      expect(await f.componentInstance.mayLeave()).toBe(false);
+      expect(question).toHaveBeenCalledWith(expect.objectContaining({ message: 'COUNT_LEAVE_WAITING' }));
+      expect(stored()).toHaveLength(1);
+    });
+
+    it('after "Stay" the cursor is in the box again, not on the link that was clicked', async () => {
+      const f = await open();
+      ask().mockResolvedValue(false);
+      api.scan.mockRejectedValue(OFFLINE);
+      const link = document.body.appendChild(document.createElement('button'));
+      keys(f, 'RG00042', 120, null);
+      link.focus();
+      await f.componentInstance.mayLeave();
+      await settle(f);
+      link.remove();
+      expect(document.activeElement).toBe(box(f));
+    });
+
+    it('stays when the count had ended: the list of codes is on this screen', async () => {
+      const f = await open();
+      api.scan.mockRejectedValue(failure(409, 'STOCK_COUNT_ENDED'));
+      keys(f, 'RG00042', 120, null);
+      expect(await f.componentInstance.mayLeave()).toBe(false);
+      await settle(f);
+      expect(el(f, 'notCounted')?.textContent).toContain('RG00042');
+    });
+
+    it('an expired session keeps the text for the next sign-in and asks nothing', async () => {
+      const f = await open();
+      const question = ask();
+      keys(f, 'RG00042', 120, null);
+      token.set(null);
+      expect(await f.componentInstance.mayLeave()).toBe(true);
+      expect(stored()).toHaveLength(1);
+      expect(question).not.toHaveBeenCalled();
+      expect(api.scan).not.toHaveBeenCalled();
+    });
+
+    it('closing the tab asks first, and what is in the box is kept if it closes anyway', async () => {
+      const f = await open();
+      const unload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(unload()).toBe(false);
+      keys(f, 'RG00042', 120, null);
+      expect(unload()).toBe(true);
+      expect(box(f).value).toBe('RG00042'); // the person may stay
+      api.scan.mockRejectedValue(OFFLINE);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(stored()).toHaveLength(1);
+    });
   });
 });

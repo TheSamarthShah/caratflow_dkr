@@ -525,6 +525,8 @@ Staff scan every piece in the shop; CaratFlow says what is missing and what shou
 - Codes lose control characters and blanks around them and are upper-cased before that index: `rg00042` and `RG00042` are one piece. A text longer than a tag number is "unknown" and is cut for storing; it is never an error.
 - Answers: found, sold (with the bill), removed (with the reason), other branch (only the code, D16), other category, unknown; and "already counted". **An answer is only what was true at that moment**; the result is worked out from the piece at closing. A piece answered "sold" whose bill is voided later is found, without a second scan.
 - The tag is found by `tag_no = code`, which uses its unique index. The counter's `tags/by-no` uses `upper(tag_no)` and reads every tag; it is unchanged, but worth an index if a shop grows.
+- **Text in the scan box is never ignored** (cf-ui-design.md section 6b), because an ignored number would come out as missing. Enter, Tab, Add and leaving the box send it; Esc empties the box. Tab with text stays in the box, since some scanners end with Tab. When only the window loses the focus, the text stays.
+- **Leaving the screen** sends the text and waits for the answers. Without them it asks, because kept scans are only sent while this page is open.
 - **Lost connection**: every waiting scan is kept in the browser's storage under the person who made it, sent again by itself or with Alt+R, and survives a refresh. Someone else who signs in on that PC is told that scans wait. If the count ends first, the screen lists the codes that were not counted.
 
 ### What is expected
@@ -555,6 +557,7 @@ The moment is the start. A piece has **moved** when its latest movement id diffe
 
 ### Closing
 - One transaction, which **must stay READ COMMITTED**: lock the count FOR UPDATE, set the status, then one `INSERT .. SELECT` for the whole result. Under READ COMMITTED each statement gets its own snapshot, so the result is worked out after the wait for the lock and holds the scans that committed meanwhile. Under REPEATABLE READ the snapshot would be older than the lock and lose them.
+- **F9 with text in the box only sends it**, also when the closing question is open. It waits for the answer and says "RG00042 was added. Press F9 again". The question then has to be asked afresh. Alt+X sends the text first, then asks for the reason.
 - Scans lock the count FOR SHARE. A scan that arrives while closing still **waits** shares that lock and counts; one that arrives while closing **writes** waits and is refused. Never lost silently.
 - No tag is locked: closing and selling never wait for each other. Two people closing at once: the second gets the stored result.
 - **It changes no stock.** A missing piece is removed later by hand on its own page, with a reason. "Open piece" fills in `Missing at stock count 12 (24/12/2026)`. REMOVED is final, so search first.
