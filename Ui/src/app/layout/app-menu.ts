@@ -38,6 +38,8 @@ export const APP_MENU: readonly AppMenuGroup[] = [
     items: [
       { label: 'STOCK_TITLE', hint: 'MENU_STOCK_HINT', icon: 'inventory_2', link: '/stock', permission: Permission.stockView },
       { label: 'TAG_NEW', hint: 'MENU_TAG_HINT', icon: 'sell', link: '/stock/tag/new', permission: Permission.stockEdit },
+      { label: 'COUNT_MENU', hint: 'MENU_COUNT_HINT', icon: 'barcode_scanner', link: '/stock/count', permission: Permission.stockCount },
+      { label: 'COUNTS_TITLE', hint: 'MENU_COUNTS_HINT', icon: 'fact_check', link: '/stock/counts', permission: Permission.stockCountView },
     ],
   },
   {

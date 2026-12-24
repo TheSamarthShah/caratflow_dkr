@@ -1,0 +1,105 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'COUNT_TITLE_NO' | msg: { no: id() } }}</h2>
+  @if (head(); as h) {
+    <span class="cf-screenbar__doc" data-cf-field="scope">{{ h.scope }}</span>
+    <span class="cf-badge" data-cf-field="status">{{ h.status }}</span>
+  }
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="counts" (click)="registry.run('counts')">
+      {{ 'COUNTS_TITLE' | msg }}<kbd class="cf-kbd">{{ resultKeys.counts }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="!sizes() || printing()" (click)="registry.run('print')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>
+      {{ (printing() ? 'BILL_PRINTING' : 'BILL_PRINT') | msg }}<kbd class="cf-kbd">{{ resultKeys.print }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="cres-work" [attr.aria-busy]="loading()">
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="loadError">
+      {{ text }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="retry" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ resultKeys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  }
+  @if (head(); as h) {
+    @if (h.open) {
+      <cf-banner kind="info" data-cf-field="stillOpen">{{ (sizes() ? 'COUNT_OPEN_NOW' : 'COUNT_OPEN_WAIT') | msg }}</cf-banner>
+    }
+    @if (h.fromEarlierDay) {
+      <cf-banner kind="info" icon="warning" data-cf-field="oldCount">{{ 'COUNT_FROM_EARLIER_DAY' | msg }}</cf-banner>
+    }
+    <section class="cf-panel cres-head" data-cf-part="head">
+      <div>{{ h.started }}</div>
+      @if (h.ended) { <div data-cf-field="ended">{{ h.ended }}</div> }
+      @if (h.cancelReason) { <div data-cf-field="cancelReason">{{ 'COUNT_CANCEL_REASON' | msg }}: {{ h.cancelReason }}</div> }
+    </section>
+  }
+
+  @if (sizes(); as n) {
+    <section class="cres-blocks" data-cf-part="totals">
+      @for (b of blocks(); track b.purity) {
+        <table class="cf-panel cres-table" [attr.data-cf-field]="'totals.' + b.purity">
+          <thead><tr><th scope="col">{{ b.purity }}</th><th scope="col">{{ 'COUNT_PIECES' | msg }}</th><th scope="col">{{ 'TAG_GROSS_WT' | msg }}</th>
+            <th scope="col">{{ 'TAG_NET_WT' | msg }}</th><th scope="col">{{ 'TAG_FINE_WT' | msg }}</th></tr></thead>
+          <tbody>
+            @for (l of b.lines; track l.label) {
+              <tr><th scope="row">{{ l.label | msg }}</th><td>{{ l.pieces }}</td><td>{{ l.gross }}</td><td>{{ l.net }}</td><td>{{ l.fine }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    <div class="cres-tabs" role="group" [attr.aria-label]="'COUNT_GROUPS' | msg">
+      @for (g of groups; track g; let i = $index) {
+        <button type="button" class="cf-btn" [class.cf-btn--primary]="group() === g" [class.cf-btn--secondary]="group() !== g" [attr.data-cf-action]="'group' + g"
+          [attr.aria-pressed]="group() === g" (click)="show(g)">{{ 'COUNT_GROUP_' + g | msg }} {{ n[g] }}<kbd class="cf-kbd">Alt+{{ i + 1 }}</kbd></button>
+      }
+    </div>
+    <section class="cf-panel cres-grid" data-cf-part="pieces">
+      <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loadingRows()" [(query)]="query" (rowActivated)="open($event)" />
+      @if (!loadingRows() && !rows().length) { <p class="cres-hint">{{ 'COUNT_GROUP_EMPTY' | msg }}</p> }
+    </section>
+    <p class="cres-hint">{{ 'COUNT_OPEN_PIECE_HINT' | msg }}</p>
+  }
+</div>
+
+<!-- The paper: rendered only while printing, never seen on the screen (print-node.ts puts a copy under <body>). -->
+@if (printed().length || printing()) {
+  @if (head(); as h) {
+    <div class="cres-offscreen" aria-hidden="true">
+      <article #paper class="cpr" data-cf-part="paper">
+        <h1>{{ 'COUNT_TITLE_NO' | msg: { no: h.id } }} · {{ h.scope }} · {{ h.status }}</h1>
+        <p>{{ branch }}<br />{{ h.started }}@if (h.ended) {<br />{{ h.ended }}}@if (h.cancelReason) {<br />{{ 'COUNT_CANCEL_REASON' | msg }}: {{ h.cancelReason }}}</p>
+        @for (b of blocks(); track b.purity) {
+          <table class="cpr-totals">
+            <thead><tr><th>{{ b.purity }}</th><th>{{ 'COUNT_PIECES' | msg }}</th><th>{{ 'TAG_GROSS_WT' | msg }}</th><th>{{ 'TAG_NET_WT' | msg }}</th><th>{{ 'TAG_FINE_WT' | msg }}</th></tr></thead>
+            <tbody>
+              @for (l of b.lines; track l.label) { <tr><th>{{ l.label | msg }}</th><td>{{ l.pieces }}</td><td>{{ l.gross }}</td><td>{{ l.net }}</td><td>{{ l.fine }}</td></tr> }
+            </tbody>
+          </table>
+        }
+        @for (g of printed(); track g.group) {
+          <h2>{{ (g.group === 'FOUND' ? 'COUNT_FOUND_MARKED' : 'COUNT_GROUP_' + g.group) | msg }} ({{ g.rows.length }})</h2>
+          <table class="cpr-pieces">
+            <thead><tr><th>{{ 'TAG_NO' | msg }}</th><th>{{ 'TAG_CATEGORY' | msg }}</th><th>{{ 'TAG_PURITY' | msg }}</th><th>{{ 'TAG_GROSS_WT' | msg }}</th>
+              <th>{{ 'TAG_FINE_WT' | msg }}</th><th>{{ 'COUNT_NOTE' | msg }}</th><th>{{ 'COUNT_LAST_MOVEMENT' | msg }}</th></tr></thead>
+            <tbody>
+              @for (r of g.rows; track r['code']) {
+                <tr><td>{{ r['code'] }}</td><td>{{ r['categoryName'] }}</td><td>{{ r['purityCode'] }}</td><td class="num">{{ r['gross'] }}</td><td class="num">{{ r['fine'] }}</td>
+                  <td>{{ r['note'] }}@if (r['estimates']) { <div>{{ 'COUNT_ESTIMATES' | msg }}: {{ r['estimates'] }}</div> }</td><td>{{ r['movement'] }}</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      </article>
+    </div>
+  }
+}
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

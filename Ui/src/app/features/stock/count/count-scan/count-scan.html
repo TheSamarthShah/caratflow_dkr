@@ -1,0 +1,156 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ (count() ? 'COUNT_TITLE_NO' : 'COUNT_MENU') | msg: { no: count()?.id } }}</h2>
+  @if (count(); as c) {
+    <span class="cf-screenbar__doc" data-cf-field="scope">{{ c.categoryName || ('COUNT_WHOLE_BRANCH' | msg) }}</span>
+    <span class="count-started">{{ 'COUNT_STARTED' | msg: { at: startedAt(), by: c.startedBy } }}</span>
+  }
+  <!-- mousedown does not move the cursor: it stays in the scan box, and a scanner's Enter never presses a button. -->
+  <div class="cf-screenbar__actions" (mousedown)="$event.preventDefault()">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="sound" [attr.aria-pressed]="sound.on()" (click)="registry.run('sound')">
+      {{ (sound.on() ? 'COUNT_SOUND_ON' : 'COUNT_SOUND_OFF') | msg }}<kbd class="cf-kbd">{{ countKeys.sound }}</kbd>
+    </button>
+    @if (canManage && count()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelCount" [disabled]="ending()" (click)="registry.run('cancelCount')">
+        {{ 'COUNT_CANCEL' | msg }}<kbd class="cf-kbd">{{ countKeys.cancelCount }}</kbd>
+      </button>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="end" [disabled]="ending()" (click)="registry.run('end')">
+        {{ 'COUNT_CLOSE' | msg }}<kbd class="cf-kbd">{{ countKeys.end }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="count-work">
+  @if (outbox.refused().length) {
+    <cf-banner kind="error" data-cf-field="notCounted" [heading]="'COUNT_NOT_COUNTED' | msg: { n: outbox.refused().length }">
+      <div>{{ outbox.refused()[0].refused }}</div>
+      <div class="count-codes">{{ refusedCodes() }}</div>
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="noted" (click)="registry.run('noted')">
+          {{ 'COUNT_NOTED' | msg }}<kbd class="cf-kbd">{{ countKeys.noted }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  }
+  @if (outbox.others.length) {
+    <cf-banner kind="info" icon="warning" data-cf-field="othersWaiting">{{ 'COUNT_OTHERS_WAITING' | msg: { names: outbox.others.join(', ') } }}</cf-banner>
+  }
+  @if (outbox.unsafe()) {
+    <cf-banner kind="error" data-cf-field="unsafe">{{ 'COUNT_STORAGE_BLOCKED' | msg }}</cf-banner>
+  }
+  @if (ended(); as no) {
+    <cf-banner kind="info" icon="warning" data-cf-field="ended">{{ 'COUNT_HAS_ENDED' | msg: { no } }}</cf-banner>
+  }
+  @if (kept()) {
+    <cf-banner kind="error" data-cf-field="offline" [heading]="'COUNT_WAITING' | msg: { n: queue.waiting().length }">
+      {{ stopText() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="retry" (mousedown)="$event.preventDefault()" (click)="registry.run('retry')">
+          {{ 'COUNT_SEND_AGAIN' | msg }}<kbd class="cf-kbd">{{ countKeys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  }
+
+  @if (count(); as c) {
+    @if (c.fromEarlierDay) {
+      <cf-banner kind="info" icon="warning" data-cf-field="oldCount">{{ 'COUNT_FROM_EARLIER_DAY' | msg }}</cf-banner>
+    }
+
+    @if (notice(); as n) {
+      <cf-banner kind="info" [icon]="n.good ? 'check' : 'warning'" data-cf-field="added">{{ n.text }}</cf-banner>
+    }
+
+    @if (panel(); as how) {
+      <!-- Enter does nothing here, also in the reason: a scanner sends it. F9 confirms, Esc goes back. -->
+      <section class="cf-panel count-end" role="alertdialog" aria-labelledby="count-end-title" data-cf-part="end" [attr.aria-busy]="ending()"
+        (keydown.enter)="$event.preventDefault()">
+        <h3 id="count-end-title" class="count-end__title">{{ (how === 'close' ? 'COUNT_CLOSE_ASK' : 'COUNT_CANCEL_ASK') | msg: { no: c.id } }}</h3>
+        @if (progress(); as p) { <p class="count-end__line" data-cf-field="endNumbers">{{ 'COUNT_PROGRESS' | msg: p }}</p> }
+        <p class="count-end__line">{{ 'COUNT_CHECK_PCS' | msg }}</p>
+        <ul class="count-end__people" data-cf-field="scanners">
+          @for (s of scanners(); track $index) { <li>{{ 'COUNT_SCANNER' | msg: s }}</li> }
+        </ul>
+        @if (how === 'cancel') {
+          <label class="count-end__label" for="count-reason">{{ 'COUNT_CANCEL_REASON' | msg }}</label>
+          <span class="cf-input count-end__reason">
+            <input #reasonBox id="count-reason" type="text" maxlength="200" autocomplete="off" data-cf-field="reason" [value]="reason()" (input)="reason.set(reasonBox.value)"
+              (keydown.escape)="onEscape($event)" />
+          </span>
+        }
+        @if (panelError(); as text) { <p class="count-end__error" role="alert" data-cf-field="endError">{{ text }}</p> }
+        <div class="count-end__keys" (mousedown)="$event.preventDefault()">
+          <button type="button" class="cf-btn cf-btn--danger" data-cf-action="confirmEnd" tabindex="-1" [disabled]="ending()" (click)="registry.run('end')">
+            {{ (how === 'close' ? 'COUNT_CLOSE_AGAIN' : 'COUNT_CANCEL_AGAIN') | msg }}<kbd class="cf-kbd">{{ countKeys.end }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="back" tabindex="-1" [disabled]="ending()" (click)="registry.run('back')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="cf-panel count-box" data-cf-part="scan">
+      <label class="count-box__label" for="count-scan">{{ 'COUNT_SCAN' | msg }}</label>
+      <span class="cf-input count-box__input">
+        <input #scan id="count-scan" type="text" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" data-cf-field="scan"
+          (keydown)="onKey($event, scan)" (blur)="onBlur($event)" />
+      </span>
+      <!-- The same as Enter, for the mouse. mousedown keeps the cursor in the box. -->
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="addScan" tabindex="-1" (mousedown)="$event.preventDefault()" (click)="addTyped()">
+        {{ 'BILL_SCAN_ADD' | msg }}<kbd class="cf-kbd">Enter</kbd>
+      </button>
+      <span class="count-box__waiting" data-cf-field="waiting">{{ 'COUNT_WAITING' | msg: { n: queue.waiting().length } }}</span>
+    </section>
+
+    <section class="cf-panel count-result" [class.count-result--good]="!kept() && latest()?.good" [class.count-result--problem]="!kept() && latest() && !latest()!.good"
+      role="status" data-cf-part="result">
+      @if (kept(); as code) {
+        <mat-icon fontSet="material-symbols-outlined" class="count-result__icon">save</mat-icon>
+        <div>
+          <div class="count-result__code" data-cf-field="kept">{{ code }}</div>
+          <div class="count-result__text">{{ 'COUNT_KEPT' | msg }}</div>
+        </div>
+      } @else if (latest(); as s) {
+        <mat-icon fontSet="material-symbols-outlined" class="count-result__icon">{{ s.good ? 'check' : 'warning' }}</mat-icon>
+        <div>
+          <div class="count-result__code" data-cf-field="code">{{ s.code }}</div>
+          <div class="count-result__text" data-cf-field="answer">{{ s.text }}</div>
+          <div class="count-result__piece" data-cf-field="piece">{{ s.piece }}</div>
+        </div>
+      } @else {
+        <div class="count-result__text">{{ 'COUNT_SCAN_FIRST' | msg }}</div>
+      }
+    </section>
+
+    <p class="count-numbers" data-cf-field="scanned">{{ 'COUNT_SCANNED' | msg: numbers() }}</p>
+    @if (progress(); as p) { <p class="count-numbers" data-cf-field="progress">{{ 'COUNT_PROGRESS' | msg: p }}</p> }
+  } @else if (error()) {
+    <cf-banner kind="error" data-cf-field="loadError">
+      {{ error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="reload" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ countKeys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (loaded()) {
+    <section class="cf-panel count-none" data-cf-field="noCount">
+      <p>{{ (canManage ? 'COUNT_NONE_START' : 'COUNT_NONE_ASK') | msg }}</p>
+      @if (canManage) { <a class="cf-btn cf-btn--primary" routerLink="/stock/counts" data-cf-action="toCounts">{{ 'COUNTS_TITLE' | msg }}</a> }
+    </section>
+  }
+
+  @if (last().length > 1) {
+    <section class="cf-panel" data-cf-part="last">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'COUNT_LAST' | msg }}</h3></header>
+      <ul class="count-last">
+        @for (s of last(); track s.key) {
+          <li [class.count-last--problem]="!s.good"><span class="count-last__code">{{ s.code }}</span> {{ s.text }}</li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

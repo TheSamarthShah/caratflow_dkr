@@ -353,6 +353,20 @@ public static class MessageCodes
     /// <summary>An estimate number search ends in at most 6 digits (field <c>number</c>).</summary>
     public const string EstimateNumberTooLong = "ESTIMATE_NUMBER_TOO_LONG";
 
+    // Stock counts (Inventory/Counts, migration 119, D20)
+    /// <summary>An ended count never changes and no count is deleted (DB guard CFS06 → 409).</summary>
+    public const string StockCountFinal = "STOCK_COUNT_FINAL";
+    /// <summary>The database refused a scan into an ended count (CFS07 → 409). The API answers <see cref="StockCountEnded"/> before that.</summary>
+    public const string StockCountNotOpen = "STOCK_COUNT_NOT_OPEN";
+    /// <summary>Scans, start list and result are never changed or added later (DB guards CFS08, CFS09 → 409).</summary>
+    public const string StockCountAppendOnly = "STOCK_COUNT_APPEND_ONLY";
+    /// <summary>The branch already has an open count (HTTP 409).</summary>
+    public const string StockCountAlreadyOpen = "STOCK_COUNT_ALREADY_OPEN";
+    /// <summary>The count was closed or cancelled (HTTP 409, params <c>no</c>, <c>by</c>, <c>at</c> (IST)).</summary>
+    public const string StockCountEnded = "STOCK_COUNT_ENDED";
+    /// <summary>Cancelling a count needs a reason (field <c>reason</c>).</summary>
+    public const string StockCountReasonRequired = "STOCK_COUNT_REASON_REQUIRED";
+
     // Posted bills list
     /// <summary>A bill number search ends in at most 6 digits (field <c>number</c>).</summary>
     public const string InvoiceNumberTooLong = "INVOICE_NUMBER_TOO_LONG";

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -161,4 +162,18 @@ it('hides cost from a user without stock.viewCost', async () => {
 
   expect(tag.header().engine.stateOf('costAmount')?.visible).toBe(false);
   expect((fixture.nativeElement as HTMLElement).querySelector('[data-cf-field="costAmount"]')).toBeNull();
+});
+
+it('starts from the Remove reason a stock count wrote, and removes only when the person presses Remove (D20)', async () => {
+  const reason = 'Missing at stock count 12 (24/12/2026)';
+  vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ removeReason: reason });
+  get.mockReturnValue(ok(storedTag()));
+  post.mockReturnValue(ok(null));
+  const { fixture, tag } = await render(7);
+  await new Promise((r) => setTimeout(r));
+  await fixture.whenStable();
+  expect(tag.moveValue()['reason']).toBe(reason);
+  expect(post).not.toHaveBeenCalled();
+  await tag.remove();
+  expect(post).toHaveBeenCalledWith('stock/tags/7/remove', { rowVersion: 1, reason });
 });

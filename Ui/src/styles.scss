@@ -54,3 +54,21 @@ body {
     font: 600 14pt var(--font-sans);
   }
 }
+
+// Printing one element (shared/print-node.ts, the stock count's result): its copy under <body> is all that prints.
+// The bill's own page (bill-print.scss) says the same for itself; it loads later and only with the first bill printed.
+@media screen {
+  .cf-print-host { display: none; }
+}
+
+@media print {
+  html:has(body.cf-printing),
+  body.cf-printing {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff;
+  }
+
+  body.cf-printing > :not(.cf-print-host) { display: none !important; }
+}

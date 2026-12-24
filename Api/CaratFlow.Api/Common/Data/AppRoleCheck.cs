@@ -29,6 +29,10 @@ public static class AppRoleCheck
         ["sales.estimate"] = [Select, Insert],              // D19: an estimate never changes (client script 118)
         ["sales.estimate_line"] = [Select, Insert],
         ["sales.estimate_old_gold"] = [Select, Insert],
+        ["inventory.stock_count"] = [Select, Insert, Update],   // D20: ended once, never deleted (client script 119)
+        ["inventory.stock_count_start"] = [Select, Insert],     // D20: append-only
+        ["inventory.stock_count_scan"] = [Select, Insert],
+        ["inventory.stock_count_piece"] = [Select, Insert],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

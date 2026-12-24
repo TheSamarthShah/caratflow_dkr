@@ -31,6 +31,15 @@ public static class PostgresErrorMap
     /// <summary>tag.stone_wt is not the sum of its stone lines (deferred, raised at COMMIT; migration 110).</summary>
     public const string TagStoneTotalMismatch = "CFS05";
 
+    /// <summary>An ended stock count changed, or any count deleted (migration 119).</summary>
+    public const string StockCountFinal = "CFS06";
+    /// <summary>A scan into a count that is not OPEN (migration 119).</summary>
+    public const string StockCountNotOpen = "CFS07";
+    /// <summary>A stock count's scans, start list or result: UPDATE, DELETE or TRUNCATE refused (migration 119).</summary>
+    public const string StockCountAppendOnly = "CFS08";
+    /// <summary>Start list or result rows outside the transaction that starts or ends the count (migration 119).</summary>
+    public const string StockCountRowsLate = "CFS09";
+
     /// <summary>Posted invoice header totals differ from its lines / old gold / payments (deferred, at COMMIT; migration 112).</summary>
     public const string InvoiceTotalsMismatch = "CFV01";
     /// <summary>Posted invoice with no line, overpaid, or unpaid with no party (deferred; migration 112).</summary>
@@ -61,6 +70,9 @@ public static class PostgresErrorMap
         PurityInUse => new AppException(MessageCodes.PurityInUse, StatusCodes.Status409Conflict, field: "touchPercent", innerException: ex),
         CategoryInUse => new AppException(MessageCodes.CategoryInUse, StatusCodes.Status409Conflict, field: "metalType", innerException: ex),
         TagStoneTotalMismatch => new AppException(MessageCodes.TagStoneTotalMismatch, StatusCodes.Status422UnprocessableEntity, field: "stoneWt", innerException: ex),
+        StockCountFinal => new AppException(MessageCodes.StockCountFinal, StatusCodes.Status409Conflict, innerException: ex),
+        StockCountNotOpen => new AppException(MessageCodes.StockCountNotOpen, StatusCodes.Status409Conflict, innerException: ex),
+        StockCountAppendOnly or StockCountRowsLate => new AppException(MessageCodes.StockCountAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         InvoiceTotalsMismatch => new AppException(MessageCodes.InvoiceTotalsMismatch, StatusCodes.Status422UnprocessableEntity, innerException: ex),
         InvoiceIncomplete => new AppException(MessageCodes.InvoiceIncomplete, StatusCodes.Status422UnprocessableEntity, innerException: ex),
         InvoiceTagNotClaimed => new AppException(MessageCodes.InvoiceTagNotClaimed, StatusCodes.Status409Conflict, innerException: ex),

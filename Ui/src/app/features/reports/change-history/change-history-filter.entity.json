@@ -17,6 +17,7 @@
         { "code": "inventory.tag", "label": "AUDIT_TABLE_TAGS" },
         { "code": "inventory.tag_stone", "label": "AUDIT_TABLE_TAG_STONES" },
         { "code": "inventory.tag_huid", "label": "AUDIT_TABLE_TAG_HUIDS" },
+        { "code": "inventory.stock_count", "label": "AUDIT_TABLE_STOCK_COUNTS" },
         { "code": "sales.invoice", "label": "AUDIT_TABLE_INVOICES" },
         { "code": "sales.invoice_refund", "label": "AUDIT_TABLE_INVOICE_REFUNDS" }
       ]

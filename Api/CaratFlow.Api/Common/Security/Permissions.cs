@@ -54,6 +54,13 @@ public static class Permissions
     /// <summary>Add / edit metal purities. A wrong touch changes every fine weight, so only OWNER and ADMIN.</summary>
     public const string PuritiesEdit = "purities.edit";
 
+    /// <summary>Scan pieces into the branch's open stock count (D20). It never shows what is expected or missing.</summary>
+    public const string StockCount = "stock.count";
+    /// <summary>Start, close and cancel a stock count, and see what is missing while it is open (D20).</summary>
+    public const string StockCountManage = "stock.countManage";
+    /// <summary>List stock counts and open a stored result (D20). Not CASHIER: a result tells what was noticed.</summary>
+    public const string StockCountView = "stock.countView";
+
     /// <summary>Open a sales bill and list the branch's held drafts. Everyone.</summary>
     public const string SalesView = "sales.view";
     /// <summary>Price a bill, hold it as a draft, delete a draft and post it.</summary>
@@ -77,7 +84,8 @@ public static class RolePermissions
 
     /// <summary>Stock work of OWNER, ADMIN and MANAGER.</summary>
     private static readonly string[] StockWork =
-        [Permissions.StockEdit, Permissions.StockMove, Permissions.StockViewCost, Permissions.InventoryMasters];
+        [Permissions.StockEdit, Permissions.StockMove, Permissions.StockViewCost, Permissions.InventoryMasters,
+         Permissions.StockCount, Permissions.StockCountManage, Permissions.StockCountView];
 
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>
@@ -102,8 +110,8 @@ public static class RolePermissions
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             .. StockWork, Permissions.SalesBill, Permissions.SalesVoid,
         ],
-        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid],
-        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost],
+        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid, Permissions.StockCount],
+        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost, Permissions.StockCountView],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> ReadOnlySet = ReadOnly.ToFrozenSet(StringComparer.Ordinal);

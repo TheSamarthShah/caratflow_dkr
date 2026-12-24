@@ -1,0 +1,41 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'COUNTS_TITLE' | msg }}</h2>
+  @if (canManage) {
+    <div class="cf-screenbar__actions">
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="newCount" [disabled]="asking()" (click)="registry.run('newCount')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">add</mat-icon>{{ 'COUNT_START' | msg }}
+        <kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
+      </button>
+    </div>
+  }
+</div>
+
+<div class="counts-work">
+  @if (asking()) {
+    <section class="cf-panel" data-cf-part="start">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'COUNT_START' | msg }}</h3></header>
+      <div class="cf-panel__body">
+        <cf-form #start [entity]="startEntity" [layout]="startLayout" mode="Add" [(value)]="startValue" [messages]="startMessages()" />
+        <p class="counts-hint">{{ 'COUNT_START_HINT' | msg }}</p>
+        @if (startError(); as text) { <cf-banner kind="error" data-cf-field="startError">{{ text }}</cf-banner> }
+        <div class="counts-keys">
+          <button type="button" class="cf-btn cf-btn--primary" data-cf-action="start" [disabled]="starting()" (click)="registry.run('start')">
+            {{ 'COUNT_START_NOW' | msg }}<kbd class="cf-kbd">{{ startKey }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="back" [disabled]="starting()" (click)="registry.run('back')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+  @if (error(); as text) {
+    <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner>
+  }
+  <section class="cf-panel counts-grid" data-cf-part="counts">
+    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query" (rowActivated)="open($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="counts-hint">{{ 'COUNTS_EMPTY' | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

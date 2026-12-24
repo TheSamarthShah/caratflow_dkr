@@ -3,33 +3,13 @@ import { inject, Injectable } from '@angular/core';
 import { GridQuery } from '@cf/ui/core';
 import { firstValueFrom, map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { apiResponseOf } from '../../core/data/api-error';
 import { HANDLES_OWN_MESSAGES } from '../../core/interceptors/handles-own-messages';
-import { ApiMessage, ApiResponse } from '../../core/models/api.model';
+import { ApiResponse } from '../../core/models/api.model';
 import { DraftListItem, InvoiceDto, InvoiceRequest, InvoiceResponse, ScannedTag, VoidRequest } from './bill/bill-model';
 import type { InvoicePrint } from './bill-print/print-model';
 import type { EstimateDto, EstimateForBill, EstimatePrint, EstimateRequest } from './estimate/estimate-model';
 
-/** A failed call, sorted by the one question that matters after a write: did the server refuse it, or don't we know? */
-export interface ApiFailure {
-  status: number;
-  messages: readonly ApiMessage[];
-  /**
-   * No answer, a gateway error, or ANY 5xx, also one with our own error envelope: the write may have been committed
-   * and only what came after it failed (posting reads the bill again after COMMIT).
-   */
-  unknown: boolean;
-}
-
-export function failureOf(error: unknown): ApiFailure {
-  const response = apiResponseOf(error);
-  const status = response?.status ?? 0;
-  return { status, messages: response?.messages ?? [], unknown: status === 0 || status === 408 || status >= 500 };
-}
-
-/** The server failed and gave a trace id for support ("Tell support this number: …"). Null when there was no answer. */
-export const serverErrorText = (failure: ApiFailure): string | null =>
-  failure.messages.find((m) => m.code === 'INTERNAL_ERROR')?.text ?? null;
+export { failureOf, serverErrorText, type ApiFailure } from '../../core/data/api-failure';
 
 /** A counter can't wait longer than this for one answer; after it the call counts as unanswered (status 0). */
 export const BILL_TIMEOUT_MS = 20_000;
