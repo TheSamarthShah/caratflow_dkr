@@ -8,9 +8,7 @@ import { prepare } from './support/setup';
  */
 
 test('a piece saved without HUID: the warning is in words, not the raw key HUID_MISSING', async ({ desks }) => {
-  // KNOWN BUG (low): the server's warning code HUID_MISSING is a server-side text (seed 019); the tag screen resolves it
-  // against the client's static texts, which don't have it, and shows the bare key.
-  const reached = knownBug('tag saved without HUID shows the raw key HUID_MISSING');
+  // The warning comes as a bare code; its text is BOTH-scoped (seed 032), so the browser has it (ClientTextTests).
   await prepare('7900', []);
   const d = await desks('owner');
   const p = d.page;
@@ -32,7 +30,6 @@ test('a piece saved without HUID: the warning is in words, not the raw key HUID_
   await d.key('Control+s');
   const warning = p.locator('[data-cf-field=warning]');
   await expect(warning).toBeVisible();
-  reached();
   await expect(warning).not.toContainText('HUID_MISSING');
   await d.watch.visit('tag saved without HUID');
 });
