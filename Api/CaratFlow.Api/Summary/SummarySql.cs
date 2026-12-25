@@ -39,7 +39,7 @@ public static class SummarySql
     /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
     /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
     /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
-    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>.
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>.
     /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
     /// </summary>
     public static readonly string Uncounted = $"""
@@ -57,9 +57,15 @@ public static class SummarySql
         UNION ALL
         SELECT 'ESTIMATE', e.id, e.estimate_date
         FROM sales.estimate e WHERE e.branch_id = @cf_branch AND e.estimate_date BETWEEN @lo AND @day AND {NotCounted("ESTIMATE", "e.id")}
+        UNION ALL
+        SELECT 'RECEIPT', rc.id, rc.receipt_date
+        FROM ledger.receipt rc WHERE {DrawerSums.BranchReceipts} AND rc.receipt_date BETWEEN @lo AND @day AND {NotCounted("RECEIPT", "rc.id")}
+        UNION ALL
+        SELECT 'OPENING', o.id, o.business_day
+        FROM ledger.account_entry o WHERE o.branch_id = @cf_branch AND o.kind = 'OPENING' AND o.business_day BETWEEN @lo AND @day AND {NotCounted("OPENING", "o.id")}
         """;
 
-    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts ------------------------
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings ------------------------
 
     public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
     public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
@@ -74,6 +80,34 @@ public static class SummarySql
     public const string OldGold = """
         SELECT o.metal_type AS "Metal", sum(o.net_wt) AS "Weight", sum(o.amount) AS "Amount"
         FROM sales.invoice_old_gold o WHERE o.invoice_id = ANY(@sold) GROUP BY o.metal_type ORDER BY 1
+        """;
+
+    // ---- customers' accounts (D24). A receipt's customer is never read here.
+
+    public const string OnUdhaar = """
+        SELECT count(*)::int, COALESCE(sum(i.net_payable - i.paid_total), 0) FROM sales.invoice i
+        WHERE i.id = ANY(@sold) AND i.net_payable <> i.paid_total
+        """;
+
+    /// <summary>The bills list's own query, over the receipts that are no correction.</summary>
+    public static readonly string UdhaarReceived =
+        DrawerSums.Receipts("rc.id = ANY(@receipts) AND rc.corrects_id IS NULL AND rc.direction = 'IN'", "TRUE") + " ORDER BY 1";
+
+    public const string ReceiptsToSee = """
+        SELECT rc.id AS "Id", rc.receipt_no AS "No", rc.mode AS "Mode", rc.amount AS "Amount",
+               (SELECT f.receipt_no FROM ledger.receipt f WHERE f.id = rc.corrects_id) AS "CorrectsNo",
+               (SELECT u.full_name FROM core.users u WHERE u.id = rc.created_by) AS "By"
+        FROM ledger.receipt rc WHERE rc.id = ANY(@receipts) AND (rc.corrects_id IS NOT NULL OR rc.direction = 'OUT') ORDER BY rc.id
+        """;
+
+    public const string Openings = """
+        SELECT count(*)::int, COALESCE(sum(o.amount) FILTER (WHERE o.amount > 0), 0), COALESCE(-sum(o.amount) FILTER (WHERE o.amount < 0), 0)
+        FROM ledger.account_entry o WHERE o.id = ANY(@openings) AND o.corrects_id IS NULL
+        """;
+
+    public const string OpeningsCorrected = """
+        SELECT -o.amount AS "Amount", (SELECT u.full_name FROM core.users u WHERE u.id = o.created_by) AS "By"
+        FROM ledger.account_entry o WHERE o.id = ANY(@openings) AND o.corrects_id IS NOT NULL ORDER BY o.id
         """;
 
     public const string Discounts = """
@@ -107,9 +141,11 @@ public static class SummarySql
         WHERE c.id = ANY(@counts) ORDER BY c.id
         """;
 
-    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.)</summary>
-    public const string HasEntries =
-        "SELECT EXISTS (SELECT 1 FROM cash.movement m WHERE m.branch_id = @cf_branch AND m.business_day = @day AND m.closing_id IS NULL)";
+    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.) A cash receipt moves the drawer too.</summary>
+    public const string HasEntries = """
+        SELECT EXISTS (SELECT 1 FROM cash.movement m WHERE m.branch_id = @cf_branch AND m.business_day = @day AND m.closing_id IS NULL)
+            OR EXISTS (SELECT 1 FROM ledger.receipt rc WHERE rc.branch_id = @cf_branch AND rc.receipt_date = @day AND rc.mode = 'CASH')
+        """;
 
     /// <summary>
     /// What became of the message before this one. MISSED: messages are sent here, but that summary was written so late

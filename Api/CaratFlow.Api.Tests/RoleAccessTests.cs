@@ -26,6 +26,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
         EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
         CountOpen, CountScan, CountStart, CountClose, CountCancel, CountList, CountGet, CountPieces,
+        UdhaarBrief, UdhaarAccount, UdhaarOwing, UdhaarReceive, UdhaarReceiptGet, UdhaarCorrect, UdhaarPayBack, UdhaarOpening, UdhaarOpeningCorrect,
     }
 
     private static readonly Act[] ReadOnly =
@@ -45,17 +46,22 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] CountLooking = [Act.CountList, Act.CountGet, Act.CountPieces];
     private static readonly Act[] CountManaging = [.. CountScanning, Act.CountStart, Act.CountClose, Act.CountCancel, .. CountLooking];
 
+    /// <summary>Customers' accounts (D24): the counter sees one customer and takes money, the list of all who owe is not for it.</summary>
+    private static readonly Act[] UdhaarLooking = [Act.UdhaarBrief, Act.UdhaarAccount, Act.UdhaarReceiptGet];
+    private static readonly Act[] UdhaarManaging = [.. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarOwing, Act.UdhaarCorrect, Act.UdhaarPayBack];
+    private static readonly Act[] UdhaarAll = [.. UdhaarManaging, Act.UdhaarOpening, Act.UdhaarOpeningCorrect];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
     /// <summary>The approved table.</summary>
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
-        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
-        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
-        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging],
-        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning],
-        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking],
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging, .. UdhaarAll],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging, .. UdhaarAll],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. UdhaarManaging],
+        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. UdhaarLooking, Act.UdhaarReceive],
+        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. UdhaarLooking, Act.UdhaarOwing],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
 
@@ -126,6 +132,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
                 // No count has id 0, and no category: both are looked up after the permission. Nothing is really started.
                 Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces => HttpStatusCode.NotFound,
+                // No receipt has id 0; the others are empty and refused by their checks. All after the permission.
+                Act.UdhaarReceiptGet or Act.UdhaarCorrect => HttpStatusCode.NotFound,
+                Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost => HttpStatusCode.Conflict,
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 _ => HttpStatusCode.OK,
@@ -246,6 +255,15 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.CountList => _http.SendJsonAsync("/api/stock/counts/list", new { }, token),
             Act.CountGet => _http.SendJsonAsync("/api/stock/counts/0", null, token, HttpMethod.Get),
             Act.CountPieces => _http.SendJsonAsync("/api/stock/counts/0/pieces", new { }, token),
+            Act.UdhaarBrief => _http.SendJsonAsync($"/api/accounts/{_party}/brief", null, token, HttpMethod.Get),
+            Act.UdhaarAccount => _http.SendJsonAsync($"/api/accounts/{_party}", null, token, HttpMethod.Get),
+            Act.UdhaarOwing => _http.SendJsonAsync("/api/accounts/owing", new { }, token),
+            Act.UdhaarReceive => _http.SendJsonAsync("/api/receipts", new { }, token),
+            Act.UdhaarReceiptGet => _http.SendJsonAsync("/api/receipts/0", null, token, HttpMethod.Get),
+            Act.UdhaarCorrect => _http.SendJsonAsync("/api/receipts/0/correct", new { receiptKey = Guid.NewGuid(), note = "test" }, token),
+            Act.UdhaarPayBack => _http.SendJsonAsync("/api/receipts/pay-back", new { }, token),
+            Act.UdhaarOpening => _http.SendJsonAsync($"/api/accounts/{_party}/opening", new { }, token),
+            Act.UdhaarOpeningCorrect => _http.SendJsonAsync($"/api/accounts/{_party}/opening/correct", new { }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace CaratFlow.Api.Summary;
 
-/// <summary>A document a summary counts: its kind (BILL, VOID, CLOSING, COUNT, ESTIMATE), id and Indian day.</summary>
+/// <summary>A document a summary counts: its kind (BILL, VOID, CLOSING, COUNT, ESTIMATE, RECEIPT, OPENING), id and Indian day.</summary>
 public sealed record SummaryItem(string Kind, long Id, DateOnly Day);
 
 /// <summary>
@@ -56,10 +56,19 @@ public static class SummaryBuilder
             var p = new
             {
                 bills, voids, sold = bills.Except(voids).ToArray(), estimates = Ids("ESTIMATE"), counts = Ids("COUNT"), limit = discountLimit,
+                receipts = Ids("RECEIPT"), openings = Ids("OPENING"),
             };
 
             var sales = await conn.QuerySingleAsync<(int Bills, decimal Net)>(Sql(SummarySql.Sales, p));
             var estimates = await conn.QuerySingleAsync<(int Made, int NeverBilled)>(Sql(SummarySql.Estimates, p));
+
+            var onUdhaar = await conn.QuerySingleAsync<(int Bills, decimal Amount)>(Sql(SummarySql.OnUdhaar, p));
+            var openings = await conn.QuerySingleAsync<(int Count, decimal Owed, decimal Advances)>(Sql(SummarySql.Openings, p));
+            var udhaar = new SummaryUdhaar(onUdhaar.Bills, onUdhaar.Amount,
+                (await conn.QueryAsync<ReceiptTotal>(Sql(SummarySql.UdhaarReceived, p))).Select(r => new ModeTotal(r.Mode, r.In)).ToList(),
+                (await conn.QueryAsync<SummaryReceipt>(Sql(SummarySql.ReceiptsToSee, p))).AsList(),
+                openings.Count, openings.Owed, openings.Advances,
+                (await conn.QueryAsync<SummaryOpening>(Sql(SummarySql.OpeningsCorrected, p))).AsList());
 
             // One day at a time, from the day list's own query (D21): what the cash days screen shows for that day.
             var closingIds = Ids("CLOSING").ToHashSet();
@@ -77,7 +86,7 @@ public static class SummaryBuilder
                 (await conn.QueryAsync<MetalWeight>(Sql(SummarySql.OldGold, p))).AsList(),
                 (await conn.QueryAsync<SummaryDiscount>(Sql(SummarySql.Discounts, p))).AsList(),
                 estimates.Made, estimates.NeverBilled,
-                (await conn.QueryAsync<SummaryCount>(Sql(SummarySql.Missing, p))).AsList());
+                (await conn.QueryAsync<SummaryCount>(Sql(SummarySql.Missing, p))).AsList(), udhaar);
         }
     }
 }

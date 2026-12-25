@@ -7,8 +7,17 @@ namespace CaratFlow.Api.Ledger;
 /// <summary>Customers' accounts (D24): one customer's for everyone at the counter, the list of all who owe for few.</summary>
 [ApiController]
 [Route("api/accounts")]
-public sealed class AccountsController(AccountService accounts, OpeningService openings) : ControllerBase
+public sealed class AccountsController(AccountService accounts, OpeningService openings, OwingList owing) : ControllerBase
 {
+    /// <summary>Everyone who owes, with phone numbers: not for the counter (<c>udhaar.list</c>).</summary>
+    [HttpPost("owing")]
+    [RequirePermission(Permissions.UdhaarList)]
+    public async Task<ActionResult<ApiResponse<OwingResponse>>> Owing([FromBody] OwingRequest request, CancellationToken ct)
+    {
+        var (response, meta) = await owing.QueryAsync(request, ct);
+        return Ok(ApiResponse<OwingResponse>.Ok(response, HttpContext.TraceIdentifier, pagination: meta));
+    }
+
     /// <summary>Balance, limit and records with the same phone: what the bill screen shows once a customer is picked.</summary>
     [HttpGet("{partyId:long}/brief")]
     [RequirePermission(Permissions.UdhaarView)]

@@ -9,8 +9,10 @@ using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Cash;
+using CaratFlow.Api.Ledger;
 using CaratFlow.Api.Sales.Billing;
 using Dapper;
+using Npgsql;
 
 namespace CaratFlow.Api.Sales.Invoices;
 
@@ -37,10 +39,17 @@ public sealed record InvoiceListItem(
     long Id, string InvoiceNo, DateOnly InvoiceDate, string? CustName, string? CustPhone, int Items, decimal NetPayable,
     string? PaymentModes, string Status, string? PostedBy,
     DateTimeOffset? VoidedAt = null, string? VoidedBy = null, string? VoidReason = null, int? CopiesBeforeVoid = null,
-    bool VoidedByPoster = false);
+    bool VoidedByPoster = false)
+{
+    /// <summary>Still to pay of a rest that went on udhaar (D24); null: the bill had none, is void, or the user may not see accounts.</summary>
+    public decimal? Due { get; init; } // not in the constructor: Dapper matches its parameters with the columns one to one
+}
 
 /// <summary>An amount per payment mode.</summary>
 public sealed record ModeTotal(string Mode, decimal Amount);
+
+/// <summary>Receipts of one payment mode: money in, money out, how many (D24).</summary>
+public sealed record ReceiptTotal(string Mode, decimal In, decimal Out, int Count);
 
 /// <summary>
 /// The cash-drawer strip, over the WHOLE filter (not the page) and whatever the status filter says:
@@ -49,8 +58,12 @@ public sealed record ModeTotal(string Mode, decimal Amount);
 /// <item><c>Voided</c>: bills VOIDED on those days, whatever their own date (agrees with <c>Refunded</c> and the VOID filter);</item>
 /// <item><c>Received</c>: payments of bills dated in the range, POSTED or VOID: a bill voided later was still paid that day;</item>
 /// <item><c>Refunded</c>: refunds made on those days (refunded_on), whatever the bill's date;</item>
-/// <item><c>Drawer</c>: received minus refunded, per mode. Voiding yesterday's bill today leaves yesterday's strip as it was.</item>
-/// <item><c>CashHidden</c>: the CASH rows are left out of the three lists (D21), because the user may not see the day
+/// <item><c>OnUdhaar</c>: what the POSTED bills dated in the range put on customers' accounts (D24);</item>
+/// <item><c>Receipts</c>: money from and to customers' accounts on those days. Null with a bill number, tag or HUID: a
+/// receipt has none, so the strip is about bills only then. There is no total over the modes: total minus UPI and card
+/// would be the hidden cash;</item>
+/// <item><c>Drawer</c>: received minus refunded, plus receipts in minus out, per mode. Voiding yesterday's bill today leaves yesterday's strip as it was.</item>
+/// <item><c>CashHidden</c>: the CASH rows are left out of all these lists (D21), because the user may not see the day
 /// close's figures (no <c>cash.view</c>) and the dates touch a day that is not closed yet: the strip would give the
 /// counter the expected amount before the count. <c>NetPayable</c> is then null too: net payable minus the other modes
 /// IS the cash.</item>
@@ -58,7 +71,8 @@ public sealed record ModeTotal(string Mode, decimal Amount);
 /// </summary>
 public sealed record InvoiceListSums(
     int Bills, decimal? NetPayable, IReadOnlyList<ModeTotal> Received, int Voided = 0,
-    IReadOnlyList<ModeTotal>? Refunded = null, IReadOnlyList<ModeTotal>? Drawer = null, bool CashHidden = false);
+    IReadOnlyList<ModeTotal>? Refunded = null, IReadOnlyList<ModeTotal>? Drawer = null, bool CashHidden = false,
+    decimal OnUdhaar = 0m, IReadOnlyList<ReceiptTotal>? Receipts = null);
 
 /// <param name="From">The dates the server used (null when a number, tag or HUID made it search all dates): the screen
 /// shows the server's day, not the counter PC's clock.</param>
@@ -96,6 +110,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         // number, tag or HUID searches every date). The void range compares instants, so its index can be used.
         var billDays = f.From is null ? "TRUE" : "i.invoice_date BETWEEN @f_from AND @f_to";
         var voidDays = f.From is null ? "i.status = 'VOID'" : "i.status = 'VOID' AND i.voided_at >= @f_void_from AND i.voided_at < @f_void_to";
+        var receiptDays = f.From is null ? "FALSE" : "rc.receipt_date BETWEEN @f_from AND @f_to";
         var refundDays = f.From is null ? "TRUE" : "r.refunded_on BETWEEN @f_from AND @f_to";
         if (f.From is { } from && f.To is { } to)
         {
@@ -140,32 +155,60 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         var voided = await conn.ExecuteScalarAsync<int>(new CommandDefinition($"""
             SELECT count(*)::int FROM sales.invoice i WHERE {f.Where} AND {voidDays}
             """, p, tx, cancellationToken: ct));
+        var onUdhaar = await conn.ExecuteScalarAsync<decimal>(new CommandDefinition($"""
+            SELECT COALESCE(sum(i.net_payable - i.paid_total), 0) FROM sales.invoice i WHERE {f.Where} AND i.status = 'POSTED' AND {billDays}
+            """, p, tx, cancellationToken: ct));
         // The same queries as the day close's expected cash (D21): DrawerSums is their one copy.
         var received = (await conn.QueryAsync<ModeTotal>(new CommandDefinition(
             DrawerSums.Received(f.Where, billDays) + " ORDER BY 1", p, tx, cancellationToken: ct))).AsList();
         var refunded = (await conn.QueryAsync<ModeTotal>(new CommandDefinition(
             DrawerSums.Refunded(f.Where, refundDays) + " ORDER BY 1", p, tx, cancellationToken: ct))).AsList();
+        var receipts = (await conn.QueryAsync<ReceiptTotal>(new CommandDefinition(
+            DrawerSums.Receipts(f.ReceiptWhere, receiptDays) + " ORDER BY 1", p, tx, cancellationToken: ct))).AsList();
+        var me = await access.GetAsync(ct);
+        var billRows = me.Has(Permissions.UdhaarView) ? await WithDueAsync(page.Rows, conn, tx, ct) : page.Rows;
         // D21: without cash.view, no cash figure of a day that is not closed yet (all dates, with a number, tag or HUID,
         // always touch today). Decided by the server: the CASH rows are simply not in the answer.
-        var hideCash = !(await access.GetAsync(ct)).Has(Permissions.CashView)
+        var hideCash = !me.Has(Permissions.CashView)
                        && (f.From is null || await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
                            CashSql.TouchesOpenDay, new { cf_branch = context.BranchId, from = f.From, to = f.To }, tx, cancellationToken: ct)));
         await tx.CommitAsync(ct);
 
-        var drawer = DrawerSums.Drawer(received, refunded);
+        var drawer = DrawerSums.Drawer(received, refunded, receipts);
         if (hideCash)
         {
             received.RemoveAll(m => m.Mode == PaymentModes.Cash);
             refunded.RemoveAll(m => m.Mode == PaymentModes.Cash);
             drawer.RemoveAll(m => m.Mode == PaymentModes.Cash);
+            receipts.RemoveAll(m => m.Mode == PaymentModes.Cash);
         }
         // Net payable minus the other modes is the cash: it goes with the cash.
-        var sums = new InvoiceListSums(bills.Bills, hideCash ? null : bills.Net, received, voided, refunded, drawer, hideCash);
-        return (new InvoiceListResponse(page.Rows, sums, f.From, f.To, AllDates: f.From is null), page.Meta);
+        var sums = new InvoiceListSums(bills.Bills, hideCash ? null : bills.Net, received, voided, refunded, drawer, hideCash,
+            onUdhaar, f.From is null ? null : receipts);
+        return (new InvoiceListResponse(billRows, sums, f.From, f.To, AllDates: f.From is null), page.Meta);
+    }
+
+    /// <summary>
+    /// "Still due" of the page's bills: three queries for the whole page, never one per row. Which bill is paid is worked out in
+    /// one place only, <see cref="AccountSettler"/>.
+    /// </summary>
+    private static async Task<IReadOnlyList<InvoiceListItem>> WithDueAsync(
+        IReadOnlyList<InvoiceListItem> rows, NpgsqlConnection conn, NpgsqlTransaction tx, CancellationToken ct)
+    {
+        var parties = (await conn.QueryAsync<long>(new CommandDefinition("""
+            SELECT DISTINCT i.party_id FROM sales.invoice i
+            WHERE i.id = ANY(@Ids) AND i.status = 'POSTED' AND i.net_payable <> i.paid_total
+            """, new { Ids = rows.Select(r => r.Id).ToArray() }, tx, cancellationToken: ct))).AsList();
+        if (parties.Count == 0) return rows;
+        var due = (await AccountRepository.ReadAsync(parties, withCash: false, conn, tx, ct)).Values
+            .SelectMany(a => a.Settle().Debts).Where(d => d.Entry.InvoiceId is not null)
+            .ToDictionary(d => d.Entry.InvoiceId!.Value, d => d.Due);
+        return rows.Select(r => due.TryGetValue(r.Id, out var left) ? r with { Due = left } : r).ToList();
     }
 
     /// <summary>What the filters decided: the conditions on the bill without its dates or status, and the dates used.</summary>
-    private sealed record Filtered(string Where, DateOnly? From, DateOnly? To, string? Status);
+    /// <param name="ReceiptWhere">The same for the receipts <c>rc</c>: branch, customer and phone.</param>
+    private sealed record Filtered(string Where, string ReceiptWhere, DateOnly? From, DateOnly? To, string? Status);
 
     /// <summary>
     /// The tag-number filter: the bills with a line of that tag. The number is upper-cased in C# and stored in capitals
@@ -184,6 +227,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
     {
         var errors = new FieldErrors();
         var where = new List<string> { DrawerSums.BranchBills };
+        var receipts = new List<string> { DrawerSums.BranchReceipts };
 
         var number = FieldErrors.Clean(r.Number)?.ToUpperInvariant();
         var tagNo = FieldErrors.Clean(r.TagNo)?.ToUpperInvariant();
@@ -212,6 +256,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
         {
             p.Add("f_cust", "%" + GridQuerySql.EscapeLike(customer) + "%");
             where.Add(@"i.cust_name ILIKE @f_cust ESCAPE '\'");
+            receipts.Add(@"rc.party_name ILIKE @f_cust ESCAPE '\'");
         }
         if (phone is not null)
         {
@@ -220,6 +265,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
             {
                 p.Add("f_phones", PhoneNumbers.Spellings(phone));
                 where.Add("i.cust_phone = ANY(@f_phones)");
+                receipts.Add("rc.party_phone = ANY(@f_phones)");
             }
         }
         if (status is not null)
@@ -261,7 +307,7 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
             p.Add("f_to", to);
         }
         errors.ThrowIfAny();
-        return new Filtered("(" + string.Join(" AND ", where) + ")", from, to, status);
+        return new Filtered("(" + string.Join(" AND ", where) + ")", "(" + string.Join(" AND ", receipts) + ")", from, to, status);
     }
 
     [GeneratedRegex("^[0-9]+$")]

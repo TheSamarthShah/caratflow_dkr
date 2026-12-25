@@ -28,7 +28,14 @@ VALUES ('ACCOUNT_APPEND_ONLY',           'LEDGER', 'SERVER', 'ERROR', 'DIALOG'),
        ('UDHAAR_KIND_BILL',              'LEDGER', 'BOTH',   'INFO',  'INLINE'),
        ('UDHAAR_KIND_BILL_VOID',         'LEDGER', 'BOTH',   'INFO',  'INLINE'),
        ('UDHAAR_KIND_RECEIPT',           'LEDGER', 'BOTH',   'INFO',  'INLINE'),
-       ('UDHAAR_KIND_PAID_BACK',         'LEDGER', 'BOTH',   'INFO',  'INLINE')
+       ('UDHAAR_KIND_PAID_BACK',         'LEDGER', 'BOTH',   'INFO',  'INLINE'),
+       -- Lines of the evening summary (D23), on its page and in the message.
+       ('SUMMARY_ON_UDHAAR',             'SUMMARY', 'BOTH',  'INFO',  'INLINE'),
+       ('SUMMARY_UDHAAR_RECEIVED',       'SUMMARY', 'BOTH',  'INFO',  'INLINE'),
+       ('SUMMARY_RECEIPT_CORRECTED',     'SUMMARY', 'BOTH',  'INFO',  'INLINE'),
+       ('SUMMARY_PAID_BACK',             'SUMMARY', 'BOTH',  'INFO',  'INLINE'),
+       ('SUMMARY_OPENINGS',              'SUMMARY', 'BOTH',  'INFO',  'INLINE'),
+       ('SUMMARY_OPENING_CORRECTED',     'SUMMARY', 'BOTH',  'INFO',  'INLINE')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO core.app_message_translations (message_code, lang_code, title, message_text)
@@ -55,5 +62,11 @@ VALUES ('ACCOUNT_APPEND_ONLY', 'en', 'Not allowed', 'Receipts and customer accou
        ('UDHAAR_KIND_BILL', 'en', NULL, 'Bill'),
        ('UDHAAR_KIND_BILL_VOID', 'en', NULL, 'Bill cancelled'),
        ('UDHAAR_KIND_RECEIPT', 'en', NULL, 'Receipt'),
-       ('UDHAAR_KIND_PAID_BACK', 'en', NULL, 'Credit paid back')
+       ('UDHAAR_KIND_PAID_BACK', 'en', NULL, 'Credit paid back'),
+       ('SUMMARY_ON_UDHAAR', 'en', NULL, 'New udhaar: {{amount}}, bills: {{bills}}'),
+       ('SUMMARY_UDHAAR_RECEIVED', 'en', NULL, 'Udhaar received: {{list}}'),
+       ('SUMMARY_RECEIPT_CORRECTED', 'en', NULL, 'Receipt {{first}} was taken back by {{by}}: {{list}} (correction {{no}})'),
+       ('SUMMARY_PAID_BACK', 'en', NULL, 'Customer''s credit paid back by {{by}}: {{list}} ({{no}})'),
+       ('SUMMARY_OPENINGS', 'en', NULL, 'Opening balances entered: {{count}}. Owed {{owed}}, advances {{advances}}'),
+       ('SUMMARY_OPENING_CORRECTED', 'en', NULL, 'Opening balance of {{amount}} was taken back by {{by}}')
 ON CONFLICT (message_code, lang_code) DO NOTHING;
