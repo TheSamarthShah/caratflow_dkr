@@ -135,10 +135,8 @@ public sealed partial class InvoiceList(IClientDb db, IClientContext context, Ti
 
         // Each sum is its own query over bills, payments or refunds: joining them would repeat a bill once per payment or
         // refund line. Every filter is a condition on the bill (EXISTS for tags and HUIDs), so nothing is counted twice.
-        var bills = await conn.QuerySingleAsync<(int Bills, decimal Net)>(new CommandDefinition($"""
-            SELECT count(*)::int, COALESCE(sum(i.net_payable), 0) FROM sales.invoice i
-            WHERE {f.Where} AND i.status = 'POSTED' AND {billDays}
-            """, p, tx, cancellationToken: ct));
+        var bills = await conn.QuerySingleAsync<(int Bills, decimal Net)>(new CommandDefinition(
+            DrawerSums.Sales($"{f.Where} AND i.status = 'POSTED' AND {billDays}"), p, tx, cancellationToken: ct));
         var voided = await conn.ExecuteScalarAsync<int>(new CommandDefinition($"""
             SELECT count(*)::int FROM sales.invoice i WHERE {f.Where} AND {voidDays}
             """, p, tx, cancellationToken: ct));

@@ -53,7 +53,7 @@ public sealed class UserRepository(IClientDb db) : BaseRepository<StaffUser, str
         return await conn.QueryPageAsync<UserListItem>("""
             u.id AS "Id", u.full_name AS "FullName", u.role AS "Role", u.branch_id AS "BranchId",
             b.name AS "BranchName", u.is_active AS "IsActive", FALSE AS "HasLogin", FALSE AS "MustChangePassword"
-            """, "core.users u JOIN core.branches b ON b.id = u.branch_id", null, grid, ct);
+            """, "core.users u JOIN core.branches b ON b.id = u.branch_id", "u.role <> 'SYSTEM'", grid, ct); // a system actor is not a person (D23)
     }
 
     public sealed record UserWithBranch(string Id, long BranchId, string FullName, string Role, bool IsActive, int RowVersion, string BranchName);

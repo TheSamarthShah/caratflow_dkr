@@ -13,6 +13,9 @@ public static class BusinessDates
     public static DateOnly ToIstDate(this DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, India).DateTime);
 
+    /// <summary>An instant on an Indian clock.</summary>
+    public static DateTime ToIst(this DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, India).DateTime;
+
     /// <summary>
     /// The instant an Indian calendar day starts (00:00 IST = 18:30 UTC the day before), for timestamp ranges. Given in
     /// UTC (offset 0): Npgsql binds a DateTimeOffset to <c>timestamptz</c> only with offset 0.

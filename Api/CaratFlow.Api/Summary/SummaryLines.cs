@@ -1,0 +1,183 @@
+using System.Globalization;
+using CaratFlow.Api.Common.DI;
+using CaratFlow.Api.Common.Services;
+using CaratFlow.Api.Common.Utils;
+
+namespace CaratFlow.Api.Summary;
+
+/// <summary>A text code with its values, already formatted (12,34,567.89 · 84.320 · 24/12/2026).</summary>
+public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
+
+/// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY.</param>
+public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
+
+/// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
+/// <param name="List">Texts joined into the line: <c>{{list}}</c> is "a, b"; <c>{{more}}</c> is " (a, b)", or nothing when empty.</param>
+public sealed record SummaryLine(string Section, string Code, IReadOnlyDictionary<string, object?> Params, SummaryLink Link, IReadOnlyList<SummaryText> List);
+
+/// <summary>
+/// Turns stored numbers into lines. The ONE place that decides what is said, what needs attention and in which order: the page
+/// shows these lines and the message is made of them, so the two can't tell different stories.
+/// </summary>
+public static class SummaryLines
+{
+    public const string Attention = "ATTENTION", Late = "LATE", OfDay = "DAY";
+
+    // By hand rather than CultureInfo("en-IN"): a container without ICU data has no cultures, and would group by thousands.
+    private static readonly NumberFormatInfo Indian = new()
+    {
+        NumberGroupSizes = [3, 2], NumberGroupSeparator = ",", NumberDecimalSeparator = ".", NegativeSign = "-",
+    };
+
+    /// <summary>-₹1,500.00. U+2060 (word joiner, invisible) keeps the minus from staying behind at the end of a line.</summary>
+    private static string Money(decimal v) => (v < 0 ? "-\u2060₹" : "₹") + Math.Abs(v).ToString("N2", Indian);
+    private static string Weight(decimal v) => v.ToString("N3", Indian);
+    public static string Date(DateOnly d) => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private static Dictionary<string, object?> P(params (string Key, object? Value)[] values) => values.ToDictionary(v => v.Key, v => v.Value);
+
+    public static IReadOnlyList<SummaryLine> From(DateOnly day, SummaryContent c)
+    {
+        var lines = new List<SummaryLine>();
+        if (c.Previous is { } prev)
+            lines.Add(new(Attention, $"SUMMARY_PREV_{prev.State}", P(("day", Date(prev.Day))), new("SUMMARY", prev.Day, prev.Day), []));
+
+        // The day's own: what needs attention first, then the figures.
+        if (c.Day.Closings.Count == 0)
+        {
+            if (c.Cash.CountedDifference is { } d)
+                lines.Add(new(Attention, "SUMMARY_COUNTED_NOT_CLOSED", P(("amount", Money(d))), new("CASH_DAY", day, day), []));
+            else if (c.Cash.Moved)
+                lines.Add(new(Attention, "SUMMARY_NOT_CLOSED", P(), new("CASH_DAYS", day, day), []));
+        }
+        var own = BlockLines(c.Day).ToList();
+        lines.AddRange(own.Where(l => l.Attention).Select(l => l.Line with { Section = Attention }));
+
+        if (c.Late is { } late)
+            lines.AddRange(BlockLines(late).Where(l => l.Attention || !l.OnlyForDay).OrderByDescending(l => l.Attention)
+                .Select(l => l.Line with { Section = Late }));
+
+        lines.AddRange(own.Where(l => !l.Attention).Select(l => l.Line));
+        if (c.Day.Closings.Count == 0 && !c.Cash.Moved && c.Cash.CountedDifference is null)
+            lines.Add(new(OfDay, "SUMMARY_NOTHING_TO_CLOSE", P(), new("CASH_DAYS", day, day), []));
+        return lines;
+    }
+
+    /// <param name="OnlyForDay">Says "nothing" or "all well": worth a line for the day itself, not among the late ones.</param>
+    private sealed record Told(SummaryLine Line, bool Attention = false, bool OnlyForDay = false);
+
+    private static IEnumerable<Told> BlockLines(SummaryBlock b)
+    {
+        SummaryLink Link(string kind, long? id = null) => new(kind, b.From, b.To, id);
+        static SummaryLine L(string code, Dictionary<string, object?> p, SummaryLink link, IEnumerable<SummaryText>? list = null) =>
+            new(OfDay, code, p, link, list?.ToList() ?? []);
+
+        foreach (var c in b.Closings.Where(c => c.Difference != 0 || c.Counts > 1)) yield return new(Closing(c), Attention: true);
+        foreach (var v in b.Voids)
+            yield return new(L("SUMMARY_VOID", P(("no", v.BillNo), ("date", Date(v.BillDate)), ("amount", Money(v.Net)), ("by", v.By ?? "?")), Link("BILL", v.BillId)), Attention: true);
+        foreach (var d in b.Discounts)
+            yield return new(L("SUMMARY_DISCOUNT", P(("no", d.BillNo), ("amount", Money(d.Amount)), ("by", d.By ?? "?")), Link("BILL", d.BillId)), Attention: true);
+        foreach (var k in b.Counts)
+        {
+            var p = P(("no", k.Id), ("pieces", k.Missing), ("weight", Weight(k.MissingWeight)), ("by", k.By ?? "?"));
+            yield return k.Cancelled ? new(L("SUMMARY_COUNT_CANCELLED", p, Link("COUNT", k.Id)), Attention: true)
+                : k.Missing > 0 ? new(L("SUMMARY_COUNT_MISSING", p, Link("COUNT", k.Id)), Attention: true)
+                : new(L("SUMMARY_COUNT_COMPLETE", p, Link("COUNT", k.Id)));
+        }
+
+        yield return b.Bills == 0
+            ? new(L("SUMMARY_NO_SALES", P(), Link("BILLS")), OnlyForDay: true)
+            : new(L("SUMMARY_SALES", P(("bills", b.Bills), ("amount", Money(b.Net))), Link("BILLS"), Metals(b.Sold)));
+        if (b.Received.Count > 0) yield return new(L("SUMMARY_RECEIVED", P(), Link("BILLS"), Modes(b.Received)));
+        if (b.Refunded.Count > 0) yield return new(L("SUMMARY_REFUNDED", P(), Link("VOIDS"), Modes(b.Refunded)));
+        if (b.OldGold.Count > 0)
+            yield return new(L("SUMMARY_OLD_GOLD", P(("amount", Money(b.OldGold.Sum(o => o.Amount)))), Link("BILLS"), Metals(b.OldGold)));
+        if (b.Estimates > 0)
+            yield return new(L("SUMMARY_ESTIMATES", P(("made", b.Estimates), ("open", b.EstimatesNeverBilled)), Link("ESTIMATES")), OnlyForDay: b.EstimatesNeverBilled == 0);
+        foreach (var c in b.Closings.Where(c => c.Difference == 0 && c.Counts <= 1)) yield return new(Closing(c));
+    }
+
+    private static SummaryLine Closing(SummaryClosing c)
+    {
+        var more = new List<SummaryText>();
+        if (c.Counts > 1) more.Add(new("SUMMARY_PART_COUNTED", P(("times", c.Counts), ("first", Money(c.FirstDifference ?? 0)))));
+        if (c.Late != 0) more.Add(new("SUMMARY_PART_LATE_CASH", P(("amount", Money(c.Late)))));
+        if (c.FromDay != c.Day) more.Add(new("SUMMARY_PART_SINCE", P(("day", Date(c.FromDay)))));
+        var code = c.Difference switch { < 0 => "SUMMARY_CLOSED_SHORT", > 0 => "SUMMARY_CLOSED_OVER", _ => "SUMMARY_CLOSED_EVEN" };
+        return new(OfDay, code, P(("amount", Money(Math.Abs(c.Difference)))), new("CASH_DAY", c.Day, c.Day), more);
+    }
+
+    private static IEnumerable<SummaryText> Modes(IEnumerable<Sales.Invoices.ModeTotal> modes) =>
+        modes.Select(m => new SummaryText($"SUMMARY_PART_{m.Mode}", P(("amount", Money(m.Amount)))));
+
+    private static IEnumerable<SummaryText> Metals(IEnumerable<MetalWeight> metals) =>
+        metals.Select(m => new SummaryText($"SUMMARY_PART_{m.Metal}", P(("weight", Weight(m.Weight)))));
+}
+
+/// <summary>
+/// The message: the lines as plain text, at most 1,024 characters (WhatsApp's longest template body; the column's too). What
+/// doesn't fit is counted in one line, never cut in the middle. English for now: texts come from the message seed, so another
+/// language needs its texts and this one parameter (D9).
+/// </summary>
+[Singleton]
+public sealed class SummaryMessageText(MessageService texts)
+{
+    public const int MaxLength = 1024;
+    private const int MostAttention = 4, MostLate = 3;
+    private const string Language = "en";
+
+    public async Task<string> WriteAsync(string branch, DateOnly day, DateTimeOffset writtenAt, SummaryContent content, CancellationToken ct)
+    {
+        var lines = SummaryLines.From(day, content);
+        var at = writtenAt.ToIst();
+        var upTo = at.ToString(DateOnly.FromDateTime(at) == day ? "HH:mm" : "dd/MM HH:mm", CultureInfo.InvariantCulture);
+        var head = await TextAsync("SUMMARY_HEAD", new() { ["branch"] = Short(branch), ["day"] = SummaryLines.Date(day), ["at"] = upTo }, ct);
+
+        var attention = await AllAsync(lines, SummaryLines.Attention, ct);
+        var ofDay = await AllAsync(lines, SummaryLines.OfDay, ct);
+        var late = new List<string>();
+        if (content.Late is { } l)
+        {
+            var days = SummaryLines.Date(l.From) + (l.To == l.From ? "" : " - " + SummaryLines.Date(l.To));
+            foreach (var line in await AllAsync(lines, SummaryLines.Late, ct))
+                late.Add(await TextAsync("SUMMARY_LATE_LINE", new() { ["days"] = days, ["line"] = line }, ct));
+        }
+
+        for (int a = MostAttention, b = MostLate; ; a = Math.Max(0, a - 1), b = Math.Max(0, b - 1))
+        {
+            var hidden = Math.Max(0, attention.Count - a) + Math.Max(0, late.Count - b);
+            var parts = new List<string> { head };
+            parts.AddRange(attention.Take(a));
+            parts.AddRange(late.Take(b));
+            parts.AddRange(ofDay);
+            if (hidden > 0) parts.Add(await TextAsync("SUMMARY_MORE", new() { ["count"] = hidden }, ct));
+            var text = string.Join('\n', parts);
+            if (text.Length <= MaxLength) return text;
+            // Only many counts or closings of one day could get here; the page has them all.
+            if (a == 0 && b == 0) return text[..MaxLength];
+        }
+    }
+
+    private async Task<List<string>> AllAsync(IReadOnlyList<SummaryLine> lines, string section, CancellationToken ct)
+    {
+        var result = new List<string>();
+        foreach (var line in lines.Where(l => l.Section == section))
+        {
+            var list = new List<string>();
+            foreach (var part in line.List) list.Add(await TextAsync(part.Code, new(part.Params), ct));
+            var joined = string.Join(", ", list);
+            var p = line.Params.ToDictionary(kv => kv.Key, kv => kv.Value is string s ? Short(s) : kv.Value);
+            p["list"] = joined;
+            p["more"] = joined.Length == 0 ? "" : $" ({joined})";
+            result.Add(await TextAsync(line.Code, p, ct));
+        }
+        return result;
+    }
+
+    /// <summary>A name of up to 150 characters would push the figures out.</summary>
+    private static string Short(string name) => name.Length <= 40 ? name : name[..39] + "…";
+
+    private async Task<string> TextAsync(string code, Dictionary<string, object?> p, CancellationToken ct) =>
+        (await texts.GetAsync(code, Language, parameters: p, ct: ct)).Text;
+}

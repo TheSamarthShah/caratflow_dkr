@@ -18,6 +18,11 @@ public static class DrawerSums
     /// <summary>The bills every sum starts from: this branch (parameter <c>@cf_branch</c>), POSTED or VOID.</summary>
     public const string BranchBills = "(i.branch_id = @cf_branch AND i.status IN ('POSTED', 'VOID'))";
 
+    /// <summary>Sales: how many bills, and their net payable. One row. The bills list's strip and the day summary (D23).</summary>
+    /// <param name="billWhere">Conditions on the bill <c>i</c>, with its status and dates.</param>
+    public static string Sales(string billWhere) =>
+        $"SELECT count(*)::int, COALESCE(sum(i.net_payable), 0) FROM sales.invoice i WHERE {billWhere}";
+
     /// <param name="billWhere">Conditions on the bill <c>i</c>; must include <see cref="BranchBills"/>'s.</param>
     /// <param name="billDays">The range on <c>i.invoice_date</c> (or TRUE).</param>
     public static string Received(string billWhere, string billDays) => $"""

@@ -398,4 +398,20 @@ public static class MessageCodes
     public const string CashTakeOutTooMuch = "CASH_TAKE_OUT_TOO_MUCH";
     /// <summary>The kind and direction of a new entry don't go together (field <c>kind</c>).</summary>
     public const string CashKindInvalid = "CASH_KIND_INVALID";
+
+    // Day summary (Summary, migration 123, D23)
+    /// <summary>A stored summary, what it counted and an ended message never change (DB guards CFD01-CFD04 → 409).</summary>
+    public const string SummaryFinal = "SUMMARY_FINAL";
+    /// <summary>Only an active OWNER changes the summary settings (CFD05 → 403).</summary>
+    public const string SummarySettingsOwnerOnly = "SUMMARY_SETTINGS_OWNER_ONLY";
+    /// <summary>Not an Indian mobile number (CFD06, field <c>phone</c>).</summary>
+    public const string SummaryPhoneInvalid = "SUMMARY_PHONE_INVALID";
+    /// <summary>The number typed again is another one (field <c>phoneAgain</c>).</summary>
+    public const string SummaryPhoneMismatch = "SUMMARY_PHONE_MISMATCH";
+    /// <summary>The time is outside 12:00 to 23:55 (field <c>sendAt</c>).</summary>
+    public const string SummaryTimeInvalid = "SUMMARY_TIME_INVALID";
+    /// <summary>This server has no way to send yet, so sending can't be switched on (field <c>sendOn</c>).</summary>
+    public const string SummaryCannotSend = "SUMMARY_CANNOT_SEND";
+    /// <summary>A system actor is no person: never edited, never given a login (CFD07 → 409).</summary>
+    public const string UserSystemFixed = "USER_SYSTEM_FIXED";
 }

@@ -10,6 +10,9 @@ public static class Roles
     public const string Cashier = "CASHIER";
     public const string Auditor = "AUDITOR";
 
+    /// <summary>A program that writes without a person (the day summary, D23). Inactive for ever, no login, never given to a user.</summary>
+    public const string System = "SYSTEM";
+
     /// <summary>The roles a staff user may be given (the user master's role list).</summary>
     public static readonly IReadOnlyList<string> All = [Owner, Admin, Manager, Cashier, Auditor];
 

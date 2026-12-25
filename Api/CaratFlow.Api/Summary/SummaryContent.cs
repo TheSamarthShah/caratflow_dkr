@@ -1,0 +1,48 @@
+using CaratFlow.Api.Sales.Invoices;
+
+namespace CaratFlow.Api.Summary;
+
+/// <summary>
+/// What <c>summary.day_summary.content</c> stores: numbers, ids, bill numbers and staff names. Never a sentence (the page and
+/// the message make those from <see cref="SummaryLines"/>), and never a customer's name, phone or PAN, nor a reason somebody
+/// typed: this row can't be changed, and a reason may name a customer. The page reads a void's reason from the bill.
+/// </summary>
+/// <param name="Previous">What became of the message before this one, when it did not simply arrive.</param>
+/// <param name="Late">What is dated an earlier day but was in no summary yet. Null: nothing.</param>
+public sealed record SummaryContent(
+    decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late)
+{
+    /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
+    public const short Version = 1;
+}
+
+/// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
+public sealed record SummaryPrevious(DateOnly Day, string State);
+
+/// <param name="Moved">Cash came in or went out on the day, so there was something to close.</param>
+/// <param name="CountedDifference">Counted but not closed: the last count's difference.</param>
+public sealed record SummaryDayCash(bool Moved, decimal? CountedDifference);
+
+/// <summary>One set of documents summed up: the day's own, or the late ones. The same code makes both.</summary>
+/// <param name="From">The days the documents are dated (one day for the day's own).</param>
+/// <param name="Bills">Bills that are sales: not those voided in this same block.</param>
+/// <param name="Received">Payments of every bill of the block, also a voided one: the money did come in.</param>
+/// <param name="Refunded">What the block's voids paid back.</param>
+public sealed record SummaryBlock(
+    DateOnly From, DateOnly To, int Bills, decimal Net, IReadOnlyList<MetalWeight> Sold,
+    IReadOnlyList<ModeTotal> Received, IReadOnlyList<ModeTotal> Refunded, IReadOnlyList<SummaryVoid> Voids,
+    IReadOnlyList<SummaryClosing> Closings, IReadOnlyList<MetalWeight> OldGold, IReadOnlyList<SummaryDiscount> Discounts,
+    int Estimates, int EstimatesNeverBilled, IReadOnlyList<SummaryCount> Counts);
+
+/// <param name="Weight">Net weight in grams.</param>
+/// <param name="Amount">Old gold: what the shop gave for it. Sold pieces: 0 (the bills' amount says it).</param>
+public sealed record MetalWeight(string Metal, decimal Weight, decimal Amount);
+
+public sealed record SummaryVoid(long BillId, string BillNo, DateOnly BillDate, decimal Net, string? By);
+
+public sealed record SummaryClosing(DateOnly Day, DateOnly FromDay, decimal Difference, int Counts, decimal? FirstDifference, decimal Late, string? By);
+
+public sealed record SummaryDiscount(long BillId, string BillNo, decimal Amount, string? By);
+
+/// <param name="Missing">Pieces the closed count did not find.</param>
+public sealed record SummaryCount(long Id, bool Cancelled, int Missing, decimal MissingWeight, string? By);

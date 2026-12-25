@@ -7,6 +7,7 @@ using CaratFlow.Api.Inventory.Counts;
 using CaratFlow.Api.Inventory.Tags;
 using CaratFlow.Api.Sales.Billing;
 using CaratFlow.Api.Sales.Estimates;
+using CaratFlow.Api.Summary;
 using CaratFlow.Api.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -54,6 +55,16 @@ public sealed class ClientTextTests(PostgresFixture db)
         { "cash count notes", new[] { 500, 200, 100, 50, 20, 10 }.Select(v => $"CASH_NOTES_{v}").ToArray() },
         // Marks on an entry, from its correctsId / correctedById / closingId / afterFirstCount / afterClosing.
         { "cash entry marks", ["CASH_MARK_CORRECTS", "CASH_MARK_CORRECTED", "CASH_MARK_AT_CLOSING", "CASH_MARK_AFTER_FIRST_COUNT", "CASH_MARK_AFTER_CLOSING"] },
+        // Day summary (D23): SummaryLines' codes with the values they are built from, and the page's own prefixes.
+        { "summary lines", ["SUMMARY_NOT_CLOSED", "SUMMARY_COUNTED_NOT_CLOSED", "SUMMARY_CLOSED_SHORT", "SUMMARY_CLOSED_OVER", "SUMMARY_CLOSED_EVEN",
+            "SUMMARY_NOTHING_TO_CLOSE", "SUMMARY_VOID", "SUMMARY_DISCOUNT", "SUMMARY_COUNT_MISSING", "SUMMARY_COUNT_CANCELLED", "SUMMARY_COUNT_COMPLETE",
+            "SUMMARY_NO_SALES", "SUMMARY_SALES", "SUMMARY_RECEIVED", "SUMMARY_REFUNDED", "SUMMARY_OLD_GOLD", "SUMMARY_ESTIMATES",
+            "SUMMARY_PART_COUNTED", "SUMMARY_PART_LATE_CASH", "SUMMARY_PART_SINCE"] },
+        { "summary parts", PaymentModes.All.Concat(["GOLD", "SILVER", "PLATINUM"]).Select(v => $"SUMMARY_PART_{v}").ToArray() },
+        { "summary, the message before", new[] { "GIVEN_UP", "UNKNOWN", "WAITING", "MISSED" }.Select(v => $"SUMMARY_PREV_{v}").ToArray() },
+        { "summary message status", Constants(typeof(MessageStatus)).Select(v => $"SUMMARY_MESSAGE_{v}").ToArray() },
+        { "summary sections and reasons", ["SUMMARY_SECTION_ATTENTION", "SUMMARY_SECTION_LATE", "SUMMARY_SECTION_DAY",
+            "SUMMARY_WRITTEN_CLOSED", "SUMMARY_WRITTEN_TIME", "SUMMARY_WRITTEN_LATER"] },
         // InvoiceListSums.CashHidden: the bills strip says why the cash and net payable are missing.
         { "bills strip, cash hidden", ["BILLS_CASH_HIDDEN", "BILLS_NET_HIDDEN"] },
     };

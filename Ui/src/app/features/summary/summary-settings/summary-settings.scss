@@ -1,0 +1,13 @@
+// Layout only: one narrow column, so it also reads on the owner's phone.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.sset-work { flex: 1; min-height: 0; overflow: auto; padding: var(--cf-space-2); }
+.sset-page { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--cf-space-2); }
+.sset-title {
+  margin: 0; font-size: 18px; line-height: 24px;
+  small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--cf-ink-muted); }
+}
+.sset-save { margin-top: var(--cf-space-3); }
+@media (max-width: 600px) {
+  .sset-save { width: 100%; height: 44px; justify-content: center; }
+  .sset-keys { display: none; }
+}

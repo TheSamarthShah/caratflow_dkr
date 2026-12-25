@@ -10,6 +10,7 @@ using CaratFlow.Api.Core.Auth;
 using CaratFlow.Api.Core.Clients;
 using CaratFlow.Api.Core.Clients.Cli;
 using CaratFlow.Api.Sales.Billing;
+using CaratFlow.Api.Summary;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -117,6 +118,11 @@ try
 
     // Billing: the tax rule's name and the legal limits, from the optional "Billing" section.
     builder.Services.AddSingleton(builder.Configuration.GetSection(BillingSettings.Section).Get<BillingSettings>() ?? new BillingSettings());
+
+    // The owner's evening summary (D23): the way out, checked now (the test folder refuses to start in Production), and the worker.
+    var summary = builder.Configuration.GetSection(SummaryOptions.Section).Get<SummaryOptions>() ?? new SummaryOptions();
+    builder.Services.AddSingleton(summary.CreateSender(builder.Environment));
+    if (summary.Worker) builder.Services.AddHostedService<SummaryWorker>();
 
     // 6. Caching, DI Auto-Registration & Global Exception Handling
     builder.Services.AddMemoryCache();
