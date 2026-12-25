@@ -382,10 +382,13 @@ public sealed partial class UdhaarTests(PostgresFixture db) : InvoiceTestBase(db
         Assert.True(error.SqlState == state, $"{sql}: expected {state}, got {error.SqlState} {error.MessageText}");
     }
 
-    private static async Task<ApiMessage> RefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    /// <param name="more">Other messages may come with it.</param>
+    private static async Task<ApiMessage> RefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, bool more = false)
     {
         Assert.True(response.StatusCode == status, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
-        var message = Assert.Single((await response.ReadAsync<object>()).Messages);
+        var messages = (await response.ReadAsync<object>()).Messages;
+        if (!more) Assert.Single(messages);
+        var message = messages[0];
         Assert.Equal(code, message.Code);
         Assert.NotEqual(code, message.Text); // it has a seeded text
         Assert.DoesNotContain("{{", message.Text);

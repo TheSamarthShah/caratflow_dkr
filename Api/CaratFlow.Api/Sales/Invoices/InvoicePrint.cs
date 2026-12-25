@@ -4,6 +4,7 @@ using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Utils;
+using CaratFlow.Api.Ledger;
 using Dapper;
 
 namespace CaratFlow.Api.Sales.Invoices;
@@ -47,7 +48,9 @@ public sealed class InvoicePrintService(TransactionRunner transactions, IClientC
             RETURNING copy_no
             """, new { Id = id, User = context.UserId }, scope.Transaction, cancellationToken: ct));
 
-        return new InvoicePrintResponse(copyNo, bill, TaxSummary(bill.Lines), Sums(bill.Lines));
+        // What was paid of the rest since then (D24). Read only for a bill that has one; the bill's own figures never change.
+        var onAccount = await AccountService.OfBillAsync(bill, clock.TodayIst(), scope.Connection, scope.Transaction, ct);
+        return new InvoicePrintResponse(copyNo, bill, TaxSummary(bill.Lines), Sums(bill.Lines), onAccount);
     }
 
     /// <summary>
@@ -74,7 +77,9 @@ public sealed class InvoicePrintService(TransactionRunner transactions, IClientC
 /// <summary>Answer of <c>POST api/sales/invoices/{id}/print</c>.</summary>
 /// <param name="CopyNo">1 = the original for the recipient; 2 and up = reprints.</param>
 /// <param name="Bill">The bill as stored at POST: its own seller and customer snapshot, never today's branch or party.</param>
-public sealed record InvoicePrintResponse(int CopyNo, InvoiceDto Bill, IReadOnlyList<TaxSummaryRow> TaxSummary, LineSums Sums);
+/// <param name="OnAccount">A bill with a rest on udhaar: what was received since, and what is still due today (D24).</param>
+public sealed record InvoicePrintResponse(
+    int CopyNo, InvoiceDto Bill, IReadOnlyList<TaxSummaryRow> TaxSummary, LineSums Sums, BillOnAccount? OnAccount = null);
 
 /// <summary>One row of the GST summary: an intra-state bill has CGST + SGST, an inter-state one IGST (the others are 0).</summary>
 public sealed record TaxSummaryRow(

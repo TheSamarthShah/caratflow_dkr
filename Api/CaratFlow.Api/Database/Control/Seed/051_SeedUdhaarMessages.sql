@@ -22,7 +22,13 @@ VALUES ('ACCOUNT_APPEND_ONLY',           'LEDGER', 'SERVER', 'ERROR', 'DIALOG'),
        ('RECEIPT_SERIES_FULL',           'LEDGER', 'SERVER', 'ERROR', 'DIALOG'),
        ('RECEIPT_SHOP_DETAILS_MISSING',  'LEDGER', 'SERVER', 'ERROR', 'DIALOG'),
        ('RECEIPT_ALREADY_CORRECTED',     'LEDGER', 'SERVER', 'ERROR', 'DIALOG'),
-       ('PAY_BACK_TOO_MUCH',             'LEDGER', 'SERVER', 'ERROR', 'INLINE')
+       ('PAY_BACK_TOO_MUCH',             'LEDGER', 'SERVER', 'ERROR', 'INLINE'),
+       -- What a row of the account is: in messages, on the screens and on prints.
+       ('UDHAAR_KIND_OPENING',           'LEDGER', 'BOTH',   'INFO',  'INLINE'),
+       ('UDHAAR_KIND_BILL',              'LEDGER', 'BOTH',   'INFO',  'INLINE'),
+       ('UDHAAR_KIND_BILL_VOID',         'LEDGER', 'BOTH',   'INFO',  'INLINE'),
+       ('UDHAAR_KIND_RECEIPT',           'LEDGER', 'BOTH',   'INFO',  'INLINE'),
+       ('UDHAAR_KIND_PAID_BACK',         'LEDGER', 'BOTH',   'INFO',  'INLINE')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO core.app_message_translations (message_code, lang_code, title, message_text)
@@ -44,5 +50,10 @@ VALUES ('ACCOUNT_APPEND_ONLY', 'en', 'Not allowed', 'Receipts and customer accou
        ('RECEIPT_SERIES_FULL', 'en', 'Not saved', '{{branch}} has used all its receipt numbers of this year.'),
        ('RECEIPT_SHOP_DETAILS_MISSING', 'en', 'Not saved', '{{branch}} can''t give receipts yet. Missing: {{missing}}.'),
        ('RECEIPT_ALREADY_CORRECTED', 'en', 'Already corrected', 'This was already corrected. Nothing was changed now.'),
-       ('PAY_BACK_TOO_MUCH', 'en', NULL, 'The customer''s credit is ₹{{credit}}.')
+       ('PAY_BACK_TOO_MUCH', 'en', NULL, 'The customer''s credit is ₹{{credit}}.'),
+       ('UDHAAR_KIND_OPENING', 'en', NULL, 'Opening balance'),
+       ('UDHAAR_KIND_BILL', 'en', NULL, 'Bill'),
+       ('UDHAAR_KIND_BILL_VOID', 'en', NULL, 'Bill cancelled'),
+       ('UDHAAR_KIND_RECEIPT', 'en', NULL, 'Receipt'),
+       ('UDHAAR_KIND_PAID_BACK', 'en', NULL, 'Credit paid back')
 ON CONFLICT (message_code, lang_code) DO NOTHING;

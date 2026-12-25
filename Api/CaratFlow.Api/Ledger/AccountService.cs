@@ -1,10 +1,13 @@
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Constants;
+using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Core.Parties;
 using CaratFlow.Api.Sales.Billing;
+using CaratFlow.Api.Sales.Invoices;
+using Npgsql;
 
 namespace CaratFlow.Api.Ledger;
 
@@ -44,6 +47,31 @@ public sealed class AccountService(PartyRepository parties, IClientDb db, IClien
         if (errors.Count > 0) AppErrors.ValidationMany(errors);
 
         await AccountRepository.InsertAsync(row, scope, ct);
+    }
+
+    /// <summary>
+    /// A void takes the bill's rest off the account again, in the void's transaction, under the customer's lock. What was
+    /// received for the bill since then is not paid out: it pays the customer's other debts, and what is left is their credit.
+    /// </summary>
+    public static async Task TakeBillBackAsync(long invoiceId, long partyId, long branchId, DateOnly day, ClientWriteScope scope, CancellationToken ct)
+    {
+        var rows = (await AccountRepository.ReadOneAsync(partyId, withCash: false, scope.Connection, scope.Transaction, ct)).Rows;
+        var bill = rows.Single(r => r.Kind == EntryKinds.Bill && r.InvoiceId == invoiceId); // proven at every post's COMMIT (124)
+        await AccountRepository.InsertAsync(new EntryRow
+        {
+            PartyId = partyId, BranchId = branchId, BusinessDay = day, Kind = EntryKinds.BillVoid, Amount = -bill.Amount,
+            InvoiceId = invoiceId, CorrectsId = bill.Id,
+        }, scope, ct);
+    }
+
+    /// <summary>How a POSTED bill with a rest on udhaar stands now; null for every other bill.</summary>
+    public static async Task<BillOnAccount?> OfBillAsync(
+        InvoiceDto bill, DateOnly today, NpgsqlConnection conn, NpgsqlTransaction? tx, CancellationToken ct)
+    {
+        if (bill is not { Status: DocumentStatus.Posted, PartyId: { } partyId } || bill.Totals.PaidTotal >= bill.Totals.NetPayable) return null;
+        var state = (await AccountRepository.ReadOneAsync(partyId, withCash: false, conn, tx, ct)).Settle();
+        var debt = state.Debts.Single(d => d.Entry.InvoiceId == bill.Id);
+        return new BillOnAccount(debt.Entry.Amount, debt.Entry.Amount - debt.Due, debt.Due, state.Balance, state.Balance - debt.Entry.Amount, today);
     }
 
     public async Task<AccountBrief> BriefAsync(long partyId, CancellationToken ct)
