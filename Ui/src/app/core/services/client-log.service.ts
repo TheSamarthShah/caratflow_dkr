@@ -8,6 +8,7 @@ import { MessageService } from './message.service';
 
 const MESSAGE_MAX = 1000;
 const STACK_MAX = 4000;
+const SENT_MAX = 50;
 
 @Injectable({ providedIn: 'root' })
 export class ClientLogService {
@@ -16,8 +17,9 @@ export class ClientLogService {
 
   // Keep native reference so local console output never re-triggers our wrapper
   private readonly nativeConsoleError = console.error.bind(console);
-  private readonly recentErrors = new Map<string, number>();
-  private readonly dedupeWindowMs = 10_000;
+  // What this page has already sent: the same error is sent (and shown) once, however often it comes back, e.g. from
+  // a loop. At most SENT_MAX different ones per page load; after that nothing more is sent (an error storm).
+  private readonly sent = new Set<string>();
   private isConsoleHooked = false;
   private isHandlingConsole = false;
 
@@ -75,12 +77,9 @@ export class ClientLogService {
     context: string,
     notifyUser: boolean
   ): string | null {
-    const now = Date.now();
-    const lastSeen = this.recentErrors.get(message);
-    if (lastSeen && now - lastSeen < this.dedupeWindowMs) {
-      return null;
-    }
-    this.recentErrors.set(message, now);
+    const key = `${context}|${message}`;
+    if (this.sent.has(key) || this.sent.size >= SENT_MAX) return null;
+    this.sent.add(key);
 
     const clientTraceId = `CF-UI-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
@@ -100,16 +99,18 @@ export class ClientLogService {
       .subscribe({ error: () => { /* Drop silently if server is unreachable */ } });
 
     if (notifyUser) {
-      this.messageService.dispatch({
-        code: 'CLIENT_ERROR',
-        severity: 'ERROR',
-        displayType: 'DIALOG',
-        title: 'Application Error',
-        text: `Something went wrong on this screen. Reference ID: ${clientTraceId}`,
-      });
+      // Text from the message seed; the reference is always in it, even before the texts have loaded.
+      const message = this.messageService.resolve('CLIENT_ERROR', { ref: clientTraceId });
+      const text = message.text.includes(clientTraceId) ? message.text : `${message.text} (${clientTraceId})`;
+      this.messageService.dispatch({ ...message, text, severity: 'ERROR', displayType: 'DIALOG' });
     }
 
     return clientTraceId;
+  }
+
+  /** The browser's own console.error, never the hooked one: safe to call while handling an error. */
+  writeToConsole(...args: unknown[]): void {
+    this.nativeConsoleError(...args);
   }
 
   private isHandledApiError(val: unknown): val is ApiResponse<unknown> {

@@ -6,6 +6,7 @@ import { ScreenActionRegistry } from '@cf/ui/actions';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApiMessage } from '../../core/models/api.model';
 import { MessageService } from '../../core/services/message.service';
+import { NewVersionNotice } from '../../core/services/new-version-notice';
 import { MessageHost } from './message-host';
 
 // jsdom has no showModal(): these do what the browser does with `open` and with the focus. The real thing (top layer,
@@ -89,4 +90,22 @@ it('no shortcut of the screen behind works while the dialog is open', async () =
   await press('Escape');
   await press('F10');
   expect(run).toHaveBeenCalledOnce();
+});
+
+it('a new version: the notice stays until the user acts, and only the Reload button reloads', async () => {
+  const fixture = TestBed.createComponent(MessageHost);
+  const notice = TestBed.inject(NewVersionNotice);
+  const reload = vi.spyOn(notice, 'reload').mockImplementation(() => undefined);
+  notice.report(new TypeError('Failed to fetch dynamically imported module: /chunk-AB12CD34.js'));
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const bar = root.querySelector('[data-cf-part="newVersion"]');
+  expect(bar?.textContent).toContain('APP_NEW_VERSION');
+  expect(reload).not.toHaveBeenCalled();
+  expect(document.activeElement).not.toBe(root.querySelector('[data-cf-action="reloadApp"]')); // never takes the focus
+  (root.querySelector('[data-cf-action="reloadApp"]') as HTMLButtonElement).click();
+  expect(reload).toHaveBeenCalledTimes(1);
+  (root.querySelector('[data-cf-action="closeNewVersion"]') as HTMLButtonElement).click();
+  await fixture.whenStable();
+  expect(root.querySelector('[data-cf-part="newVersion"]')).toBeNull();
 });

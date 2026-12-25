@@ -1,4 +1,17 @@
 <div #toastBox class="toasts" popover="manual" data-cf-part="toasts">
+  <!-- A screen could not load (new version installed). Stays until the user acts; never reloads by itself, so a
+       half-made bill can be saved first. Never takes the focus. -->
+  @if (newVersion.shown()) {
+    <div class="cf-toast cf-toast--error" role="alert" data-cf-part="newVersion">
+      <span class="toasts__text">{{ 'APP_NEW_VERSION' | msg }}</span>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="reloadApp" (click)="newVersion.reload()">
+        {{ 'CF_RELOAD' | msg }}
+      </button>
+      <button type="button" class="cf-btn cf-btn--ghost" data-cf-action="closeNewVersion" (click)="newVersion.dismiss()">
+        {{ 'CF_CLOSE' | msg }}
+      </button>
+    </div>
+  }
   @for (t of messages.toasts(); track t.id) {
     <div class="cf-toast" [class.cf-toast--error]="t.severity === 'ERROR'" [attr.role]="t.severity === 'ERROR' ? 'alert' : 'status'"
       [attr.data-cf-field]="'toast.' + t.code">

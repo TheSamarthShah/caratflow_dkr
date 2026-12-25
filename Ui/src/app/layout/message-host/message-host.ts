@@ -1,6 +1,7 @@
 import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, untracked, viewChild } from '@angular/core';
 import { ScreenActionRegistry } from '@cf/ui/actions';
 import { MessageService } from '../../core/services/message.service';
+import { NewVersionNotice } from '../../core/services/new-version-notice';
 import { MsgPipe } from '../../shared/pipes/msg.pipe';
 
 /**
@@ -19,6 +20,7 @@ import { MsgPipe } from '../../shared/pipes/msg.pipe';
 })
 export class MessageHost {
   protected readonly messages = inject(MessageService);
+  protected readonly newVersion = inject(NewVersionNotice);
   private readonly actions = inject(ScreenActionRegistry);
   private readonly toastBox = viewChild.required<ElementRef<HTMLElement>>('toastBox');
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -31,11 +33,12 @@ export class MessageHost {
     // message and its button are already in the page.
     afterRenderEffect(() => {
       const newest = this.messages.toasts().at(-1)?.id ?? 0;
+      const anything = newest > 0 || this.newVersion.shown();
       const box = this.toastBox().nativeElement;
       if (typeof box.showPopover !== 'function') return; // an old browser: a normal fixed box
       if (newest > this.lastToast && box.matches(':popover-open')) box.hidePopover(); // shown again below: on top of a newer dialog
-      if (newest && !box.matches(':popover-open')) box.showPopover();
-      else if (!newest && box.matches(':popover-open')) box.hidePopover();
+      if (anything && !box.matches(':popover-open')) box.showPopover();
+      else if (!anything && box.matches(':popover-open')) box.hidePopover();
       this.lastToast = Math.max(this.lastToast, newest);
     });
 

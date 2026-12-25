@@ -1,5 +1,5 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter, TitleStrategy, withComponentInputBinding } from '@angular/router';
+import { ApplicationConfig, ErrorHandler, inject, provideAppInitializer, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
+import { provideRouter, TitleStrategy, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { routes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { apiInterceptor } from './core/interceptors/api.interceptor';
@@ -8,10 +8,14 @@ import { SessionService } from './core/auth/session.service';
 import { MAT_RIPPLE_GLOBAL_OPTIONS, MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideCfUi } from './cf-ui.providers';
 import { PageTitle } from './core/services/page-title';
+import { GlobalClientErrorHandler } from './core/handlers/global-error.handler';
+import { NewVersionNotice } from './core/services/new-version-notice';
 
 export const appConfig: ApplicationConfig = {
   providers: [provideBrowserGlobalErrorListeners(),provideZonelessChangeDetection(),
-    provideRouter(routes, withComponentInputBinding()),
+    // withNavigationErrorHandler: runs (in an injection context) for every failed navigation. A screen whose code
+    // can't be loaded (a new version was installed) shows the Reload notice; other errors still reach the ErrorHandler.
+    provideRouter(routes, withComponentInputBinding(), withNavigationErrorHandler((e) => void inject(NewVersionNotice).report(e.error))),
     // The tab title from each route's `title` message key: "Bill · CaratFlow" (core/services/page-title.ts).
     { provide: TitleStrategy, useExisting: PageTitle },
     provideHttpClient(withInterceptors([apiInterceptor])),
@@ -27,6 +31,7 @@ export const appConfig: ApplicationConfig = {
     { provide: MAT_RIPPLE_GLOBAL_OPTIONS, useValue: { disabled: true } },
     { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
     provideCfUi(),
-  //{ provide: ErrorHandler, useClass: GlobalClientErrorHandler }
+    // Logs unhandled errors once, shows the Reload notice for a screen that can't load, never loops (handlers/).
+    { provide: ErrorHandler, useClass: GlobalClientErrorHandler },
 ],
 };
