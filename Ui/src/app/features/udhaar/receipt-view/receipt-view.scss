@@ -1,0 +1,27 @@
+// Layout, and the paper: black on white, hairlines, one A5 page.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.urec-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.urec-hint { margin: 0 0 var(--cf-space-2); color: var(--cf-ink-muted); }
+.urec-keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
+.urec-paper { flex: none; width: 720px; max-width: 100%; box-sizing: border-box; padding: var(--cf-space-4); font: 400 13px/18px var(--font-sans); p { margin: 0 0 6px; } }
+.urec-head { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid currentColor; }
+.urec-shop { font-size: 18px; line-height: 24px; font-weight: 700; }
+.urec-address { white-space: pre-line; }
+.urec-meta { text-align: end; }
+.urec-title { font-size: 15px; font-weight: 700; text-transform: uppercase; }
+.urec-band { border: 2px solid currentColor; padding: 2px 8px; font-weight: 700; text-align: center; }
+.urec-amount { display: flex; align-items: baseline; gap: 12px; strong { font-size: 20px; line-height: 28px; font-variant-numeric: tabular-nums; } }
+.urec-parts {
+  border-collapse: collapse; margin: 4px 0 8px; font-variant-numeric: tabular-nums;
+  th, td { border: 1px solid currentColor; padding: 1px 8px; text-align: start; font-weight: 400; }
+  .num { text-align: end; }
+  tr { break-inside: avoid; }
+}
+.urec-balance { font-weight: 700; }
+.urec-sign { display: flex; justify-content: space-between; margin-top: 40px; break-inside: avoid; span { border-top: 1px solid currentColor; padding-top: 4px; min-width: 200px; } }
+
+// A named page: only the receipt asks for A5, whatever else is printed from this app.
+@page cf-receipt { size: A5 landscape; margin: 8mm; }
+@media print {
+  .urec-paper { page: cf-receipt; width: auto; padding: 0; border: 0; color: #000; background: none; font-size: 9.5pt; line-height: 13pt; }
+}

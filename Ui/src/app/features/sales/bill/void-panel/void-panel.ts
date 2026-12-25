@@ -6,7 +6,7 @@ import { CfGrid } from '@cf/ui/grid';
 import { ApiMessage } from '../../../../core/models/api.model';
 import { MessageService } from '../../../../core/services/message.service';
 import { MsgPipe } from '../../../../shared/pipes/msg.pipe';
-import { InvoiceDto, num, Row, VoidRequest } from '../bill-model';
+import { BillOnAccount, InvoiceDto, num, Row, VoidRequest } from '../bill-model';
 import { VOID_FORM, VOID_FORM_OLD_GOLD, VOID_REFUNDS } from './void.entity';
 
 /** A void as typed, without the bill's version (the screen adds it). */
@@ -32,6 +32,8 @@ export class VoidPanel {
   readonly today = input.required<string>();
   /** The server's refusal of the last try: each message to its field, the rest listed here. */
   readonly messages = input<readonly ApiMessage[]>([]);
+  /** A bill with a rest on udhaar (D24): how its account stands. 'unknown': it could not be read. */
+  readonly account = input<BillOnAccount | 'unknown' | null>(null);
   /** The key that confirms (shown on the button). */
   readonly confirmKey = input.required<string>();
   readonly confirm = output<void>();
@@ -50,6 +52,21 @@ export class VoidPanel {
   /** The grid starts empty: the refunds are NEW rows (below), so the grid checks them like typed ones. */
   readonly noRows: readonly Row[] = [];
   readonly paid = computed(() => money(this.bill().totals.paidTotal));
+  /**
+   * What the void does to the customer's account: the rest goes off it, and money received for it stays as credit. Never
+   * handed back here: only what was paid at the counter is a refund.
+   */
+  readonly accountTexts = computed(() => {
+    const a = this.account();
+    if (a === null) return [];
+    if (a === 'unknown') return [this.text.resolve('VOID_UDHAAR_UNKNOWN').text];
+    const after = Decimal.from(a.balanceAfterVoid)!;
+    const code = after.isZero() ? 'VOID_UDHAAR_EVEN' : after.compare(Decimal.ZERO) > 0 ? 'VOID_UDHAAR_OWES' : 'VOID_UDHAAR_CREDIT';
+    return [
+      this.text.resolve(a.received ? 'VOID_UDHAAR_RECEIVED' : 'VOID_UDHAAR_REST', { rest: money(a.rest), received: money(a.received) }).text,
+      this.text.resolve(code, { amount: money(after.abs().toNumber()) }).text,
+    ];
+  });
   readonly oldGold = computed(() => money(this.bill().totals.oldGoldTotal));
 
   constructor() {

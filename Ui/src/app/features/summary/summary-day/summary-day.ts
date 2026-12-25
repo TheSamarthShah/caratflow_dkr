@@ -142,5 +142,7 @@ function routeOf(link: SummaryLink): string[] {
     case 'CASH_DAY': return ['/cash/days', link.from];
     case 'CASH_DAYS': return ['/cash/days'];
     case 'SUMMARY': return ['/summary', link.from];
+    case 'RECEIPT': return ['/udhaar/receipts', String(link.id)];
+    case 'OWING': return ['/udhaar/owing'];
   }
 }

@@ -1,0 +1,28 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'OWING_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="search" [disabled]="loading()" (click)="registry.run('search')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">search</mat-icon>{{ 'BILLS_SEARCH' | msg }}<kbd class="cf-kbd">{{ keys.run[0] }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="clear" [disabled]="loading()" (click)="registry.run('clear')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">filter_alt_off</mat-icon>{{ 'BILLS_CLEAR' | msg }}<kbd class="cf-kbd">{{ clearKey }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="uowing-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [initial]="filterInitial()" [(value)]="filterValue" (exitEnd)="registry.run('search')" />
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="owing.error">{{ text }}</cf-banner> }
+  @if (sum(); as s) { <p class="uowing-sum" data-cf-field="owing.sum" aria-live="polite">{{ 'OWING_SUM' | msg: s }}</p> }
+  <section class="cf-panel uowing-grid" data-cf-part="owing">
+    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="answer()?.customers ?? 0" [loading]="loading()" [(query)]="query"
+      (rowActivated)="open($event)" (exitStart)="filters.focusLast()" />
+    @if (!loading() && !rows().length && !error()) { <p class="uowing-hint">{{ 'OWING_EMPTY' | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

@@ -98,6 +98,7 @@
       <div id="bill-prompt-text">
         <p class="bill-prompt__detail" data-cf-field="promptCustomer">{{ p.customer }}</p>
         <p class="bill-prompt__detail" data-cf-field="promptModes">{{ p.modes }}</p>
+        @if (p.udhaar) { <p class="bill-prompt__detail bill-prompt__udhaar" data-cf-field="promptUdhaar">{{ p.udhaar }}</p> }
         <!-- Said again here: this panel pushes the totals panel down, just when the cashier decides. -->
         <ng-container [ngTemplateOutlet]="warningList" [ngTemplateOutletContext]="{ field: 'promptWarnings' }" />
       </div>
@@ -163,7 +164,7 @@
 
   @if (voidOpen() && stored(); as s) {
     <!-- inert while the void is on its way: nothing to change in what was sent. -->
-    <app-void-panel #voidPanel [bill]="s" [today]="todayIst()" [messages]="voidMessages()" [confirmKey]="voidKey"
+    <app-void-panel #voidPanel [bill]="s" [today]="todayIst()" [messages]="voidMessages()" [confirmKey]="voidKey" [account]="voidAccount()"
       [attr.inert]="busy() ? '' : null" (confirm)="clickVoid()" (back)="registry.run('cancelVoid')" />
   }
 
@@ -274,13 +275,38 @@
           <div class="cf-totals__row"><span>{{ 'BILL_PAID' | msg }}</span><span data-cf-field="paid">{{ t.paid }}</span></div>
           @if (t.due; as d) {
             <div class="cf-totals__row bill-rail__due">
-              <span>{{ (d.over ? 'BILL_OVERPAID' : 'BILL_DUE') | msg }}</span><span data-cf-field="due">{{ d.text }}</span>
+              <span>{{ (d.over ? 'BILL_OVERPAID' : udhaar() ? 'BILL_ON_UDHAAR' : 'BILL_DUE') | msg }}</span><span data-cf-field="due">{{ d.text }}</span>
             </div>
           }
         } @else {
           <p class="bill-rail__empty">{{ 'BILL_EMPTY' | msg }}</p>
         }
       </div>
+      @if (accountView(); as a) {
+        <!-- The picked customer's account (D24), from their own row: it never waits for a price. -->
+        <div class="cf-panel__body cf-totals bill-account" data-cf-part="account">
+          <div class="cf-totals__row">
+            <span>{{ (a.credit ? 'BILL_ACCOUNT_CREDIT' : 'BILL_ACCOUNT_OWES') | msg }}@if (a.since) { ({{ 'BILL_ACCOUNT_SINCE' | msg: { day: a.since } }})}</span>
+            <span data-cf-field="accountBalance">{{ a.balance }}</span>
+          </div>
+          @if (a.after; as after) {
+            <div class="cf-totals__row" [class.bill-rail__due]="a.over">
+              <span>{{ (after.credit ? 'BILL_ACCOUNT_AFTER_CREDIT' : 'BILL_ACCOUNT_AFTER') | msg }}</span><span data-cf-field="accountAfter">{{ after.text }}</span>
+            </div>
+          }
+          <div class="cf-totals__row"><span>{{ 'BILL_ACCOUNT_LIMIT' | msg }}</span><span data-cf-field="accountLimit">{{ a.limit }}</span></div>
+          @if (a.over; as over) {
+            <div class="cf-totals__row bill-rail__due"><span>{{ 'BILL_ACCOUNT_OVER' | msg }}</span><span data-cf-field="accountOver">{{ over }}</span></div>
+          }
+        </div>
+      } @else if (accountFailed()) {
+        <p class="bill-account bill-rail__empty" data-cf-field="accountUnknown">{{ 'BILL_ACCOUNT_UNKNOWN' | msg }}</p>
+      }
+      @if (canGive && editable()) {
+        <!-- Alt+U's mouse route, out of the Tab order like F8's. -->
+        <button type="button" class="cf-btn cf-btn--secondary bill-udhaar" data-cf-action="udhaar" tabindex="-1" [attr.aria-pressed]="udhaar()"
+          [disabled]="!canUdhaar()" (click)="registry.run('udhaar')">{{ (udhaar() ? 'BILL_UDHAAR_TAKE_OFF' : 'BILL_UDHAAR') | msg }} <kbd class="cf-kbd">{{ billKeys.udhaar }}</kbd></button>
+      }
       @if (toCheck()) {
         <!-- Outside the scrolling list, so that the count is there even when the list is cut off. -->
         <div class="bill-rail__count" data-cf-field="toCheck">{{ 'BILL_TO_CHECK' | msg: { n: toCheck() } }}</div>

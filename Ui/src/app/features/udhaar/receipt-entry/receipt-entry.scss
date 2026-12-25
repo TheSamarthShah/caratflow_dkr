@@ -1,0 +1,12 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.uentry-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); --cf-dirty-bg: var(--cf-surface); }
+.uentry-parts { display: flex; flex-direction: column; gap: var(--cf-space-2); }
+.uentry-balance { display: flex; gap: var(--cf-space-5); margin: var(--cf-space-3) 0 0; font: 600 16px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.uentry-hint { margin: var(--cf-space-2) var(--cf-space-3); color: var(--cf-ink-muted); }
+.uentry-credit { font-weight: 600; color: var(--cf-ink); }
+.uentry-oldest { margin-left: auto; gap: var(--cf-space-2); }
+.uentry-keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
+.uentry-prompt { padding: var(--cf-space-4); border-color: var(--cf-primary); outline: none; }
+.uentry-prompt__title { margin: 0 0 var(--cf-space-2); font: 700 22px/28px var(--font-sans); }
+.uentry-prompt__line { margin: 0 0 var(--cf-space-1); font: 500 14px/20px var(--font-sans); }

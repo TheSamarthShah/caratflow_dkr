@@ -82,6 +82,19 @@ export class BillPrint {
     mode: p['mode'] as string, amount: money(p['amount']), reference: (p['reference'] as string | null) ?? null,
   })));
 
+  /**
+   * The rest on udhaar (D24): what was paid and what stayed due when the bill was made, and on a copy printed after money
+   * came in, that money and what is due on that day. All four figures are the server's.
+   */
+  readonly account = computed(() => {
+    const a = this.data().onAccount;
+    if (!a) return null;
+    return {
+      paid: money(this.bill().totals.paidTotal), rest: money(a.rest),
+      since: a.received ? { received: money(a.received), due: money(a.due), date: displayDate(a.asOf) } : null,
+    };
+  });
+
   readonly totals = computed(() => {
     const t = this.bill().totals;
     return {

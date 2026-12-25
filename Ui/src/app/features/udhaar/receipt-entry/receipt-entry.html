@@ -1,0 +1,76 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ (payBack() ? 'PAY_BACK_NEW' : 'RECEIPT_NEW') | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveReceipt" [disabled]="locked()" (click)="registry.run('saveReceipt')">
+      {{ 'RECEIPT_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="uentry-work">
+  @if (lost()) {
+    <cf-banner kind="error" data-cf-field="receipt.unknown" [heading]="'RECEIPT_UNKNOWN_TITLE' | msg">
+      {{ 'RECEIPT_UNKNOWN' | msg }} {{ error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else {
+    @if (error(); as text) { <cf-banner kind="error" data-cf-field="receipt.error">{{ text }}</cf-banner> }
+  }
+
+  @if (prompt(); as p) {
+    <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 saves, Esc goes back. -->
+    <section #promptPanel class="cf-panel uentry-prompt" role="alertdialog" aria-labelledby="receipt-ask" aria-describedby="receipt-ask-lines" tabindex="-1"
+      data-cf-part="confirmReceipt" (keydown.enter)="$event.preventDefault()">
+      <h3 id="receipt-ask" class="uentry-prompt__title">{{ p.title }}</h3>
+      <div id="receipt-ask-lines">
+        @for (l of p.lines; track $index) { <p class="uentry-prompt__line" data-cf-field="receipt.askLine">{{ l }}</p> }
+        @if (p.credit) { <cf-banner kind="info" icon="warning" data-cf-field="receipt.askCredit">{{ p.credit }}</cf-banner> }
+      </div>
+      <div class="uentry-keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmReceipt" tabindex="-1" (click)="registry.run('confirmReceipt')">
+          {{ 'RECEIPT_SAVE_AGAIN' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelReceipt" tabindex="-1" (click)="registry.run('cancelReceipt')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
+
+  <div class="uentry-parts" [attr.inert]="locked() ? '' : null" [attr.aria-busy]="busy()">
+    <section class="cf-panel" data-cf-part="receipt">
+      <div class="cf-panel__body">
+        <cf-form #form [entity]="entity()" [layout]="layout" mode="Add" [initial]="initial()" [(value)]="value" [messages]="formMessages()"
+          (exitEnd)="formDone()" />
+        @if (view(); as v) {
+          <p class="uentry-balance" aria-live="polite">
+            <span data-cf-field="receipt.now">{{ v.now }}</span>
+            @if (v.after) { <span data-cf-field="receipt.after">{{ 'RECEIPT_AFTER' | msg: { balance: v.after } }}</span> }
+          </p>
+        }
+      </div>
+    </section>
+
+    @if (!payBack()) {
+      <section class="cf-panel" data-cf-part="openBills">
+        <header class="cf-panel__head">
+          <h3 class="cf-panel__title">{{ 'RECEIPT_FOR' | msg }}</h3>
+          <button type="button" class="cf-btn cf-btn--secondary uentry-oldest" data-cf-action="oldestFirst" tabindex="-1" [disabled]="!rows().length"
+            (click)="registry.run('oldestFirst')">{{ 'RECEIPT_OLDEST_FIRST' | msg }} <kbd class="cf-kbd">{{ keys.oldest }}</kbd></button>
+        </header>
+        <cf-grid #grid [def]="def" mode="Edit" [rows]="rows()" (exitStart)="form.focusLast()" (exitEnd)="registry.run('saveReceipt')" />
+        @if (view(); as v) {
+          @if (!rows().length) { <p class="uentry-hint" data-cf-field="receipt.noBills">{{ 'RECEIPT_NOTHING_OPEN' | msg }}</p> }
+          @if (v.onAccount) { <p class="uentry-hint" data-cf-field="receipt.onAccount">{{ 'RECEIPT_ON_ACCOUNT' | msg: { amount: v.onAccount } }}</p> }
+          @if (v.credit) { <p class="uentry-hint uentry-credit" data-cf-field="receipt.credit">{{ 'RECEIPT_CREDIT' | msg: { amount: v.credit } }}</p> }
+        }
+      </section>
+    }
+  </div>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

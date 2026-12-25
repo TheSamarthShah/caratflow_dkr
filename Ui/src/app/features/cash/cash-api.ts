@@ -67,6 +67,9 @@ export interface CashCount {
   refundsCash: number;
   otherIn: number;
   otherOut: number;
+  /** Cash received on customers' accounts, and cash paid back or taken back by a correction (D24). */
+  receiptsIn: number;
+  receiptsOut: number;
   expected: number;
   difference: number;
   cardTotal: number;
@@ -79,7 +82,7 @@ export interface CashCount {
   createdBy: string;
 }
 
-export interface CashSinceCount { bills: number; refunds: number; entries: number }
+export interface CashSinceCount { bills: number; refunds: number; entries: number; receipts: number }
 
 /** C# CashCountResult. */
 export interface CashCountResult {
@@ -119,6 +122,7 @@ export interface CashDayState {
   counts: number;
   latestCount: CashCountResult | null;
   todaysCashBills: number;
+  todaysCashReceipts: number;
 }
 
 export interface CashDayRow {

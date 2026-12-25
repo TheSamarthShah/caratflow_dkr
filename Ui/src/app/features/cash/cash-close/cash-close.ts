@@ -111,6 +111,7 @@ export class CashClose {
       opening: money(k.opening), openingFrom: k.prevDay ? formatDateOnly(k.prevDay) : null,
       late: k.prevDay && k.late !== 0 ? signed(k.late) : null,
       billsCash: money(k.billsCash), refundsCash: money(k.refundsCash), otherIn: money(k.otherIn), otherOut: money(k.otherOut),
+      receiptsIn: k.receiptsIn ? money(k.receiptsIn) : null, receiptsOut: k.receiptsOut ? money(k.receiptsOut) : null,
       expected: money(k.expected), counted: money(k.counted), difference: signed(k.difference), short: k.difference < 0, over: k.difference > 0,
       limit: money(r.limit), reasonNeeded: r.reasonNeeded,
       first: r.firstDifference == null ? null : signed(r.firstDifference),
@@ -199,10 +200,13 @@ export class CashClose {
         this.error.set(this.text('CASH_COUNTED_BY_OTHER', { by: fresh.latestCount.count.createdBy }));
         return;
       }
-      const signature = since ? `${since.bills}/${since.refunds}/${since.entries}` : '0/0/0';
-      if (signature !== '0/0/0' && this.toldSince() !== signature) {
+      const signature = since ? `${since.bills}/${since.refunds}/${since.entries}/${since.receipts}` : '0/0/0/0';
+      if (signature !== '0/0/0/0' && this.toldSince() !== signature) {
         this.toldSince.set(signature);
-        this.sinceText.set(this.text('CASH_SINCE_COUNT', { bills: since!.bills, refunds: since!.refunds, entries: since!.entries }));
+        this.sinceText.set([
+          this.text('CASH_SINCE_COUNT', { bills: since!.bills, refunds: since!.refunds, entries: since!.entries }),
+          ...(since!.receipts ? [this.text('CASH_SINCE_COUNT_RECEIPTS', { receipts: since!.receipts })] : []),
+        ].join(' '));
         return;
       }
     } catch {

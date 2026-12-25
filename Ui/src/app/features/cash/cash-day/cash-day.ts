@@ -55,7 +55,8 @@ export class CashDayView {
       counts: r.counts.map((k) => ({
         no: k.countNo, by: k.createdBy, at: istTime(k.createdAt), notes: NOTES.map((n) => (k as unknown as Record<string, number>)[`notes${n}`]),
         coins: money(k.coins), counted: money(k.counted), opening: money(k.opening), late: signed(k.late), billsCash: money(k.billsCash),
-        refundsCash: money(k.refundsCash), otherIn: money(k.otherIn), otherOut: money(k.otherOut), expected: money(k.expected),
+        refundsCash: money(k.refundsCash), otherIn: money(k.otherIn), otherOut: money(k.otherOut),
+        receiptsIn: k.receiptsIn ? money(k.receiptsIn) : null, receiptsOut: k.receiptsOut ? money(k.receiptsOut) : null, expected: money(k.expected),
         difference: signed(k.difference), used: r.closing?.countId === k.id,
         card: `${money(k.cardTotal)} / ${k.cardSlip == null ? '–' : money(k.cardSlip)}`, upi: `${money(k.upiTotal)} / ${k.upiSlip == null ? '–' : money(k.upiSlip)}`,
         bank: money(k.bankTotal), cheque: money(k.chequeTotal),

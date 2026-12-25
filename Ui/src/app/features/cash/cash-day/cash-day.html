@@ -48,6 +48,8 @@
               <tr><th>{{ 'CASH_LATE' | msg }}</th><td class="num">{{ k.late }}</td></tr>
               <tr><th>{{ 'CASH_PLUS_BILLS' | msg }}</th><td class="num">{{ k.billsCash }}</td></tr>
               <tr><th>{{ 'CASH_MINUS_REFUNDS' | msg }}</th><td class="num">{{ k.refundsCash }}</td></tr>
+              @if (k.receiptsIn) { <tr data-cf-field="day.receiptsIn"><th>{{ 'CASH_PLUS_RECEIPTS' | msg }}</th><td class="num">{{ k.receiptsIn }}</td></tr> }
+              @if (k.receiptsOut) { <tr data-cf-field="day.receiptsOut"><th>{{ 'CASH_MINUS_RECEIPTS' | msg }}</th><td class="num">{{ k.receiptsOut }}</td></tr> }
               <tr><th>{{ 'CASH_PLUS_IN' | msg }}</th><td class="num">{{ k.otherIn }}</td></tr>
               <tr><th>{{ 'CASH_MINUS_OUT' | msg }}</th><td class="num">{{ k.otherOut }}</td></tr>
               <tr><th>{{ 'CASH_EXPECTED' | msg }}</th><td class="num">{{ k.expected }}</td></tr>

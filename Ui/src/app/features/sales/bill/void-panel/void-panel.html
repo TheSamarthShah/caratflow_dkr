@@ -3,6 +3,11 @@
   (keydown.enter)="$event.preventDefault()" (keydown.escape)="escape($event)">
   <h3 id="void-title" class="void-panel__title">{{ 'VOID_TITLE' | msg: { no: bill().invoiceNo } }}</h3>
   <p id="void-paid" class="void-panel__paid" data-cf-field="voidPaid">{{ 'VOID_PAID' | msg: { paid: paid() } }}</p>
+  @if (accountTexts().length) {
+    <cf-banner kind="info" data-cf-field="voidAccount">
+      @for (t of accountTexts(); track $index) { <div class="void-panel__warning">{{ t }}</div> }
+    </cf-banner>
+  }
 
   <cf-form #form [entity]="formDef()" mode="Add" [initial]="{}" [(value)]="formValue" [messages]="formMessages()" />
   @if (hasOldGold()) {

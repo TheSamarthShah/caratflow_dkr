@@ -63,6 +63,26 @@ function render(data: InvoicePrint, size: 'A4' | 'A5' = 'A4') {
   return { root, at, text };
 }
 
+describe('BillPrint, rest on udhaar (D24)', () => {
+  const onAccount = { rest: 60000, received: 0, due: 60000, balance: 60000, balanceAfterVoid: 0, asOf: '2026-12-23' };
+
+  it('a bill paid in full prints exactly as before', () => {
+    const { at } = render(printData());
+    expect(at('[data-cf-part="account"]')).toBeNull();
+  });
+
+  it('prints paid and balance due as posted; a copy after a receipt adds what came in and what is due that day', () => {
+    const first = render({ ...printData(), onAccount });
+    expect(first.text('[data-cf-field="paidTotal"]')).toBe('3,44,470.00');
+    expect(first.text('[data-cf-field="balanceDue"]')).toBe('60,000.00');
+    expect(first.at('[data-cf-field="receivedSince"]')).toBeNull();
+    const later = render({ ...printData({}, 2), onAccount: { ...onAccount, received: 25000, due: 35000, asOf: '2027-01-05' } });
+    expect(later.text('[data-cf-field="balanceDue"]')).toBe('60,000.00');
+    expect(later.text('[data-cf-field="receivedSince"]')).toBe('25,000.00');
+    expect(later.text('[data-cf-field="stillDue"]')).toBe('35,000.00');
+  });
+});
+
 describe('BillPrint', () => {
   it('prints the stored bill: seller, buyer, place of supply, lines, sums, totals and the amount in words', () => {
     const { text, root } = render(printData());
