@@ -1,9 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiMessage } from '../models/api.model';
-import { MessageService } from './message.service';
+import { knownLanguage, MessageService } from './message.service';
 
 const message = (code: string, over: Partial<ApiMessage> = {}): ApiMessage =>
   ({ code, text: code, severity: 'ERROR', displayType: 'TOAST', ...over });
@@ -47,4 +47,60 @@ it('an INLINE message is not shown here, and says so', () => {
   expect(messages.dispatchMany([message('A', { displayType: 'INLINE' })])).toBe(false);
   expect(messages.dispatchMany([message('A', { displayType: 'INLINE' }), message('B')])).toBe(true);
   expect(toasts()).toEqual(['B']);
+});
+
+describe('languages (D9)', () => {
+  const bundle = (lang: string, texts: Record<string, string>) => ({
+    success: true,
+    data: { lang, version: 'v', messages: Object.fromEntries(Object.entries(texts).map(([k, text]) => [k, { severity: 'INFO', displayType: 'INLINE', text }])) },
+  });
+  const answer = (http: HttpTestingController, lang: string, texts: Record<string, string>) =>
+    http.expectOne((r) => r.url.endsWith('/common/messages') && r.params.get('lang') === lang).flush(bundle(lang, texts));
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  afterEach(() => { localStorage.clear(); document.documentElement.lang = ''; });
+
+  it('an unknown or missing stored language is English', () => {
+    expect(knownLanguage('fr')).toBe('en');
+    expect(knownLanguage(null)).toBe('en');
+    expect(knownLanguage('gu')).toBe('gu');
+  });
+
+  it('switches in place, keeps the English texts for the prints, and sets <html lang>', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    void messages.init('en');
+    answer(http, 'en', { SAVE: 'Save', PRINT_DATE: 'Date' });
+    await settle();
+
+    const switching = messages.setLanguage('hi');
+    expect(messages.resolve('SAVE').text).toBe('Save'); // the old language stays until the new texts are there: never a code
+    answer(http, 'hi', { SAVE: 'सेव करें', PRINT_DATE: 'Date' });
+    answer(http, 'en', { SAVE: 'Save', PRINT_DATE: 'Date' });
+    await switching;
+
+    expect(messages.currentLang()).toBe('hi');
+    expect(localStorage.getItem('cf_lang')).toBe('hi');
+    expect(document.documentElement.lang).toBe('hi');
+    expect(messages.resolve('SAVE').text).toBe('सेव करें');
+    expect(messages.resolveEnglish('SAVE')).toBe('Save');
+  });
+
+  it('a fast second switch wins even when the first answer comes last', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    void messages.setLanguage('hi');
+    void messages.setLanguage('gu');
+    answer(http, 'gu', { SAVE: 'સેવ કરો' });
+    answer(http, 'hi', { SAVE: 'सेव करें' });
+    for (const r of http.match((r) => r.params.get('lang') === 'en')) r.flush(bundle('en', { SAVE: 'Save' }));
+    await settle();
+    expect(messages.resolve('SAVE').text).toBe('સેવ કરો');
+  });
+
+  it('a code the chosen language lacks shows English, never the code', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    void messages.setLanguage('gu');
+    answer(http, 'gu', { SAVE: 'સેવ કરો' }); // e.g. an old cached dictionary
+    answer(http, 'en', { SAVE: 'Save', NEW_CODE: 'New text' });
+    await settle();
+    expect(messages.resolve('NEW_CODE').text).toBe('New text');
+  });
 });

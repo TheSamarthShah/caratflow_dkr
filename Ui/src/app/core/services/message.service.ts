@@ -122,7 +122,8 @@ export class MessageService {
   }
 
   resolve(code: string, params?: Record<string, unknown>, field?: string): ApiMessage {
-    const entry = this.dictionary()[code];
+    // The server already puts English under every missing translation; this covers an older cached dictionary.
+    const entry = this.dictionary()[code] ?? this.english()[code];
     if (!entry) {
       return {
         code,

@@ -62,7 +62,8 @@ export class AppMenuPanel {
   protected readonly currentUrl = signal('');
 
   /** null while the box is empty (columns), else the ranked hits (one flat list). */
-  protected readonly hits = computed(() => searchMenu(this.groups(), this.text(), (code) => this.messages.resolve(code).text));
+  protected readonly hits = computed(() => searchMenu(
+    this.groups(), this.text(), (code) => this.messages.resolve(code).text, (code) => this.messages.resolveEnglish(code)));
 
   /** What the arrows move through: one column per group, or the hit list as a single column. */
   private readonly columns = computed<readonly (readonly AppMenuItem[])[]>(() => {

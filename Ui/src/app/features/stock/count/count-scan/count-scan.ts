@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { typeLatin } from '../../../../shared/latin-keys';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
@@ -166,6 +167,8 @@ export class CountScan {
 
   onKey(event: KeyboardEvent, box: HTMLInputElement) {
     this.timing.key(event);
+    // A scan with a Hindi or Gujarati keyboard on still types Latin tag numbers (shared/latin-keys.ts).
+    if (typeLatin(event, box)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       this.sendText();

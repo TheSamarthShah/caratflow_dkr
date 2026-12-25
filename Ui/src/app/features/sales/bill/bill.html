@@ -175,7 +175,7 @@
           <label class="bill-scan__label" for="bill-scan">{{ 'BILL_SCAN' | msg }}</label>
           <span class="cf-input bill-scan__box">
             <input #scan id="bill-scan" type="text" autocomplete="off" spellcheck="false" data-cf-field="scan"
-              [placeholder]="'BILL_SCAN_HINT' | msg" (keydown.enter)="onScanEnter($event)" (keydown.escape)="onScanEscape($event)"
+              [placeholder]="'BILL_SCAN_HINT' | msg" (keydown)="onScanKey($event, scan)" (keydown.enter)="onScanEnter($event)" (keydown.escape)="onScanEscape($event)"
               (input)="scanText.set(scan.value)" (blur)="onScanBlur($event)" />
           </span>
           <!-- The mouse route for a typed tag: the same as Enter, then the cursor goes back to the box. -->

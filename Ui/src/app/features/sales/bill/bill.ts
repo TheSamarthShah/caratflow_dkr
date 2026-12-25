@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { typeLatin } from '../../../shared/latin-keys';
 import {
   afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, untracked, viewChild,
 } from '@angular/core';
@@ -134,6 +135,13 @@ export class Bill implements CfScreenTemplate {
   private readonly cash = viewChild<CfForm>('cash');
   private readonly work = viewChild.required<ElementRef<HTMLElement>>('work');
   private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scan');
+  /**
+   * A scan with a Hindi or Gujarati keyboard on still types Latin tag numbers (shared/latin-keys.ts). Returns nothing on
+   * purpose: Angular calls preventDefault() when a template listener returns false, and F9 would never reach the registry.
+   */
+  protected onScanKey(event: KeyboardEvent, box: HTMLInputElement): void {
+    typeLatin(event, box);
+  }
   private readonly promptPanel = viewChild<ElementRef<HTMLElement>>('promptPanel');
   private readonly postedPanel = viewChild<ElementRef<HTMLElement>>('postedPanel');
   private readonly postButton = viewChild<ElementRef<HTMLButtonElement>>('postButton');
