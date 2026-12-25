@@ -71,6 +71,7 @@ test('many labels: Enter prints nothing, Ctrl+P twice prints, then the end of a 
       await m.type('Between');
       await expect(m.page.locator('mat-option.mat-mdc-option-active')).toContainText('Between'); // Material waits 200 ms for more letters
       await m.key('Enter');
+      await expect(box).toHaveCount(2); // "To" is drawn a moment later than Playwright types
       await m.key('Tab');
     }
     await m.retype(first);
