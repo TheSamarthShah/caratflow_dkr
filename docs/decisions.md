@@ -140,7 +140,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 - Not limited to the signed-in branch: these tables are client-wide masters and users sign in to any branch. Branch is a column and could become a filter.
 - Column names are shown as stored (`full_name`); mapping them to field captions is a later step.
 
-## D16 in detail: stock tags (migration 110)
+## D16 in detail: stock tags (migrations 110, 121)
 
 ### Weights and rounding
 - Stored: weights `NUMERIC(12,3)` in grams, touch `NUMERIC(6,3)` percent copied onto the tag (a later purity change can't move the fine weight of stock already counted).
@@ -155,6 +155,12 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 - Category prefix + at least 5 zero-padded digits (`RG00042`), unique in the whole client database.
 - `inventory.tag_number_series(prefix, last_no)`: `INSERT … ON CONFLICT (prefix) DO UPDATE SET last_no = last_no + 1 RETURNING last_no`, run inside the save transaction just before the insert. The row lock makes a second counter wait until the first commits, so two counters never get the same number; a rolled-back save also rolls back its increment.
 - No gaps are expected (a rollback undoes the increment, and tags are never deleted), but one would be harmless: a tag number is only a label on a piece, so nothing outside the shop has to account for it. Invoices are different: GST requires a consecutive series per financial year, and a missing number has to be explained to the tax officer, so invoice numbers must never be taken outside the posting transaction.
+
+### Save key (migration 121)
+- A save of a NEW tag may carry `header.saveKey`, a random UUID the tag screen makes per piece (`newUuid`, as for bills); `inventory.tag.save_key` is unique where not null (`ux_tag_save_key`). The key stays the same on every try of that piece's save; "Save and next" starts the next piece with a new key. An edit sends none, and the server never changes a stored key.
+- The server looks the key up FIRST: found → the answer for the tag already stored (same id, number and warnings), nothing written, no second `ENTRY` movement. Two equal saves at once: the unique index stops the second, which then answers the first one's tag.
+- Found at another branch (transferred since): `TAG_SAVE_KEY_OTHER_BRANCH` (409), without that tag.
+- Optional, so a tab still open on the previous version keeps working; the current screen always sends it.
 
 ### Status and the claim
 - `IN_STOCK` → `SOLD` (billing only) or `REMOVED` (reason required). A SOLD or REMOVED tag can't be edited (service check plus DB guard `CFS01`).

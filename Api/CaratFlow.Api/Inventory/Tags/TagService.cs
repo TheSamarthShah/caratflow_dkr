@@ -69,10 +69,14 @@ public sealed partial class TagService(
         var huidPaths = CheckHuidInputs(errors, huidChanges);
         errors.ThrowIfAny();
 
+        // A repeat of a new piece's save (its answer was lost): the tag it stored, nothing written again.
+        var saveKey = isAdd && h.SaveKey is { } k && k != Guid.Empty ? k : (Guid?)null;
+        if (saveKey is { } key && await AlreadySavedAsync(key, withCost, ct) is { } stored) return stored;
+
         try
         {
             var (tagId, hasHuid) = await transactions.ExecuteAsync(
-                (scope, token) => SaveInTransactionAsync(h, makingType!, stoneChanges, huidChanges, huidPaths, isAdd, withCost, scope, token), ct);
+                (scope, token) => SaveInTransactionAsync(h, makingType!, stoneChanges, huidChanges, huidPaths, isAdd, withCost, saveKey, scope, token), ct);
             var saved = await queries.GetAsync(tagId, null, context.BranchId, withCost, ct);
             return new TagSaveResponse(saved!, hasHuid ? [] : [MessageCodes.HuidMissing]);
         }
@@ -83,11 +87,30 @@ public sealed partial class TagService(
             AppErrors.Validation(MessageCodes.HuidDuplicate, field: "huids", new { tagNo = "—" });
             throw; // unreachable
         }
+        // Two equal saves of the same new piece at the same moment: the other one committed first (a tag is never
+        // deleted), so answer that one.
+        catch (PostgresException pg) when (pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName == SaveKeyIndex)
+        {
+            return (await AlreadySavedAsync(saveKey!.Value, withCost, ct))!;
+        }
+    }
+
+    /// <summary>The unique index of migration 121.</summary>
+    private const string SaveKeyIndex = "ux_tag_save_key";
+
+    private async Task<TagSaveResponse?> AlreadySavedAsync(Guid key, bool withCost, CancellationToken ct)
+    {
+        var found = await tags.FindBySaveKeyAsync(key, ct);
+        if (found is null) return null;
+        // Now at another branch (transferred since): not shown here (D2).
+        if (found.Value.BranchId != context.BranchId) AppErrors.Conflict(MessageCodes.TagSaveKeyOtherBranch);
+        var saved = await queries.GetAsync(found.Value.Id, null, context.BranchId, withCost, ct);
+        return new TagSaveResponse(saved!, saved!.Huids.Count > 0 ? [] : [MessageCodes.HuidMissing]);
     }
 
     private async Task<(long TagId, bool HasHuid)> SaveInTransactionAsync(
         TagHeaderInput h, string makingType, SaveObj<TagStoneInput> stoneChanges, SaveObj<TagHuidInput> huidChanges,
-        Dictionary<string, List<string>> huidPaths, bool isAdd, bool withCost, ClientWriteScope scope, CancellationToken ct)
+        Dictionary<string, List<string>> huidPaths, bool isAdd, bool withCost, Guid? saveKey, ClientWriteScope scope, CancellationToken ct)
     {
         var conn = scope.Transaction.Connection!;
         var tx = scope.Transaction;
@@ -224,6 +247,7 @@ public sealed partial class TagService(
             ReceivedOn = h.ReceivedOn ?? stored?.ReceivedOn ?? clock.TodayIst(),
             Remarks = FieldErrors.Clean(h.Remarks),
             RowVersion = h.RowVersion,
+            SaveKey = saveKey,
         };
 
         if (isAdd)

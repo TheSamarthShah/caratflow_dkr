@@ -191,6 +191,8 @@ public static class MessageCodes
     public const string TagNotFound = "TAG_NOT_FOUND";
     /// <summary>The tag is SOLD or REMOVED: it can't be edited, moved or sold (HTTP 409; DB guard CFS01).</summary>
     public const string TagNotEditable = "TAG_NOT_EDITABLE";
+    /// <summary>The save key belongs to a tag now at another branch; that tag is not shown (HTTP 409).</summary>
+    public const string TagSaveKeyOtherBranch = "TAG_SAVE_KEY_OTHER_BRANCH";
     /// <summary>A calculated weight sent by the client differs from the server's (field = that weight, param <c>expected</c>).</summary>
     public const string WeightMismatch = "WEIGHT_MISMATCH";
     /// <summary>Net weight is 0 or less: the stones weigh as much as the piece (field <c>grossWt</c>).</summary>

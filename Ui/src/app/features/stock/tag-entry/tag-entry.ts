@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { Permission } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
 import { apiResponseOf } from '../../../core/data/api-error';
+import { newUuid } from '../../../core/data/uuid';
 import { ApiMessage } from '../../../core/models/api.model';
 import { ApiService } from '../../../core/services/api.service';
 import { MessageService } from '../../../core/services/message.service';
@@ -105,6 +106,12 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   readonly header = viewChild.required<CfForm>('header');
   readonly stones = viewChild.required<CfGrid>('stones');
   readonly huids = viewChild.required<CfGrid>('huids');
+  /**
+   * A new piece's save key: the same on every try of its save, so a repeat after a lost answer gets the piece already
+   * stored, never a second one (server: migration 121). Null for a stored tag.
+   */
+  private saveKey: string | null = null;
+
   readonly parts = new CfScreenParts({ header: this.header, stones: this.stones, huids: this.huids });
 
   // mode and initial (and the grids' rows) always change TOGETHER, in load().
@@ -241,6 +248,7 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   /** Show a stored tag: Edit while it is in stock and the user may edit, else read-only. */
   private show(tag: TagDto) {
     this.tag.set(tag);
+    this.saveKey = null; // a stored tag: its key stays with it on the server
     this.clearMessages();
     this.mode.set(tag.status === 'IN_STOCK' && this.canEdit ? 'Edit' : 'Detail');
     // The header form gets the tag's own fields; the lists go to the grids (and the movement table).
@@ -255,6 +263,7 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   /** A blank tag, prefilled with `keep` (Save and next keeps category, purity, making, supplier, date). */
   private startNew(keep: Row) {
     this.tag.set(null);
+    this.saveKey = newUuid(); // a new piece, a new key (also after "Save and next")
     this.clearMessages();
     this.mode.set(this.canEdit ? 'Add' : 'Detail');
     this.initial.set({ receivedOn: toDateOnly(new Date()), ...keep });
@@ -285,7 +294,7 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     const all = this.parts.saveObj();
     const value = all.header as Row;
     const body = {
-      header: Object.fromEntries(HEADER_INPUT.map((f) => [f, value[f] ?? null])),
+      header: { ...Object.fromEntries(HEADER_INPUT.map((f) => [f, value[f] ?? null])), saveKey: this.mode() === 'Add' ? this.saveKey : null },
       stones: all.stones,
       huids: all.huids,
     };

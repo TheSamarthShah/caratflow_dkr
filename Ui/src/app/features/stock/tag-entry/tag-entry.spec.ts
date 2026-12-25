@@ -192,3 +192,31 @@ it.each([
   expect(shown).toContain(`TAG_STATUS_${status}`); // the text's key: tests have no texts, the app shows its words
   expect(shown.replace(`TAG_STATUS_${status}`, '')).not.toContain(status);
 });
+
+it('a new piece sends the same save key on every try, "Save and next" starts a new key, an edit sends none', async () => {
+  const { fixture, tag } = await render();
+  await typeNewPiece(tag, fixture);
+  const lost = { success: false, data: null, traceId: 't', timestamp: '',
+    messages: [{ code: 'NETWORK_ERROR', displayType: 'DIALOG', severity: 'ERROR', text: 'No answer' }] };
+  const keyOf = (call: number) => (post.mock.calls[call][1] as { header: Row }).header['saveKey'];
+
+  post.mockReturnValueOnce(throwError(() => lost)); // the answer was lost: the piece may or may not be stored
+  await tag.registry.run('save');
+  post.mockReturnValueOnce(ok({ tag: storedTag(), warnings: [] }));
+  await tag.registry.run('saveAndNext');
+  await fixture.whenStable();
+  expect(keyOf(0)).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keyOf(1)).toBe(keyOf(0)); // the repeat: the server answers the piece it stored, never a second one
+
+  await typeNewPiece(tag, fixture);
+  post.mockReturnValueOnce(ok({ tag: storedTag({ id: 8, tagNo: 'RG00008' }), warnings: [] }));
+  await tag.registry.run('save');
+  await fixture.whenStable();
+  expect(keyOf(2)).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keyOf(2)).not.toBe(keyOf(0)); // the next piece on the tray is a new piece
+
+  expect(tag.mode()).toBe('Edit');
+  post.mockReturnValueOnce(ok({ tag: storedTag({ id: 8, tagNo: 'RG00008', rowVersion: 2 }), warnings: [] }));
+  await tag.registry.run('save');
+  expect(keyOf(3)).toBeNull();
+});

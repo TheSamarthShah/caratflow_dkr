@@ -58,10 +58,10 @@ public sealed class StockTests(PostgresFixture db) : IAsyncLifetime
     // ---- helpers ------------------------------------------------------------------------------------------
 
     private object Header(decimal gross, long? id = null, int? rowVersion = null, long? purity = null, decimal? cost = null,
-        decimal? stoneWt = null, decimal? netWt = null, decimal? fineWt = null) => new
+        decimal? stoneWt = null, decimal? netWt = null, decimal? fineWt = null, Guid? saveKey = null) => new
     {
         id, rowVersion, categoryId = _category, purityId = purity ?? _purity, grossWt = gross,
-        stoneWt, netWt, fineWt, makingType = "PER_GRAM", makingValue = 450.5m, costAmount = cost,
+        stoneWt, netWt, fineWt, makingType = "PER_GRAM", makingValue = 450.5m, costAmount = cost, saveKey,
     };
 
     private static object Lines(params object[] add) => new { add, update = Array.Empty<object>(), delete = Array.Empty<object>() };
@@ -87,6 +87,75 @@ public sealed class StockTests(PostgresFixture db) : IAsyncLifetime
     private ClientDb ClientDb() => new(new FakeClientContext(Client, "owner", Client.HomeBranchId), _factory);
 
     // ---- tag numbers --------------------------------------------------------------------------------------
+
+    // ---- a new tag's save is safe to repeat (save key, migration 121) ---------------------------------------
+
+    private async Task<(int Tags, int Entries)> CountByKeyAsync(Guid key)
+    {
+        await using var conn = db.OpenClient(Client);
+        return await conn.QuerySingleAsync<(int, int)>("""
+            SELECT (SELECT count(*)::int FROM inventory.tag WHERE save_key = @Key),
+                   (SELECT count(*)::int FROM inventory.stock_movement m JOIN inventory.tag t ON t.id = m.tag_id
+                    WHERE t.save_key = @Key AND m.movement_type = 'ENTRY')
+            """, new { Key = key });
+    }
+
+    [Fact]
+    public async Task The_same_new_tag_saved_twice_is_one_piece_with_the_same_answer()
+    {
+        var key = Guid.NewGuid();
+        var first = await SaveOk(Header(10.5m, saveKey: key));
+        var again = await SaveOk(Header(10.5m, saveKey: key)); // the first answer was lost
+
+        Assert.Equal(first.Tag.Id, again.Tag.Id);
+        Assert.Equal(first.Tag.TagNo, again.Tag.TagNo);
+        Assert.Equal(first.Tag.RowVersion, again.Tag.RowVersion);
+        Assert.Equal(first.Warnings, again.Warnings);
+        Assert.Equal((1, 1), await CountByKeyAsync(key));
+    }
+
+    [Fact]
+    public async Task The_same_new_tag_saved_twice_at_once_is_one_piece()
+    {
+        var key = Guid.NewGuid();
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => SaveOk(Header(7.25m, saveKey: key))));
+        Assert.Single(answers.Select(a => a.Tag.Id).Distinct());
+        Assert.Equal((1, 1), await CountByKeyAsync(key));
+    }
+
+    [Fact]
+    public async Task Add_another_sends_a_new_key_and_gets_a_new_piece()
+    {
+        var first = await SaveOk(Header(5m, saveKey: Guid.NewGuid()));
+        var second = await SaveOk(Header(5m, saveKey: Guid.NewGuid()));
+        Assert.NotEqual(first.Tag.Id, second.Tag.Id);
+    }
+
+    [Fact]
+    public async Task A_key_whose_piece_is_now_at_another_branch_is_refused_without_showing_it()
+    {
+        var key = Guid.NewGuid();
+        var saved = await SaveOk(Header(6m, saveKey: key));
+        await using (var conn = db.OpenClient(Client))
+        {
+            // As if the piece had been transferred since.
+            await conn.ExecuteAsync(
+                "UPDATE inventory.tag SET branch_id = @Other WHERE id = @Id", new { Other = Client.OtherBranchId, saved.Tag.Id });
+        }
+
+        var response = await Save(Header(6m, saveKey: key));
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal([(MessageCodes.TagSaveKeyOtherBranch, (string?)null)], await Errors(response));
+    }
+
+    [Fact]
+    public async Task An_edit_keeps_the_key_of_the_save_that_made_the_tag()
+    {
+        var key = Guid.NewGuid();
+        var saved = await SaveOk(Header(8m, saveKey: key));
+        await SaveOk(Header(8.5m, id: saved.Tag.Id, rowVersion: saved.Tag.RowVersion, saveKey: Guid.NewGuid()));
+        Assert.Equal((1, 1), await CountByKeyAsync(key));
+    }
 
     [Fact]
     public async Task Parallel_saves_get_different_consecutive_tag_numbers()

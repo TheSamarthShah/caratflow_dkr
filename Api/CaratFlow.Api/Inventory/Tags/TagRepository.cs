@@ -19,7 +19,7 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
     protected override IReadOnlyList<string> InsertColumns { get; } =
     [
         "tag_no", "branch_id", "category_id", "purity_id", "touch_percent", "gross_wt", "stone_wt", "net_wt", "fine_wt",
-        "making_type", "making_value", "supplier_id", "cost_amount", "status", "received_on", "remarks",
+        "making_type", "making_value", "supplier_id", "cost_amount", "status", "received_on", "remarks", "save_key",
     ];
 
     protected override IReadOnlyList<string> UpdateColumns { get; } =
@@ -49,7 +49,16 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
         status = t.Status,
         received_on = t.ReceivedOn,
         remarks = t.Remarks,
+        save_key = t.SaveKey,
     };
+
+    /// <summary>The tag a save key made, if any (migration 121): its id and where it is now.</summary>
+    public async Task<(long Id, long BranchId)?> FindBySaveKeyAsync(Guid saveKey, CancellationToken ct)
+    {
+        await using var conn = await Db.OpenAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<(long, long)?>(new CommandDefinition(
+            "SELECT id, branch_id FROM inventory.tag WHERE save_key = @Key", new { Key = saveKey }, cancellationToken: ct));
+    }
 
     /// <summary>
     /// The next number of <paramref name="prefix"/>'s series, as <c>RG00042</c> (at least 5 digits; RG100000 after RG99999).

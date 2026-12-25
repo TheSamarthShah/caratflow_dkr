@@ -46,6 +46,8 @@ public sealed class Tag : IHasRowVersion
     public DateOnly ReceivedOn { get; set; }
     public string? RemovedReason { get; set; }
     public string? Remarks { get; set; }
+    /// <summary>The key of the save that made this tag (migration 121); never changed afterwards.</summary>
+    public Guid? SaveKey { get; set; }
     public int? RowVersion { get; set; }
 }
 
@@ -86,6 +88,8 @@ public sealed record TagSaveRequest(TagHeaderInput? Header, SaveObj<TagStoneInpu
 /// <c>StoneWt</c>, <c>NetWt</c>, <c>FineWt</c> are what the screen calculated: optional, and refused when they differ
 /// from the server's (<c>WEIGHT_MISMATCH</c>), which means the screen and server formulas disagree.
 /// <c>Id</c> null = a new tag; the server assigns the tag number.
+/// <c>SaveKey</c>: the screen's random key for a NEW piece, the same on every repeat of its save; a repeat answers the
+/// tag already stored (migration 121). Ignored on an edit.
 /// </summary>
 public sealed record TagHeaderInput(
     long? Id,
@@ -101,7 +105,8 @@ public sealed record TagHeaderInput(
     long? SupplierId,
     decimal? CostAmount,
     DateOnly? ReceivedOn,
-    string? Remarks);
+    string? Remarks,
+    Guid? SaveKey = null);
 
 /// <summary>A stone line. <c>WeightG</c> and (with a rate) <c>Amount</c> are checked like the header weights.</summary>
 public sealed record TagStoneInput(
