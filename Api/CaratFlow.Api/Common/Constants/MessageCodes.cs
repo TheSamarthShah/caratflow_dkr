@@ -416,9 +416,9 @@ public static class MessageCodes
     public const string UserSystemFixed = "USER_SYSTEM_FIXED";
 
     // Stock import (Inventory/Import, migration 125, D25). The codes of its problem list are in ImportCodes.
-    /// <summary>An import never changes and is never deleted (DB guard CFS10 → 409).</summary>
+    /// <summary>An import never changes and is never deleted (DB guard CFS11 → 409).</summary>
     public const string StockImportAppendOnly = "STOCK_IMPORT_APPEND_ONLY";
-    /// <summary>An import and its ENTRY movements don't agree at COMMIT (DB guard CFS11 → 409).</summary>
+    /// <summary>An import and its ENTRY movements don't agree at COMMIT (DB guard CFS12 → 409).</summary>
     public const string StockImportIncomplete = "STOCK_IMPORT_INCOMPLETE";
     /// <summary>The same rows were imported before in this branch (params <c>no</c>, <c>at</c> (IST), <c>by</c>, <c>pieces</c>).</summary>
     public const string StockImportAlready = "STOCK_IMPORT_ALREADY";

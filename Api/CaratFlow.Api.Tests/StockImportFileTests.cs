@@ -134,6 +134,8 @@ public sealed class StockImportFileTests
     [InlineData("tag_no", "વીંટી1", ImportCodes.TagNoInvalid)]
     [InlineData("tag_no", "-12", ImportCodes.TagNoInvalid)]
     [InlineData("tag_no", "A12345678901234567890", ImportCodes.TagNoInvalid)]
+    [InlineData("tag_no", "TEST", ImportCodes.TagNoTest)]
+    [InlineData("tag_no", "test", ImportCodes.TagNoTest)]
     [InlineData("tag_no", "RG1234567890123", ImportCodes.TagNoTooLarge)]
     [InlineData("making_type", "PERGRAM", ImportCodes.MakingUnknown)]
     [InlineData("stone1_unit", "RATTI", ImportCodes.UnitUnknown)]
@@ -144,6 +146,7 @@ public sealed class StockImportFileTests
     public void Small_letters_become_capitals_and_several_huids_share_a_cell()
     {
         var row = One($"{Head},tag_no,huid,making_type", "RING,22K,5,rg-1/a,ab12cd  ef34gh,per_gram");
+        Assert.Equal("TEST1", One($"{Head},tag_no", "RING,22K,5,test1").TagNo); // only TEST itself is the printer's
         Assert.Equal(("RG-1/A", "PER_GRAM"), (row.TagNo, row.MakingType));
         Assert.Equal(["AB12CD", "EF34GH"], row.Huids);
     }

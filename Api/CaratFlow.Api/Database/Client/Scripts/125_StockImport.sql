@@ -6,8 +6,8 @@
 -- What the database guarantees here:
 --     1. the same file (the same rows, in any order, under any name) is imported once: UNIQUE content_hash;
 --     2. a repeated request is the same import: UNIQUE import_key (the browser makes one per check);
---     3. an import never changes and is never deleted (CFS10);
---     4. at COMMIT it has exactly as many ENTRY movements as it says, all in its branch (CFS11).
+--     3. an import never changes and is never deleted (CFS11);
+--     4. at COMMIT it has exactly as many ENTRY movements as it says, all in its branch (CFS12).
 --
 -- Not attached to the change history (D15): it never changes, so it is its own history. The tags are attached (110).
 -- Backward compatible (AGENTS.md): a new table and an index only.
@@ -35,7 +35,7 @@ CREATE INDEX idx_stock_movement_import ON inventory.stock_movement (ref_doc_id) 
 CREATE OR REPLACE FUNCTION inventory.guard_stock_import()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
-    RAISE EXCEPTION 'STOCK_IMPORT_APPEND_ONLY' USING ERRCODE = 'CFS10',
+    RAISE EXCEPTION 'STOCK_IMPORT_APPEND_ONLY' USING ERRCODE = 'CFS11',
         DETAIL = format('%s.%s is append-only: %s is not allowed.', TG_TABLE_SCHEMA, TG_TABLE_NAME, TG_OP);
 END;
 $$;
@@ -57,7 +57,7 @@ BEGIN
       INTO v_all, v_right
       FROM inventory.stock_movement m WHERE m.ref_doc_type = 'stock.import' AND m.ref_doc_id = NEW.id;
     IF v_all <> NEW.pieces OR v_right <> NEW.pieces THEN
-        RAISE EXCEPTION 'STOCK_IMPORT_INCOMPLETE' USING ERRCODE = 'CFS11',
+        RAISE EXCEPTION 'STOCK_IMPORT_INCOMPLETE' USING ERRCODE = 'CFS12',
             DETAIL = format('import %s says %s pieces, but has %s movements (%s right).', NEW.id, NEW.pieces, v_all, v_right);
     END IF;
     RETURN NULL;

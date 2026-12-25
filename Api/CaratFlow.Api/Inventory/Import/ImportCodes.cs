@@ -30,6 +30,7 @@ public static class ImportCodes
     public const string DateMonthFirst = "STOCK_IMPORT_DATE_MONTH_FIRST";
     public const string DateFuture = "STOCK_IMPORT_DATE_FUTURE";
     public const string TagNoInvalid = "STOCK_IMPORT_TAG_NO_INVALID";
+    public const string TagNoTest = "STOCK_IMPORT_TAG_NO_TEST";
     public const string TagNoTooLarge = "STOCK_IMPORT_TAG_NO_TOO_LARGE";
     public const string TagNoUsed = "STOCK_IMPORT_TAG_NO_USED";
     public const string Twice = "STOCK_IMPORT_TWICE";

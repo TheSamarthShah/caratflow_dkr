@@ -268,6 +268,7 @@ public sealed partial class StockImportFile
         if (IsExcelChanged(value)) { Bad(row, column, ImportCodes.ExcelChanged); return null; }
         var no = value.ToUpperInvariant();
         if (!TagNoPattern().IsMatch(no)) { Bad(row, column, ImportCodes.TagNoInvalid); return null; }
+        if (no == TagNumbers.PrinterTest) { Bad(row, column, ImportCodes.TagNoTest); return null; }
         if (TagNumbers.OwnShape(no) is { Digits: > TagNumbers.MaxDigits }) { Bad(row, column, ImportCodes.TagNoTooLarge); return null; }
         return no;
     }
@@ -306,6 +307,8 @@ public sealed partial class StockImportFile
 /// </summary>
 public static partial class TagNumbers
 {
+    /// <summary>The code on the label printer's test label (label-layout.ts, TEST_CODE): scanning one must never find a piece.</summary>
+    public const string PrinterTest = "TEST";
     /// <summary>A counter moved to a 13-digit number would leave no room (tag_no has 20 characters).</summary>
     public const int MaxDigits = 12;
     /// <summary>An old number that alone moves a counter further than this is shown as a warning: maybe a typing mistake.</summary>

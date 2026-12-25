@@ -757,7 +757,7 @@ The number that a row without `tag_no` will get is not part of the fingerprint.
 - **It never collides with ours**: our numbers are 1 to 6 letters and at least 5 digits. An old number of that shape moves that prefix's counter to at least itself, also when no category uses the prefix yet. Our counter can never produce any other shape.
 - The import moves the counters **before** it reads which numbers exist, so a tag being saved at that moment is seen. The check rejects a number any tag ever had, also a sold or removed one, in any branch.
 - **Jump warning**: an old number that alone moves the counter by more than 1,000 is shown with row and number (at most 20). It doesn't stop the import: the shop may really be there. A counter never goes back.
-- An own-shape number with more than 12 digits is refused.
+- An own-shape number with more than 12 digits is refused, and so is `TEST`: it is the code on the label printer's test label.
 
 ### Cases
 | Case | What happens |
@@ -772,7 +772,7 @@ The number that a row without `tag_no` will get is not part of the fingerprint.
 | A count starts while the import runs | Not refused, and right by D20: the pieces have ENTRY movements after its start list, so unscanned ones are "to check", never "missing". Tested |
 
 ### Which tags came from it
-Each piece has one ENTRY movement with `ref_doc_type = 'stock.import'` and the import's id; no second table. `stock_import` holds branch, file name, content hash, pieces, who and when. UPDATE, DELETE and TRUNCATE are refused (`CFS10`), and at COMMIT the movements must be exactly its pieces (`CFS11`). "Past imports" shows the weights of the import and the status of today; a piece in another branch can't be opened (D2).
+Each piece has one ENTRY movement with `ref_doc_type = 'stock.import'` and the import's id; no second table. `stock_import` holds branch, file name, content hash, pieces, who and when. UPDATE, DELETE and TRUNCATE are refused (`CFS11`), and at COMMIT the movements must be exactly its pieces (`CFS12`). "Past imports" shows the weights of the import and the status of today; a piece in another branch can't be opened (D2).
 
 ### A wrong file
 No undo button: pieces may be sold or estimated already. A few wrong pieces are corrected one by one. Mostly wrong and nothing else entered since: restore the backup. Otherwise the pieces are removed one by one, and because a removed number is never used again, they need new labels (accepted for now). So a shop imports into a **separate practice client** first; the page says so in one line.

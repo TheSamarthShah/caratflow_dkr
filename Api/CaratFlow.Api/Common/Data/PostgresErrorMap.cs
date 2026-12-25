@@ -96,9 +96,9 @@ public static class PostgresErrorMap
     public const string SystemUserFixed = "CFD07";
 
     /// <summary>inventory.stock_import: UPDATE, DELETE or TRUNCATE refused (migration 125, D25).</summary>
-    public const string StockImportAppendOnly = "CFS10";
+    public const string StockImportAppendOnly = "CFS11";
     /// <summary>An import whose ENTRY movements are not exactly its pieces (deferred, at COMMIT; migration 125).</summary>
-    public const string StockImportIncomplete = "CFS11";
+    public const string StockImportIncomplete = "CFS12";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {

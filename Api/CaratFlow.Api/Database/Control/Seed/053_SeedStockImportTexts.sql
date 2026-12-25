@@ -38,6 +38,7 @@ INSERT INTO tmp_stock_import_server (code, severity, title, message) VALUES
     ('STOCK_IMPORT_DATE_MONTH_FIRST',    'ERROR', NULL, 'This date has the month first. Then other dates in the file may be wrong too. Write every date as day/month/year.'),
     ('STOCK_IMPORT_DATE_FUTURE',         'ERROR', NULL, 'This date is in the future.'),
     ('STOCK_IMPORT_TAG_NO_INVALID',      'ERROR', NULL, 'A tag number has 1 to 20 characters: letters A to Z, digits, and - / . but no blanks.'),
+    ('STOCK_IMPORT_TAG_NO_TEST',         'ERROR', NULL, 'TEST is the code on the printer''s test label, so no piece may have it. Give this piece another number, or leave the cell empty for a new one.'),
     ('STOCK_IMPORT_TAG_NO_TOO_LARGE',    'ERROR', NULL, 'This tag number has too many digits. New numbers would have to go on after it.'),
     ('STOCK_IMPORT_TAG_NO_USED',         'ERROR', NULL, 'This tag number already belongs to a piece. Small and capital letters are the same.'),
     ('STOCK_IMPORT_TWICE',               'ERROR', NULL, 'The same value is also in row {{row}}.'),

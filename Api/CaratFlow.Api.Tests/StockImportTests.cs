@@ -87,6 +87,15 @@ public sealed class StockImportTests(PostgresFixture db, ITestOutputHelper outpu
     }
 
     [Fact]
+    public async Task The_printers_test_code_is_refused_with_its_own_text()
+    {
+        var check = await CheckAsync($"{Head}\ntest,{_cat},{_pur},5,FIXED,100,,");
+        Assert.Equal([(2, "tag_no", ImportCodes.TagNoTest)], Problems(check));
+        Assert.StartsWith("TEST is the code on the printer's test label", Text(check, 2, "tag_no"));
+        Assert.Null(check["fingerprint"]);
+    }
+
+    [Fact]
     public async Task Masters_are_found_by_code_or_by_a_name_that_only_one_has()
     {
         await using var conn = Db.OpenClient(Client);
@@ -440,10 +449,10 @@ public sealed class StockImportTests(PostgresFixture db, ITestOutputHelper outpu
         foreach (var sql in new[] { "UPDATE inventory.stock_import SET pieces = 2 WHERE id = @id", "DELETE FROM inventory.stock_import WHERE id = @id" })
         {
             await Refuses("42501", sql);
-            await Refuses("CFS10", sql, owner: true);
+            await Refuses("CFS11", sql, owner: true);
         }
-        await Refuses("CFS10", "TRUNCATE inventory.stock_import", owner: true);
-        await Refuses("CFS11", """
+        await Refuses("CFS11", "TRUNCATE inventory.stock_import", owner: true);
+        await Refuses("CFS12", """
             INSERT INTO inventory.stock_import (import_key, branch_id, file_name, content_hash, pieces) VALUES (gen_random_uuid(), @_branch, 'x', repeat('a', 64), 1)
             """);
     }
