@@ -93,6 +93,7 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 - Change history (D15): a new master or business table gets `CALL audit.attach_row_history('schema.table')` in its migration (list extra secret columns in `p_hidden`) and joins `ChangeHistoryTables` plus the report's table options. `audit.row_change` is append-only; secrets are only ever stored as "changed".
 - Respect branch and fiscal-year isolation in every query that reads transactional data.
 - Stock counts (D20): every change of a tag's status or branch must lock or update the tag row BEFORE it inserts its `stock_movement` row, because a count compares movement ids. A new `movement_type` needs a place in `StockCountSql.Result` and in the D20 case table.
+- Evening summary (D23): a new kind of document that moves money or stock needs a part in `SummarySql.Uncounted` and a line in `SummaryLines`, else the owner never hears of it. Never add customer data or free text to the stored content.
 
 ## Keyboard-first UX
 - Enter moves to the next editable field (Shift+Enter back), following `FormEngine.focusOrder()`. Textareas and buttons excepted.

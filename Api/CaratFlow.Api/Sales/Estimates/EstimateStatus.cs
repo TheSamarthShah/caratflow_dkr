@@ -44,6 +44,9 @@ public static class EstimateStatus
         ) pc
         """;
 
+    /// <summary>Never billed, over <see cref="From"/>: a piece of it is on no posted bill. The list's filter and the day summary (D23).</summary>
+    public const string NeverBilled = "pc.billed < pc.pieces";
+
     /// <summary>The status over <see cref="From"/>. Needs the parameter <c>cf_today</c>: today in India.</summary>
     public const string Sql = """
         CASE WHEN pc.sold = pc.pieces THEN 'SOLD'

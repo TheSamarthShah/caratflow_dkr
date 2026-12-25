@@ -80,8 +80,33 @@ public static class PostgresErrorMap
     /// <summary>A closing whose difference is above cash_difference_limit, without a reason (migration 120).</summary>
     public const string CashReasonRequired = "CFC08";
 
+    /// <summary>A stored day summary (or its start day, items, message log): UPDATE, DELETE or TRUNCATE refused (migration 123, D23).</summary>
+    public const string SummaryAppendOnly = "CFD01";
+    /// <summary>A summary for another day than the next one (migration 123).</summary>
+    public const string SummaryDayOrder = "CFD02";
+    /// <summary>Items outside the transaction that writes their summary (migration 123).</summary>
+    public const string SummaryItemsLate = "CFD03";
+    /// <summary>A summary's message: text changed, an ended one changed, or any deleted (migration 123).</summary>
+    public const string SummaryMessageFinal = "CFD04";
+    /// <summary>Summary settings by anyone but an active OWNER (migration 123).</summary>
+    public const string SummarySettingsOwnerOnly = "CFD05";
+    /// <summary>Sending without a valid Indian mobile number (migration 123). The number is never in the message.</summary>
+    public const string SummaryPhoneInvalid = "CFD06";
+    /// <summary>A system actor in core.users changed, activated or deleted (migration 123).</summary>
+    public const string SystemUserFixed = "CFD07";
+
+    /// <summary>inventory.stock_import: UPDATE, DELETE or TRUNCATE refused (migration 125, D25).</summary>
+    public const string StockImportAppendOnly = "CFS11";
+    /// <summary>An import whose ENTRY movements are not exactly its pieces (deferred, at COMMIT; migration 125).</summary>
+    public const string StockImportIncomplete = "CFS12";
+
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
+        SummaryAppendOnly or SummaryDayOrder or SummaryItemsLate or SummaryMessageFinal =>
+            new AppException(MessageCodes.SummaryFinal, StatusCodes.Status409Conflict, innerException: ex),
+        SummarySettingsOwnerOnly => new AppException(MessageCodes.SummarySettingsOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),
+        SummaryPhoneInvalid => new AppException(MessageCodes.SummaryPhoneInvalid, StatusCodes.Status422UnprocessableEntity, field: "phone", innerException: ex),
+        SystemUserFixed => new AppException(MessageCodes.UserSystemFixed, StatusCodes.Status409Conflict, innerException: ex),
         CashAppendOnly => new AppException(MessageCodes.CashAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         CashCorrectionInvalid => new AppException(MessageCodes.CashCorrectionInvalid, StatusCodes.Status422UnprocessableEntity, field: "correctsId", innerException: ex),
         CashRoleNotAllowed => new AppException(MessageCodes.CashRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
@@ -115,6 +140,8 @@ public static class PostgresErrorMap
         VoidReasonRequired => new AppException(MessageCodes.VoidReasonRequired, StatusCodes.Status422UnprocessableEntity, field: "reason", innerException: ex),
         VoidOwnerOnly => new AppException(MessageCodes.VoidOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),
         AddOnly => new AppException(MessageCodes.RateAddOnly, StatusCodes.Status409Conflict, innerException: ex),
+        StockImportAppendOnly => new AppException(MessageCodes.StockImportAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        StockImportIncomplete => new AppException(MessageCodes.StockImportIncomplete, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

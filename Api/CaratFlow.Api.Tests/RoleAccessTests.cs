@@ -27,6 +27,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
         EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
         CountOpen, CountScan, CountStart, CountClose, CountCancel, CountList, CountGet, CountPieces,
+        ImportSetup, ImportCheck, ImportRun, ImportList, ImportPieces,
         // Added when the table was made to cover every endpoint (EveryEndpoint_has_a_rule_in_this_table).
         RatesCurrent, LookupResolve, PurityGet, CategoryList, CategoryGet, StoneTypeList, StoneTypeGet, StockByNo, StockTransfer,
         SalesList, SalesPrint, SalesVoid,
@@ -152,6 +153,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] CountLooking = [Act.CountList, Act.CountGet, Act.CountPieces];
     private static readonly Act[] CountManaging = [.. CountScanning, Act.CountStart, Act.CountClose, Act.CountCancel, .. CountLooking];
 
+    /// <summary>Stock import (D25): the owner and the admin, nobody else.</summary>
+    private static readonly Act[] Importing = [Act.ImportSetup, Act.ImportCheck, Act.ImportRun, Act.ImportList, Act.ImportPieces];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
@@ -159,9 +163,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting],
         [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking],
@@ -234,8 +238,8 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             {
                 Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
                 // No count has id 0, and no category: both are looked up after the permission. Nothing is really started.
-                Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces => HttpStatusCode.NotFound,
-                Act.SalesPost => HttpStatusCode.Conflict,
+                Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces or Act.ImportPieces => HttpStatusCode.NotFound,
+                Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 // Row 0 / a name that does not exist: looked up after the permission.
                 Act.PurityGet or Act.CategoryGet or Act.StoneTypeGet or Act.StockByNo or Act.StockTransfer or Act.SalesPrint
@@ -408,6 +412,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.CashMovements => _http.SendJsonAsync("/api/cash/movements/list", new { day = "2001-01-01" }, token),
             Act.CashDays => _http.SendJsonAsync("/api/cash/days/list", new { }, token),
             Act.CashDayReport => _http.SendJsonAsync("/api/cash/days/2001-01-01", null, token, HttpMethod.Get),
+            Act.ImportSetup => _http.SendJsonAsync("/api/stock/import/setup", null, token, HttpMethod.Get),
+            Act.ImportCheck => _http.SendJsonAsync("/api/stock/import/check", null, token),
+            Act.ImportRun => _http.SendJsonAsync($"/api/stock/import?key={Guid.NewGuid()}", null, token),
+            Act.ImportList => _http.SendJsonAsync("/api/stock/import/list", new { }, token),
+            Act.ImportPieces => _http.SendJsonAsync("/api/stock/import/0/pieces", new { }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

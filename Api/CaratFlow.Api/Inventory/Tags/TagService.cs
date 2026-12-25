@@ -52,21 +52,13 @@ public sealed partial class TagService(
         var huidChanges = request.Huids ?? new SaveObj<TagHuidInput>();
         var isAdd = h.Id is null;
         var withCost = (await access.GetAsync(ct)).Has(Permissions.StockViewCost);
-        var makingType = FieldErrors.Clean(h.MakingType)?.ToUpperInvariant();
 
         // 1. Input checks that need no database: every error at once (FieldErrors), nothing rounded.
         var errors = new FieldErrors();
         if (!isAdd && h.RowVersion is null) errors.Add(MessageCodes.ValidationError, "header.rowVersion");
         if (isAdd && (stoneChanges.Update.Count + stoneChanges.Delete.Count + huidChanges.Update.Count + huidChanges.Delete.Count) > 0)
             errors.Add(MessageCodes.ValidationError, "header.id"); // a new tag has no stored lines to change
-        if (h.CategoryId is null) errors.Add(MessageCodes.FieldRequired, "header.categoryId");
-        if (h.PurityId is null) errors.Add(MessageCodes.FieldRequired, "header.purityId");
-        Weight(errors, "header.grossWt", h.GrossWt, required: true);
-        Making.Validate(errors, "header.makingType", "header.makingValue", makingType, h.MakingValue);
-        if (withCost) errors.Decimal("header.costAmount", h.CostAmount, precision: 14, scale: 2);
-        errors.MaxLength("header.remarks", FieldErrors.Clean(h.Remarks), 500);
-        CheckStoneInputs(errors, stoneChanges);
-        var huidPaths = CheckHuidInputs(errors, huidChanges);
+        var (makingType, huidPaths) = CheckInputs(errors, h, stoneChanges, huidChanges, withCost);
         errors.ThrowIfAny();
 
         // A repeat of a new piece's save (its answer was lost): the tag it stored, nothing written again.
@@ -136,21 +128,15 @@ public sealed partial class TagService(
         var category = await conn.QuerySingleOrDefaultAsync<(string MetalType, string TagPrefix, bool IsActive)?>(new CommandDefinition(
             "SELECT metal_type, tag_prefix, is_active FROM inventory.item_category WHERE id = @Id FOR SHARE",
             new { Id = h.CategoryId }, tx, cancellationToken: ct));
-        if (category is not { } cat || (!cat.IsActive && stored?.CategoryId != h.CategoryId))
-            errors.Add(MessageCodes.CategoryNotFound, "header.categoryId");
         var purity = await conn.QuerySingleOrDefaultAsync<(string MetalType, decimal TouchPercent, bool IsActive)?>(new CommandDefinition(
             "SELECT metal_type, touch_percent, is_active FROM core.metal_purities WHERE id = @Id FOR SHARE",
             new { Id = h.PurityId }, tx, cancellationToken: ct));
-        if (purity is not { } pur || (!pur.IsActive && stored?.PurityId != h.PurityId))
-            errors.Add(MessageCodes.PurityNotFound, "header.purityId");
-        else if (category is { } c && c.MetalType != pur.MetalType)
-            errors.Add(MessageCodes.PurityMetalMismatch, "header.purityId", new { metal = c.MetalType });
+        CheckMasters(errors, category, purity,
+            keepsCategory: stored is not null && stored.CategoryId == h.CategoryId, keepsPurity: stored is not null && stored.PurityId == h.PurityId);
         if (h.SupplierId is { } supplierId && supplierId != stored?.SupplierId)
         {
-            var supplierOk = await conn.ExecuteScalarAsync<bool>(new CommandDefinition("""
-                SELECT EXISTS (SELECT 1 FROM core.parties WHERE id = @Id AND is_supplier AND is_active
-                               AND (branch_id IS NULL OR branch_id = @Branch))
-                """, new { Id = supplierId, Branch = branchId }, tx, cancellationToken: ct));
+            var supplierOk = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+                $"SELECT EXISTS (SELECT 1 FROM core.parties WHERE id = @Id AND {TagRepository.SupplierRule})", new { Id = supplierId, Branch = branchId }, tx, cancellationToken: ct));
             if (!supplierOk) errors.Add(MessageCodes.SupplierNotFound, "header.supplierId");
         }
 
@@ -189,14 +175,9 @@ public sealed partial class TagService(
 
         // 5. Tag weights: stone = sum of the ROUNDED line grams; net exact; fine rounded once (TagWeights).
         var gross = h.GrossWt!.Value;
-        var stoneWt = TagWeights.StoneWeight(finalStones.Values.Select(s => s.WeightG).Concat(added.Select(s => s.WeightG)));
-        var netWt = TagWeights.Net(gross, stoneWt);
         var touch = purity?.TouchPercent ?? 0m;
-        var fineWt = TagWeights.Fine(netWt, touch);
-        if (netWt <= 0) errors.Add(MessageCodes.NetWeightNotPositive, "header.grossWt");
-        Expect(errors, "header.stoneWt", h.StoneWt, stoneWt);
-        Expect(errors, "header.netWt", h.NetWt, netWt);
-        if (purity is not null) Expect(errors, "header.fineWt", h.FineWt, fineWt);
+        var (stoneWt, netWt, fineWt) = CheckWeights(
+            errors, h, finalStones.Values.Select(s => s.WeightG).Concat(added.Select(s => s.WeightG)), purity?.TouchPercent);
 
         // 6. HUIDs: the tag's set after this save; none of them on another IN_STOCK tag.
         var finalHuids = storedHuids.ToDictionary(x => x.Id);
@@ -292,8 +273,52 @@ public sealed partial class TagService(
         return (tag.Id, allHuids.Count > 0);
     }
 
+    // ---- The rules of one tag, without database or transaction. Shared with the stock import (D25): one copy only. ----
+
+    /// <summary>What can be checked without the database. Returns the making type as stored and each HUID's paths.</summary>
+    internal static (string? MakingType, Dictionary<string, List<string>> HuidPaths) CheckInputs(
+        FieldErrors errors, TagHeaderInput h, SaveObj<TagStoneInput> stones, SaveObj<TagHuidInput> huids, bool withCost)
+    {
+        var makingType = FieldErrors.Clean(h.MakingType)?.ToUpperInvariant();
+        if (h.CategoryId is null) errors.Add(MessageCodes.FieldRequired, "header.categoryId");
+        if (h.PurityId is null) errors.Add(MessageCodes.FieldRequired, "header.purityId");
+        Weight(errors, "header.grossWt", h.GrossWt, required: true);
+        Making.Validate(errors, "header.makingType", "header.makingValue", makingType, h.MakingValue);
+        if (withCost) errors.Decimal("header.costAmount", h.CostAmount, precision: 14, scale: 2);
+        errors.MaxLength("header.remarks", FieldErrors.Clean(h.Remarks), 500);
+        CheckStoneInputs(errors, stones);
+        return (makingType, CheckHuidInputs(errors, huids));
+    }
+
+    /// <summary>Category and purity exist, are active (or already on this tag) and are of one metal.</summary>
+    internal static void CheckMasters(
+        FieldErrors errors, (string MetalType, string TagPrefix, bool IsActive)? category,
+        (string MetalType, decimal TouchPercent, bool IsActive)? purity, bool keepsCategory, bool keepsPurity)
+    {
+        if (category is not { } cat || (!cat.IsActive && !keepsCategory))
+            errors.Add(MessageCodes.CategoryNotFound, "header.categoryId");
+        if (purity is not { } pur || (!pur.IsActive && !keepsPurity))
+            errors.Add(MessageCodes.PurityNotFound, "header.purityId");
+        else if (category is { } c && c.MetalType != pur.MetalType)
+            errors.Add(MessageCodes.PurityMetalMismatch, "header.purityId", new { metal = c.MetalType });
+    }
+
+    /// <summary>The tag's weights from its rounded stone grams; what the caller sent must be the same.</summary>
+    internal static (decimal StoneWt, decimal NetWt, decimal FineWt) CheckWeights(
+        FieldErrors errors, TagHeaderInput h, IEnumerable<decimal> lineGrams, decimal? touch)
+    {
+        var stoneWt = TagWeights.StoneWeight(lineGrams);
+        var netWt = TagWeights.Net(h.GrossWt!.Value, stoneWt);
+        var fineWt = TagWeights.Fine(netWt, touch ?? 0m);
+        if (netWt <= 0) errors.Add(MessageCodes.NetWeightNotPositive, "header.grossWt");
+        Expect(errors, "header.stoneWt", h.StoneWt, stoneWt);
+        Expect(errors, "header.netWt", h.NetWt, netWt);
+        if (touch is not null) Expect(errors, "header.fineWt", h.FineWt, fineWt);
+        return (stoneWt, netWt, fineWt);
+    }
+
     /// <summary>A stone line with its server-computed grams and amount. Checks the screen's values against them.</summary>
-    private static TagStone BuildStone(FieldErrors errors, string path, TagStoneInput s, HashSet<long> activeTypes, long? keptTypeId)
+    internal static TagStone BuildStone(FieldErrors errors, string path, TagStoneInput s, HashSet<long> activeTypes, long? keptTypeId)
     {
         // An inactive stone type may stay on a line that already had it, but not be picked anew.
         if (s.StoneTypeId is { } typeId && !activeTypes.Contains(typeId) && typeId != keptTypeId)
@@ -379,7 +404,7 @@ public sealed partial class TagService(
         if (sent is { } s && s != expected) errors.Add(MessageCodes.WeightMismatch, field, new { expected });
     }
 
-    private static string NormalizeHuid(string? huid) => FieldErrors.Clean(huid)?.ToUpperInvariant() ?? "";
+    internal static string NormalizeHuid(string? huid) => FieldErrors.Clean(huid)?.ToUpperInvariant() ?? "";
 
     /// <summary>Six letters or digits. Only the format: what the law requires of whom is not encoded here.</summary>
     [GeneratedRegex("^[A-Z0-9]{6}$")]

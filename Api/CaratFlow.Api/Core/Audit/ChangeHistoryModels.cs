@@ -67,5 +67,7 @@ public static class ChangeHistoryTables
         "inventory.stock_count",
         // Migration 120 (day close, D21). Append-only, attached so the owner sees them in the same report.
         "cash.movement", "cash.count", "cash.closing",
+        // Migration 123 (day summary, D23): its settings; the owner's phone only as "changed".
+        "summary.setting",
     };
 }

@@ -90,6 +90,7 @@ public sealed class PasswordService(
                 "SELECT role FROM core.users WHERE id = @Id", new { Id = userId }, cancellationToken: ct));
         }
         if (targetRole is null) AppErrors.NotFound(MessageCodes.UserNotFound, new { Id = userId });
+        if (targetRole == Roles.System) AppErrors.Conflict(MessageCodes.UserSystemFixed); // a reset would create a login (D23)
         if (Roles.IsOwner(targetRole) && !Roles.IsOwner((await access.GetAsync(ct)).Role))
             AppErrors.Forbidden(MessageCodes.UserOwnerOnly);
 

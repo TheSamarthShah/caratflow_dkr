@@ -1,0 +1,16 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.imp-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.imp-panel { flex: none; padding: var(--cf-space-2) var(--cf-space-3); font: 400 13px/20px var(--font-sans); }
+.imp-file, .imp-keys { display: flex; align-items: center; gap: var(--cf-space-2); }
+.imp-line { margin: var(--cf-space-1) 0; color: var(--cf-ink-muted); }
+.imp-title { margin: 0 0 var(--cf-space-1); font: 600 14px/20px var(--font-sans); }
+.imp-list { margin: 0; padding-inline-start: var(--cf-space-4); }
+.imp-columns { margin-top: var(--cf-space-2); summary { cursor: pointer; } p { margin: var(--cf-space-1) 0; overflow-wrap: anywhere; } }
+.imp-sums {
+  border-spacing: 0; font-variant-numeric: tabular-nums;
+  th, td { padding: 0 var(--cf-space-3) 0 0; text-align: end; }
+  th:first-child { text-align: start; }
+  thead th { color: var(--cf-gold); }
+}
+.imp-grid { flex: none; height: 420px; display: flex; flex-direction: column; .imp-line { padding: 0 var(--cf-space-3); } }

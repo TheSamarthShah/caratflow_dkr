@@ -36,6 +36,13 @@ public static class AppRoleCheck
         ["cash.movement"] = [Select, Insert],               // D21: append-only (client script 120)
         ["cash.count"] = [Select, Insert],
         ["cash.closing"] = [Select, Insert],
+        ["summary.branch_start"] = [Select, Insert],        // D23: append-only (client script 123)
+        ["summary.day_summary"] = [Select, Insert],
+        ["summary.day_item"] = [Select, Insert],
+        ["summary.message_event"] = [Select, Insert],
+        ["summary.message"] = [Select, Insert, Update],     // D23: only its state moves
+        ["summary.setting"] = [Select, Insert, Update],
+        ["inventory.stock_import"] = [Select, Insert],      // D25: append-only (client script 125)
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

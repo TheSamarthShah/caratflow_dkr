@@ -53,6 +53,7 @@ public sealed class CaratFlowApp(
         builder.UseSetting("Pan:Keys:1", PanKey1);
         builder.UseSetting("Pan:HmacKey", PanHmacKey);
         builder.UseSetting("ReverseProxy:TrustedProxies", TrustedProxy);
+        builder.UseSetting("Summary:Worker", "false"); // D23: tests run the summary job themselves
         if (singleClientCode is not null) builder.UseSetting("Client:Code", singleClientCode);
 
         builder.ConfigureTestServices(services =>
