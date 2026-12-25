@@ -27,14 +27,9 @@ public sealed class LoginService(
     IOptions<ClientModeOptions> clientMode,
     LoginThrottle throttle,
     RefreshTokenService refreshTokens,
-    UserAccessCache accessCache)
+    UserAccessCache accessCache,
+    IPasswordHashCheck passwords)
 {
-    private static readonly PasswordHasher<ClientLoginUser> Hasher = new();
-    private static readonly ClientLoginUser Marker = new();
-
-    // Verified when the login does not exist, so that path costs the same PBKDF2 time as a wrong password
-    // (otherwise response time would tell an attacker which login names exist).
-    private static readonly Lazy<string> DummyHash = new(() => Hasher.HashPassword(Marker, Guid.NewGuid().ToString()));
 
     private sealed record LoginRow(
         long ClientId, string ClientCode, string DbName, string ClientStatus,
@@ -59,7 +54,7 @@ public sealed class LoginService(
         await using (var tx = await conn.BeginTransactionAsync(ct))
         {
             var newHash = verify == PasswordVerificationResult.SuccessRehashNeeded
-                ? Hasher.HashPassword(Marker, request.Password)
+                ? PasswordHashCheck.Hash(request.Password)
                 : null;
             // Same password, new hash format: tell the control.client_login trigger (migration 003) not to treat
             // it as a password change. set_config(..., true) = only for this transaction (D3).
@@ -107,13 +102,11 @@ public sealed class LoginService(
         var loginName = request.LoginName?.Trim().ToLowerInvariant();
 
         var keys = LoginThrottle.KeysFor(clientCode ?? requested, loginName, ip);
-        var blocked = await throttle.BeforeAttemptAsync(keys, ct); // waits the slow-down, if any
+        // Counted BEFORE any password is tried (and waits the slow-down, if any): see LoginThrottle.
+        var gate = await throttle.CountAttemptAsync(keys, ct);
 
         if (string.IsNullOrEmpty(clientCode) || string.IsNullOrEmpty(loginName) || string.IsNullOrEmpty(request.Password))
-        {
-            await throttle.RecordFailureAsync(keys, ct);
             AppErrors.Unauthorized(MessageCodes.LoginFailed);
-        }
 
         // 1. Control DB: client + login
         const string loginSql = """
@@ -131,15 +124,17 @@ public sealed class LoginService(
                 loginSql, new { ClientCode = clientCode, LoginName = loginName }, cancellationToken: ct));
         }
 
-        // The hash is verified even while blocked: same work, same timing, same answer.
-        var verify = Hasher.VerifyHashedPassword(Marker, row?.PasswordHash ?? DummyHash.Value, request.Password);
-        var credentialsOk = row is not null && verify != PasswordVerificationResult.Failed && row.LoginActive;
-        if (!credentialsOk) await throttle.RecordFailureAsync(keys, ct);
-        if (!credentialsOk || blocked) AppErrors.Unauthorized(MessageCodes.LoginFailed);
+        // A blocked attempt tries no password: it is compared with the stand-in hash instead, the same work as a real try,
+        // so the answer and the timing are the same as for a wrong password.
+        var tryReal = row is not null && !gate.Blocked;
+        var verify = passwords.Verify(tryReal ? row!.PasswordHash : PasswordHashCheck.DummyHash, request.Password!);
+        var credentialsOk = tryReal && verify != PasswordVerificationResult.Failed && row!.LoginActive;
+        if (!credentialsOk) AppErrors.Unauthorized(MessageCodes.LoginFailed); // the count stays: a failure
 
-        // Only after the password is proven do we say the client is suspended.
+        // Only after the password is proven do we say the client is suspended. Not a failure: the count goes back.
         if (row!.ClientStatus != ClientStatus.Active)
         {
+            await throttle.TakeBackAsync(keys, gate, ct);
             AppErrors.Forbidden(MessageCodes.ClientSuspended);
         }
 
@@ -151,26 +146,23 @@ public sealed class LoginService(
             (user, branch) = await ClientUsers.LoadAsync(conn, row.UserId, request.BranchId, ct);
         }
 
-        if (user is null || !user.IsActive)
-        {
-            await throttle.RecordFailureAsync(keys, ct);
-            AppErrors.Unauthorized(MessageCodes.LoginFailed);
-        }
+        if (user is null || !user.IsActive) AppErrors.Unauthorized(MessageCodes.LoginFailed); // counted as a failure, as before
         if (branch is null)
         {
+            await throttle.TakeBackAsync(keys, gate, ct);
             AppErrors.Validation(MessageCodes.BranchNotAvailable, field: "branchId");
         }
 
-        await throttle.RecordSuccessAsync(keys, ct);
+        await throttle.RecordSuccessAsync(keys, gate, ct);
         return new Authenticated(row, user, branch, verify);
     }
 
     /// <summary>Checks a password against a stored hash (change-my-password). Constant work either way.</summary>
     internal static bool Verify(string? storedHash, string? password) =>
         !string.IsNullOrEmpty(password) &&
-        Hasher.VerifyHashedPassword(Marker, storedHash ?? DummyHash.Value, password) != PasswordVerificationResult.Failed &&
+        new PasswordHashCheck().Verify(storedHash ?? PasswordHashCheck.DummyHash, password) != PasswordVerificationResult.Failed &&
         storedHash is not null;
 
     /// <summary>Hash for a new or changed password (used by provisioning, the dev seeder and tests).</summary>
-    public static string HashPassword(string password) => Hasher.HashPassword(Marker, password);
+    public static string HashPassword(string password) => PasswordHashCheck.Hash(password);
 }

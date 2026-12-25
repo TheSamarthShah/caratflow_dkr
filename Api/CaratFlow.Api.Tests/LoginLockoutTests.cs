@@ -91,6 +91,51 @@ public sealed class LoginLockoutTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Guesses_sent_all_at_once_try_no_more_passwords_than_the_rule_allows()
+    {
+        var cashier = await db.CreateLoginAsync(Client, "CASHIER");
+        var ip = NewIp();
+        var (real, all) = (_app.PasswordChecks.Real, _app.PasswordChecks.All);
+
+        // 40 in flight at a time: the test database allows 100 connections, and each attempt holds two.
+        using var gate = new SemaphoreSlim(40);
+        var answers = await Task.WhenAll(Enumerable.Range(0, 100).Select(async _ =>
+        {
+            await gate.WaitAsync();
+            try { return await TryAsync(cashier, "wrong-password", ip); }
+            finally { gate.Release(); }
+        }));
+
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.Unauthorized, a));
+        Assert.Equal(LoginThrottlePolicy.LoginIp.BlockAfter, _app.PasswordChecks.Real - real);
+        // Blocked now: even the right password is not tried, and the answer is the same 401.
+        Assert.Equal(HttpStatusCode.Unauthorized, await TryAsync(cashier, Client.Password, ip));
+        Assert.Equal(LoginThrottlePolicy.LoginIp.BlockAfter, _app.PasswordChecks.Real - real);
+        // Same work for every attempt, blocked or not (timing tells nothing): one comparison each.
+        Assert.Equal(101, _app.PasswordChecks.All - all);
+    }
+
+    [Fact]
+    public async Task A_busy_shop_behind_one_address_never_blocks_itself()
+    {
+        var counters = new List<string>();
+        for (var i = 0; i < 10; i++) counters.Add(await db.CreateLoginAsync(Client, "CASHIER"));
+        var shopIp = NewIp();
+
+        // More correct sign-ins from one address than the per-address block (200), plus a few typing mistakes
+        // that stay under the per-login block: a correct password takes its own count back.
+        var perCounter = LoginThrottlePolicy.Ip.BlockAfter / counters.Count + 2;
+        await Task.WhenAll(counters.Select(async login =>
+        {
+            for (var i = 0; i < perCounter; i++)
+            {
+                if (i % 5 == 0) Assert.Equal(HttpStatusCode.Unauthorized, await TryAsync(login, "typo-password", shopIp));
+                Assert.Equal(HttpStatusCode.OK, await TryAsync(login, Client.Password, shopIp));
+            }
+        }));
+    }
+
+    [Fact]
     public async Task Only_the_trusted_proxy_may_name_the_client_ip()
     {
         var cashier = await db.CreateLoginAsync(Client, "CASHIER");
@@ -116,11 +161,11 @@ public sealed class LoginLockoutTests(PostgresFixture db) : IAsyncLifetime
         var attacker = System.Net.IPAddress.Parse(NewIp());
 
         for (var i = 0; i < LoginThrottlePolicy.Ip.BlockAfter; i++)
-            await throttle.RecordFailureAsync(LoginThrottle.KeysFor(Client.Code, $"guess{i}", attacker), CancellationToken.None);
+            await throttle.CountAttemptAsync(LoginThrottle.KeysFor(Client.Code, $"guess{i}", attacker), CancellationToken.None);
 
-        Assert.True(await throttle.BeforeAttemptAsync(LoginThrottle.KeysFor(Client.Code, "someone", attacker), CancellationToken.None));
-        Assert.False(await throttle.BeforeAttemptAsync(
-            LoginThrottle.KeysFor(Client.Code, "someone", System.Net.IPAddress.Parse(NewIp())), CancellationToken.None));
+        Assert.True((await throttle.CountAttemptAsync(LoginThrottle.KeysFor(Client.Code, "someone", attacker), CancellationToken.None)).Blocked);
+        Assert.False((await throttle.CountAttemptAsync(
+            LoginThrottle.KeysFor(Client.Code, "someone", System.Net.IPAddress.Parse(NewIp())), CancellationToken.None)).Blocked);
     }
 
     [Theory]

@@ -22,7 +22,8 @@ public sealed class PasswordService(
     IUserAccessService access,
     UserAccessCache accessCache,
     LoginThrottle throttle,
-    RefreshTokenService refreshTokens)
+    RefreshTokenService refreshTokens,
+    IPasswordHashCheck passwords)
 {
     private sealed record LoginRow(long Id, string LoginName, string PasswordHash);
 
@@ -44,14 +45,17 @@ public sealed class PasswordService(
         if (login is null) AppErrors.Unauthorized(MessageCodes.Unauthorized);
 
         var keys = LoginThrottle.KeysFor(client.Code, login.LoginName, ip);
-        var blocked = await throttle.BeforeAttemptAsync(keys, ct);
-        var ok = LoginService.Verify(login.PasswordHash, request.CurrentPassword);
-        if (!ok) await throttle.RecordFailureAsync(keys, ct);
-        // Blocked looks like a wrong password, as at sign-in: no hint that the login is under attack.
-        if (!ok || blocked) AppErrors.Validation(MessageCodes.PasswordCurrentWrong, field: "currentPassword");
+        // Counted before the current password is tried, as at sign-in (LoginThrottle). Blocked: the stand-in hash, the same
+        // work, and the same answer as a wrong password: no hint that the login is under attack.
+        var gate = await throttle.CountAttemptAsync(keys, ct);
+        var ok = !string.IsNullOrEmpty(request.CurrentPassword)
+                 && passwords.Verify(gate.Blocked ? PasswordHashCheck.DummyHash : login.PasswordHash, request.CurrentPassword)
+                    != Microsoft.AspNetCore.Identity.PasswordVerificationResult.Failed
+                 && !gate.Blocked;
+        if (!ok) AppErrors.Validation(MessageCodes.PasswordCurrentWrong, field: "currentPassword");
+        await throttle.RecordSuccessAsync(keys, gate, ct); // the right password takes its count back, also if the new one is refused
 
         PasswordPolicy.Validate(request.NewPassword, request.CurrentPassword);
-        await throttle.RecordSuccessAsync(keys, ct);
 
         await PasswordWriter.WriteAsync(controlDb, connectionFactory, time, client.Id, client.DbName, context.UserId,
             request.NewPassword!, mustChange: false, new PasswordActor(context.UserId, context.BranchId), ct);

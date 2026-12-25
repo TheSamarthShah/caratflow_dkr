@@ -39,6 +39,9 @@ public sealed class CaratFlowApp(
     /// <summary>Slow-downs the login throttle asked for (never actually waited).</summary>
     public RecordingLoginDelay Delays { get; } = new();
 
+    /// <summary>Every password comparison the app made: real ones and the stand-in for unknown or blocked attempts.</summary>
+    public CountingPasswordCheck PasswordChecks { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -56,6 +59,8 @@ public sealed class CaratFlowApp(
         {
             services.RemoveAll<ILoginDelay>();
             services.AddSingleton<ILoginDelay>(Delays);
+            services.RemoveAll<IPasswordHashCheck>();
+            services.AddSingleton<IPasswordHashCheck>(PasswordChecks);
             if (time is not null)
             {
                 services.RemoveAll<TimeProvider>();
@@ -71,6 +76,23 @@ public sealed class CaratFlowApp(
 }
 
 /// <summary>Never waits; remembers what it was asked to wait.</summary>
+/// <summary>Counts password comparisons. "Real" = against a stored hash, i.e. a password really tried.</summary>
+public sealed class CountingPasswordCheck : IPasswordHashCheck
+{
+    private readonly PasswordHashCheck _inner = new();
+    private int _real, _all;
+
+    public int Real => Volatile.Read(ref _real);
+    public int All => Volatile.Read(ref _all);
+
+    public Microsoft.AspNetCore.Identity.PasswordVerificationResult Verify(string storedHash, string password)
+    {
+        Interlocked.Increment(ref _all);
+        if (!PasswordHashCheck.IsDummy(storedHash)) Interlocked.Increment(ref _real);
+        return _inner.Verify(storedHash, password);
+    }
+}
+
 public sealed class RecordingLoginDelay : ILoginDelay
 {
     public ConcurrentQueue<TimeSpan> Requested { get; } = new();

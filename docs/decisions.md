@@ -103,6 +103,10 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 
 "Change my password" checks the current password through the same throttle.
 
+- **Count first.** Every attempt is counted on its three keys in one statement BEFORE its password is checked, and that statement also says whether a key was already blocked. Attempts sent at the same moment are counted one after the other, so no more passwords are tried than the table allows. A blocked attempt tries no password: it is compared with a stand-in hash (the same work), and the answer is the same 401.
+- **A correct password takes its own count back**: the login's counters are cleared and the address loses the one count this attempt made, so a shop whose counters share one address never blocks itself. Right password but the client is suspended or the branch is not available: the count goes back too. Attempts made while blocked are counted (the safer choice: a block can't be waited out by guessing faster); a block still resets the count.
+- **NGINX** (`Ui/nginx.conf`) adds a request limit per address on `login`, `refresh` and `password/expired`: 60 a minute, burst 40, then 429. It only spares the API; the table above is the rule.
+
 ### Passwords
 - Minimum 8, maximum 128 characters; no forced symbol or digit rules; must differ from the current one.
 - **Change my password** asks for the current password, then revokes every other session of the login (`PASSWORD_CHANGED`) and signs this device in with a fresh session.
