@@ -3,6 +3,7 @@ using System.Net;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Tests.Infrastructure;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CaratFlow.Api.Tests;
 
@@ -26,19 +27,125 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
         EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
         CountOpen, CountScan, CountStart, CountClose, CountCancel, CountList, CountGet, CountPieces,
+        // Added when the table was made to cover every endpoint (EveryEndpoint_has_a_rule_in_this_table).
+        RatesCurrent, LookupResolve, PurityGet, CategoryList, CategoryGet, StoneTypeList, StoneTypeGet, StockByNo, StockTransfer,
+        SalesList, SalesPrint, SalesVoid,
+        UsersSave, UsersResetPassword, BranchesList, BranchesGet, BranchesSave,
+        CashDay, CashCount, CashClose, CashMovementAdd, CashMovements, CashDays, CashDayReport,
     }
 
+    /// <summary>
+    /// The endpoint each action calls ("METHOD route template", as ASP.NET Core routes it). Several actions may share an
+    /// endpoint (field-level rights). <see cref="Every_endpoint_has_a_rule_in_this_table"/> fails for an endpoint that is
+    /// neither here nor in <see cref="NoPermission"/>: a new endpoint must get its row in <see cref="Allowed"/>.
+    /// </summary>
+    private static readonly Dictionary<Act, string> Endpoints = new()
+    {
+        [Act.SessionMe] = "GET api/session/me",
+        [Act.Lookup] = "POST api/lookup/{id}",
+        [Act.LookupResolve] = "POST api/lookup/{id}/resolve",
+        [Act.RatesList] = "POST api/rates/list",
+        [Act.RatesCurrent] = "GET api/rates/current",
+        [Act.RatesGet] = "GET api/rates/{id:long}",
+        [Act.RatesHistory] = "POST api/rates/history",
+        [Act.RatesAdd] = "POST api/rates/save",
+        [Act.RatesAddAllBranches] = "POST api/rates/save",
+        [Act.PartiesList] = "POST api/parties/list",
+        [Act.PartiesGet] = "GET api/parties/{id:long}",
+        [Act.PartiesAdd] = "POST api/parties/save",
+        [Act.PartiesAddWithLimits] = "POST api/parties/save",
+        [Act.PartiesEdit] = "POST api/parties/save",
+        [Act.PartiesEditLimits] = "POST api/parties/save",
+        [Act.PartiesDeactivate] = "POST api/parties/save",
+        [Act.Void] = "POST api/documents/{docType}/{id:long}/void",
+        [Act.UsersList] = "POST api/users/list",
+        [Act.UsersGet] = "GET api/users/{id}",
+        [Act.UsersSave] = "POST api/users/save",
+        [Act.UsersResetPassword] = "POST api/users/{id}/reset-password",
+        [Act.BranchesList] = "POST api/branches/list",
+        [Act.BranchesGet] = "GET api/branches/{id:long}",
+        [Act.BranchesSave] = "POST api/branches/save",
+        [Act.AuditHistory] = "POST api/audit/history",
+        [Act.StockList] = "POST api/stock/tags/list",
+        [Act.StockGet] = "GET api/stock/tags/{id:long}",
+        [Act.StockByNo] = "GET api/stock/tags/by-no/{tagNo}",
+        [Act.StockSave] = "POST api/stock/tags/save",
+        [Act.StockTransfer] = "POST api/stock/tags/{id:long}/transfer",
+        [Act.StockRemove] = "POST api/stock/tags/{id:long}/remove",
+        [Act.PurityList] = "POST api/purities/list",
+        [Act.PurityGet] = "GET api/purities/{id:long}",
+        [Act.PuritySave] = "POST api/purities/save",
+        [Act.CategoryList] = "POST api/inventory/categories/list",
+        [Act.CategoryGet] = "GET api/inventory/categories/{id:long}",
+        [Act.CategorySave] = "POST api/inventory/categories/save",
+        [Act.StoneTypeList] = "POST api/inventory/stone-types/list",
+        [Act.StoneTypeGet] = "GET api/inventory/stone-types/{id:long}",
+        [Act.StoneTypeSave] = "POST api/inventory/stone-types/save",
+        [Act.SalesGet] = "GET api/sales/invoices/{id:long}",
+        [Act.SalesList] = "POST api/sales/invoices/list",
+        [Act.SalesDrafts] = "POST api/sales/invoices/drafts/list",
+        [Act.SalesCalculate] = "POST api/sales/invoices/calculate",
+        [Act.SalesSave] = "POST api/sales/invoices/save",
+        [Act.SalesDelete] = "DELETE api/sales/invoices/{id:long}",
+        [Act.SalesPost] = "POST api/sales/invoices/{id:long}/post",
+        [Act.SalesPrint] = "POST api/sales/invoices/{id:long}/print",
+        [Act.SalesVoid] = "POST api/sales/invoices/{id:long}/void",
+        [Act.EstimatesList] = "POST api/sales/estimates/list",
+        [Act.EstimatesGet] = "GET api/sales/estimates/{id:long}",
+        [Act.EstimatesSave] = "POST api/sales/estimates/save",
+        [Act.EstimatesPrint] = "GET api/sales/estimates/{id:long}/print",
+        [Act.EstimatesForBill] = "GET api/sales/estimates/{id:long}/for-bill",
+        [Act.CountOpen] = "GET api/stock/counts/open",
+        [Act.CountScan] = "POST api/stock/counts/{id:long}/scans",
+        [Act.CountStart] = "POST api/stock/counts/start",
+        [Act.CountClose] = "POST api/stock/counts/{id:long}/close",
+        [Act.CountCancel] = "POST api/stock/counts/{id:long}/cancel",
+        [Act.CountList] = "POST api/stock/counts/list",
+        [Act.CountGet] = "GET api/stock/counts/{id:long}",
+        [Act.CountPieces] = "POST api/stock/counts/{id:long}/pieces",
+        [Act.CashDay] = "GET api/cash/day",
+        [Act.CashCount] = "POST api/cash/counts",
+        [Act.CashClose] = "POST api/cash/closings",
+        [Act.CashMovementAdd] = "POST api/cash/movements",
+        [Act.CashMovements] = "POST api/cash/movements/list",
+        [Act.CashDays] = "POST api/cash/days/list",
+        [Act.CashDayReport] = "GET api/cash/days/{day}",
+    };
+
+    /// <summary>Endpoints no permission guards, each with the reason. Everything else is in <see cref="Endpoints"/>.</summary>
+    private static readonly Dictionary<string, string> NoPermission = new()
+    {
+        ["GET api/auth/options"] = "before sign-in: the sign-in page's choices",
+        ["POST api/auth/login"] = "before sign-in (LoginLockoutTests)",
+        ["POST api/auth/refresh"] = "the refresh cookie is the proof (RefreshTokenTests)",
+        ["POST api/auth/password"] = "any signed-in user, own password only, current password required",
+        ["POST api/auth/password/expired"] = "before sign-in, with the expired password",
+        ["POST api/auth/logout"] = "ends the cookie's own session",
+        ["GET api/common/messages"] = "UI texts, also for the sign-in page",
+        ["POST api/common/client-log"] = "browser errors, also from the sign-in page (ClientLogTests)",
+        ["GET api/common/ping"] = "health check",
+    };
+
     private static readonly Act[] ReadOnly =
-        [Act.SessionMe, Act.Lookup, Act.RatesList, Act.RatesGet, Act.RatesHistory, Act.PartiesList, Act.PartiesGet,
-         Act.StockList, Act.StockGet, Act.PurityList, Act.SalesGet, Act.SalesDrafts, Act.EstimatesList, Act.EstimatesGet];
+        [Act.SessionMe, Act.Lookup, Act.LookupResolve, Act.RatesList, Act.RatesCurrent, Act.RatesGet, Act.RatesHistory,
+         Act.PartiesList, Act.PartiesGet, Act.StockList, Act.StockGet, Act.StockByNo, Act.PurityList, Act.PurityGet,
+         Act.CategoryList, Act.CategoryGet, Act.StoneTypeList, Act.StoneTypeGet,
+         Act.SalesGet, Act.SalesList, Act.SalesDrafts, Act.EstimatesList, Act.EstimatesGet];
 
     /// <summary>Everyone at the counter, but not AUDITOR.</summary>
-    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete, Act.SalesPost,
-        Act.EstimatesSave, Act.EstimatesPrint, Act.EstimatesForBill];
+    private static readonly Act[] Billing = [Act.SalesCalculate, Act.SalesSave, Act.SalesDelete, Act.SalesPost, Act.SalesPrint,
+        Act.SalesVoid, Act.EstimatesSave, Act.EstimatesPrint, Act.EstimatesForBill];
 
     private static readonly Act[] ManagerWrites =
         [Act.RatesAdd, Act.PartiesAdd, Act.PartiesAddWithLimits, Act.PartiesEdit, Act.PartiesEditLimits, Act.PartiesDeactivate,
-         Act.StockSave, Act.StockRemove, Act.CategorySave, Act.StoneTypeSave, .. Billing];
+         Act.StockSave, Act.StockTransfer, Act.StockRemove, Act.CategorySave, Act.StoneTypeSave, .. Billing];
+
+    /// <summary>Day close (D21): counting and entries (a cashier too), and looking at the days (an auditor too).</summary>
+    private static readonly Act[] CashCounting = [Act.CashDay, Act.CashCount, Act.CashClose, Act.CashMovementAdd, Act.CashMovements];
+    private static readonly Act[] CashLooking = [Act.CashDays, Act.CashDayReport];
+
+    /// <summary>Staff and branches: OWNER and ADMIN (the finer user rules are in UserAdminTests).</summary>
+    private static readonly Act[] Admin = [Act.UsersSave, Act.UsersResetPassword, Act.BranchesList, Act.BranchesGet, Act.BranchesSave];
 
     /// <summary>Stock counts (D20): a cashier scans, only these start and end one, and an auditor looks.</summary>
     private static readonly Act[] CountScanning = [Act.CountOpen, Act.CountScan];
@@ -51,11 +158,13 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     /// <summary>The approved table.</summary>
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
-        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
-        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
-        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging],
-        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning],
-        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking],
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
+            .. CountManaging, .. CashCounting, .. CashLooking],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
+            .. CountManaging, .. CashCounting, .. CashLooking],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking],
+        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting],
+        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
 
@@ -128,6 +237,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces => HttpStatusCode.NotFound,
                 Act.SalesPost => HttpStatusCode.Conflict,
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
+                // Row 0 / a name that does not exist: looked up after the permission.
+                Act.PurityGet or Act.CategoryGet or Act.StoneTypeGet or Act.StockByNo or Act.StockTransfer or Act.SalesPrint
+                    or Act.SalesVoid or Act.UsersResetPassword or Act.BranchesGet or Act.CashDayReport => HttpStatusCode.NotFound,
+                // An empty body, or a day long past: refused by the checks after the permission; nothing written.
+                Act.UsersSave or Act.BranchesSave or Act.CashCount or Act.CashClose or Act.CashMovementAdd or Act.CashDay
+                    => HttpStatusCode.UnprocessableEntity,
                 _ => HttpStatusCode.OK,
             };
             Assert.True(response.StatusCode == expected, $"{login} {act}: expected {expected}, got {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
@@ -137,6 +252,27 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{login} {act}: expected 403, got {(int)response.StatusCode}");
             Assert.Equal(MessageCodes.PermissionDenied, (await response.ReadAsync<object>()).Messages.Single().Code);
         }
+    }
+
+    /// <summary>
+    /// Every endpoint the API maps (read from ASP.NET Core's routing, so nothing can be forgotten) has a rule here: an
+    /// action in <see cref="Endpoints"/>, whose row in <see cref="Allowed"/> the theory above checks for every role, or a
+    /// reason in <see cref="NoPermission"/>. And nothing listed here is gone from the API.
+    /// </summary>
+    [Fact]
+    public void Every_endpoint_has_a_rule_in_this_table()
+    {
+        // EndpointDataSource: the routing system's own list of every mapped endpoint (all controllers' actions).
+        var mapped = db.App.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>().Endpoints
+            .OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+            .SelectMany(e => (e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? ["ANY"])
+                .Select(m => $"{m} {e.RoutePattern.RawText?.TrimStart('/')}"))
+            .ToHashSet(StringComparer.Ordinal);
+        var listed = Endpoints.Values.Concat(NoPermission.Keys).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Empty(mapped.Except(listed).Order()); // a new endpoint: give it an Act and a row in Allowed
+        Assert.Empty(listed.Except(mapped).Order()); // listed but no longer in the API
+        Assert.Empty(Enum.GetValues<Act>().Where(a => !Endpoints.ContainsKey(a)));
     }
 
     [Theory]
@@ -246,6 +382,32 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.CountList => _http.SendJsonAsync("/api/stock/counts/list", new { }, token),
             Act.CountGet => _http.SendJsonAsync("/api/stock/counts/0", null, token, HttpMethod.Get),
             Act.CountPieces => _http.SendJsonAsync("/api/stock/counts/0/pieces", new { }, token),
+            // Each of these is refused by its own checks after the permission (no row 0, an empty body), so nothing is
+            // written and other tests on the same database are not disturbed.
+            Act.RatesCurrent => _http.SendJsonAsync("/api/rates/current", null, token, HttpMethod.Get),
+            Act.LookupResolve => _http.SendJsonAsync("/api/lookup/party.any/resolve", new { text = "Role" }, token),
+            Act.PurityGet => _http.SendJsonAsync("/api/purities/0", null, token, HttpMethod.Get),
+            Act.CategoryList => _http.SendJsonAsync("/api/inventory/categories/list", new { }, token),
+            Act.CategoryGet => _http.SendJsonAsync("/api/inventory/categories/0", null, token, HttpMethod.Get),
+            Act.StoneTypeList => _http.SendJsonAsync("/api/inventory/stone-types/list", new { }, token),
+            Act.StoneTypeGet => _http.SendJsonAsync("/api/inventory/stone-types/0", null, token, HttpMethod.Get),
+            Act.StockByNo => _http.SendJsonAsync("/api/stock/tags/by-no/NO-SUCH-TAG", null, token, HttpMethod.Get),
+            Act.StockTransfer => _http.SendJsonAsync("/api/stock/tags/0/transfer", new { rowVersion = 1, toBranchId = Client.OtherBranchId }, token),
+            Act.SalesList => _http.SendJsonAsync("/api/sales/invoices/list", new { }, token),
+            Act.SalesPrint => _http.SendJsonAsync("/api/sales/invoices/0/print", new { }, token),
+            Act.SalesVoid => _http.SendJsonAsync("/api/sales/invoices/0/void", new { reason = "test", rowVersion = 1 }, token),
+            Act.UsersSave => _http.SendJsonAsync("/api/users/save", Add(new { }), token),
+            Act.UsersResetPassword => _http.SendJsonAsync("/api/users/no-such-user/reset-password", new { }, token),
+            Act.BranchesList => _http.SendJsonAsync("/api/branches/list", new { }, token),
+            Act.BranchesGet => _http.SendJsonAsync("/api/branches/0", null, token, HttpMethod.Get),
+            Act.BranchesSave => _http.SendJsonAsync("/api/branches/save", Add(new { }), token),
+            Act.CashDay => _http.SendJsonAsync("/api/cash/day?day=2001-01-01", null, token, HttpMethod.Get),
+            Act.CashCount => _http.SendJsonAsync("/api/cash/counts", new { }, token),
+            Act.CashClose => _http.SendJsonAsync("/api/cash/closings", new { }, token),
+            Act.CashMovementAdd => _http.SendJsonAsync("/api/cash/movements", new { }, token),
+            Act.CashMovements => _http.SendJsonAsync("/api/cash/movements/list", new { day = "2001-01-01" }, token),
+            Act.CashDays => _http.SendJsonAsync("/api/cash/days/list", new { }, token),
+            Act.CashDayReport => _http.SendJsonAsync("/api/cash/days/2001-01-01", null, token, HttpMethod.Get),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }
