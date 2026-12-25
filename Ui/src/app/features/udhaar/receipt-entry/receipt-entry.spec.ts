@@ -173,6 +173,27 @@ describe('ReceiptEntry (D24)', () => {
     expect(navigate).toHaveBeenCalledOnce();
   });
 
+  it('leaving with a missing answer asks about this receipt, not about a bill', async () => {
+    const { set, run, screen } = await open();
+    await set({ amount: 100 });
+    await run('saveReceipt');
+    api.receive.mockRejectedValueOnce(LOST);
+    await run('confirmReceipt');
+    await screen.mayLeave();
+    expect(confirm.ask).toHaveBeenCalledWith(expect.objectContaining({ title: 'RECEIPT_LEAVE_TITLE', message: 'RECEIPT_LEAVE_UNKNOWN' }));
+  });
+
+  it('F9 is "Save receipt" or "Pay back", on the button and in the status bar', async () => {
+    const labels = async (payBack: boolean) => {
+      const { fixture, root, screen } = await open(payBack);
+      const both = [root.querySelector('[data-cf-action="saveReceipt"]')?.textContent?.trim(), screen.statusKeys().find((k) => k.key === 'F9')?.label];
+      fixture.destroy();
+      return both;
+    };
+    expect(await labels(false)).toEqual(['RECEIPT_SAVEF9', 'RECEIPT_SAVE']);
+    expect(await labels(true)).toEqual(['PAY_BACK_SAVEF9', 'PAY_BACK_SAVE']);
+  });
+
   it('signed out while an answer is missing: still not known, so still locked', async () => {
     api.receive.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(401, 'UNAUTHORIZED'));
     const { set, run, screen } = await open();

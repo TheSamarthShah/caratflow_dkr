@@ -66,6 +66,15 @@ function render(data: InvoicePrint, size: 'A4' | 'A5' = 'A4') {
 describe('BillPrint, rest on udhaar (D24)', () => {
   const onAccount = { rest: 60000, received: 0, due: 60000, balance: 60000, balanceAfterVoid: 0, asOf: '2026-12-23' };
 
+  it('A4: bold amounts are a little smaller, or 94,08,73,786.39 is cut off at the paper\'s edge', () => {
+    const { root } = render(printData());
+    expect(root.querySelector('.bp-item .num strong')?.textContent).toBe('1,87,757.50');
+    // The account's line keeps its distance from the last payment.
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('').replace(/["']/g, '');
+    expect(css).toMatch(/\.bp\[data-size=A4\] \.bp-lines \.bp-item \.num strong\s*\{\s*font-size: 0?\.92em/);
+    expect(css).toMatch(/\.bp \.bp-account\s*\{\s*margin-top: 2mm/);
+  });
+
   it('a bill paid in full prints exactly as before', () => {
     const { at } = render(printData());
     expect(at('[data-cf-part="account"]')).toBeNull();

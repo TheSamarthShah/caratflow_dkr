@@ -84,7 +84,7 @@ export interface FieldDef {
 
   defaults?: { add?: unknown; copy?: 'keep' | 'clear' | { value: unknown } };   // copy default: 'keep'
   secret?: boolean;              // password-style with reveal toggle
-  align?: 'start' | 'center' | 'end';
+  align?: 'start' | 'center' | 'end';   // else numbers right; a lookup or option shows a name, so left even when it stores a number
   prefix?: string;               // text key shown before the value in a form ('₹'); never stored, grids put units in the header
   suffix?: string;               // text key shown after the value in a form ('g', '%')
   placeholder?: string;

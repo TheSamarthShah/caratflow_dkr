@@ -145,7 +145,9 @@ public sealed partial class UdhaarTests
         await PostedAsync(party, 120000m, 60000m, mode: "CASH");
         await PostedAsync(party, 80000m, 80000m);
         await DataAsync(await ReceiveAsync(party, 100000m, "CASH")); // 1,60,000 today
-        var message = await RefusedAsync(await ReceiveAsync(party, 40000m, "CASH"), HttpStatusCode.UnprocessableEntity, MessageCodes.CashLimitReached);
+        var message = await RefusedAsync(await ReceiveAsync(party, 40000m, "CASH"), HttpStatusCode.UnprocessableEntity, MessageCodes.CashReceiptLimitReached);
+        // Said about the receipt, with amounts as on the screens.
+        Assert.StartsWith("Cash from one customer in a day must stay below ₹2,00,000.00. Already taken today: ₹1,60,000.00; with this receipt: ₹40,000.00 more.", message.Text);
         Assert.Equal((160000m, 40000m), (Param(message, "earlier"), Param(message, "cash")));
 
         // The same person as another record with the same phone, on a bill.
@@ -171,7 +173,7 @@ public sealed partial class UdhaarTests
         await CorrectAsync(first);
         Assert.Equal(260000m, await BalanceAsync(party));
         // The bill has 40,000 again. The 16th still has its 40,000: 1,60,000 more would reach the day's limit.
-        await RefusedAsync(await ReceiveAsync(party, 160000m, "CASH", bills: [(bill, 100000m, 260000m)]), HttpStatusCode.UnprocessableEntity, MessageCodes.CashLimitReached, more: true);
+        await RefusedAsync(await ReceiveAsync(party, 160000m, "CASH", bills: [(bill, 100000m, 260000m)]), HttpStatusCode.UnprocessableEntity, MessageCodes.CashReceiptLimitReached, more: true);
         await DataAsync(await ReceiveAsync(party, 150000m, "CASH", bills: [(bill, 150000m, 260000m)]));
 
         // The 14th has room again: checked with the sum itself, since nobody can write a receipt for a day that is over.

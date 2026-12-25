@@ -312,7 +312,8 @@ export class CfForm implements CfFormApi {
   }
 
   protected isNumeric(def: FieldDef): boolean {
-    return storageOf(def) === 'number';
+    // A lookup or option field may store a number (an id, a code), but what it shows is a name.
+    return storageOf(def) === 'number' && !def.lookup && !def.options;
   }
 
   /** Detail-mode alignment: the field's own `align`, else numbers right, text left. */

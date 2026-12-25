@@ -17,11 +17,13 @@
   .num { text-align: end; }
   tr { break-inside: avoid; }
 }
+.urec-bills--two { columns: 2; column-gap: 24px; width: fit-content; margin: 4px 0 8px; .urec-parts { margin: 0; } } // many bills: half as high, so the receipt stays on one page
+.urec-end { break-inside: avoid; }
 .urec-balance { font-weight: 700; }
-.urec-sign { display: flex; justify-content: space-between; margin-top: 40px; break-inside: avoid; span { border-top: 1px solid currentColor; padding-top: 4px; min-width: 200px; } }
+.urec-sign { display: flex; justify-content: space-between; margin-top: 40px; span { border-top: 1px solid currentColor; padding-top: 4px; min-width: 200px; } }
 
 // A named page: only the receipt asks for A5, whatever else is printed from this app.
 @page cf-receipt { size: A5 landscape; margin: 8mm; }
 @media print {
-  .urec-paper { page: cf-receipt; width: auto; padding: 0; border: 0; color: #000; background: none; font-size: 9.5pt; line-height: 13pt; }
+  .urec-paper { page: cf-receipt; width: auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; color: #000; background: none; font-size: 9.5pt; line-height: 13pt; }
 }

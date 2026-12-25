@@ -52,6 +52,8 @@ export class ReceiptEntry {
   readonly cfKeys = inject(CF_KEYMAP);
   readonly keys = RECEIPT_KEYS;
 
+  /** What F9 does here, on the button and in the status bar. */
+  readonly saveLabel = computed(() => (this.payBack() ? 'PAY_BACK_SAVE' : 'RECEIPT_SAVE'));
   readonly entity = computed(() => receiptForm(!!this.payBack()));
   readonly layout = RECEIPT_LAYOUT;
   readonly def = OPEN_BILLS;
@@ -110,8 +112,10 @@ export class ReceiptEntry {
   constructor() {
     const destroyRef = inject(DestroyRef);
     const free = computed(() => !this.locked());
+    const label = this.saveLabel;
     this.registry.register([
-      { id: 'saveReceipt', label: 'RECEIPT_SAVE', shortcut: this.keys.save, enabled: free, run: () => this.ask() },
+      // A getter: the route sets `payBack` only after this constructor.
+      { id: 'saveReceipt', get label() { return label(); }, shortcut: this.keys.save, enabled: free, run: () => this.ask() },
       { id: 'oldestFirst', label: 'RECEIPT_OLDEST_FIRST', shortcut: this.keys.oldest, enabled: computed(() => free() && this.rows().length > 0),
         run: () => this.divide() },
       { id: 'retry', label: 'BILL_RETRY', shortcut: this.keys.retry, enabled: computed(() => !this.busy() && !!this.lost()), run: () => this.retry() },
@@ -231,7 +235,7 @@ export class ReceiptEntry {
     });
     // As on the bill: a modal scope, so only a fresh F9 saves and only Esc goes back. Enter (a scanner) does nothing.
     const unregister = this.registry.register([
-      { id: 'confirmReceipt', label: 'RECEIPT_SAVE', enabled: signal(true), shortcut: this.keys.save, releaseFirst: true, run: () => { void this.save(); } },
+      { id: 'confirmReceipt', label: this.saveLabel(), enabled: signal(true), shortcut: this.keys.save, releaseFirst: true, run: () => { void this.save(); } },
       { id: 'cancelReceipt', label: 'BILL_BACK', enabled: signal(true), shortcut: this.cfKeys.cancel, run: () => this.cancel() },
     ], { modal: true });
     this.closePrompt = () => {
@@ -340,7 +344,7 @@ export class ReceiptEntry {
   async mayLeave(): Promise<boolean> {
     if (!this.hasUnsavedChanges()) return true;
     if (!this.busy() && !this.lost()) return this.confirm.discardChanges();
-    return this.confirm.ask({ title: 'BILL_LEAVE_TITLE', message: 'RECEIPT_LEAVE_UNKNOWN', confirm: 'BILL_LEAVE', cancel: 'BILL_STAY', danger: true });
+    return this.confirm.ask({ title: 'RECEIPT_LEAVE_TITLE', message: 'RECEIPT_LEAVE_UNKNOWN', confirm: 'BILL_LEAVE', cancel: 'BILL_STAY', danger: true });
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {

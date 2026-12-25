@@ -132,6 +132,16 @@ describe('CashClose: the blind count (D21)', () => {
     expect(page(f).querySelector('[data-cf-field="cash.receiptsOut"]')?.textContent).toContain('500.00');
   });
 
+  it('the card and UPI sums hold bills and receipts, and say so (D24)', async () => {
+    const f = await open();
+    expect(page(f).querySelector('[data-cf-field="cash.todayNote"]')?.textContent).toContain('CASH_TODAY_NOTE_ALL');
+    f.componentInstance.result.set(null);
+    await send(f);
+    f.componentInstance.result.set({ ...RESULT, count: { ...COUNT, upiTotal: 80000, upiSlip: 80000 } });
+    await settle(f);
+    expect(page(f).textContent).toContain('CASH_DAY_SUM_ALL');
+  });
+
   it('names bills that came after the count once, then closes on F9 again', async () => {
     const f = await open();
     await send(f);

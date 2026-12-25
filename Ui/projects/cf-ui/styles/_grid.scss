@@ -24,7 +24,8 @@
 }
 .cf-table thead th.cf-num { text-align: end; }
 .cf-th { display: flex; align-items: center; gap: 4px; }
-.cf-num .cf-th { justify-content: flex-end; }
+.cf-num .cf-th,
+.cf-col--end .cf-th { justify-content: flex-end; }
 .cf-th__sort { color: var(--cf-primary); }
 .cf-th__filter { opacity: 0; color: var(--cf-ink-subtle); }
 .cf-table thead th:hover .cf-th__filter,

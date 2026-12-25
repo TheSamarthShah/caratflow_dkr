@@ -24,11 +24,7 @@ public static class SummaryLines
 {
     public const string Attention = "ATTENTION", Late = "LATE", OfDay = "DAY";
 
-    // By hand rather than CultureInfo("en-IN"): a container without ICU data has no cultures, and would group by thousands.
-    private static readonly NumberFormatInfo Indian = new()
-    {
-        NumberGroupSizes = [3, 2], NumberGroupSeparator = ",", NumberDecimalSeparator = ".", NegativeSign = "-",
-    };
+    private static readonly NumberFormatInfo Indian = MessageUtil.Indian;
 
     /// <summary>-₹1,500.00. U+2060 (word joiner, invisible) keeps the minus from staying behind at the end of a line.</summary>
     private static string Money(decimal v) => (v < 0 ? "-\u2060₹" : "₹") + Math.Abs(v).ToString("N2", Indian);

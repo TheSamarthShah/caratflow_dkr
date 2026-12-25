@@ -40,7 +40,7 @@
     @for (c of columns(); track c.field) {
       <ng-container [matColumnDef]="c.field" [sticky]="c.frozen === 'start'" [stickyEnd]="c.frozen === 'end'">
         <th mat-header-cell *matHeaderCellDef [style.width.px]="c.width" [style.min-width.px]="c.width"
-          [class.cf-num]="c.numeric" [class.is-active]="focused && !current.row && current.col === c.index"
+          [class.cf-num]="c.numeric" [class.cf-col--end]="!c.numeric && c.fieldDef.align === 'end'" [class.is-active]="focused && !current.row && current.col === c.index"
           [attr.data-cf-field]="c.field" [attr.aria-colindex]="c.index + 1" [attr.aria-sort]="c.sort"
           [tabIndex]="!current.row && current.col === c.index ? 0 : -1"
           (click)="sort(c, $event.shiftKey)">

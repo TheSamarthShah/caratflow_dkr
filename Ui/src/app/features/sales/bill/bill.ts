@@ -314,7 +314,7 @@ export class Bill implements CfScreenTemplate {
       credit: balance.compare(Decimal.ZERO) < 0, balance: money(balance.abs().toNumber()), limit: money(limit.toNumber()),
       since: account.owesSince ? formatDateOnly(account.owesSince) : null,
       rest: rest && money(rest.toNumber()),
-      after: after && { credit: after.compare(Decimal.ZERO) < 0, text: money(after.abs().toNumber()) },
+      after: after && { credit: after.compare(Decimal.ZERO) < 0, owes: after.compare(Decimal.ZERO) > 0, text: money(after.abs().toNumber()) },
       over: over && over.compare(Decimal.ZERO) > 0 ? money(over.toNumber()) : null,
     };
   });
@@ -437,6 +437,7 @@ export class Bill implements CfScreenTemplate {
     });
     destroyRef.onDestroy(() => this.pageTitle.clear(this));
     const always = computed(() => this.ready() && !this.busy() && !this.prompt() && !this.voidOpen());
+    const udhaar = this.udhaar;
     this.registry.register([
       { id: 'post', label: 'BILL_POST', enabled: this.canPost, shortcut: fKeysFirst(this.keys.run), run: () => this.askPost() },
       { id: 'hold', label: 'BILL_HOLD', enabled: this.canHold, shortcut: this.holdKeys, run: () => this.hold() },
@@ -445,7 +446,9 @@ export class Bill implements CfScreenTemplate {
       { id: 'estimates', label: 'ESTIMATES_TITLE', enabled: always, shortcut: BILL_KEYS.estimates,
         run: () => { void this.router.navigate(['/sales/estimates']); } },
       { id: 'fillDue', label: 'BILL_FILL_DUE', enabled: this.canFillDue, shortcut: BILL_KEYS.fillDue, run: () => this.fillDue() },
-      ...(this.canGive ? [{ id: 'udhaar', label: 'BILL_UDHAAR', enabled: this.canUdhaar, shortcut: BILL_KEYS.udhaar, run: () => this.toggleUdhaar() }] : []),
+      // A getter: the status bar says what the key does NOW (keyHints reads it again when the signal changes).
+      ...(this.canGive ? [{ id: 'udhaar', get label() { return udhaar() ? 'BILL_UDHAAR_TAKE_OFF' : 'BILL_UDHAAR'; }, enabled: this.canUdhaar, shortcut: BILL_KEYS.udhaar,
+        run: () => this.toggleUdhaar() }] : []),
       { id: 'nextBill', label: 'BILL_NEXT', enabled: always, shortcut: this.keys.newRecord, run: () => this.nextBill() },
       { id: 'heldBills', label: 'HELD_TITLE', enabled: always, shortcut: BILL_KEYS.held, run: () => this.openHeld() },
       // Leaving asks through the route's mayLeave(), like F7 (next bill).
@@ -513,7 +516,8 @@ export class Bill implements CfScreenTemplate {
     effect(() => {
       const partyId = party();
       untracked(() => {
-        if (this.udhaar() && this.busy() !== 'opening' && partyId !== this.udhaarParty) {
+        // Only while it can be changed: a posted bill has no picked party here, but its rest IS on udhaar.
+        if (this.udhaar() && this.editable() && this.busy() !== 'opening' && partyId !== this.udhaarParty) {
           this.udhaar.set(false);
           this.notices.set([this.text('BILL_UDHAAR_OFF')]);
         }
@@ -1271,7 +1275,8 @@ export class Bill implements CfScreenTemplate {
     const a = this.accountView();
     const rest = money(due.toNumber());
     if (!a?.after) return this.text('BILL_ASK_UDHAAR_NO_ACCOUNT', { rest });
-    return this.text(a.after.credit ? 'BILL_ASK_UDHAAR_CREDIT' : 'BILL_ASK_UDHAAR', { rest, after: a.after.text, limit: a.limit });
+    // Nothing owed after it: the customer's credit pays the rest, also when it is just enough.
+    return this.text(a.after.owes ? 'BILL_ASK_UDHAAR' : 'BILL_ASK_UDHAAR_CREDIT', { rest, after: a.after.text, limit: a.limit });
   }
 
   /** Old gold worth more than the pieces: neither a bill nor an estimate. */

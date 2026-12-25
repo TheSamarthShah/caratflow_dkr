@@ -11,7 +11,7 @@ export const ACCOUNT_LOOKUP: LookupDef = {
 };
 
 const CUSTOMER_FIELDS: FieldDef[] = [
-  { name: 'partyId', label: 'BILL_PARTY', type: 'lookup', storage: 'number', lookup: ACCOUNT_LOOKUP, required: true, hint: 'BILL_PARTY_HINT' },
+  { name: 'partyId', label: 'BILL_PARTY', type: 'lookup', storage: 'number', lookup: ACCOUNT_LOOKUP, required: true, hint: 'ACCOUNT_PARTY_HINT' },
   { name: 'partyName', label: 'BILL_PARTY', type: 'text', access: 'hidden' },
   { name: 'phone', label: 'BILL_CUST_PHONE', type: 'text', access: 'read' },
 ];

@@ -67,19 +67,22 @@
       <p class="urec-line" data-cf-field="receipt.words">{{ v.words }}</p>
 
       @if (v.parts.length) {
-        <table class="urec-parts" data-cf-field="receipt.parts">
+        <div class="urec-bills" [class.urec-bills--two]="v.parts.length > 6"><table class="urec-parts" data-cf-field="receipt.parts">
           <tbody>
             @for (p of v.parts; track p.id) { <tr><th>{{ p.doc }}</th><td>{{ p.since }}</td><td class="num">{{ p.amount }}</td></tr> }
           </tbody>
-        </table>
+        </table></div>
       }
       @if (v.note) { <p class="urec-line" data-cf-field="receipt.note">{{ 'RECEIPT_NOTE' | msg }}: {{ v.note }}</p> }
+      <!-- Never a signature alone on a second page: it stays with the balance and the receipt's number. -->
+      <div class="urec-end">
       <p class="urec-balance" data-cf-field="receipt.balance">{{ 'RECEIPT_BALANCE_AFTER' | msg: { balance: v.balance } }}</p>
 
       <footer class="urec-sign">
         <span>{{ 'PRINT_CUSTOMER_SIGNATURE' | msg }}</span>
-        <span>{{ 'PRINT_FOR' | msg: { name: v.seller.legalName || v.seller.name } }}<br />{{ v.by }} · {{ v.at }}</span>
+        <span>{{ 'PRINT_FOR' | msg: { name: v.seller.legalName || v.seller.name } }}<br />{{ v.no }} · {{ v.by }} · {{ v.at }}</span>
       </footer>
+      </div>
     </article>
     <a class="urec-hint" [routerLink]="['/udhaar/account', receipt()!.partyId]" data-cf-action="account">{{ 'ACCOUNT_TITLE' | msg }} <kbd class="cf-kbd">{{ keys.account }}</kbd></a>
   }

@@ -32,7 +32,7 @@
           <cf-banner kind="info" data-cf-field="cash.todaysReceipts">{{ 'CASH_TODAYS_RECEIPTS_NOT_IN' | msg: { count: s.todaysCashReceipts } }}</cf-banner>
         }
         @if (isToday()) {
-          <p class="cclose-hint" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE' | msg }}</p>
+          <p class="cclose-hint" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE_ALL' | msg }}</p>
         }
       }
       <!-- BLIND: no expected amount exists on this page yet. It comes only with the answer to the count. -->
@@ -75,7 +75,7 @@
               </tbody>
             </table>
             <table class="cclose-table" data-cf-field="cash.slips">
-              <thead><tr><th></th><th>{{ 'CASH_DAY_SUM' | msg }}</th><th>{{ 'CASH_SLIP' | msg }}</th><th>{{ 'CASH_DIFFERENCE' | msg }}</th></tr></thead>
+              <thead><tr><th></th><th>{{ 'CASH_DAY_SUM_ALL' | msg }}</th><th>{{ 'CASH_SLIP' | msg }}</th><th>{{ 'CASH_DIFFERENCE' | msg }}</th></tr></thead>
               <tbody>
                 @for (l of b.slips; track l.label) { <tr><th>{{ l.label | msg }}</th><td>{{ l.total }}</td><td>{{ l.slip }}</td><td>{{ l.diff }}</td></tr> }
               </tbody>
@@ -90,7 +90,7 @@
         </section>
 
         @if (sinceText(); as text) { <cf-banner kind="error" data-cf-field="cash.sinceCount">{{ text }}</cf-banner> }
-        @if (isToday()) { <cf-banner kind="info" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE' | msg }}</cf-banner> }
+        @if (isToday()) { <cf-banner kind="info" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE_ALL' | msg }}</cf-banner> }
 
         <section class="cf-panel" data-cf-part="close">
           <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'CASH_CLOSE_DAY' | msg }}</h3></header>

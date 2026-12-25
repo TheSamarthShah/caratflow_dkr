@@ -357,8 +357,9 @@
     }
   }
 
-  // A4 only: its sums row at 9pt would not fit 99,99,99,999.99 next to the next column. A5 is 8pt already.
-  .bp[data-size='A4'] & .bp-sums td {
+  // A4 only: 99,99,99,999.99 in bold at 9pt does not fit the column, in the sums row or a line's taxable value. A5 is 8pt already.
+  .bp[data-size='A4'] & .bp-sums td,
+  .bp[data-size='A4'] & .bp-item .num strong {
     font-size: 0.92em;
   }
 
@@ -455,9 +456,9 @@
   border-top: 0.5pt solid #000;
 }
 
-// The rest on udhaar (D24).
-.bp-account {
-  margin-top: 1.5mm;
+// The rest on udhaar (D24). `.bp dl` sets the margin to 0; two classes win over it.
+.bp .bp-account {
+  margin-top: 2mm;
   padding-top: 1mm;
   border-top: 0.5pt solid #000;
 }

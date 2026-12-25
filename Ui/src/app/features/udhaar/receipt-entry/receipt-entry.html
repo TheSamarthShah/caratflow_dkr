@@ -2,7 +2,7 @@
   <h2 class="cf-screenbar__title">{{ (payBack() ? 'PAY_BACK_NEW' : 'RECEIPT_NEW') | msg }}</h2>
   <div class="cf-screenbar__actions">
     <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveReceipt" [disabled]="locked()" (click)="registry.run('saveReceipt')">
-      {{ 'RECEIPT_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+      {{ saveLabel() | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
     </button>
   </div>
 </div>

@@ -1962,6 +1962,43 @@ describe('rest on udhaar (D24)', () => {
     expect(api.post).toHaveBeenCalledOnce();
   });
 
+  it('once posted it still says "On udhaar": the read-only bill has no picked party, which is not another customer', async () => {
+    const { bill, press, post, field } = await open();
+    await press('u', altU);
+    await post();
+    expect(bill.stored()?.status).toBe('POSTED');
+    expect(bill.notices()).toEqual([]);
+    expect(bill.udhaar()).toBe(true);
+    expect(field('dueLabel')).toBe('BILL_ON_UDHAAR');
+  });
+
+  it('a voided bill says the rest was taken off, and not in red', async () => {
+    store({ ...EMPTY, partyId: 5, lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], restOnUdhaar: true });
+    posted();
+    stored = { ...stored!, status: 'VOID' };
+    const { field, at } = await render(42);
+    expect(field('dueLabel')).toBe('BILL_WAS_ON_UDHAAR');
+    expect(at('.bill-rail__due')).toBeNull();
+  });
+
+  it('the status bar says what Alt+U does now', async () => {
+    const { bill, press } = await open();
+    const label = () => bill.statusKeys().find((k) => k.key === 'Alt+U')?.label;
+    expect(label()).toBe('BILL_UDHAAR');
+    await press('u', altU);
+    expect(label()).toBe('BILL_UDHAAR_TAKE_OFF');
+    await press('u', altU);
+    expect(label()).toBe('BILL_UDHAAR');
+  });
+
+  it('credit that is just enough: the panel says the credit pays, not that nothing is owed "on udhaar"', async () => {
+    accounts.brief.mockResolvedValue(brief({ balance: -1000, creditLimit: 0 }));
+    const { press, field } = await open();
+    await press('u', altU);
+    await press('F9');
+    expect(field('promptUdhaar')).toContain('BILL_ASK_UDHAAR_CREDIT');
+  });
+
   it('part cash now, the rest on udhaar; F8 pays the rest instead', async () => {
     const { bill, press, field, settle } = await open();
     bill.payments().addRow({ mode: 'CASH', amount: 250 });

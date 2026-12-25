@@ -11,10 +11,12 @@ namespace CaratFlow.Api.Sales.Billing;
 public static class CashLimitCheck
 {
     /// <param name="earlier">Cash already taken from this person today: bills and receipts, all branches.</param>
+    /// <param name="code">The refusal's words: a bill's, or a receipt's.</param>
     /// <returns>Null when it is allowed. Taking no cash always is, whatever was taken earlier.</returns>
-    public static AppErrorDetail? OneDay(decimal earlier, decimal cash, BillComplianceSettings settings, string field = "payments") =>
+    public static AppErrorDetail? OneDay(
+        decimal earlier, decimal cash, BillComplianceSettings settings, string field = "payments", string code = MessageCodes.CashLimitReached) =>
         cash > 0 && earlier + cash >= settings.CashPerPersonPerDayLimit
-            ? AppErrors.Detail(MessageCodes.CashLimitReached, field, new { limit = settings.CashPerPersonPerDayLimit, earlier, cash })
+            ? AppErrors.Detail(code, field, new { limit = settings.CashPerPersonPerDayLimit, earlier, cash })
             : null;
 
     /// <param name="before">Cash for this bill so far, on all days.</param>

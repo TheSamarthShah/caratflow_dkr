@@ -775,6 +775,8 @@ A known customer pays part of a bill now and the rest later, and the shop always
 - **Lost answer**: same key, same receipt (`alreadySaved`). Same key with other content: the stored receipt is shown and the screen says so. Another branch's key is refused.
 - The date is always today. A bounced cheque is a correction of its receipt.
 - Only the branch that wrote a receipt corrects it: the money went into that drawer.
+- **A typed address** for which the role has no right (`/udhaar/owing` for a cashier) shows "This page doesn't exist" and asks the server for nothing (`permitted`, a `canMatch` guard on every `/udhaar` route). The API answers 403 all the same.
+- The paper (A5): more than 6 bills stand in two columns, and the balance, number and signatures stay together, so a signature is never alone on a second page.
 
 ### Cash limit (section 186)
 One shared check, `CashLimitCheck`: cash stays below ₹2,00,000 per person and day (bills and receipts, all branches, by customer or phone), and per bill on all days together.

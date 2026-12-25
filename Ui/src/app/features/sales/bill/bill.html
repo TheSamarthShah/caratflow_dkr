@@ -274,8 +274,8 @@
           <div class="cf-totals__sep"></div>
           <div class="cf-totals__row"><span>{{ 'BILL_PAID' | msg }}</span><span data-cf-field="paid">{{ t.paid }}</span></div>
           @if (t.due; as d) {
-            <div class="cf-totals__row bill-rail__due">
-              <span>{{ (d.over ? 'BILL_OVERPAID' : udhaar() ? 'BILL_ON_UDHAAR' : 'BILL_DUE') | msg }}</span><span data-cf-field="due">{{ d.text }}</span>
+            <div class="cf-totals__row" [class.bill-rail__due]="stored()?.status !== 'VOID'">
+              <span data-cf-field="dueLabel">{{ (d.over ? 'BILL_OVERPAID' : !udhaar() ? 'BILL_DUE' : stored()?.status === 'VOID' ? 'BILL_WAS_ON_UDHAAR' : 'BILL_ON_UDHAAR') | msg }}</span><span data-cf-field="due">{{ d.text }}</span>
             </div>
           }
         } @else {

@@ -187,7 +187,7 @@ public sealed class ReceiptService(
         decimal earlierToday, decimal cash, AccountRows account, AccountState before, IReadOnlyList<NamedMoney> parts, DateOnly day)
     {
         var errors = new List<AppErrorDetail>();
-        if (CashLimitCheck.OneDay(earlierToday, cash, settings.Compliance, "amount") is { } tooMuch) errors.Add(tooMuch);
+        if (CashLimitCheck.OneDay(earlierToday, cash, settings.Compliance, "amount", MessageCodes.CashReceiptLimitReached) is { } tooMuch) errors.Add(tooMuch);
 
         const long thisReceipt = -1;
         var after = account.SettleWith(

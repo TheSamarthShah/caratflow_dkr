@@ -432,6 +432,8 @@ public static class MessageCodes
     public const string UdhaarNeedsParty = "UDHAAR_NEEDS_PARTY";
     /// <summary>Above the customer's limit (params <c>owes</c>, <c>rest</c>, <c>after</c>, <c>limit</c>, <c>over</c>).</summary>
     public const string UdhaarOverLimit = "UDHAAR_OVER_LIMIT";
+    /// <summary>As <see cref="CashLimitReached"/>, for money taken on a receipt (field <c>amount</c>, the same params).</summary>
+    public const string CashReceiptLimitReached = "CASH_RECEIPT_LIMIT_REACHED";
     /// <summary>Section 186: cash for the bill being posted, with the cash credit it uses (params <c>limit</c>, <c>total</c>).</summary>
     public const string CashThisBillLimitReached = "CASH_THIS_BILL_LIMIT_REACHED";
     /// <summary>Section 186: cash for one bill on all days (params <c>limit</c>, <c>total</c>, <c>bill</c>).</summary>
