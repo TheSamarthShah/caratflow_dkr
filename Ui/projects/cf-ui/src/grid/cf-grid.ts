@@ -9,7 +9,8 @@ import { normalizeShortcut, shortcutFromEvent } from '@cf/ui/actions';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { CfPaginatorIntl } from './cf-paginator-intl';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import {
@@ -54,9 +55,13 @@ interface RowView<T> {
     MatProgressBarModule, GridFilter, CfTextPipe],
   templateUrl: './cf-grid.html',
   styleUrl: './cf-grid.scss',
+  // The paginator's captions come from the texts (see CfPaginatorIntl).
+  providers: [{ provide: MatPaginatorIntl, useClass: CfPaginatorIntl }],
 })
 export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
   readonly def = input.required<GridDef>();
+  /** Text key of the grid's name for screen readers (the table's aria-label); without it the entity's name. */
+  readonly label = input<string>();
   readonly mode = input<Mode>('Detail');
   // [rows] is the parent's snapshot. CfGridApi.rows() must stay a separate signal of current edits.
   // eslint-disable-next-line @angular-eslint/no-input-rename

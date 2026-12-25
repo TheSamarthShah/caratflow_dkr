@@ -11,7 +11,7 @@
   </section>
   @if (error(); as text) { <cf-banner kind="error" data-cf-field="days.error">{{ text }}</cf-banner> }
   <section class="cf-panel cdays-grid" data-cf-part="days">
-    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
+    <cf-grid label="CASH_DAYS_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
     @if (!loading() && !rows().length && !error()) { <p class="cdays-hint">{{ 'CASH_DAYS_EMPTY' | msg }}</p> }
   </section>
 </div>

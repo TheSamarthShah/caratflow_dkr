@@ -62,7 +62,7 @@
       }
     </div>
     <section class="cf-panel cres-grid" data-cf-part="pieces">
-      <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loadingRows()" [(query)]="query" (rowActivated)="open($event)" />
+      <cf-grid label="COUNT_GROUPS" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loadingRows()" [(query)]="query" (rowActivated)="open($event)" />
       @if (!loadingRows() && !rows().length) { <p class="cres-hint">{{ 'COUNT_GROUP_EMPTY' | msg }}</p> }
     </section>
     <p class="cres-hint">{{ 'COUNT_OPEN_PIECE_HINT' | msg }}</p>

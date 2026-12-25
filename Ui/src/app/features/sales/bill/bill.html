@@ -203,7 +203,7 @@
         <header class="cf-panel__head">
           <h3 class="cf-panel__title">{{ 'BILL_LINES' | msg }}</h3><kbd class="cf-kbd">{{ keys.parts[2] }}</kbd>
         </header>
-        <cf-grid #lines [def]="lineDef" [mode]="gridMode()" [rows]="lineRows()" [serverErrors]="lineErrors()" [selected]="highlight()"
+        <cf-grid label="BILL_LINES" #lines [def]="lineDef" [mode]="gridMode()" [rows]="lineRows()" [serverErrors]="lineErrors()" [selected]="highlight()"
           (exitStart)="customer.focusLast()" (exitEnd)="payments.focusFirst()" (keydown.enter)="pricer.now()" />
       </section>
 
@@ -217,7 +217,7 @@
           <kbd class="cf-kbd">{{ keys.parts[3] }}</kbd>
         </header>
         <div [hidden]="!goldOpen()">
-          <cf-grid #gold [def]="goldDef" [mode]="gridMode()" [rows]="goldRows()" [serverErrors]="goldErrors()"
+          <cf-grid label="BILL_OLD_GOLD" #gold [def]="goldDef" [mode]="gridMode()" [rows]="goldRows()" [serverErrors]="goldErrors()"
             (exitStart)="customer.focusLast()" (exitEnd)="payments.focusFirst()" (keydown.enter)="pricer.now()" />
         </div>
       </section>
@@ -232,7 +232,7 @@
           }
           <kbd class="cf-kbd">{{ keys.parts[4] }}</kbd>
         </header>
-        <cf-grid #payments [def]="paymentDef" [mode]="gridMode()" [rows]="paymentRows()" [serverErrors]="paymentErrors()"
+        <cf-grid label="BILL_PAYMENTS" #payments [def]="paymentDef" [mode]="gridMode()" [rows]="paymentRows()" [serverErrors]="paymentErrors()"
           (exitStart)="customer.focusLast()" (exitEnd)="leavePayments()" (keydown.enter)="pricer.now()" />
         @if (editable()) {
           <!-- Hidden, not removed: its editor is then loaded before F8 needs to focus it. -->

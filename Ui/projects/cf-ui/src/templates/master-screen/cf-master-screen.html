@@ -55,7 +55,7 @@
     <header class="cf-panel__head">
       <h3 class="cf-panel__title">{{ 'CF_LIST' | cfText }}</h3><kbd class="cf-kbd">{{ keymap.parts[0] }}</kbd>
     </header>
-    <cf-grid #list class="cf-master__grid" [def]="gridDef()" mode="Detail" [rows]="rows()" [total]="total()"
+    <cf-grid #list [label]="config().title" class="cf-master__grid" [def]="gridDef()" mode="Detail" [rows]="rows()" [total]="total()"
       [loading]="listLoading()" [(query)]="query" (rowActivated)="openRow($event)" (exitEnd)="parts.focusPart(1)" />
   </section>
 

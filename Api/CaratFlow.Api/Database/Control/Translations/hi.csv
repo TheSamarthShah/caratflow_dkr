@@ -204,8 +204,8 @@ BILL_STATUS_NEW,,New,,नया
 BILL_STATUS_POSTED,,Posted,,पक्का
 BILL_STATUS_VOID,,Void,,रद्द
 BILL_STAY,,Stay,,रुकें
-BILL_STONES,,Stones,,नग
-BILL_STONE_WT,,Stone,,नग
+BILL_STONES,,Stones,,नग रकम
+BILL_STONE_WT,,Stone,,नग वज़न
 BILL_STOP_DUE,,"₹{{amount}} is still due. Enter the payment, then post.",,"₹{{amount}} अभी बाकी है। पेमेंट डालें, फिर पक्का करें।"
 BILL_STOP_OLD_GOLD,,The old gold is worth ₹{{amount}} more than the bill. Add items or take less old gold.,,पुराना सोना बिल से ₹{{amount}} ज़्यादा का है। आइटम जोड़ें या कम पुराना सोना लें।
 BILL_STOP_OVERPAID,,"Overpaid by ₹{{amount}}. Correct the payments, then post.",,"₹{{amount}} ज़्यादा दिए गए। पेमेंट ठीक करें, फिर पक्का करें।"
@@ -444,9 +444,16 @@ CF_GRID_CLEAR,,Clear,,हटाएँ
 CF_GRID_DATE,,dd/MM/yyyy,,dd/MM/yyyy
 CF_GRID_DELETED,,Row deleted. Ctrl+Z to undo.,,लाइन हटाई गई। वापस लाने के लिए Ctrl+Z।
 CF_GRID_FILTER,,Filter,,फ़िल्टर
+CF_GRID_FIRST_PAGE,,First page,,पहला पेज
+CF_GRID_LAST_PAGE,,Last page,,आखिरी पेज
 CF_GRID_LOADING,,Loading,,लोड हो रहा है
+CF_GRID_NEXT_PAGE,,Next page,,अगला पेज
 CF_GRID_NO,,#,,#
 CF_GRID_OPERATOR,,Condition,,शर्त
+CF_GRID_PER_PAGE,,Items per page:,,हर पेज पर:
+CF_GRID_PREV_PAGE,,Previous page,,पिछला पेज
+CF_GRID_RANGE,,{{start}} – {{end}} of {{length}},,{{length}} में से {{start}} – {{end}}
+CF_GRID_RANGE_EMPTY,,0 of {{length}},,{{length}} में से 0
 CF_GRID_SELECT,,Select,,चुनें
 CF_GRID_TO,,To,,तक
 CF_GRID_between,,Between,,के बीच

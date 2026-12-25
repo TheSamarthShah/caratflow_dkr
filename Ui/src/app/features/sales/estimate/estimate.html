@@ -80,12 +80,12 @@
       <div class="est-main">
         <section class="cf-panel" data-cf-part="lines">
           <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'BILL_LINES' | msg }}</h3></header>
-          <cf-grid [def]="lineDef" mode="Detail" [rows]="e.lines" />
+          <cf-grid label="BILL_LINES" [def]="lineDef" mode="Detail" [rows]="e.lines" />
         </section>
         @if (e.oldGold.length) {
           <section class="cf-panel" data-cf-part="oldGold">
             <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'BILL_OLD_GOLD' | msg }}</h3></header>
-            <cf-grid [def]="goldDef" mode="Detail" [rows]="e.oldGold" />
+            <cf-grid label="BILL_OLD_GOLD" [def]="goldDef" mode="Detail" [rows]="e.oldGold" />
           </section>
         }
       </div>

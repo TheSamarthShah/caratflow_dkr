@@ -6,7 +6,7 @@
   @let focused = hasFocus();
   @let session = editing.session();
   <table #table mat-table class="cf-table" role="grid" tabindex="-1" [dataSource]="view()" [trackBy]="trackRow"
-    [attr.aria-label]="def().entity.name | cfText" [attr.aria-busy]="loading()"
+    [attr.aria-label]="(label() ?? def().entity.name) | cfText" [attr.aria-busy]="loading()"
     [attr.aria-rowcount]="rowCount()" [attr.aria-colcount]="names().length"
     [attr.aria-multiselectable]="def().selection === 'multiple'"
     (focusin)="activate($event)" (focusout)="leave($event)" (click)="activate($event)" (keydown)="keydown($event)">
