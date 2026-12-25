@@ -14,10 +14,11 @@ public sealed record VoidDocumentRequest(string? Reason, int? RowVersion);
 public sealed record VoidDocumentResponse(long Id, int RowVersion);
 
 /// <summary>
-/// D6: posted documents are never edited or deleted; the owner voids them with a reason.
-/// No document type can be voided yet, so every docType answers 404. Sales invoices exist, but join only with the void
-/// migration, which also puts their tags back in stock: a <see cref="DocumentRepository{TEntity}"/> for them today
-/// would void the bill and leave its tags SOLD forever.
+/// D6: posted documents are never edited or deleted; the owner voids them with a reason, only from the document's own
+/// branch (<see cref="DocumentRepository{TEntity}"/>). No document type uses this endpoint yet, so every docType answers
+/// 404. It is kept for documents whose void only changes their status (a later purchase receipt, for example). A sales
+/// bill is voided by its own endpoint, <c>POST api/sales/invoices/{id}/void</c> (migration 116), because its void also puts
+/// the pieces back in stock and records the refunds.
 /// </summary>
 [ApiController]
 [Route("api/documents")]

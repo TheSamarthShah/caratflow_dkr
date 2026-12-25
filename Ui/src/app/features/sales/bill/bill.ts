@@ -215,7 +215,7 @@ export class Bill implements CfScreenTemplate {
   readonly voidMessages = signal<readonly ApiMessage[]>([]);
   /** Someone else voided this bill first: say so loudly, so the money is not given back twice. */
   readonly voidStop = signal<string | null>(null);
-  /** Today in India, for the panel's "earlier month" warning (the counter PC runs on Indian time). */
+  /** Today in India, for the panel's "earlier month" warning (the counter PC runs on Indian time); read when it opens. */
   readonly todayIst = signal(toDateOnly(new Date())!);
   readonly voidKey = BILL_KEYS.void;
   private closeVoid: (() => void) | null = null;
@@ -1294,6 +1294,7 @@ export class Bill implements CfScreenTemplate {
     if (!this.mayVoid()) return;
     this.voidMessages.set([]);
     this.voidStop.set(null);
+    this.todayIst.set(toDateOnly(new Date())!); // read again: the counter may have been open since yesterday
     this.voidOpen.set(true);
     const unregister = this.registry.register([
       // Not awaited, like confirmPost: busy guards a second press. releaseFirst: the F4 that opened the panel is still

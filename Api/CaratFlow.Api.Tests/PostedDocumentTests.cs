@@ -34,6 +34,7 @@ public sealed class PostedDocumentTests(PostgresFixture db) : IAsyncLifetime
             CREATE TABLE IF NOT EXISTS sales.tst_doc (
                 id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                 doc_no      VARCHAR(40)    NOT NULL,
+                branch_id   BIGINT         NOT NULL DEFAULT NULLIF(current_setting('app.current_branch_id', true), '')::bigint,
                 total_inr   NUMERIC(14, 2) NOT NULL DEFAULT 0,
                 status      VARCHAR(10)    NOT NULL DEFAULT 'DRAFT',
                 void_reason TEXT,
@@ -232,6 +233,18 @@ public sealed class PostedDocumentTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(MessageCodes.DocumentNotPosted, notPosted.Errors.Single().MessageCode);
 
         Assert.Equal(DocumentStatus.Posted, (await ReadAsync(posted))!.Status);
+    }
+
+    [Fact]
+    public async Task A_document_of_another_branch_is_not_voided_and_not_named()
+    {
+        var (id, v1) = await InsertAsync(Repo(Client.UserId), DocumentStatus.Posted); // home branch
+
+        var elsewhere = new TestDocRepository(new ClientDb(new FakeClientContext(Client, OwnerId, Client.OtherBranchId), _factory));
+        var refused = await Assert.ThrowsAsync<AppException>(() => elsewhere.VoidAsync(id, v1, "reason"));
+
+        Assert.Equal((404, MessageCodes.NotFound), (refused.StatusCode, refused.Errors.Single().MessageCode));
+        Assert.Equal(DocumentStatus.Posted, (await ReadAsync(id))!.Status);
     }
 
     // ---------------------------------------------------------------- endpoint

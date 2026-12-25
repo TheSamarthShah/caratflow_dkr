@@ -30,6 +30,15 @@ public abstract class DocumentRepository<TEntity>(IClientDb db) : BaseRepository
 {
     public abstract string DocType { get; }
 
+    /// <summary>
+    /// The branch column (D2): a document is voided only from its own branch, the one of this transaction
+    /// (<c>app.current_branch_id</c>, D3). Another branch's document answers 404, without saying it exists.
+    /// </summary>
+    protected virtual string BranchColumn => "branch_id";
+
+    // The acting branch as the transaction knows it; no setting = no row (fails closed).
+    private const string ActingBranch = "NULLIF(current_setting('app.current_branch_id', true), '')::bigint";
+
     public async Task<int> VoidAsync(long id, int rowVersion, string reason, ClientWriteScope? scope = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
@@ -71,7 +80,7 @@ public abstract class DocumentRepository<TEntity>(IClientDb db) : BaseRepository
 
         var current = await conn.QuerySingleOrDefaultAsync<StatusVersion>(new CommandDefinition($"""
             SELECT {DocumentStatusColumn} AS "Status", {RowVersionColumn} AS "Version"
-            FROM {TableName} WHERE {KeyColumn} = @Id
+            FROM {TableName} WHERE {KeyColumn} = @Id AND {BranchColumn} = {ActingBranch}
             FOR UPDATE
             """, new { Id = id }, transaction: tx, cancellationToken: ct));
 
@@ -88,7 +97,7 @@ public abstract class DocumentRepository<TEntity>(IClientDb db) : BaseRepository
         return await conn.ExecuteScalarAsync<int>(new CommandDefinition($"""
             UPDATE {TableName}
             SET {DocumentStatusColumn} = '{DocumentStatus.Void}', void_reason = @Reason
-            WHERE {KeyColumn} = @Id
+            WHERE {KeyColumn} = @Id AND {BranchColumn} = {ActingBranch}
             RETURNING {RowVersionColumn}
             """, new { Id = id, Reason = reason }, transaction: tx, cancellationToken: ct));
     }
