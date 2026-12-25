@@ -272,7 +272,7 @@ FROM (VALUES
     ('BRANCH_STATE_INVALID', 'બ્રાન્ચનું રાજ્ય નથી', 'બ્રાન્ચ {{branch}} નો કોઈ સાચો GST રાજ્ય કોડ (2 અંક) નથી, તેથી GST ગણી શકાય નહીં. પહેલાં બ્રાન્ચનું રાજ્ય નાખો.'),
     ('BRANCH_TITLE', NULL, 'બ્રાન્ચ'),
     ('BUYER_DETAILS_REQUIRED', NULL, 'GST પહેલાં ₹{{limit}} કે તેથી વધુના બિલ પર જરૂરી.'),
-    ('CASH_AFTER_FIRST_COL', NULL, 'પહેલી ગણતરી પછી'),
+    ('CASH_AFTER_FIRST_COL', NULL, 'ગણતરી 1 પછી'),
     ('CASH_AFTER_FIRST_COUNT', NULL, 'પહેલી ગણતરી પછી નાખ્યું'),
     ('CASH_ALREADY_CLOSED', 'દિવસ પહેલેથી બંધ છે', '{{day}} ને {{by}} એ {{at}} વાગ્યે બંધ કર્યો. પૈસા ફરી ન કાઢો, ન બેંકમાં ફરી જમા કરો.'),
     ('CASH_ALREADY_CORRECTED', NULL, 'આ એન્ટ્રી પહેલેથી સુધારાઈ ગઈ છે.'),

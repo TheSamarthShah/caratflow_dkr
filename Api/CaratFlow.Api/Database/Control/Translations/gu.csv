@@ -260,7 +260,7 @@ BRANCH_STATE_HINT,,Chosen when the branch is added; decides CGST + SGST or IGST,
 BRANCH_STATE_INVALID,Branch state missing,"Branch {{branch}} has no valid GST state code (2 digits), so GST can't be worked out. Set the branch's state first.",બ્રાન્ચનું રાજ્ય નથી,"બ્રાન્ચ {{branch}} નો કોઈ સાચો GST રાજ્ય કોડ (2 અંક) નથી, તેથી GST ગણી શકાય નહીં. પહેલાં બ્રાન્ચનું રાજ્ય નાખો."
 BRANCH_TITLE,,Branches,,બ્રાન્ચ
 BUYER_DETAILS_REQUIRED,,Required on bills of ₹{{limit}} or more before GST.,,GST પહેલાં ₹{{limit}} કે તેથી વધુના બિલ પર જરૂરી.
-CASH_AFTER_FIRST_COL,,After 1st count,,પહેલી ગણતરી પછી
+CASH_AFTER_FIRST_COL,,After 1st count,,ગણતરી 1 પછી
 CASH_AFTER_FIRST_COUNT,,Entered after the first count,,પહેલી ગણતરી પછી નાખ્યું
 CASH_ALREADY_CLOSED,Day already closed,{{day}} was closed by {{by}} at {{at}}. Do not take out or bank the money again.,દિવસ પહેલેથી બંધ છે,"{{day}} ને {{by}} એ {{at}} વાગ્યે બંધ કર્યો. પૈસા ફરી ન કાઢો, ન બેંકમાં ફરી જમા કરો."
 CASH_ALREADY_CORRECTED,,This entry has already been corrected.,,આ એન્ટ્રી પહેલેથી સુધારાઈ ગઈ છે.

@@ -272,7 +272,7 @@ FROM (VALUES
     ('BRANCH_STATE_INVALID', 'ब्रांच का राज्य नहीं है', 'ब्रांच {{branch}} का कोई सही GST राज्य कोड (2 अंक) नहीं है, इसलिए GST नहीं लग सकता। पहले ब्रांच का राज्य डालें।'),
     ('BRANCH_TITLE', NULL, 'ब्रांच'),
     ('BUYER_DETAILS_REQUIRED', NULL, 'GST से पहले ₹{{limit}} या ज़्यादा के बिल पर ज़रूरी।'),
-    ('CASH_AFTER_FIRST_COL', NULL, 'पहली गिनती के बाद'),
+    ('CASH_AFTER_FIRST_COL', NULL, 'गिनती 1 के बाद'),
     ('CASH_AFTER_FIRST_COUNT', NULL, 'पहली गिनती के बाद डाला गया'),
     ('CASH_ALREADY_CLOSED', 'दिन पहले ही बंद है', '{{day}} को {{by}} ने {{at}} पर बंद किया। पैसे दोबारा न निकालें, न बैंक में दोबारा जमा करें।'),
     ('CASH_ALREADY_CORRECTED', NULL, 'यह एंट्री पहले ही ठीक की जा चुकी है।'),
