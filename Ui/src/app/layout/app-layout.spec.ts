@@ -121,6 +121,15 @@ it('Esc closes the menu and gives the focus back to the scan box, not to the Men
   expect(document.activeElement).toBe(scan);
 });
 
+it('opens with an empty box at once, before anything is rendered: the next keys may come immediately', async () => {
+  const { key, openMenu, search, type } = await setup();
+  await openMenu();
+  await type('Branches');
+  await key({ key: 'Escape', code: 'Escape' });
+  void openMenu(); // not awaited: no render yet
+  expect(search().value).toBe('');
+});
+
 it('when the unsaved-changes guard refuses to leave, the focus goes back to the scan box', async () => {
   const { fixture, router, scan, openMenu } = await setup();
   mayLeave.set(false);
