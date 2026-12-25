@@ -150,6 +150,7 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
     public async Task A_void_after_the_summary_is_late_in_the_next_one()
     {
         var noon = Noon(DateTimeOffset.UtcNow);
+        await NewRateAsync(_purity, 6000m, 5900m, noon.AddDays(-1)); // the usual rate starts "a minute ago": after noon, run in the afternoon
         await StartAppAsync(noon);
         await RunAsync();
         var bill = await BillAsync(2m, "CASH");
