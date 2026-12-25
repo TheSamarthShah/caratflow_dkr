@@ -5,7 +5,7 @@ import { SessionService } from '../auth/session.service';
 import { NO_SERVER_ANSWER } from '../data/api-error';
 import { ApiResponse } from '../models/api.model';
 import { LoadingService } from '../services/loading.service';
-import { MessageService } from '../services/message.service';
+import { MessageService, orEnglish } from '../services/message.service';
 import { BACKGROUND_REQUEST } from './background-request';
 import { HANDLES_OWN_MESSAGES } from './handles-own-messages';
 import { SKIP_GLOBAL_ERROR } from './skip-global-error';
@@ -60,15 +60,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
           data: null,
           traceId: NO_SERVER_ANSWER.offline,
           timestamp: new Date().toISOString(),
-          messages: [
-            {
-              code: 'NETWORK_ERROR',
-              severity: 'ERROR',
-              displayType: 'DIALOG',
-              title: 'Connection Failed',
-              text: 'Unable to reach the CaratFlow server. Check your network connection.',
-            },
-          ],
+          messages: [orEnglish(messageService.resolve('NETWORK_ERROR'), {
+            severity: 'ERROR', displayType: 'DIALOG', title: 'Connection failed',
+            text: 'Unable to reach the CaratFlow server. Check your network connection.',
+          })],
         };
       } else if (err.status === 401 && session.tabOwner() && (!session.signedIn() || session.otherUser()) && !isAuthCall(req)) {
         // This tab's sign-in is over or another person is signed in in this browser: say so in words. The screen
@@ -87,14 +82,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
           data: null,
           traceId: NO_SERVER_ANSWER.http,
           timestamp: new Date().toISOString(),
-          messages: [
-            {
-              code: 'HTTP_ERROR',
-              severity: 'ERROR',
-              displayType: 'TOAST',
-              text: err.message || 'An unexpected server error occurred.',
-            },
-          ],
+          // Not err.message: Angular's own English sentence with the URL in it. The status says enough.
+          messages: [orEnglish(messageService.resolve('HTTP_ERROR', { status: err.status }), {
+            severity: 'ERROR', displayType: 'TOAST', text: `The server answered with an error (${err.status}). Try again.`,
+          })],
         };
       }
 

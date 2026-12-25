@@ -494,6 +494,7 @@ CF_TIME,,Time,,સમય
 CF_UNSAVED,,Unsaved changes,,સેવ કર્યા વગરના ફેરફાર
 CF_YES,,Yes,,હા
 CHANGE_HISTORY_TITLE,,Change history,,ફેરફારનો રેકોર્ડ
+CLIENT_ERROR,Application error,Something went wrong on this screen. Reference ID: {{traceId}},એપમાં ગરબડ,આ સ્ક્રીન પર કંઈક ગરબડ થઈ. રેફરન્સ ID: {{traceId}}
 CLIENT_SUSPENDED,Account suspended,This account is suspended. Please contact support.,ખાતું બંધ કરાયું,આ ખાતું હાલ બંધ (સસ્પેન્ડ) છે. કૃપા કરી સપોર્ટનો સંપર્ક કરો.
 CODE_INVALID,,"Use letters, digits, / - or _ only.",,"ફક્ત અંગ્રેજી અક્ષર, અંક, / - કે _ જ લખો."
 CONCURRENCY_CONFLICT,Record changed,"Another user changed or deleted this record after you opened it. Your changes were not saved. Reload to see the latest data, then apply your changes again.",રેકોર્ડ બદલાયો,"તમે ખોલ્યા પછી બીજા યુઝરે આ રેકોર્ડ બદલ્યો કે કાઢી નાખ્યો. તમારા ફેરફાર સેવ થયા નથી. નવો ડેટા જોવા ફરી લોડ કરો, પછી તમારા ફેરફાર ફરી કરો."
@@ -765,6 +766,7 @@ HOME_KEYS,,"Alt+M opens the menu from any screen, Alt+H comes back here.",,"Alt+
 HOME_SUBTITLE,,Branch: {{branch}}. Pick a screen to open.,,બ્રાન્ચ: {{branch}}. ખોલવા માટે સ્ક્રીન પસંદ કરો.
 HOME_TYPE_TO_SEARCH,,Type to find a screen.,,સ્ક્રીન શોધવા ટાઇપ કરો.
 HOME_WELCOME,,"Welcome, {{name}}",,"નમસ્તે, {{name}}"
+HTTP_ERROR,,The server answered with an error ({{status}}). Try again.,,સર્વરે ભૂલનો જવાબ આપ્યો ({{status}}). ફરી પ્રયત્ન કરો.
 HUID_DUPLICATE,,This HUID is already on a piece in stock: {{tagNo}}.,,આ HUID સ્ટોકના એક પીસ પર પહેલેથી છે: {{tagNo}}.
 HUID_INVALID,,"HUID must be 6 letters or digits (A-Z, 0-9).",,"HUID 6 અક્ષર કે અંકનો હોવો જોઈએ (A-Z, 0-9)."
 HUID_MISSING,,Tag {{tagNo}} was saved without a HUID.,,ટેગ {{tagNo}} HUID વગર સેવ થયો.
@@ -787,6 +789,7 @@ INVOICE_TAG_NOT_CLAIMED,Bill not saved,"A tag on this bill was not reserved for 
 INVOICE_TOTALS_MISMATCH,Bill not saved,The bill totals don't match its lines and payments. Nothing was saved: reload the bill and try again.,બિલ સેવ થયું નથી,બિલનો કુલ તેની લાઇનો અને પેમેન્ટ સાથે મેળ ખાતો નથી. કશું સેવ થયું નથી: બિલ ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.
 INVOICE_VOID_INCOMPLETE,Void not finished,"The void was not saved: the refunds, the old gold or the pieces back in stock did not match the bill. Nothing was changed.",રદ પૂરું થયું નથી,"રદ કરવાનું સેવ થયું નથી: પાછા આપેલા પૈસા, જૂનું સોનું કે સ્ટોકમાં પાછા આવેલા પીસ બિલ સાથે મેળ ખાતા નથી. કશું બદલાયું નથી."
 INVOICE_VOID_NOT_POSTED,,Only a posted bill can be voided.,,ફક્ત પાકું બિલ જ રદ થઈ શકે.
+LANG_CHOOSE,,Language,,ભાષા
 LOGIN_FAILED,,"Client code, login name or password is incorrect.",,"ક્લાયન્ટ કોડ, લૉગિન નામ કે પાસવર્ડ ખોટો છે."
 LOOKUP_CHOOSE,,Choose one from the list,,યાદીમાંથી એક પસંદ કરો
 LOOKUP_NOT_FOUND,,"No match for ""{{text}}"". Pick one from the list, or press F2 to search.",,"""{{text}}"" થી કશું મળ્યું નહીં. યાદીમાંથી એક પસંદ કરો, કે શોધવા F2 દબાવો."
@@ -858,6 +861,7 @@ NAV_PURCHASE,,Purchase,,ખરીદી
 NAV_REPORTS,,Reports,,રિપોર્ટ
 NAV_SALES,,Sales,,વેચાણ
 NAV_STOCK,,Stock,,સ્ટોક
+NETWORK_ERROR,Connection failed,Unable to reach the CaratFlow server. Check your network connection.,કનેક્શન થયું નહીં,CaratFlow સર્વર સુધી પહોંચી શકાયું નહીં. તમારું નેટવર્ક કનેક્શન તપાસો.
 NET_WEIGHT_NOT_POSITIVE,,Gross weight must be more than the stone weight.,,ગ્રોસ વજન નંગ વજન કરતાં વધારે હોવું જોઈએ.
 NOT_FOUND,,"This record doesn't exist, or it belongs to another branch.",,"આ રેકોર્ડ નથી, અથવા બીજી બ્રાન્ચનો છે."
 OLD_GOLD_EXCEEDS_BILL,,The old gold is worth ₹{{excess}} more than the bill. Add items or take less old gold.,,જૂનું સોનું બિલ કરતાં ₹{{excess}} વધારેનું છે. આઇટમ ઉમેરો કે ઓછું જૂનું સોનું લો.

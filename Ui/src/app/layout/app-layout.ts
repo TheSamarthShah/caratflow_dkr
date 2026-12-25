@@ -6,6 +6,7 @@ import { SessionService } from '../core/auth/session.service';
 import { MsgPipe } from '../shared/pipes/msg.pipe';
 import { APP_MENU_PANEL_ID, AppMenuPanel } from './app-menu-panel/app-menu-panel';
 import { menuFor } from './app-menu';
+import { LanguagePicker } from './language-picker/language-picker';
 import { RateChips } from './rate-chips/rate-chips';
 import { SessionBanner } from './session-banner/session-banner';
 
@@ -16,7 +17,7 @@ import { SessionBanner } from './session-banner/session-banner';
  */
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, MatIcon, MsgPipe, AppMenuPanel, RateChips, SessionBanner],
+  imports: [RouterOutlet, RouterLink, MatIcon, MsgPipe, AppMenuPanel, LanguagePicker, RateChips, SessionBanner],
   templateUrl: './app-layout.html',
   styleUrl: './app-layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

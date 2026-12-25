@@ -1,0 +1,16 @@
+<!-- lang on each name: the browser then picks the right font for its script, whatever the page's language is. -->
+@if (look() === 'buttons') {
+  <div class="lang-buttons" role="group" [attr.aria-label]="'LANG_CHOOSE' | msg" data-cf-field="language">
+    @for (l of languages; track l.code) {
+      <button type="button" class="cf-btn cf-btn--secondary lang-buttons__btn" [attr.lang]="l.code" [attr.data-cf-action]="'language:' + l.code"
+        [class.lang-buttons__btn--on]="messages.currentLang() === l.code" [attr.aria-pressed]="messages.currentLang() === l.code"
+        (click)="choose(l.code)">{{ l.name }}</button>
+    }
+  </div>
+} @else {
+  <select class="lang-select" data-cf-field="language" [attr.aria-label]="'LANG_CHOOSE' | msg" (change)="choose(value($event))">
+    @for (l of languages; track l.code) {
+      <option [value]="l.code" [attr.lang]="l.code" [selected]="messages.currentLang() === l.code">{{ l.name }}</option>
+    }
+  </select>
+}

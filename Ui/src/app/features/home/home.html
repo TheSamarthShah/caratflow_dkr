@@ -22,6 +22,7 @@
 } @else {
   <form class="signin" (submit)="signIn($event)" data-cf-part="signIn">
     <h1 class="signin__title">{{ 'SIGNIN_TITLE' | msg }}</h1>
+    <app-language-picker look="buttons" class="signin__lang" />
     <!-- Single-client mode (one capsule per client): the API knows its client, so no code is asked. -->
     @if (session.clientCodeRequired()) {
       <label class="cf-field">

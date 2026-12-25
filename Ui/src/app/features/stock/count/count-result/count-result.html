@@ -71,28 +71,28 @@
 
 <!-- The paper: rendered only while printing, never seen on the screen (print-node.ts puts a copy under <body>). -->
 @if (printed().length || printing()) {
-  @if (head(); as h) {
+  @if (printHead(); as h) {
     <div class="cres-offscreen" aria-hidden="true">
-      <article #paper class="cpr" data-cf-part="paper">
-        <h1>{{ 'COUNT_TITLE_NO' | msg: { no: h.id } }} · {{ h.scope }} · {{ h.status }}</h1>
-        <p>{{ branch }}<br />{{ h.started }}@if (h.ended) {<br />{{ h.ended }}}@if (h.cancelReason) {<br />{{ 'COUNT_CANCEL_REASON' | msg }}: {{ h.cancelReason }}}</p>
-        @for (b of blocks(); track b.purity) {
+      <article #paper class="cpr" data-cf-part="paper" lang="en">
+        <h1>{{ 'COUNT_TITLE_NO' | msgEn: { no: h.id } }} · {{ h.scope }} · {{ h.status }}</h1>
+        <p>{{ branch }}<br />{{ h.started }}@if (h.ended) {<br />{{ h.ended }}}@if (h.cancelReason) {<br />{{ 'COUNT_CANCEL_REASON' | msgEn }}: {{ h.cancelReason }}}</p>
+        @for (b of printBlocks(); track b.purity) {
           <table class="cpr-totals">
-            <thead><tr><th>{{ b.purity }}</th><th>{{ 'COUNT_PIECES' | msg }}</th><th>{{ 'TAG_GROSS_WT' | msg }}</th><th>{{ 'TAG_NET_WT' | msg }}</th><th>{{ 'TAG_FINE_WT' | msg }}</th></tr></thead>
+            <thead><tr><th>{{ b.purity }}</th><th>{{ 'COUNT_PIECES' | msgEn }}</th><th>{{ 'TAG_GROSS_WT' | msgEn }}</th><th>{{ 'TAG_NET_WT' | msgEn }}</th><th>{{ 'TAG_FINE_WT' | msgEn }}</th></tr></thead>
             <tbody>
-              @for (l of b.lines; track l.label) { <tr><th>{{ l.label | msg }}</th><td>{{ l.pieces }}</td><td>{{ l.gross }}</td><td>{{ l.net }}</td><td>{{ l.fine }}</td></tr> }
+              @for (l of b.lines; track l.label) { <tr><th>{{ l.label | msgEn }}</th><td>{{ l.pieces }}</td><td>{{ l.gross }}</td><td>{{ l.net }}</td><td>{{ l.fine }}</td></tr> }
             </tbody>
           </table>
         }
         @for (g of printed(); track g.group) {
-          <h2>{{ (g.group === 'FOUND' ? 'COUNT_FOUND_MARKED' : 'COUNT_GROUP_' + g.group) | msg }} ({{ g.rows.length }})</h2>
+          <h2>{{ (g.group === 'FOUND' ? 'COUNT_FOUND_MARKED' : 'COUNT_GROUP_' + g.group) | msgEn }} ({{ g.rows.length }})</h2>
           <table class="cpr-pieces">
-            <thead><tr><th>{{ 'TAG_NO' | msg }}</th><th>{{ 'TAG_CATEGORY' | msg }}</th><th>{{ 'TAG_PURITY' | msg }}</th><th>{{ 'TAG_GROSS_WT' | msg }}</th>
-              <th>{{ 'TAG_FINE_WT' | msg }}</th><th>{{ 'COUNT_NOTE' | msg }}</th><th>{{ 'COUNT_LAST_MOVEMENT' | msg }}</th></tr></thead>
+            <thead><tr><th>{{ 'TAG_NO' | msgEn }}</th><th>{{ 'TAG_CATEGORY' | msgEn }}</th><th>{{ 'TAG_PURITY' | msgEn }}</th><th>{{ 'TAG_GROSS_WT' | msgEn }}</th>
+              <th>{{ 'TAG_FINE_WT' | msgEn }}</th><th>{{ 'COUNT_NOTE' | msgEn }}</th><th>{{ 'COUNT_LAST_MOVEMENT' | msgEn }}</th></tr></thead>
             <tbody>
               @for (r of g.rows; track r['code']) {
                 <tr><td>{{ r['code'] }}</td><td>{{ r['categoryName'] }}</td><td>{{ r['purityCode'] }}</td><td class="num">{{ r['gross'] }}</td><td class="num">{{ r['fine'] }}</td>
-                  <td>{{ r['note'] }}@if (r['estimates']) { <div>{{ 'COUNT_ESTIMATES' | msg }}: {{ r['estimates'] }}</div> }</td><td>{{ r['movement'] }}</td></tr>
+                  <td>{{ r['note'] }}@if (r['estimates']) { <div>{{ 'COUNT_ESTIMATES' | msgEn }}: {{ r['estimates'] }}</div> }</td><td>{{ r['movement'] }}</td></tr>
               }
             </tbody>
           </table>

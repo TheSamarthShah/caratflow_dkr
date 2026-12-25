@@ -28,6 +28,8 @@
           <mat-icon fontSet="material-symbols-outlined">key</mat-icon>{{ 'MENU_CHANGE_PASSWORD' | msg }}
         </a>
       }
+      <!-- Signed out, the sign-in form has its own, larger choice. -->
+      <app-language-picker look="select" />
       <button type="button" class="app-topbar__btn" data-cf-action="signOut" (click)="signOut()">
         <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>{{ 'MENU_SIGN_OUT' | msg }}
       </button>

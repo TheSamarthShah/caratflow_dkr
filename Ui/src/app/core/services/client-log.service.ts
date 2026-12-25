@@ -4,7 +4,7 @@ import { environment } from '../../../environments/environment';
 import { isServerAnswer } from '../data/api-error';
 import { SKIP_GLOBAL_ERROR } from '../interceptors/skip-global-error';
 import { ApiResponse } from '../models/api.model';
-import { MessageService } from './message.service';
+import { MessageService, orEnglish } from './message.service';
 
 @Injectable({ providedIn: 'root' })
 export class ClientLogService {
@@ -97,13 +97,10 @@ export class ClientLogService {
       .subscribe({ error: () => { /* Drop silently if server is unreachable */ } });
 
     if (notifyUser) {
-      this.messageService.dispatch({
-        code: 'CLIENT_ERROR',
-        severity: 'ERROR',
-        displayType: 'DIALOG',
-        title: 'Application Error',
+      this.messageService.dispatch(orEnglish(this.messageService.resolve('CLIENT_ERROR', { traceId: clientTraceId }), {
+        severity: 'ERROR', displayType: 'DIALOG', title: 'Application error',
         text: `Something went wrong on this screen. Reference ID: ${clientTraceId}`,
-      });
+      }));
     }
 
     return clientTraceId;

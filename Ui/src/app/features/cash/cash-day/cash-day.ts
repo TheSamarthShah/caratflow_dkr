@@ -11,6 +11,7 @@ import { istTime } from '../../../core/data/ist-time';
 import { MessageService } from '../../../core/services/message.service';
 import { printNode } from '../../../shared/print-node';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
+import { MsgEnPipe } from '../../../shared/pipes/msg-en.pipe';
 import { CashApi, CashDayReport, CashEntry } from '../cash-api';
 import { NOTES } from '../cash.defs';
 
@@ -25,7 +26,7 @@ const signed = (v: number): string => (v > 0 ? `+${money(v)}` : money(v));
  */
 @Component({
   selector: 'app-cash-day',
-  imports: [CfBanner, CfStatusBar, MatIcon, MsgPipe],
+  imports: [CfBanner, CfStatusBar, MatIcon, MsgPipe, MsgEnPipe],
   templateUrl: './cash-day.html',
   styleUrl: './cash-day.scss',
 })
@@ -100,13 +101,14 @@ export class CashDayView {
     }
   }
 
+  /** On the paper, so English (D9). */
   private marks(e: CashEntry): string {
     return [
-      e.correctsId ? this.text('CASH_MARK_CORRECTS', { id: e.correctsId }) : null,
-      e.correctedById ? this.text('CASH_MARK_CORRECTED', { id: e.correctedById }) : null,
-      e.closingId ? this.text('CASH_MARK_AT_CLOSING') : null,
-      e.afterFirstCount ? this.text('CASH_MARK_AFTER_FIRST_COUNT') : null,
-      e.afterClosing ? this.text('CASH_MARK_AFTER_CLOSING') : null,
+      e.correctsId ? this.messages.resolveEnglish('CASH_MARK_CORRECTS', { id: e.correctsId }) : null,
+      e.correctedById ? this.messages.resolveEnglish('CASH_MARK_CORRECTED', { id: e.correctedById }) : null,
+      e.closingId ? this.messages.resolveEnglish('CASH_MARK_AT_CLOSING') : null,
+      e.afterFirstCount ? this.messages.resolveEnglish('CASH_MARK_AFTER_FIRST_COUNT') : null,
+      e.afterClosing ? this.messages.resolveEnglish('CASH_MARK_AFTER_CLOSING') : null,
     ].filter(Boolean).join(' · ');
   }
 

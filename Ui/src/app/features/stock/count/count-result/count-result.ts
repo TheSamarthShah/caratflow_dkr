@@ -13,6 +13,7 @@ import { failureOf, serverErrorText } from '../../../../core/data/api-failure';
 import { istTime } from '../../../../core/data/ist-time';
 import { MessageService } from '../../../../core/services/message.service';
 import { PageTitle } from '../../../../core/services/page-title';
+import { MsgEnPipe } from '../../../../shared/pipes/msg-en.pipe';
 import { MsgPipe } from '../../../../shared/pipes/msg.pipe';
 import { printNode } from '../../../../shared/print-node';
 import { CountApi, CountDto, CountPiece, CountTotal } from '../count-api';
@@ -25,6 +26,7 @@ type Group = (typeof COUNT_GROUPS)[number];
 /** The groups the print lists piece by piece. Found pieces are only there when they are marked typed or moved. */
 const PRINT_GROUPS = ['MISSING', 'TO_CHECK', 'UNEXPECTED', 'LEFT', 'FOUND'] as const;
 const PRINT_PAGE = 500;
+type Text = (code: string, params?: Record<string, unknown>) => string;
 
 type Row = Record<string, unknown>;
 interface TotalLine { label: string; pieces: string; gross: string; net: string; fine: string }
@@ -38,7 +40,7 @@ interface TotalLine { label: string; pieces: string; gross: string; net: string;
  */
 @Component({
   selector: 'app-count-result',
-  imports: [CfBanner, CfGrid, CfStatusBar, MatIcon, MsgPipe],
+  imports: [CfBanner, CfGrid, CfStatusBar, MatIcon, MsgPipe, MsgEnPipe],
   templateUrl: './count-result.html',
   styleUrl: './count-result.scss',
 })
@@ -70,14 +72,9 @@ export class CountResult {
   readonly printing = signal(false);
   readonly printed = signal<readonly { group: string; rows: readonly Row[] }[]>([]);
 
-  readonly head = computed(() => {
-    const h = this.count()?.head;
-    return h && {
-      ...h, scope: h.categoryName ?? this.text('COUNT_WHOLE_BRANCH'), status: this.text(`COUNT_STATUS_${h.status}`), open: h.status === 'OPEN',
-      started: this.text('COUNT_STARTED', { at: istTime(h.startedAt), by: h.startedBy }),
-      ended: h.endedAt && this.text(h.status === 'CLOSED' ? 'COUNT_CLOSED_AT' : 'COUNT_CANCELLED_AT', { at: istTime(h.endedAt), by: h.endedBy }),
-    };
-  });
+  readonly head = computed(() => this.headIn(this.text));
+  /** The same head in English: the paper is English whatever the screen shows (D9). */
+  readonly printHead = computed(() => this.headIn(this.english));
   /** Pieces per tab. */
   readonly sizes = computed<Record<Group, string> | null>(() => {
     const c = this.count();
@@ -87,16 +84,28 @@ export class CountResult {
     return Object.fromEntries(COUNT_GROUPS.map((g) => [g, whole(of(g))])) as Record<Group, string>;
   });
   /** One block per purity: fine weight only adds up within one. Expected is what was found plus what is missing. */
-  readonly blocks = computed(() => {
+  readonly blocks = computed(() => this.blocksIn(this.text));
+  readonly printBlocks = computed(() => this.blocksIn(this.english));
+
+  private blocksIn(text: Text) {
     const totals = this.count()?.totals ?? [];
     return [...new Set(totals.map((t) => t.purityCode))].map((purity) => {
       const of = (...outcomes: string[]) => totals.filter((t) => t.purityCode === purity && outcomes.includes(t.outcome));
       const lines = (['FOUND', 'MISSING', 'TO_CHECK', 'UNEXPECTED', 'LEFT'] as const)
         .filter((o) => (purity !== null && (o === 'FOUND' || o === 'MISSING')) || of(o).length)
         .map((o) => this.line(`COUNT_GROUP_${o}`, of(o), purity !== null));
-      return { purity: purity ?? this.text('COUNT_NO_DETAILS'), lines: purity === null ? lines : [this.line('COUNT_EXPECTED', of('FOUND', 'MISSING'), true), ...lines] };
+      return { purity: purity ?? text('COUNT_NO_DETAILS'), lines: purity === null ? lines : [this.line('COUNT_EXPECTED', of('FOUND', 'MISSING'), true), ...lines] };
     });
-  });
+  }
+
+  private headIn(text: Text) {
+    const h = this.count()?.head;
+    return h && {
+      ...h, scope: h.categoryName ?? text('COUNT_WHOLE_BRANCH'), status: text(`COUNT_STATUS_${h.status}`), open: h.status === 'OPEN',
+      started: text('COUNT_STARTED', { at: istTime(h.startedAt), by: h.startedBy }),
+      ended: h.endedAt && text(h.status === 'CLOSED' ? 'COUNT_CLOSED_AT' : 'COUNT_CANCELLED_AT', { at: istTime(h.endedAt), by: h.endedBy }),
+    };
+  }
 
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), ['print', 'counts', 'retry']));
 
@@ -176,7 +185,7 @@ export class CountResult {
         total = page.total;
         if (!page.rows.length) break;
       }
-      this.printed.set(PRINT_GROUPS.map((group) => ({ group, rows: pieces.filter((p) => p.outcome === group).map((p) => this.row(p)) })).filter((g) => g.rows.length));
+      this.printed.set(PRINT_GROUPS.map((group) => ({ group, rows: pieces.filter((p) => p.outcome === group).map((p) => this.row(p, this.english)) })).filter((g) => g.rows.length));
       await new Promise<void>((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
       await printNode(this.paper()!.nativeElement);
     } catch (error) {
@@ -224,27 +233,27 @@ export class CountResult {
     return { label, pieces: whole(totals.reduce((n, t) => n + t.pieces, 0)), gross: sum('grossWt'), net: sum('netWt'), fine: sum('fineWt') };
   }
 
-  private row(p: CountPiece): Row {
+  private row(p: CountPiece, text: Text = this.text): Row {
     const weight = (w: number | null) => (w === null ? '' : formatNumber(w, 3));
     return {
-      ...p, note: this.note(p), estimates: p.estimates ?? '',
-      movement: p.movementType && [this.text(`COUNT_MOVE_${p.movementType}`), istTime(p.movementAt!), p.movementBy].filter(Boolean).join(' · '),
+      ...p, note: this.note(p, text), estimates: p.estimates ?? '',
+      movement: p.movementType && [text(`COUNT_MOVE_${p.movementType}`), istTime(p.movementAt!), p.movementBy].filter(Boolean).join(' · '),
       scanned: p.scannedAt && [istTime(p.scannedAt), p.scannedBy].filter(Boolean).join(' · '),
       gross: weight(p.grossWt), net: weight(p.netWt), fine: weight(p.fineWt),
     };
   }
 
   /** Why the piece is in its group, what happened to it since, and its marks. */
-  private note(p: CountPiece): string {
+  private note(p: CountPiece, text: Text): string {
     const params = { no: p.movementBillNo ?? '', reason: p.movementReason ?? '' };
     return [
       // A sold piece still in the shop is normal when the customer collects it later.
-      p.why && this.text(p.outcome === 'UNEXPECTED' && p.why === 'SOLD' ? 'COUNT_ANSWER_SOLD' : `COUNT_WHY_${p.why}`, params),
-      p.outcome === 'FOUND' && p.moved && this.text('COUNT_WHY_MOVED'),
-      p.sinceType && this.text('COUNT_SINCE', {
-        what: [this.text(`COUNT_MOVE_${p.sinceType}`), p.sinceBillNo, p.sinceAt && istTime(p.sinceAt)].filter(Boolean).join(' · '),
+      p.why && text(p.outcome === 'UNEXPECTED' && p.why === 'SOLD' ? 'COUNT_ANSWER_SOLD' : `COUNT_WHY_${p.why}`, params),
+      p.outcome === 'FOUND' && p.moved && text('COUNT_WHY_MOVED'),
+      p.sinceType && text('COUNT_SINCE', {
+        what: [text(`COUNT_MOVE_${p.sinceType}`), p.sinceBillNo, p.sinceAt && istTime(p.sinceAt)].filter(Boolean).join(' · '),
       }),
-      p.typed && this.text('COUNT_TYPED'),
+      p.typed && text('COUNT_TYPED'),
     ].filter(Boolean).join(' ');
   }
 
@@ -254,9 +263,9 @@ export class CountResult {
       ? this.text('COUNT_NO_ANSWER') : failure.messages.map((m) => m.text).join(' '));
   }
 
-  private text(code: string, params?: Record<string, unknown>): string {
-    return this.messages.resolve(code, params).text;
-  }
+  // Arrow functions (not methods): passed around as values, they keep `this`.
+  private readonly text: Text = (code, params) => this.messages.resolve(code, params).text;
+  private readonly english: Text = (code, params) => this.messages.resolveEnglish(code, params);
 }
 
 const whole = (n: number): string => formatNumber(n, 0);
