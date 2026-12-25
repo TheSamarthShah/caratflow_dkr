@@ -889,3 +889,327 @@ PARTY_METAL_LIMIT,,Metal limit,,ધાતુ મર્યાદા
 PARTY_NAME,,Name,,નામ
 PARTY_NOT_FOUND,,This party does not exist or belongs to another branch.,,આ પાર્ટી નથી અથવા બીજી બ્રાન્ચની છે.
 PARTY_PAN,,PAN,,PAN
+PARTY_PAN_HINT,,Type only to add or replace; the stored PAN is never shown,,ફક્ત ઉમેરવા કે બદલવા ટાઇપ કરો; રાખેલો PAN ક્યારેય દેખાતો નથી
+PARTY_PAN_ON_FILE,,PAN on file,,PAN રેકોર્ડમાં છે
+PARTY_PHONE,,Phone,,ફોન
+PARTY_ROLE_REQUIRED,,"Tick at least one: customer, supplier, labour or hallmark centre.",,"ઓછામાં ઓછું એક પસંદ કરો: ગ્રાહક, સપ્લાયર, કારીગર કે હૉલમાર્ક સેન્ટર."
+PARTY_SECTION_LIMITS,,Limits,,મર્યાદા
+PARTY_SECTION_MAIN,,Party,,પાર્ટી
+PARTY_SECTION_ROLES,,Roles,,ભૂમિકા
+PARTY_SECTION_TAX,,GST and PAN,,GST અને PAN
+PARTY_STATE,,State,,રાજ્ય
+PARTY_STATE_CODE,,State,,રાજ્ય
+PARTY_STATE_HINT,,Filled from the GSTIN when left blank,,ખાલી રાખો તો GSTIN માંથી ભરાશે
+PARTY_TITLE,,Parties,,પાર્ટી
+PARTY_TRADE_NAME,,Trade name,,વેપારનું નામ
+PASSWORD_CHANGED,,Password changed.,,પાસવર્ડ બદલાઈ ગયો.
+PASSWORD_CHANGE_INTRO,,Your other devices are signed out; this one stays signed in.,,તમારાં બીજાં ડિવાઇસ લૉગ આઉટ થશે; આ લૉગ ઇન રહેશે.
+PASSWORD_CHANGE_REQUIRED,,Your password was reset. Choose a new password to continue.,,તમારો પાસવર્ડ રીસેટ થયો છે. આગળ વધવા નવો પાસવર્ડ પસંદ કરો.
+PASSWORD_CHANGE_SUBMIT,,Change password,,પાસવર્ડ બદલો
+PASSWORD_CHANGE_TITLE,,Change password,,પાસવર્ડ બદલો
+PASSWORD_CURRENT,,Current password,,હાલનો પાસવર્ડ
+PASSWORD_CURRENT_WRONG,,The current password is incorrect.,,હાલનો પાસવર્ડ ખોટો છે.
+PASSWORD_MISMATCH,,The two passwords are not the same.,,બંને પાસવર્ડ સરખા નથી.
+PASSWORD_NEW,,New password,,નવો પાસવર્ડ
+PASSWORD_REPEAT,,Repeat new password,,નવો પાસવર્ડ ફરીથી
+PASSWORD_RESET_SELF,,"To change your own password, use Change password.",,"તમારો પાસવર્ડ બદલવા ""પાસવર્ડ બદલો"" વાપરો."
+PASSWORD_RULE,,At least 8 characters. A short sentence is easy to remember.,,ઓછામાં ઓછા 8 અક્ષર. એક નાનું વાક્ય યાદ રાખવું સહેલું છે.
+PASSWORD_SAME_AS_CURRENT,,Choose a password different from the current one.,,હાલના કરતાં જુદો પાસવર્ડ પસંદ કરો.
+PASSWORD_TOO_LONG,,Use at most {{max}} characters.,,વધુમાં વધુ {{max}} અક્ષર રાખો.
+PASSWORD_TOO_SHORT,,Use at least {{min}} characters.,,ઓછામાં ઓછા {{min}} અક્ષર રાખો.
+PAY_MODE_BANK,,Bank transfer,,બેંક ટ્રાન્સફર
+PAY_MODE_CARD,,Card,,કાર્ડ
+PAY_MODE_CASH,,Cash,,કેશ
+PAY_MODE_CHEQUE,,Cheque,,ચેક
+PAY_MODE_UPI,,UPI,,UPI
+PERCENT_TOO_HIGH,,At most 100%.,,વધુમાં વધુ 100%.
+PERMISSION_DENIED,,Your role does not allow this. Ask a manager or the owner.,,તમારા રોલમાં આની મંજૂરી નથી. મેનેજર કે માલિકને કહો.
+PHONE_INVALID,,Enter a phone number of 6 to 15 digits.,,6 થી 15 અંકનો ફોન નંબર નાખો.
+PINCODE_INVALID,,Enter the 6-digit PIN code.,,6 અંકનો પિન કોડ નાખો.
+PURITY_CODE,,Code,,કોડ
+PURITY_CODE_HINT,,"E.g. 22K, 916, S925. Fixed once saved.",,"જેમ કે 22K, 916, S925. સેવ થયા પછી બદલાતો નથી."
+PURITY_FINE_REFERENCE,,Fine reference,,ફાઈનનો આધાર
+PURITY_FINE_REFERENCE_HINT,,"The pure metal (24K, 999) that fine weight is counted in",,"શુદ્ધ ધાતુ (24K, 999) જેમાં ફાઈન વજન ગણાય છે"
+PURITY_ID,,ID,,ID
+PURITY_IN_USE,,Tags already use this purity: touch and metal can't change. Add a new purity instead.,,આ શુદ્ધતાના ટેગ પહેલેથી છે: ટચ અને ધાતુ બદલી શકાય નહીં. તેને બદલે નવી શુદ્ધતા ઉમેરો.
+PURITY_IS_ACTIVE,,Active,,ચાલુ
+PURITY_METAL,,Metal,,ધાતુ
+PURITY_METAL_MISMATCH,,Pick a {{metal}} purity for this category.,,આ કેટેગરી માટે {{metal}} ની શુદ્ધતા પસંદ કરો.
+PURITY_NAME,,Name,,નામ
+PURITY_NOT_FOUND,,Pick an active purity.,,ચાલુ શુદ્ધતા પસંદ કરો.
+PURITY_SECTION_MAIN,,Purity,,શુદ્ધતા
+PURITY_TITLE,,Purities,,શુદ્ધતા
+PURITY_TOUCH,,Touch %,,ટચ %
+PURITY_TOUCH_HINT,,Fine metal per 100 g. Locked once a tag uses it.,,દર 100 g માં ફાઈન ધાતુ. કોઈ ટેગમાં વપરાયા પછી બદલાતું નથી.
+RATE_ADD_ONLY,Rates can't be changed,A saved rate is never edited or deleted. Enter a new rate to correct it.,ભાવ બદલી શકાતા નથી,સેવ થયેલો ભાવ ક્યારેય બદલાતો કે કાઢી નખાતો નથી. સુધારવા નવો ભાવ નાખો.
+RATE_ALL_BRANCHES,,All branches,,બધી બ્રાન્ચ
+RATE_ALL_BRANCHES_HINT,,Unticked: this branch only,,નિશાન ન હોય: ફક્ત આ બ્રાન્ચ
+RATE_BACKDATED,,A rate can't start in the past. Leave it blank for now.,,ભાવ પાછલી તારીખથી શરૂ ન થઈ શકે. હમણાં માટે ખાલી રાખો.
+RATE_BRANCH,,Branch,,બ્રાન્ચ
+RATE_BUY,,Buy rate,,ખરીદ ભાવ
+RATE_BUY_ABOVE_SELL,,The buy rate is above the sell rate. Were the two swapped?,,ખરીદ ભાવ વેચાણ ભાવ કરતાં વધારે છે. ક્યાંક બંને ઊલટા તો નથી નાખ્યા?
+RATE_BUY_HINT,,Old-metal purchase rate,,જૂની ધાતુ ખરીદવાનો ભાવ
+RATE_CHIPS,,Today's rates,,આજના ભાવ
+RATE_CHIPS_AS_OF,,Not updated since {{time}},,{{time}} પછી અપડેટ થયું નથી
+RATE_CHIP_AG999,,Silver,,ચાંદી
+RATE_CHIP_AU750,,18K,,18K
+RATE_CHIP_AU916,,22K,,22K
+RATE_CHIP_PER_10G,,/10 g,,/10 g
+RATE_CHIP_PER_KG,,/kg,,/kg
+RATE_CREATED_AT,,Entered at,,ક્યારે નાખ્યો
+RATE_CREATED_BY,,Entered by,,કોણે નાખ્યો
+RATE_EFFECTIVE_FROM,,Effective from,,ક્યારથી લાગુ
+RATE_EFFECTIVE_HINT,,Blank = now. A later time schedules the rate.,,ખાલી = હમણાં. આગળનો સમય નાખો તો ભાવ તે સમયથી લાગુ થશે.
+RATE_FROM_DATE,,From,,થી
+RATE_FROM_DATE_HINT,,"Blank = 30 days before ""To""",,"ખાલી = ""સુધી"" થી 30 દિવસ પહેલાં"
+RATE_HISTORY_TITLE,,Rate history,,જૂના ભાવ
+RATE_ID,,ID,,ID
+RATE_METAL,,Metal,,ધાતુ
+RATE_NOT_FOUND,,This rate does not exist or belongs to another branch.,,આ ભાવ નથી અથવા બીજી બ્રાન્ચનો છે.
+RATE_NOT_SET,No rate,"No rate is set for {{purity}}. Enter today's rate, then try again.",ભાવ નથી,"{{purity}} નો કોઈ ભાવ નાખ્યો નથી. આજનો ભાવ નાખો, પછી ફરી પ્રયત્ન કરો."
+RATE_PER_GRAM,,/g,,/g
+RATE_PURITY,,Purity,,શુદ્ધતા
+RATE_PURITY_CODE,,Purity,,શુદ્ધતા
+RATE_PURITY_NAME,,Purity name,,શુદ્ધતાનું નામ
+RATE_SECTION_ENTRY,,Entry,,એન્ટ્રી
+RATE_SECTION_MAIN,,Rate,,ભાવ
+RATE_SELL,,Sell rate,,વેચાણ ભાવ
+RATE_SET_TODAY,,Set today's rate,,આજનો ભાવ નાખો
+RATE_TITLE,,Daily rates,,રોજના ભાવ
+RATE_TO_DATE,,To,,સુધી
+RATE_TO_DATE_HINT,,Blank = today,,ખાલી = આજે
+RECORD_IN_USE,,"This can't be saved or deleted, because other records depend on it.",,"આ સેવ કે કાઢી શકાય નહીં, કારણ કે બીજા રેકોર્ડ તેના પર આધારિત છે."
+REMOVE_REASON_REQUIRED,,Say why the piece is removed.,,પીસ કેમ કાઢો છો તે લખો.
+ROLE_ADMIN,,Admin,,એડમિન
+ROLE_AUDITOR,,Auditor,,ઑડિટર
+ROLE_CASHIER,,Cashier,,કેશિયર
+ROLE_MANAGER,,Manager,,મેનેજર
+ROLE_OWNER,,Owner,,માલિક
+ROW_VERSION,,Version,,વર્ઝન
+SALE_AMOUNT,,Amount,,રકમ
+SALE_BILL_DATE,,Bill date,,બિલની તારીખ
+SALE_BILL_ID,,Bill id,,બિલ id
+SALE_BILL_NO,,Bill #{{id}},,બિલ #{{id}}
+SALE_CUSTOMER,,Customer,,ગ્રાહક
+SALE_DEMO,,Sale document,,વેચાણ ડૉક્યુમેન્ટ
+SALE_DEMO_BRANCH,,Main Showroom,,મુખ્ય શોરૂમ
+SALE_FINE_WT,,Fine wt,,ફાઈન વજન
+SALE_FY,,FY,,નાણાકીય વર્ષ
+SALE_GROSS_ERROR,,Check the gross weight against the tag.,,ગ્રોસ વજન ટેગ સાથે મેળવીને તપાસો.
+SALE_GROSS_WT,,Gross wt,,ગ્રોસ વજન
+SALE_HEADER,,Bill,,બિલ
+SALE_LINES,,Sale lines,,વેચાણની લાઇનો
+SALE_LINE_COUNT,,Lines,,લાઇનો
+SALE_LINE_ID,,Line id,,લાઇન id
+SALE_LINE_NO,,Line {{n}},,લાઇન {{n}}
+SALE_MAKING,,Making charge,,ઘડામણ
+SALE_MAKING_ERROR,,Check the making charge against the agreed rate.,,ઘડામણ નક્કી કરેલા ભાવ સાથે મેળવીને તપાસો.
+SALE_NET_WT,,Net wt,,નેટ વજન
+SALE_PHONE,,Mobile,,મોબાઇલ
+SALE_PURITY,,Purity,,શુદ્ધતા
+SALE_PURITY_750,,18K (75.0),,18K (75.0)
+SALE_PURITY_916,,22K (91.6),,22K (91.6)
+SALE_PURITY_999,,24K (99.9),,24K (99.9)
+SALE_RATE,,Rate per gram,,પ્રતિ ગ્રામ ભાવ
+SALE_ROW_VERSION,,Row version,,લાઇન વર્ઝન
+SALE_SCAN_HINT,,"Scan T0004 to T0050 on the blank line. F2 searches, F6 switches sections and Ctrl+S logs the sale.",,"ખાલી લાઇન પર T0004 થી T0050 સ્કેન કરો. F2 શોધે છે, F6 ભાગ બદલે છે અને Ctrl+S વેચાણને કન્સોલમાં લખે છે."
+SALE_STATUS_LOGGED,,Saved to the console,,કન્સોલમાં સેવ થયું
+SALE_STATUS_UNSAVED,,Unsaved changes,,સેવ કર્યા વગરના ફેરફાર
+SALE_STONE_WT,,Stone wt,,નંગ વજન
+SALE_TAG_NO,,Tag,,ટેગ
+SALE_TOTALS,,Totals,,કુલ
+SECTION_DETAILS,,Details,,વિગત
+SECTION_PIECE,,Piece,,પીસ
+SECTION_TAG,,Tag,,ટેગ
+SECTION_WEIGHTS,,Weights and purity,,વજન અને શુદ્ધતા
+SESSION_NOT_SIGNED_IN,,Not sent: this tab is not signed in. Its work stays on the screen; see the message at the top.,,મોકલ્યું નથી: આ ટૅબ લૉગ ઇન નથી. તેનું કામ સ્ક્રીન પર જ છે; ઉપરનો સંદેશ જુઓ.
+SESSION_OTHER_USER,,Not in this tab: another person is signed in in this browser now.,,આ ટૅબમાં નહીં: આ બ્રાઉઝરમાં હવે બીજી વ્યક્તિ લૉગ ઇન છે.
+SESSION_OTHER_USER_ENDED,,{{other}} is signed in in this browser now. This tab is {{owner}}'s: its work stays on the screen and can be saved once {{owner}} signs in again.,,આ બ્રાઉઝરમાં હવે {{other}} લૉગ ઇન છે. આ ટૅબ {{owner}} નું છે: તેનું કામ સ્ક્રીન પર રહેશે અને {{owner}} ફરી લૉગ ઇન કરે ત્યારે સેવ થઈ શકશે.
+SESSION_OTHER_USER_UNTIL,,{{other}} is signed in in this browser now. This tab is still {{owner}}'s until {{until}}; after that its work stays on the screen and can be saved once {{owner}} signs in again.,,આ બ્રાઉઝરમાં હવે {{other}} લૉગ ઇન છે. આ ટૅબ {{until}} સુધી {{owner}} નું છે; ત્યાર પછી તેનું કામ સ્ક્રીન પર રહેશે અને {{owner}} ફરી લૉગ ઇન કરે ત્યારે સેવ થઈ શકશે.
+SESSION_SIGN_IN_AGAIN,,Sign in again,,ફરી લૉગ ઇન કરો
+SESSION_TAB_ENDED,,The sign-in of {{owner}} has ended. The work stays on this screen and can be saved once {{owner}} signs in again.,,{{owner}} નું લૉગ ઇન પૂરું થયું. કામ આ જ સ્ક્રીન પર છે અને {{owner}} ફરી લૉગ ઇન કરે ત્યારે સેવ થઈ શકશે.
+SHOP_DETAILS_MISSING,Shop details missing,Bills of {{branch}} can't be posted: {{missing}} missing. Ask the owner or an admin to complete the branch under Masters > Branches.,દુકાનની વિગત અધૂરી,{{branch}} નાં બિલ પાકાં થઈ શકતાં નથી: {{missing}} નથી. માલિક કે એડમિન પાસે માસ્ટર > બ્રાન્ચ માં બ્રાન્ચ પૂરી કરાવો.
+SIGNIN_CLIENT,,Client code,,ક્લાયન્ટ કોડ
+SIGNIN_LOGIN,,Login,,લૉગિન
+SIGNIN_MUST_CHANGE,,Your password was reset. Choose a new password to continue.,,તમારો પાસવર્ડ રીસેટ થયો છે. આગળ વધવા નવો પાસવર્ડ પસંદ કરો.
+SIGNIN_PASSWORD,,Password,,પાસવર્ડ
+SIGNIN_SET_PASSWORD,,Set password and sign in,,પાસવર્ડ રાખો અને લૉગ ઇન કરો
+SIGNIN_SUBMIT,,Sign in,,લૉગ ઇન
+SIGNIN_TITLE,,Sign in,,લૉગ ઇન
+STATE_CODE_INVALID,,Enter the 2-digit GST state code (e.g. 24).,,2 અંકનો GST રાજ્ય કોડ નાખો (જેમ કે 24).
+STOCK_COUNT_ALREADY_OPEN,A count is open,This branch already has an open stock count. Close or cancel it first.,એક ગણતરી ખુલ્લી છે,આ બ્રાન્ચમાં પહેલેથી એક સ્ટોક ગણતરી ખુલ્લી છે. પહેલાં તેને બંધ કે કૅન્સલ કરો.
+STOCK_COUNT_APPEND_ONLY,Not allowed,The scans and the result of a stock count are never changed.,મંજૂરી નથી,સ્ટોક ગણતરીના સ્કેન અને પરિણામ ક્યારેય બદલાતાં નથી.
+STOCK_COUNT_ENDED,Count has ended,Stock count {{no}} was ended by {{by}} at {{at}}.,ગણતરી પૂરી થઈ,સ્ટોક ગણતરી {{no}} ને {{by}} એ {{at}} વાગ્યે પૂરી કરી.
+STOCK_COUNT_FINAL,Not allowed,"A stock count that has ended never changes, and no count is deleted. Start a new count.",મંજૂરી નથી,"પૂરી થયેલી સ્ટોક ગણતરી ક્યારેય બદલાતી નથી, અને કોઈ ગણતરી કાઢી નખાતી નથી. નવી ગણતરી શરૂ કરો."
+STOCK_COUNT_NOT_OPEN,Count has ended,"This stock count has ended, so nothing more can be scanned into it.",ગણતરી પૂરી થઈ,"આ સ્ટોક ગણતરી પૂરી થઈ ગઈ છે, તેથી તેમાં વધુ કશું સ્કેન થઈ શકે નહીં."
+STOCK_COUNT_REASON_REQUIRED,,Say why the count is cancelled.,,ગણતરી કેમ કૅન્સલ કરો છો તે લખો.
+STOCK_EMPTY,,No tags match.,,કોઈ ટેગ મળ્યો નહીં.
+STOCK_MOVEMENT_APPEND_ONLY,Not allowed,Stock movements are a permanent record: they are never changed or deleted.,મંજૂરી નથી,સ્ટોક મૂવમેન્ટ કાયમી રેકોર્ડ છે: તે ક્યારેય બદલાતો કે કાઢી નખાતો નથી.
+STOCK_PIECES,,{{n}} pcs,,{{n}} પીસ
+STOCK_RELOAD,,Reload,,ફરી લોડ કરો
+STOCK_TITLE,,Stock,,સ્ટોક
+STONE_AMOUNT_MISMATCH,,Weight × rate is {{expected}}.,,વજન × ભાવ = {{expected}}.
+STONE_TYPE_CODE,,Code,,કોડ
+STONE_TYPE_ID,,ID,,ID
+STONE_TYPE_IS_ACTIVE,,Active,,ચાલુ
+STONE_TYPE_NAME,,Name,,નામ
+STONE_TYPE_NOT_FOUND,,Pick an active stone type.,,ચાલુ નંગ પ્રકાર પસંદ કરો.
+STONE_TYPE_RATE,,Default rate,,ડિફૉલ્ટ ભાવ
+STONE_TYPE_RATE_HINT,,Per carat or gram. Blank = amount typed per line.,,પ્રતિ કેરેટ કે ગ્રામ. ખાલી = દરેક લાઇનમાં રકમ ટાઇપ કરો.
+STONE_TYPE_SECTION_MAIN,,Stone type,,નંગ પ્રકાર
+STONE_TYPE_TITLE,,Stone types,,નંગના પ્રકાર
+STONE_TYPE_UNIT,,Weighed in,,શેમાં તોલાય છે
+SUPPLIER_NOT_FOUND,,Pick an active supplier of this branch.,,આ બ્રાન્ચનો ચાલુ સપ્લાયર પસંદ કરો.
+TAG_CATEGORY,,Category,,કેટેગરી
+TAG_CATEGORY_DIAMOND,,Diamond,,હીરા
+TAG_CATEGORY_GOLD,,Gold,,સોનું
+TAG_CATEGORY_SILVER,,Silver,,ચાંદી
+TAG_CHANGED_SINCE_SCAN,Tag changed,Tag {{tagNo}} was changed after it was scanned. Scan it again to get the current weight and price.,ટેગ બદલાયો,ટેગ {{tagNo}} સ્કેન થયા પછી બદલાયો. હાલનું વજન અને કિંમત લેવા ફરી સ્કેન કરો.
+TAG_COST,,Cost,,પડતર
+TAG_COST_CODE,,Cost code,,પડતર કોડ
+TAG_DATE,,Tag date,,ટેગની તારીખ
+TAG_FINE_WT,,Fine wt (g),,ફાઈન વજન (g)
+TAG_GROSS_WT,,Gross wt (g),,ગ્રોસ વજન (g)
+TAG_HUID,,HUID,,HUID
+TAG_HUIDS,,HUID,,HUID
+TAG_HUID_HINT,,"6 letters/digits, required for hallmarked purities",,"6 અક્ષર/અંક, હૉલમાર્કવાળી શુદ્ધતા પર જરૂરી"
+TAG_HUID_ID,,ID,,ID
+TAG_HUID_NO,,HUID {{n}},,HUID {{n}}
+TAG_ID,,ID,,ID
+TAG_ITEM,,Item,,આઇટમ
+TAG_LAST_SAVED,,Last saved: {{tagNo}},,છેલ્લો સેવ: {{tagNo}}
+TAG_MAKING_TYPE,,Making type,,ઘડામણનો પ્રકાર
+TAG_MAKING_VALUE,,Making,,ઘડામણ
+TAG_METAL,,Metal,,ધાતુ
+TAG_MOVEMENTS,,Movements,,મૂવમેન્ટ
+TAG_MOVEMENT_BRANCH,,Branch,,બ્રાન્ચ
+TAG_MOVEMENT_BY,,By,,કોણે
+TAG_MOVEMENT_TYPE,,Movement,,મૂવમેન્ટ
+TAG_MOVE_TITLE,,Remove or transfer,,કાઢો કે ટ્રાન્સફર કરો
+TAG_NET_WT,,Net wt (g),,નેટ વજન (g)
+TAG_NEW,,New tag,,નવો ટેગ
+TAG_NO,,Tag no.,,ટેગ નં.
+TAG_NOT_AVAILABLE,Not in stock,Tag {{tagNo}} is no longer in stock. Another counter may just have sold it.,સ્ટોકમાં નથી,ટેગ {{tagNo}} હવે સ્ટોકમાં નથી. કદાચ બીજા કાઉન્ટરે હમણાં જ વેચી દીધો.
+TAG_NOT_EDITABLE,Tag can't be changed,This tag is sold or removed. Its record stays as it is.,ટેગ બદલી શકાય નહીં,આ ટેગ વેચાઈ ગયો કે કાઢી નખાયો છે. તેનો રેકોર્ડ જેમ છે તેમ જ રહેશે.
+TAG_NOT_FOUND,,This tag doesn't exist in this branch.,,આ ટેગ આ બ્રાન્ચમાં નથી.
+TAG_PARTY,,Supplier,,સપ્લાયર
+TAG_PARTY_HINT,,Press F2 to search,,શોધવા F2 દબાવો
+TAG_PARTY_ID,,Party ID,,પાર્ટી ID
+TAG_PARTY_NAME,,Supplier name,,સપ્લાયરનું નામ
+TAG_PARTY_PHONE,,Phone,,ફોન
+TAG_PREFIX_INVALID,,"1 to 6 capital letters, e.g. RG.",,"1 થી 6 મોટા અંગ્રેજી અક્ષર, જેમ કે RG."
+TAG_PURITY,,Purity,,શુદ્ધતા
+TAG_PURITY_585,,14K (585),,14K (585)
+TAG_PURITY_750,,18K (750),,18K (750)
+TAG_PURITY_916,,22K (916),,22K (916)
+TAG_PURITY_999,,24K (999),,24K (999)
+TAG_PURITY_HINT,,Purities of the category's metal,,કેટેગરીની ધાતુની શુદ્ધતાઓ
+TAG_RECEIVED_AT,,Received at,,ક્યાં આવ્યો
+TAG_RECEIVED_ON,,Received on,,ક્યારે આવ્યો
+TAG_REMARKS,,Remarks,,ટિપ્પણી
+TAG_REMOVE,,Remove from stock,,સ્ટોકમાંથી કાઢો
+TAG_REMOVE_REASON,,Reason,,કારણ
+TAG_REMOVE_REASON_HINT,,Needed to remove: e.g. sent for melting,,કાઢવા માટે જરૂરી: જેમ કે ગાળવા મોકલ્યું
+TAG_ROW_VERSION,,Version,,વર્ઝન
+TAG_SAVED,,Tag {{tagNo}} saved.,,ટેગ {{tagNo}} સેવ થયો.
+TAG_SAVE_NEXT,,Save and next,,સેવ અને આગળ
+TAG_SECTION_DETAILS,,Making and source,,ઘડામણ અને ક્યાંથી
+TAG_SECTION_PIECE,,Piece,,પીસ
+TAG_STATE_CODE,,State code,,રાજ્ય કોડ
+TAG_STATUS,,Status,,સ્થિતિ
+TAG_STATUS_IN_STOCK,,In stock,,સ્ટોકમાં
+TAG_STATUS_REMOVED,,Removed,,કાઢી નાખ્યો
+TAG_STATUS_SOLD,,Sold,,વેચાયો
+TAG_STONES,,Stones,,નંગ
+TAG_STONES_HINT,,"1 ct = 0.2 g, rounded per line",,"1 ct = 0.2 g, દરેક લાઇન પર રાઉન્ડ"
+TAG_STONE_AMOUNT,,Amount,,રકમ
+TAG_STONE_CZ,,CZ,,CZ
+TAG_STONE_DIAMOND,,Diamond,,હીરો
+TAG_STONE_EMERALD,,Emerald,,પન્ના
+TAG_STONE_GRAMS,,Grams,,ગ્રામ
+TAG_STONE_ID,,ID,,ID
+TAG_STONE_NO,,Stone {{n}},,નંગ {{n}}
+TAG_STONE_PIECES,,Pcs,,સંખ્યા
+TAG_STONE_RATE,,Rate,,ભાવ
+TAG_STONE_RUBY,,Ruby,,માણેક
+TAG_STONE_TOTAL_MISMATCH,,Stone weight doesn't match the stone lines. Reload the screen and try again.,,નંગ વજન નંગની લાઇનો સાથે મેળ ખાતું નથી. સ્ક્રીન ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.
+TAG_STONE_TYPE,,Stone,,નંગ
+TAG_STONE_TYPES,,Stones,,નંગ
+TAG_STONE_UNIT,,Unit,,યુનિટ
+TAG_STONE_WEIGHT,,Weight,,વજન
+TAG_STONE_WT,,Stone wt (g),,નંગ વજન (g)
+TAG_SUPPLIER,,Supplier,,સપ્લાયર
+TAG_TITLE,,Tag,,ટેગ
+TAG_TOUCH,,Touch,,ટચ
+TAG_TRANSFER,,Transfer,,ટ્રાન્સફર
+TAG_TRANSFER_TO,,To branch,,કઈ બ્રાન્ચમાં
+TAX_RULE_NOT_AVAILABLE,GST rule missing,"The GST rule {{code}} is missing, inactive or has no valid HSN code. Bills can't be priced until it is fixed.",GST નિયમ નથી,"GST નિયમ {{code}} નથી, બંધ છે કે તેનો HSN કોડ સાચો નથી. તે સુધરે ત્યાં સુધી બિલની કિંમત ગણી શકાય નહીં."
+TOO_MANY_DECIMALS,,At most {{scale}} decimals.,,દશાંશ પછી વધુમાં વધુ {{scale}} અંક.
+TRANSFER_BRANCH_INVALID,,Pick another active branch.,,બીજી ચાલુ બ્રાન્ચ પસંદ કરો.
+UNAUTHORIZED,,Your session has ended. Please log in again.,,તમારું સેશન પૂરું થયું. કૃપા કરી ફરી લૉગ ઇન કરો.
+UNIT_CARAT,,ct,,ct
+UNIT_G,,g,,g
+UNIT_GRAM,,g,,g
+UNIT_INR,,₹,,₹
+UNIT_PERCENT,,%,,%
+UNIT_PER_G,,/g,,/g
+USER_BRANCH,,Home branch,,હોમ બ્રાન્ચ
+USER_BRANCH_HINT,,Selected at sign-in unless another branch is chosen.,,"લૉગ ઇન વખતે આ જ પસંદ થાય છે, જ્યાં સુધી બીજી બ્રાન્ચ ન પસંદ કરો."
+USER_CREATED_PASSWORD_TITLE,,User added: first password,,યુઝર ઉમેરાયો: પહેલો પાસવર્ડ
+USER_FULL_NAME,,Full name,,પૂરું નામ
+USER_HAS_LOGIN,,Has sign-in,,લૉગ ઇન છે
+USER_ID,,Login name,,લૉગિન નામ
+USER_ID_HINT,,"Lower-case letters, digits, dot, dash or underscore. Cannot be changed later.",,"નાના અંગ્રેજી અક્ષર, અંક, ટપકું, ડૅશ કે અન્ડરસ્કોર. પછી બદલી શકાય નહીં."
+USER_IS_ACTIVE,,Active,,ચાલુ
+USER_IS_ACTIVE_HINT,,An inactive user cannot sign in; open sessions end.,,બંધ યુઝર લૉગ ઇન કરી શકતો નથી; ખુલ્લાં સેશન પૂરાં થાય છે.
+USER_LAST_LOGIN,,Last sign-in,,છેલ્લું લૉગ ઇન
+USER_LAST_OWNER,Last owner,This is the last active owner. Make another user owner first.,છેલ્લો માલિક,આ છેલ્લો ચાલુ માલિક છે. પહેલાં બીજા યુઝરને માલિક બનાવો.
+USER_LOGIN_EXISTS,,This login name is already used.,,આ લૉગિન નામ પહેલેથી વપરાય છે.
+USER_LOGIN_INVALID,,"Use 3 to 60 lower-case letters, digits, dot, dash or underscore, starting with a letter or digit.",,"3 થી 60 નાના અંગ્રેજી અક્ષર, અંક, ટપકું, ડૅશ કે અન્ડરસ્કોર, જે અક્ષર કે અંકથી શરૂ થાય."
+USER_LOGIN_NOT_CREATED,Login not created,"The user was saved, but the sign-in could not be created. Save the user again to retry.",લૉગિન બન્યું નહીં,"યુઝર સેવ થયો, પણ લૉગ ઇન બની શક્યું નહીં. ફરી પ્રયત્ન માટે યુઝર ફરી સેવ કરો."
+USER_MUST_CHANGE,,Must change password,,પાસવર્ડ બદલવો જરૂરી
+USER_NOT_FOUND,,This user does not exist.,,આ યુઝર નથી.
+USER_OWNER_ONLY,,Only an owner can create or change an owner.,,ફક્ત માલિક જ માલિક બનાવી કે બદલી શકે.
+USER_OWN_ROLE,,You cannot change your own role.,,તમે તમારો રોલ બદલી શકતા નથી.
+USER_RESET_CONFIRM_TEXT,,{{name}} gets a temporary password and is signed out everywhere.,,{{name}} ને એક કામચલાઉ પાસવર્ડ મળશે અને તે બધે જ લૉગ આઉટ થશે.
+USER_RESET_CONFIRM_TITLE,,Reset password?,,પાસવર્ડ રીસેટ કરવો છે?
+USER_RESET_PASSWORD,,Reset password,,પાસવર્ડ રીસેટ કરો
+USER_ROLE,,Role,,રોલ
+USER_ROLE_HINT,,Decides what this user may do.,,તેનાથી નક્કી થાય છે કે આ યુઝર શું કરી શકે.
+USER_ROLE_INVALID,,Choose a role from the list.,,યાદીમાંથી રોલ પસંદ કરો.
+USER_SECTION_LOGIN,,Sign-in,,લૉગ ઇન
+USER_SECTION_MAIN,,User,,યુઝર
+USER_SELF_DEACTIVATE,,You cannot deactivate yourself.,,તમે પોતાને બંધ કરી શકતા નથી.
+USER_TEMP_PASSWORD_COPIED,,Copied,,કૉપી થયું
+USER_TEMP_PASSWORD_COPY,,Copy,,કૉપી
+USER_TEMP_PASSWORD_DONE,,Done,,થઈ ગયું
+USER_TEMP_PASSWORD_HIDE,,Hide,,છુપાવો
+USER_TEMP_PASSWORD_SHOW,,Show,,બતાવો
+USER_TEMP_PASSWORD_TEXT,,Give this password to {{name}} (login {{login}}). It is shown only once and must be changed at the next sign-in.,,આ પાસવર્ડ {{name}} ને આપો (લૉગિન {{login}}). તે ફક્ત એક વાર દેખાય છે અને આગલા લૉગ ઇન વખતે બદલવો પડશે.
+USER_TEMP_PASSWORD_TITLE,,Temporary password,,કામચલાઉ પાસવર્ડ
+USER_TITLE,,Users,,યુઝર
+VALIDATION_ERROR,,This value is not valid.,,આ કિંમત સાચી નથી.
+VALUE_MUST_BE_POSITIVE,,Must be more than 0.,,0 થી વધારે હોવું જોઈએ.
+VALUE_NEGATIVE,,Cannot be negative.,,માઇનસમાં ન હોઈ શકે.
+VALUE_TOO_LARGE,,This number is too large.,,આ સંખ્યા બહુ મોટી છે.
+VOID_CONFIRM,,Void now,,હમણાં રદ કરો
+VOID_HUID_IN_STOCK,Can't void this bill,"HUID {{huid}} is on tag {{tagNo}}, which is in stock now. One HUID can be in stock only once: sort out tag {{tagNo}} first. Nothing was changed.",આ બિલ રદ થઈ શકતું નથી,"HUID {{huid}} ટેગ {{tagNo}} પર છે, જે હમણાં સ્ટોકમાં છે. એક HUID સ્ટોકમાં ફક્ત એક વાર હોઈ શકે: પહેલાં ટેગ {{tagNo}} સુધારો. કશું બદલાયું નથી."
+VOID_HUID_IN_STOCK_OTHER_BRANCH,Can't void this bill,HUID {{huid}} is on a tag in stock at another branch. One HUID can be in stock only once: ask that branch. Nothing was changed.,આ બિલ રદ થઈ શકતું નથી,HUID {{huid}} બીજી બ્રાન્ચના સ્ટોકના એક ટેગ પર છે. એક HUID સ્ટોકમાં ફક્ત એક વાર હોઈ શકે: તે બ્રાન્ચને પૂછો. કશું બદલાયું નથી.
+VOID_NO_REFUND,,"Nothing was paid, so no money goes back.",,"કશું ચૂકવ્યું ન હતું, તેથી કોઈ પૈસા પાછા નહીં જાય."
+VOID_OLD_GOLD_HINT,,This bill took old gold worth ₹{{amount}}. Give it back to the customer and tick the box.,,આ બિલમાં ₹{{amount}} નું જૂનું સોનું લીધું હતું. ગ્રાહકને પાછું આપો અને બૉક્સમાં નિશાન કરો.
+VOID_OLD_GOLD_NOT_CONFIRMED,,Confirm that the customer got their old gold back (worth ₹{{amount}} on this bill).,,ખાતરી કરો કે ગ્રાહકને તેનું જૂનું સોનું પાછું મળી ગયું (આ બિલ પર ₹{{amount}} નું).
+VOID_OLD_GOLD_RETURNED,,Old gold given back,,જૂનું સોનું પાછું આપ્યું
+VOID_OWNER_ONLY,Owner only,Only the owner can void a posted document.,ફક્ત માલિક,પાકો ડૉક્યુમેન્ટ ફક્ત માલિક જ રદ કરી શકે.
+VOID_PAID,,The customer paid ₹{{paid}}. The pieces go back to stock; the bill number stays used.,,ગ્રાહકે ₹{{paid}} ચૂકવ્યા હતા. પીસ સ્ટોકમાં પાછા જશે; બિલ નંબર વપરાયેલો જ રહેશે.
+VOID_REASON,,Reason,,કારણ
+VOID_REASON_HINT,,Why is the bill voided? Kept with the bill.,,બિલ કેમ રદ થાય છે? બિલ સાથે રખાશે.
+VOID_REASON_REQUIRED,,Enter a reason for voiding.,,રદ કરવાનું કારણ લખો.
+VOID_REFUNDS,,Money given back,,પાછા આપેલા પૈસા
+VOID_REFUND_MISMATCH,,"The money given back must equal what was paid: ₹{{paid}} paid, ₹{{refunded}} entered.",,"પાછા આપેલા પૈસા ચૂકવેલા પૈસા જેટલા જ હોવા જોઈએ: ₹{{paid}} ચૂકવ્યા હતા, ₹{{refunded}} ભર્યા છે."
+VOID_REFUND_ROW_ERROR,,"Refund {{row}}, {{field}}: {{message}}",,"વાપસી {{row}}, {{field}}: {{message}}"
+VOID_ROLE_NOT_ALLOWED,Not allowed,Your role may not void this document.,મંજૂરી નથી,તમારો રોલ આ ડૉક્યુમેન્ટ રદ કરી શકતો નથી.
+VOID_TITLE,,Void bill {{no}}?,,બિલ {{no}} રદ કરવું છે?
+VOID_WARN_EARLIER_MONTH,,This bill is from an earlier month: its GST may already be filed. Ask your CA.,,આ બિલ પાછલા મહિનાનું છે: તેનો GST કદાચ ભરાઈ ગયો છે. તમારા CA ને પૂછો.
+VOID_WARN_MORE_CASH,,More cash back (₹{{refunded}}) than was paid in cash (₹{{paid}}).,,કેશમાં ચૂકવેલા (₹{{paid}}) કરતાં વધારે કેશ પાછી (₹{{refunded}}).
+WEIGHT_MISMATCH,,The server calculates {{expected}}. Reload the screen and try again.,,સર્વરની ગણતરી પ્રમાણે {{expected}} છે. સ્ક્રીન ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.
+view,,View,,જુઓ
