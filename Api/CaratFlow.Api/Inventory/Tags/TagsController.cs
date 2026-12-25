@@ -31,7 +31,8 @@ public sealed class TagsController(TagService tags, TagStockService stock) : Con
     [HttpGet("by-no/{tagNo}")]
     [RequirePermission(Permissions.StockView)]
     public async Task<ActionResult<ApiResponse<TagDto>>> GetByNo(string tagNo, CancellationToken ct) =>
-        Ok(ApiResponse<TagDto>.Ok(await tags.GetAsync(null, tagNo, ct), HttpContext.TraceIdentifier));
+        // ASP.NET Core decodes a path except %2F. An imported old number may have a slash (D25).
+        Ok(ApiResponse<TagDto>.Ok(await tags.GetAsync(null, tagNo.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase), ct), HttpContext.TraceIdentifier));
 
     [HttpPost("save")]
     [RequirePermission(Permissions.StockEdit)]

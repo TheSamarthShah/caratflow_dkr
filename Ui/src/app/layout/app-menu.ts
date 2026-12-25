@@ -48,6 +48,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       { label: 'TAG_NEW', hint: 'MENU_TAG_HINT', icon: 'sell', link: '/stock/tag/new', permission: Permission.stockEdit },
       { label: 'COUNT_MENU', hint: 'MENU_COUNT_HINT', icon: 'barcode_scanner', link: '/stock/count', permission: Permission.stockCount },
       { label: 'COUNTS_TITLE', hint: 'MENU_COUNTS_HINT', icon: 'fact_check', link: '/stock/counts', permission: Permission.stockCountView },
+      { label: 'IMPORT_TITLE', hint: 'MENU_IMPORT_HINT', icon: 'table_chart', link: '/stock/import', permission: Permission.stockImport },
     ],
   },
   {

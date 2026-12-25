@@ -26,6 +26,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         SalesGet, SalesDrafts, SalesCalculate, SalesSave, SalesDelete, SalesPost,
         EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
         CountOpen, CountScan, CountStart, CountClose, CountCancel, CountList, CountGet, CountPieces,
+        ImportSetup, ImportCheck, ImportRun, ImportList, ImportPieces,
     }
 
     private static readonly Act[] ReadOnly =
@@ -45,14 +46,17 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] CountLooking = [Act.CountList, Act.CountGet, Act.CountPieces];
     private static readonly Act[] CountManaging = [.. CountScanning, Act.CountStart, Act.CountClose, Act.CountCancel, .. CountLooking];
 
+    /// <summary>Stock import (D25): the owner and the admin, nobody else.</summary>
+    private static readonly Act[] Importing = [Act.ImportSetup, Act.ImportCheck, Act.ImportRun, Act.ImportList, Act.ImportPieces];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
     /// <summary>The approved table.</summary>
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
-        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
-        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging],
+        [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging, .. Importing],
+        [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, Act.AuditHistory, Act.PuritySave, .. CountManaging, .. Importing],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning],
         [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking],
@@ -125,8 +129,8 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             {
                 Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
                 // No count has id 0, and no category: both are looked up after the permission. Nothing is really started.
-                Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces => HttpStatusCode.NotFound,
-                Act.SalesPost => HttpStatusCode.Conflict,
+                Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces or Act.ImportPieces => HttpStatusCode.NotFound,
+                Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 _ => HttpStatusCode.OK,
             };
@@ -246,6 +250,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.CountList => _http.SendJsonAsync("/api/stock/counts/list", new { }, token),
             Act.CountGet => _http.SendJsonAsync("/api/stock/counts/0", null, token, HttpMethod.Get),
             Act.CountPieces => _http.SendJsonAsync("/api/stock/counts/0/pieces", new { }, token),
+            Act.ImportSetup => _http.SendJsonAsync("/api/stock/import/setup", null, token, HttpMethod.Get),
+            Act.ImportCheck => _http.SendJsonAsync("/api/stock/import/check", null, token),
+            Act.ImportRun => _http.SendJsonAsync($"/api/stock/import?key={Guid.NewGuid()}", null, token),
+            Act.ImportList => _http.SendJsonAsync("/api/stock/import/list", new { }, token),
+            Act.ImportPieces => _http.SendJsonAsync("/api/stock/import/0/pieces", new { }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

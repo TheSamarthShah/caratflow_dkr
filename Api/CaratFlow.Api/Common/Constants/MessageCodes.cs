@@ -414,4 +414,20 @@ public static class MessageCodes
     public const string SummaryCannotSend = "SUMMARY_CANNOT_SEND";
     /// <summary>A system actor is no person: never edited, never given a login (CFD07 → 409).</summary>
     public const string UserSystemFixed = "USER_SYSTEM_FIXED";
+
+    // Stock import (Inventory/Import, migration 125, D25). The codes of its problem list are in ImportCodes.
+    /// <summary>An import never changes and is never deleted (DB guard CFS10 → 409).</summary>
+    public const string StockImportAppendOnly = "STOCK_IMPORT_APPEND_ONLY";
+    /// <summary>An import and its ENTRY movements don't agree at COMMIT (DB guard CFS11 → 409).</summary>
+    public const string StockImportIncomplete = "STOCK_IMPORT_INCOMPLETE";
+    /// <summary>The same rows were imported before in this branch (params <c>no</c>, <c>at</c> (IST), <c>by</c>, <c>pieces</c>).</summary>
+    public const string StockImportAlready = "STOCK_IMPORT_ALREADY";
+    /// <summary>The same rows were imported before in another branch (D2: no details).</summary>
+    public const string StockImportAlreadyElsewhere = "STOCK_IMPORT_ALREADY_ELSEWHERE";
+    /// <summary>A stock count is open in this branch (params <c>no</c>, <c>at</c> (IST), <c>by</c>).</summary>
+    public const string StockImportCountOpen = "STOCK_IMPORT_COUNT_OPEN";
+    /// <summary>What would be imported now is not what was checked (HTTP 409).</summary>
+    public const string StockImportCheckAgain = "STOCK_IMPORT_CHECK_AGAIN";
+    /// <summary>No such import in this branch.</summary>
+    public const string StockImportNotFound = "STOCK_IMPORT_NOT_FOUND";
 }

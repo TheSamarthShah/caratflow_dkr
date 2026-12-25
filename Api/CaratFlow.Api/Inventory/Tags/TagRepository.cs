@@ -67,9 +67,11 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
             ON CONFLICT (prefix) DO UPDATE SET last_no = inventory.tag_number_series.last_no + 1
             RETURNING last_no
             """, new { Prefix = prefix }, scope.Transaction, cancellationToken: ct));
-        // D5 format specifier pads to at least 5 digits and never truncates (SQL lpad would cut 123456 to 12345).
-        return $"{prefix}{next:D5}";
+        return FormatTagNo(prefix, next);
     }
+
+    /// <summary>D5 pads to at least 5 digits and never truncates (SQL lpad would cut 123456 to 12345).</summary>
+    public static string FormatTagNo(string prefix, long no) => $"{prefix}{no:D5}";
 
     /// <summary>The stored tag of this branch, locked for this transaction (FOR UPDATE). Null: none, or another branch's.</summary>
     public static Task<Tag?> GetForUpdateAsync(long id, long branchId, ClientWriteScope scope, CancellationToken ct) =>
