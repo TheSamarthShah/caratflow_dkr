@@ -28,6 +28,9 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
         "making_type", "making_value", "supplier_id", "cost_amount", "received_on", "remarks",
     ];
 
+    /// <summary>Who may be a tag's supplier in branch @Branch (a condition on core.parties). Shared with the stock import (D25).</summary>
+    internal const string SupplierRule = "is_supplier AND is_active AND (branch_id IS NULL OR branch_id = @Branch)";
+
     protected override long GetKey(Tag entity) => entity.Id;
 
     protected override object MapToParameters(Tag t) => new
@@ -64,9 +67,11 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
             ON CONFLICT (prefix) DO UPDATE SET last_no = inventory.tag_number_series.last_no + 1
             RETURNING last_no
             """, new { Prefix = prefix }, scope.Transaction, cancellationToken: ct));
-        // D5 format specifier pads to at least 5 digits and never truncates (SQL lpad would cut 123456 to 12345).
-        return $"{prefix}{next:D5}";
+        return FormatTagNo(prefix, next);
     }
+
+    /// <summary>D5 pads to at least 5 digits and never truncates (SQL lpad would cut 123456 to 12345).</summary>
+    public static string FormatTagNo(string prefix, long no) => $"{prefix}{no:D5}";
 
     /// <summary>The stored tag of this branch, locked for this transaction (FOR UPDATE). Null: none, or another branch's.</summary>
     public static Task<Tag?> GetForUpdateAsync(long id, long branchId, ClientWriteScope scope, CancellationToken ct) =>

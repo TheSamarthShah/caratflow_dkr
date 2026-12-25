@@ -151,6 +151,7 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
     {
         var noon = Noon(DateTimeOffset.UtcNow);
         await StartAppAsync(noon);
+        await NewRateAsync(_purity, 6000m, 5900m, noon.AddDays(-4));
         await RunAsync();
         var bill = await BillAsync(2m, "CASH");
         await CloseDayAsync(Net(bill));

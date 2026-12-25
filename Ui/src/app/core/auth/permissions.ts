@@ -40,6 +40,8 @@ export const Permission = {
   summaryView: 'summary.view',
   /** Their time, sending and the owner's phone: OWNER. */
   summarySettings: 'summary.settings',
+  /** Import the shop's stock from a CSV file, and see past imports (D25): OWNER, ADMIN. */
+  stockImport: 'stock.import',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

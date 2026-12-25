@@ -13,6 +13,9 @@ public sealed class FieldErrors
 
     public bool Any => _errors.Count > 0;
 
+    /// <summary>What was collected, for a caller that lists errors instead of throwing them (stock import, D25).</summary>
+    public IReadOnlyList<AppErrorDetail> Details => _errors;
+
     public void Add(string code, string field, object? parameters = null) =>
         _errors.Add(AppErrors.Detail(code, field, parameters));
 
