@@ -1,0 +1,25 @@
+<div class="sset-work">
+  <div class="sset-page">
+    <h2 class="sset-title">{{ 'SUMMARY_SETTINGS_TITLE' | msg }}<small>{{ branch }} · {{ 'SUMMARY_SETTINGS_BRANCH' | msg }}</small></h2>
+    @if (error(); as text) { <cf-banner kind="error" data-cf-field="settings.error">{{ text }}</cf-banner> }
+    @if (saved()) { <cf-banner kind="info" data-cf-field="settings.saved">{{ 'SUMMARY_SAVED' | msg }}</cf-banner> }
+
+    @if (stored(); as s) {
+      <!-- Said before the switch, not after it. -->
+      <cf-banner kind="info" data-cf-field="settings.silence">{{ 'SUMMARY_SILENCE' | msg }}</cf-banner>
+      <cf-banner kind="info" data-cf-field="settings.privacy">{{ 'SUMMARY_PRIVACY' | msg }}</cf-banner>
+      @if (!s.canSend) { <cf-banner kind="info" data-cf-field="settings.cannotSend">{{ 'SUMMARY_CANNOT_SEND_YET' | msg }}</cf-banner> }
+      <section class="cf-panel" data-cf-part="settings">
+        <div class="cf-panel__body">
+          <cf-form #form [entity]="entity" [layout]="layout" mode="Edit" [initial]="initial()" [(value)]="value" [messages]="formMessages()"
+            (exitEnd)="registry.run('save')" />
+          <button type="button" class="cf-btn cf-btn--primary sset-save" data-cf-action="save" [disabled]="busy()" (click)="registry.run('save')">
+            {{ 'ACTION_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+          </button>
+        </div>
+      </section>
+    }
+  </div>
+</div>
+
+<cf-status-bar class="sset-keys" [keys]="statusKeys()" [status]="[]" />

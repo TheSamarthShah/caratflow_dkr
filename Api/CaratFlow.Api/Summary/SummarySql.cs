@@ -1,0 +1,127 @@
+using CaratFlow.Api.Inventory.Counts;
+using CaratFlow.Api.Sales.Estimates;
+using CaratFlow.Api.Sales.Invoices;
+
+namespace CaratFlow.Api.Summary;
+
+/// <summary>
+/// The day summary's SQL (D23). The sums of the bills list, the day close, the estimates list and the stock counts are used as
+/// they are; only what no screen had yet (weights, old gold, discounts) is written here.
+/// </summary>
+public static class SummarySql
+{
+    /// <summary>
+    /// How far back "late" looks. A document is dated the day it is written and every day gets its summary in order, so a late
+    /// one is hours old, not weeks; the bound only keeps the search as small after ten years as in the first month.
+    /// </summary>
+    public const int LateDays = 31;
+
+    /// <summary>
+    /// What is due at a client, one row per active branch: a handful of index look-ups, asked every 30 seconds
+    /// (<c>ux_day_summary_day</c> backwards for the last day, <c>ux_cash_closing_day</c> for "closed today").
+    /// </summary>
+    public const string Due = """
+        SELECT b.id AS "BranchId", s.starts_on AS "StartsOn", l.business_day AS "LastDay", t.send_at AS "SendAt",
+               EXISTS (SELECT 1 FROM cash.closing cl WHERE cl.branch_id = b.id AND cl.business_day = @today) AS "ClosedToday"
+        FROM core.branches b
+        LEFT JOIN summary.branch_start s ON s.branch_id = b.id
+        LEFT JOIN summary.setting t ON t.branch_id = b.id
+        LEFT JOIN LATERAL (SELECT d.business_day FROM summary.day_summary d WHERE d.branch_id = b.id
+                           ORDER BY d.business_day DESC LIMIT 1) l ON TRUE
+        WHERE b.is_active
+        ORDER BY b.id
+        """;
+
+    private static string NotCounted(string kind, string id) =>
+        $"NOT EXISTS (SELECT 1 FROM summary.day_item x WHERE x.kind = '{kind}' AND x.ref_id = {id})";
+
+    /// <summary>
+    /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
+    /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
+    /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>.
+    /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
+    /// </summary>
+    public static readonly string Uncounted = $"""
+        SELECT 'BILL' AS "Kind", i.id AS "Id", i.invoice_date AS "Day"
+        FROM sales.invoice i WHERE {DrawerSums.BranchBills} AND i.invoice_date BETWEEN @lo AND @day AND {NotCounted("BILL", "i.id")}
+        UNION ALL
+        SELECT 'VOID', i.id, (i.voided_at AT TIME ZONE 'Asia/Kolkata')::date
+        FROM sales.invoice i WHERE i.branch_id = @cf_branch AND i.status = 'VOID' AND i.voided_at >= @loAt AND i.voided_at < @endAt AND {NotCounted("VOID", "i.id")}
+        UNION ALL
+        SELECT 'CLOSING', cl.id, cl.business_day
+        FROM cash.closing cl WHERE cl.branch_id = @cf_branch AND cl.business_day BETWEEN @lo AND @day AND {NotCounted("CLOSING", "cl.id")}
+        UNION ALL
+        SELECT 'COUNT', c.id, c.ended_on
+        FROM inventory.stock_count c WHERE c.branch_id = @cf_branch AND c.status <> 'OPEN' AND c.ended_on BETWEEN @lo AND @day AND {NotCounted("COUNT", "c.id")}
+        UNION ALL
+        SELECT 'ESTIMATE', e.id, e.estimate_date
+        FROM sales.estimate e WHERE e.branch_id = @cf_branch AND e.estimate_date BETWEEN @lo AND @day AND {NotCounted("ESTIMATE", "e.id")}
+        """;
+
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts ------------------------
+
+    public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
+    public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
+    public static readonly string Refunded = DrawerSums.Refunded("i.id = ANY(@voids)", "TRUE") + " ORDER BY 1";
+
+    public const string SoldWeight = """
+        SELECT p.metal_type AS "Metal", sum(l.net_wt) AS "Weight", 0::numeric AS "Amount"
+        FROM sales.invoice_line l JOIN core.metal_purities p ON p.id = l.purity_id
+        WHERE l.invoice_id = ANY(@sold) GROUP BY p.metal_type ORDER BY 1
+        """;
+
+    public const string OldGold = """
+        SELECT o.metal_type AS "Metal", sum(o.net_wt) AS "Weight", sum(o.amount) AS "Amount"
+        FROM sales.invoice_old_gold o WHERE o.invoice_id = ANY(@sold) GROUP BY o.metal_type ORDER BY 1
+        """;
+
+    public const string Discounts = """
+        SELECT i.id AS "BillId", i.invoice_no AS "BillNo", d.amount AS "Amount",
+               (SELECT u.full_name FROM core.users u WHERE u.id = i.posted_by) AS "By"
+        FROM (SELECT l.invoice_id, sum(l.discount_amount) AS amount FROM sales.invoice_line l
+              WHERE l.invoice_id = ANY(@sold) GROUP BY l.invoice_id) d
+        JOIN sales.invoice i ON i.id = d.invoice_id
+        WHERE d.amount > @limit ORDER BY d.amount DESC, i.id
+        """;
+
+    public const string Voids = """
+        SELECT i.id AS "BillId", i.invoice_no AS "BillNo", i.invoice_date AS "BillDate", i.net_payable AS "Net",
+               (SELECT u.full_name FROM core.users u WHERE u.id = i.voided_by) AS "By"
+        FROM sales.invoice i WHERE i.id = ANY(@voids) ORDER BY i.voided_at, i.id
+        """;
+
+    public static readonly string Estimates = $"""
+        SELECT count(*)::int, (count(*) FILTER (WHERE {EstimateStatus.NeverBilled}))::int
+        FROM {EstimateStatus.From} WHERE e.id = ANY(@estimates)
+        """;
+
+    /// <summary>The stored result of an ended count (D20): the same rows its own page shows.</summary>
+    public static readonly string Missing = $"""
+        SELECT c.id AS "Id", c.status = '{StockCountStatus.Cancelled}' AS "Cancelled", COALESCE(m.pieces, 0) AS "Missing",
+               COALESCE(m.weight, 0) AS "MissingWeight", (SELECT u.full_name FROM core.users u WHERE u.id = c.ended_by) AS "By"
+        FROM inventory.stock_count c
+        LEFT JOIN LATERAL (SELECT count(*)::int AS pieces, sum(net_wt) AS weight
+                           FROM ({StockCountSql.Stored.Replace("@Count", "c.id", StringComparison.Ordinal)}) r
+                           WHERE r.outcome = '{CountOutcome.Missing}') m ON TRUE
+        WHERE c.id = ANY(@counts) ORDER BY c.id
+        """;
+
+    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.)</summary>
+    public const string HasEntries =
+        "SELECT EXISTS (SELECT 1 FROM cash.movement m WHERE m.branch_id = @cf_branch AND m.business_day = @day AND m.closing_id IS NULL)";
+
+    /// <summary>
+    /// What became of the message before this one. MISSED: messages are sent here, but that summary was written so late
+    /// (the server was off) that none was made for it.
+    /// </summary>
+    public const string Previous = """
+        SELECT d.business_day AS "Day",
+               CASE WHEN m.id IS NULL THEN 'MISSED' WHEN m.status = 'SENDING' THEN 'WAITING' ELSE m.status END AS "State"
+        FROM summary.day_summary d LEFT JOIN summary.message m ON m.summary_id = d.id
+        WHERE d.branch_id = @cf_branch AND d.business_day = @day - 1
+          AND (m.status <> 'SENT'
+               OR (m.id IS NULL AND d.written_because = 'LATER'
+                   AND EXISTS (SELECT 1 FROM summary.message o WHERE o.branch_id = d.branch_id AND o.summary_id < d.id)))
+        """;
+}

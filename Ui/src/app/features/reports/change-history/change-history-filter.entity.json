@@ -22,7 +22,8 @@
         { "code": "sales.invoice_refund", "label": "AUDIT_TABLE_INVOICE_REFUNDS" },
         { "code": "cash.movement", "label": "AUDIT_TABLE_CASH_ENTRIES" },
         { "code": "cash.count", "label": "AUDIT_TABLE_CASH_COUNTS" },
-        { "code": "cash.closing", "label": "AUDIT_TABLE_CASH_CLOSINGS" }
+        { "code": "cash.closing", "label": "AUDIT_TABLE_CASH_CLOSINGS" },
+        { "code": "summary.setting", "label": "AUDIT_TABLE_SUMMARY_SETTING" }
       ]
     },
     { "name": "rowKey", "label": "AUDIT_RECORD", "type": "text", "maxLength": 100, "hint": "AUDIT_RECORD_HINT" },

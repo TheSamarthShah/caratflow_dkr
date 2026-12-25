@@ -36,6 +36,10 @@ export const Permission = {
   cashView: 'cash.view',
   /** Taken to the bank or by the owner, also at closing: OWNER, ADMIN, MANAGER. */
   cashTakeOut: 'cash.takeOut',
+  /** The evening summaries of this branch (D23): OWNER, ADMIN. */
+  summaryView: 'summary.view',
+  /** Their time, sending and the owner's phone: OWNER. */
+  summarySettings: 'summary.settings',
 } as const;
 
 /** `typeof Permission[keyof typeof Permission]`: the union of the string values above ('rates.view' | …). */

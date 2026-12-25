@@ -25,6 +25,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D19 | Estimates | See **D19 in detail** below. A price without a sale (migration 118): own tables and numbers (`PPPP/EYYYY/NNNNNN`), stored as shown, never changed or deleted, no paid amount anywhere, no tag claimed. Priced only by `InvoicePricer`. Turning one into a bill opens a new bill at today's rate and shows old and new total; the bill keeps `estimate_id`. The owner can list estimates whose pieces were never billed. |
 | D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
 | D21 | Day close | See **D21 in detail** below. At the end of the day the drawer is counted and CaratFlow says whether it is right (migration 120, schema `cash`). Cash without a bill, counts and closings are append-only; a mistake is corrected by an opposite entry. Expected = opening + late cash + cash on bills − cash given back + other cash in − cash out, from the bills list's own sums (`DrawerSums`). The count is blind: the browser has no expected amount until the server answers the count. One closing per branch and day, never changed; the next opening is what was counted less what was taken out. One drawer per branch. |
+| D23 | Evening summary | See **D23 in detail** below. Every evening the owner gets the day in a few lines, on a page and ready to be sent (migration 123, schema `summary`). Written by a worker when the day is closed, or at the shop's time; once per branch and day, never changed. What comes later is in the next one, named as late: found by "in no summary yet", never by clocks. An outbox sends it at most once. Senders today: `off` and a test folder; no WhatsApp yet. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -54,6 +55,8 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Count the drawer and close the day; record opening money (first day only), money added, small expenses and other cash; correct an entry (`cash.count`, D21) | ✓ | ✓ | ✓ | ✓ | |
 | Record money taken to the bank or by the owner, also at the closing (`cash.takeOut`, D21) | ✓ | ✓ | ✓ | | |
 | List the days, every count and difference, print a day; see the bills list's cash sums for days not yet closed (`cash.view`, D21) | ✓ | ✓ | ✓ | | ✓ |
+| Read the day summaries (`summary.view`, D23) | ✓ | ✓ | | | |
+| Change their settings: time, discount limit, sending, phone (`summary.settings`, D23) | ✓ | | | | |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -121,7 +124,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 - **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
 
 ### Where
-- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`. Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`, and (migration 123) `summary.setting` (`owner_phone` hidden). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
 - Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason), the other three stock count tables (append-only, D20) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
@@ -174,8 +177,8 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21) | SELECT, INSERT |
-| Client | `inventory.stock_count` (D20) | SELECT, INSERT, UPDATE |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23) | SELECT, INSERT |
+| Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
 | Control | `control.client` | SELECT (clients are created and migrated by the CLI) |
@@ -668,3 +671,57 @@ Enough for now. Several drawers would need: a `drawer_id` on payments and refund
 ### Known limits
 - The business day is the server's IST date at the moment of the write; a bill begun before midnight and posted after belongs to the new day.
 - The bills list hides cash only from its sums (the CASH rows and net payable); anything that adds up bills (an export, a report) must do the same. Checked for what a cashier can open today: reports (rate history averages rates, change history has no totals), the estimates list (no sums), the closing screen (no expected amount before the count) and cash entries (today's and yesterday's entries, no bill money). None adds up a day's bills.
+
+## D23 in detail: the owner's evening summary (migration 123)
+
+One branch, one day, a few lines: on a page (`/summary`) and as the text of one message. Code: `Summary/`, schema `summary`, screens `features/summary`. No AI in it.
+
+### What it says
+- Sales (bills, amount, weight per metal), received per payment mode, voids (bill, date, amount, by whom), paid back for voids, old metal taken in, discounts above the shop's limit (rupees per bill, ₹2,000 unless changed), estimates made and never billed, the closing (difference, how often counted) or "not closed", and stock counts ended that day: missing pieces, or cancelled.
+- **Order**: what needs attention, then what came late, then the day. A quiet day is three lines.
+- **The existing sums**: `DrawerSums` (bills list, day close), `EstimateStatus.NeverBilled` (estimates list), `StockCountSql.Stored` (the count's own page). Only weights, old metal and discounts are new SQL, because no screen had them. A voided bill's money is in "Received", as on the bills list; what was given back has its own line.
+- **Numbers and codes are stored, not sentences** (`day_summary.content`, with a version). `SummaryLines` makes the lines, for the page and for the message, so the two can't differ. "Never billed" is what was true when the summary was written.
+- **No customer data**: no name, phone or PAN is read. Staff names are.
+- **The reason of a void is not stored and not sent.** People type customers' names into it, and this table can never be changed. The page reads it from the bill, each time.
+- The message has at most 1,024 characters (WhatsApp's longest template text). At most 4 attention and 3 late lines, then "More on the summary page: N". No line is cut in the middle.
+
+### When
+- `SummaryWorker` looks every 30 seconds: one cheap query per client (index look-ups per branch). Due is: the day is closed, or the shop's time has come (22:30 unless changed; 12:00 to 23:55).
+- **Once per branch and day, never changed**: UNIQUE (branch, day), and triggers refuse UPDATE, DELETE and TRUNCATE (`CFD01`). Days have no gaps (`CFD02`).
+- **Start day**: written per branch when the worker first sees it (`summary.branch_start`). Nothing older is ever counted, so a branch with years of bills starts with a normal first summary.
+- **Late**: `summary.day_item` holds every bill, void, closing, count and estimate a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
+- **Fast after years**: the search covers at most 31 days and never goes before the start day. Per kind it uses `idx_sales_invoice_branch_date`, `idx_sales_invoice_voided`, `ux_cash_closing_day`, `idx_stock_count_branch`, `idx_sales_estimate_branch_date`, and then the primary key of `day_item`. A test checks that the plan can use them.
+
+| Case | What happens |
+|---|---|
+| The API restarts | Nothing is remembered in the program; the next run reads what is due |
+| Two API instances | Both may start; the second insert fails on UNIQUE (branch, day) and that instance goes on |
+| Server off at that hour, back the same day | Written at the first run |
+| Server off for days | The missing days are written in order, 7 per run. Only yesterday and today get a message; the next one says that one is missing |
+| The day is closed after the summary was written | The closing is in the next summary, as late |
+| An error in one branch or client | Logged; the others go on |
+
+### Nobody is signed in there
+The worker gets client and branch explicitly, never from a request. It writes as `SYSTEM:SUMMARY` (client seed 003): role SYSTEM, inactive, no login in the control DB, hidden from the staff list. A trigger refuses to change it or to make it active (`CFD07`).
+
+### Sending
+- **Off until the owner switches it on**, per branch. The settings page says that the shop's figures and staff names then go to WhatsApp (Meta).
+- **Senders** (`ISummarySender`): `off` (default) and `folder` (one text file per message, without the phone number; refused outside Development and tests). With `off`, sending can't be switched on. There is no WhatsApp connection yet: `docs/whatsapp-options.md`.
+- **Outbox** (`summary.message`): WAITING → SENDING → SENT, GIVEN_UP or UNKNOWN. An ended message never changes, nor does any text (`CFD04`). Every try is a row in `message_event`.
+- **Never twice**: a try is claimed and committed before anything is sent. If the API stops in the middle, the claim runs out after 5 minutes and the sender is asked what became of the message (`FindAsync`). "Not sent": it is tried again. "Can't tell": UNKNOWN, and never repeated. A missing message is better than two.
+- **Failures** wait 1, 5, 15 and 60 minutes, then 3 hours each; given up after 24 hours and shown on the page.
+- **Silence means something is wrong**: a quiet day is written and sent too, and the settings page says so. If yesterday's message was given up, is uncertain, still waits or was never made, today's first line says so.
+- **Phone**: Indian mobile, typed twice when it changes. It stands only in `summary.setting`, hidden in the change history, read at the moment of sending, never in a message row, an error or a log.
+
+### Rights
+Table in D14. This branch only. The database also refuses settings written by anybody but an active OWNER (`CFD05`).
+
+### Where an AI sentence could go later
+In `SummaryJob.WriteAsync`, between storing the summary and creating the message: one sentence made from the stored numbers, in its own column, marked as AI on the page and in the message, behind the `ai` module switch. The lines stay as they are, so without AI nothing is lost, and a slow or failing AI must never hold the message back. It would send the shop's figures to one more company: the owner needs a second switch for that.
+
+### Known limits
+- **Two instances need clocks that agree** to a few minutes: claims are compared with the API's clock. More than 5 minutes apart, one could ask about a message the other is still sending.
+- **The phone is typed twice, not proven.** A real sender must first send a code to it.
+- **UNKNOWN is never repeated**, so that evening's message may be missing. The page and the next message say so.
+- A void is dated by the database's clock, which the tests can't move: around midnight only bills are tested.
+- Texts are English until the languages branch is merged; the message is written in English (`SummaryMessageText.Language`).

@@ -104,7 +104,7 @@ public sealed partial class EstimateList(IClientDb db, IClientContext context, T
             p.Add("f_status", status);
             where.Add($"({EstimateStatus.Sql}) = @f_status");
         }
-        if (r.NeverBilled is true) where.Add("pc.billed < pc.pieces");
+        if (r.NeverBilled is true) where.Add(EstimateStatus.NeverBilled);
 
         // A number or tag finds an estimate whatever its date; a person or "never billed" looks a year back by default.
         DateOnly? from = null, to = null;

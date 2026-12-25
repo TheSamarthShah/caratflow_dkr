@@ -1,0 +1,46 @@
+// Read on a phone first: one column, 16px text, lines at least 48px high to tap. On a PC the column stays narrow.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.sday-work { flex: 1; min-height: 0; overflow: auto; padding: var(--cf-space-2); }
+.sday-page { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--cf-space-3); font: 400 16px/22px var(--font-sans); }
+
+.sday-days { display: flex; align-items: center; justify-content: space-between; }
+.sday-step {
+  display: grid; place-items: center; width: 48px; height: 48px; flex: none;
+  border: 1px solid var(--cf-line-strong); border-radius: var(--cf-radius-md); background: var(--cf-surface); color: var(--cf-ink); cursor: pointer;
+  &:disabled { opacity: 0.35; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--cf-primary); outline-offset: 2px; }
+}
+// The icon font holds only chevron_right; turned round it points back.
+.sday-back { transform: rotate(180deg); }
+.sday-title {
+  margin: 0; text-align: center; font-size: 20px; line-height: 26px; min-height: 44px; overflow-wrap: anywhere;
+  small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--cf-ink-muted); }
+}
+
+.sday-section {
+  overflow: hidden;
+  h3 { display: flex; align-items: center; gap: var(--cf-space-1); margin: 0; padding: var(--cf-space-2) var(--cf-space-3); font-size: 14px; line-height: 20px; color: var(--cf-ink-muted); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  > p, details { margin: 0; padding: 0 var(--cf-space-3) var(--cf-space-3); }
+  // Keeps the browser's own arrow, which shows that the text opens (display: flex would remove it).
+  summary { padding: 11px 0; line-height: 22px; cursor: pointer; }
+}
+.sday-attention {
+  border-color: var(--cf-error);
+  h3 { color: var(--cf-error); background: var(--cf-error-soft); }
+}
+.sday-line {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--cf-space-2);
+  min-height: 48px; padding: var(--cf-space-2) var(--cf-space-3); border-top: 1px solid var(--cf-line);
+  color: var(--cf-ink); text-decoration: none; font-variant-numeric: tabular-nums;
+  span { min-width: 0; overflow-wrap: anywhere; }
+  small { display: block; color: var(--cf-ink-muted); font-size: 14px; }
+  mat-icon { flex: none; color: var(--cf-ink-subtle); }
+  &:hover { background: var(--cf-primary-soft); }
+  &:focus-visible { outline: 2px solid var(--cf-primary); outline-offset: -2px; }
+}
+.sday-body { white-space: pre-line; margin: 0; overflow-wrap: anywhere; }
+.sday-written { margin: 0; padding: 0 var(--cf-space-3); font-size: 13px; line-height: 18px; color: var(--cf-ink-muted); }
+
+// No keyboard, no key hints.
+@media (max-width: 600px) { .sday-keys { display: none; } }

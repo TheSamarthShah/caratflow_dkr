@@ -53,6 +53,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
   {
     label: 'MENU_GROUP_REPORTS',
     items: [
+      { label: 'SUMMARY_TITLE', hint: 'MENU_SUMMARY_HINT', icon: 'bar_chart', link: '/summary', permission: Permission.summaryView },
       { label: 'RATE_HISTORY_TITLE', hint: 'MENU_RATE_HISTORY_HINT', icon: 'query_stats', link: '/s/rate-history' },
       { label: 'CHANGE_HISTORY_TITLE', hint: 'MENU_CHANGE_HISTORY_HINT', icon: 'history', link: '/s/change-history', permission: Permission.auditView },
     ],
@@ -72,6 +73,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
     items: [
       { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
       { label: 'BRANCH_TITLE', hint: 'MENU_BRANCH_HINT', icon: 'storefront', link: '/s/branch', permission: Permission.branchesManage },
+      { label: 'SUMMARY_SETTINGS_TITLE', hint: 'MENU_SUMMARY_SETTINGS_HINT', icon: 'edit', link: '/summary/settings', permission: Permission.summarySettings },
     ],
   },
   ...(isDevMode()

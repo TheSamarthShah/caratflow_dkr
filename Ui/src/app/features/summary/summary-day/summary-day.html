@@ -1,0 +1,49 @@
+<div class="sday-work">
+  <div class="sday-page">
+    <nav class="sday-days" [attr.aria-label]="'SUMMARY_TITLE' | msg">
+      <button type="button" class="sday-step" data-cf-action="previous" [disabled]="!data()?.previous" [attr.aria-label]="'SUMMARY_PREVIOUS_DAY' | msg"
+        [title]="keys.previous" (click)="registry.run('previous')">
+        <mat-icon fontSet="material-symbols-outlined" class="sday-back">chevron_right</mat-icon>
+      </button>
+      <h2 class="sday-title"><span data-cf-field="summary.day">{{ view()?.title }}</span><small>{{ 'SUMMARY_TITLE' | msg }} · {{ branch }}</small></h2>
+      <button type="button" class="sday-step" data-cf-action="next" [disabled]="!data()?.next" [attr.aria-label]="'SUMMARY_NEXT_DAY' | msg"
+        [title]="keys.next" (click)="registry.run('next')">
+        <mat-icon fontSet="material-symbols-outlined">chevron_right</mat-icon>
+      </button>
+    </nav>
+
+    @if (error(); as text) { <cf-banner kind="error" data-cf-field="summary.error">{{ text }}</cf-banner> }
+    @if (view(); as v) {
+      @if (v.missing; as m) { <cf-banner [kind]="m.kind" data-cf-field="summary.missing">{{ m.text }}</cf-banner> }
+
+      @for (s of v.sections; track s.section) {
+        <section class="cf-panel sday-section" [class.sday-attention]="s.section === 'ATTENTION'" [attr.data-cf-part]="s.section">
+          <h3>@if (s.section === 'ATTENTION') { <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">warning</mat-icon> }{{ s.title }}</h3>
+          <ul>
+            @for (line of s.lines; track $index) {
+              <li>
+                <a class="sday-line" [routerLink]="line.route" (click)="prepare(line.link)" [attr.data-cf-action]="'open-' + line.link.kind">
+                  <span>{{ line.text }}@if (line.reason) { <small data-cf-field="summary.voidReason">{{ 'SUMMARY_VOID_REASON' | msg: { reason: line.reason } }}</small> }</span>
+                  <mat-icon fontSet="material-symbols-outlined">chevron_right</mat-icon>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (v.message; as m) {
+        <section class="cf-panel sday-section" [class.sday-attention]="m.bad" data-cf-part="message">
+          <h3>{{ 'SUMMARY_MESSAGE' | msg }}</h3>
+          <p data-cf-field="summary.message">{{ m.text }}</p>
+          @if (m.body) {
+            <details><summary>{{ 'SUMMARY_MESSAGE_TEXT' | msg }}</summary><p class="sday-body">{{ m.body }}</p></details>
+          }
+        </section>
+      }
+      @if (v.written) { <p class="sday-written" data-cf-field="summary.written">{{ v.written }}</p> }
+    }
+  </div>
+</div>
+
+<cf-status-bar class="sday-keys" [keys]="statusKeys()" [status]="[]" />
