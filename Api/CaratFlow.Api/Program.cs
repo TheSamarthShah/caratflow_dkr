@@ -147,6 +147,7 @@ try
         });
     });
     builder.Services.AddControllers();
+    builder.Services.AddClientLogLimit(); // per-address limit on the open client-log endpoint
 
     var app = builder.Build();
 
@@ -179,6 +180,7 @@ try
     });
 
     app.UseCors("UiPolicy");
+    app.UseRateLimiter(); // after forwarded headers: counts per real client address
     app.UseExceptionHandler();
     app.UseAuthentication();
     app.UseMiddleware<ClientStatusMiddleware>(); // suspended client → 403 on every authenticated request

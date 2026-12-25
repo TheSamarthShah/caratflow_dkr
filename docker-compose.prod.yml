@@ -1,8 +1,18 @@
+# Log size limit for every service (Docker's json-file driver): at most 3 files of 10 MB each, so 30 MB per service
+# and 180 MB for all six. The API also writes its own file inside its container (nlog.config: 50 MB, 10 old files
+# kept, 550 MB at most), so all the logs together stay under about 730 MB.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:18-alpine
     container_name: caratflow_db
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -25,6 +35,7 @@ services:
     image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
     container_name: caratflow_migrate
     restart: "no"
+    logging: *default-logging
     command: ["migrate", "clients"]
     environment:
       # (These connection strings still show in `docker inspect`: moving them to secret files is a later change.)
@@ -45,6 +56,7 @@ services:
     image: ${DOCKERHUB_USER}/caratflow:api-${APP_VERSION}
     container_name: caratflow_api
     restart: unless-stopped
+    logging: *default-logging
     environment:
       # D17: the API runs as caratflow_app (owns nothing). It never gets the owner password; startup only
       # checks the login, its grants and that `migrate` has run, and refuses to start otherwise.
@@ -80,6 +92,7 @@ services:
     image: postgres:18-alpine
     container_name: caratflow_backup
     restart: unless-stopped
+    logging: *default-logging
     entrypoint: ["/bin/sh", "/ops/schedule.sh"]
     command: ["schedule"]
     environment:
@@ -120,6 +133,7 @@ services:
     image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
     container_name: caratflow_offsite
     restart: unless-stopped
+    logging: *default-logging
     entrypoint: ["/bin/sh", "/offsite/offsite.sh"]
     command: ["schedule"]
     environment:
@@ -153,6 +167,7 @@ services:
     image: ${DOCKERHUB_USER}/caratflow:ui-${APP_VERSION}
     container_name: caratflow_ui
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - api
     environment:

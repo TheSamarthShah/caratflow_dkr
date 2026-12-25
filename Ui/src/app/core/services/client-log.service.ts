@@ -6,6 +6,9 @@ import { SKIP_GLOBAL_ERROR } from '../interceptors/skip-global-error';
 import { ApiResponse } from '../models/api.model';
 import { MessageService } from './message.service';
 
+const MESSAGE_MAX = 1000;
+const STACK_MAX = 4000;
+
 @Injectable({ providedIn: 'root' })
 export class ClientLogService {
   private readonly http = inject(HttpClient);
@@ -86,10 +89,10 @@ export class ClientLogService {
         `${environment.apiBaseUrl}/common/client-log`,
         {
           clientTraceId,
-          message,
-          stackTrace: stack,
-          url: window.location.href,
-          userAgent: navigator.userAgent,
+          // Short, and no query string or fragment (search text, a customer's name). The server cuts and masks again.
+          message: message.slice(0, MESSAGE_MAX),
+          stackTrace: stack?.slice(0, STACK_MAX),
+          url: `${location.origin}${location.pathname}`,
           context,
         },
         { context: new HttpContext().set(SKIP_GLOBAL_ERROR, true) }
@@ -119,14 +122,12 @@ export class ClientLogService {
     );
   }
 
+  /** Never the contents of an object: it may be a customer, a bill or a token. Only what kind of thing it was. */
   private stringifyArg(arg: unknown): string {
     if (arg instanceof Error) return arg.message || arg.name;
     if (typeof arg === 'string') return arg;
-    try {
-      return JSON.stringify(arg);
-    } catch {
-      return String(arg);
-    }
+    if (arg === null || typeof arg !== 'object') return String(arg);
+    return `[${(arg as object).constructor?.name || 'Object'}]`;
   }
 
   private extractDetails(error: unknown): { message: string; stack?: string } {

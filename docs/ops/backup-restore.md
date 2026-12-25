@@ -98,6 +98,7 @@ Drill on throwaway containers, 23 Dec 2026, with the dev demo data and 1 posted 
   - Fingerprinted files are cached for a year (`immutable`); `index.html` and the other files are `no-cache`.
   - A missing script is a 404, never index.html.
   - `nosniff`, `frame-ancestors 'none'` + `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+  - A request limit per address on `api/auth/login`, `refresh` and `password/expired`: 60 a minute, burst 40, then 429 (D14).
 - **Proposed only, not switched on:**
   - **CSP.** A starting point: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
     - Angular puts inline styles on components, hence `'unsafe-inline'` for styles.
@@ -105,3 +106,9 @@ Drill on throwaway containers, 23 Dec 2026, with the dev demo data and 1 posted 
   - **HSTS.** `Strict-Transport-Security: max-age=31536000` is for a real certificate on a real host name only.
     - Start with `max-age=300`, raise it once nothing breaks.
     - Never use it on `localhost`/IP addresses or with a self-signed certificate. Never add `preload` unless the whole domain is HTTPS for good.
+
+## Log sizes (disk)
+- Every service in `docker-compose.prod.yml` has a log limit (`x-logging`: json-file, 3 files of 10 MB): at most 30 MB per service, **180 MB** for all six.
+- The API also writes `/var/CaratFlow/logs/caratflowLogs.log` inside its container (`nlog.config`: 50 MB, 10 old files kept): at most **550 MB**.
+- All together: under about **730 MB**. The database's own files and the backups are not logs and are not in this number.
+- `POST api/common/client-log` (browser errors, open without sign-in): body at most 16 KB, 30 reports a minute per address, then 429. Fields are cut short and written on one line; tokens, passwords, PAN, phone and Aadhaar numbers, e-mail addresses and the page's query string are masked or left out.

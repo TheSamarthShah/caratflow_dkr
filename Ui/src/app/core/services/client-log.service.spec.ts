@@ -76,3 +76,17 @@ it('only that exact failure counts as seen: a copy with the same content does no
   http.expectOne(LOG);
   expect(applicationError()).toBe(true);
 });
+
+it('what is sent: the page without its query, no user agent, no contents of objects, short fields', () => {
+  history.replaceState(null, '', '/sales/bill?customer=Ravi#x');
+  console.error('save failed', { name: 'Ravi Kumar', phone: '9876543210' }, new Error('x'.repeat(5000)));
+  const body = http.expectOne(LOG).request.body as Record<string, string | undefined>;
+  expect(body['url']).toBe(`${location.origin}/sales/bill`);
+  expect(body['userAgent']).toBeUndefined();
+  expect(body['message']).not.toContain('Ravi');
+  expect(body['message']).not.toContain('9876543210');
+  expect(body['message']).toContain('[Object]');
+  expect(body['message']!.length).toBeLessThanOrEqual(1000);
+  expect(body['stackTrace']!.length).toBeLessThanOrEqual(4000);
+  history.replaceState(null, '', '/');
+});
