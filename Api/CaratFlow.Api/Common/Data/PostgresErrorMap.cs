@@ -95,6 +95,19 @@ public static class PostgresErrorMap
     /// <summary>A system actor in core.users changed, activated or deleted (migration 123).</summary>
     public const string SystemUserFixed = "CFD07";
 
+    /// <summary>ledger.account_entry, receipt, receipt_bill: UPDATE, DELETE or TRUNCATE refused (migration 124, D24).</summary>
+    public const string AccountAppendOnly = "CFL01";
+    /// <summary>An account row or receipt by a role that may not write it (migration 124).</summary>
+    public const string AccountRoleNotAllowed = "CFL02";
+    /// <summary>A correction that is not the opposite of an uncorrected row (migration 124).</summary>
+    public const string AccountCorrectionInvalid = "CFL03";
+    /// <summary>A second valid opening balance for one customer (migration 124).</summary>
+    public const string OpeningExists = "CFL04";
+    /// <summary>A receipt without its account row, or one that differs or names something else (partly at COMMIT; migration 124).</summary>
+    public const string AccountReceiptMismatch = "CFL05";
+    /// <summary>Above the customer's limit, or more paid back than their credit (migration 124; the services check first).</summary>
+    public const string AccountMoved = "CFL06";
+
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
         SummaryAppendOnly or SummaryDayOrder or SummaryItemsLate or SummaryMessageFinal =>
@@ -135,6 +148,12 @@ public static class PostgresErrorMap
         VoidReasonRequired => new AppException(MessageCodes.VoidReasonRequired, StatusCodes.Status422UnprocessableEntity, field: "reason", innerException: ex),
         VoidOwnerOnly => new AppException(MessageCodes.VoidOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),
         AddOnly => new AppException(MessageCodes.RateAddOnly, StatusCodes.Status409Conflict, innerException: ex),
+        AccountAppendOnly => new AppException(MessageCodes.AccountAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        AccountRoleNotAllowed => new AppException(MessageCodes.AccountRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
+        AccountCorrectionInvalid => new AppException(MessageCodes.AccountCorrectionInvalid, StatusCodes.Status422UnprocessableEntity, innerException: ex),
+        OpeningExists => new AppException(MessageCodes.OpeningExists, StatusCodes.Status409Conflict, innerException: ex),
+        AccountReceiptMismatch => new AppException(MessageCodes.AccountReceiptMismatch, StatusCodes.Status409Conflict, innerException: ex),
+        AccountMoved => new AppException(MessageCodes.AccountMoved, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

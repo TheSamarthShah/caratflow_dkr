@@ -18,8 +18,8 @@ public static class BillComplianceChecker
     /// neither can't be recognised, so only this bill is checked; that is why <see cref="BillComplianceSettings.CashNeedsPhoneFrom"/> exists.
     /// </param>
     /// <remarks>
-    /// Section 186 also counts cash for ONE transaction taken on different days. All payments here are taken at POST, so
-    /// that can't happen yet; later receipts against a bill's balance will need their own check.
+    /// Section 186 also counts cash for ONE transaction taken on different days: receipts, and credit used by a bill with a
+    /// balance. That is <see cref="CashLimitCheck.OneBill"/>, checked where the customer's account is written (D24).
     /// </remarks>
     public static IReadOnlyList<AppErrorDetail> Check(
         BillTotals totals, IEnumerable<BillPayment> payments, BillBuyer buyer, decimal earlierCashToday, BillComplianceSettings settings)
@@ -28,11 +28,7 @@ public static class BillComplianceChecker
 
         // A bill that takes no cash is fine, whatever was taken earlier.
         var cash = payments.Where(p => p.Mode == PaymentModes.Cash).Sum(p => p.Amount);
-        if (cash > 0 && earlierCashToday + cash >= settings.CashPerPersonPerDayLimit)
-        {
-            problems.Add(AppErrors.Detail(MessageCodes.CashLimitReached, "payments",
-                new { limit = settings.CashPerPersonPerDayLimit, earlier = earlierCashToday, cash }));
-        }
+        if (CashLimitCheck.OneDay(earlierCashToday, cash, settings) is { } tooMuchCash) problems.Add(tooMuchCash);
 
         if (cash > 0 && cash >= settings.CashNeedsPhoneFrom && !buyer.HasPartyOrPhone)
         {

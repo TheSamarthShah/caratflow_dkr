@@ -42,6 +42,10 @@ public static class AppRoleCheck
         ["summary.message_event"] = [Select, Insert],
         ["summary.message"] = [Select, Insert, Update],     // D23: only its state moves
         ["summary.setting"] = [Select, Insert, Update],
+        ["ledger.account_entry"] = [Select, Insert],        // D24: append-only (client script 124)
+        ["ledger.receipt"] = [Select, Insert],
+        ["ledger.receipt_bill"] = [Select, Insert],
+        ["ledger.receipt_number_series"] = [Select, Insert, Update],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

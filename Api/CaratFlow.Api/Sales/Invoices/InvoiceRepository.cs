@@ -26,7 +26,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     [
         "invoice_date", "party_id", "cust_name", "cust_phone", "cust_address", "cust_state_code", "cust_gstin", "is_inter_state",
         "tax_rule_version", "taxable_total", "cgst_total", "sgst_total", "igst_total", "invoice_total", "old_gold_total",
-        "round_off", "net_payable", "paid_total",
+        "round_off", "net_payable", "paid_total", "rest_on_udhaar",
     ];
 
     protected override string TableName => "sales.invoice";
@@ -67,6 +67,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
         round_off = i.RoundOff,
         net_payable = i.NetPayable,
         paid_total = i.PaidTotal,
+        rest_on_udhaar = i.RestOnUdhaar,
     };
 
     // ---- draft writes (inside the caller's transaction) ------------------------------------------------------
@@ -353,6 +354,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             Void = voided,
             EstimateId = h.EstimateId,
             EstimateNo = h.EstimateNo,
+            RestOnUdhaar = h.RestOnUdhaar,
         };
     }
 

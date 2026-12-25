@@ -282,7 +282,8 @@ public sealed class InvoiceService(
         errors.ThrowIfAny();
 
         return new PricingInput(
-            lines.Select(l => new ScannedLine(l.TagId!.Value, l.TagRowVersion!.Value, l.DiscountAmount ?? 0)).ToList(), metals, paid);
+            lines.Select(l => new ScannedLine(l.TagId!.Value, l.TagRowVersion!.Value, l.DiscountAmount ?? 0)).ToList(), metals, paid,
+            request.RestOnUdhaar);
     }
 
     /// <summary>A missing list is empty; JSON <c>[null]</c> and an absurd number of rows are refused.</summary>

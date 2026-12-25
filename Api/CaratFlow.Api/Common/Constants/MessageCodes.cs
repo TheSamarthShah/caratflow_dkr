@@ -414,4 +414,44 @@ public static class MessageCodes
     public const string SummaryCannotSend = "SUMMARY_CANNOT_SEND";
     /// <summary>A system actor is no person: never edited, never given a login (CFD07 → 409).</summary>
     public const string UserSystemFixed = "USER_SYSTEM_FIXED";
+
+    // Udhaar (Ledger, migration 124, D24)
+    /// <summary>Account rows and receipts never change (DB guard CFL01 → 409).</summary>
+    public const string AccountAppendOnly = "ACCOUNT_APPEND_ONLY";
+    /// <summary>A row the user's role may not write (DB guard CFL02 → 403).</summary>
+    public const string AccountRoleNotAllowed = "ACCOUNT_ROLE_NOT_ALLOWED";
+    /// <summary>A correction must be the exact opposite of something that is not itself a correction (CFL03).</summary>
+    public const string AccountCorrectionInvalid = "ACCOUNT_CORRECTION_INVALID";
+    /// <summary>The customer has a valid opening balance: correct that one first (CFL04 → 409).</summary>
+    public const string OpeningExists = "OPENING_EXISTS";
+    /// <summary>A receipt and its account row differ, or it names what is no open debt of this customer (CFL05 → 409).</summary>
+    public const string AccountReceiptMismatch = "ACCOUNT_RECEIPT_MISMATCH";
+    /// <summary>The account moved meanwhile: over the limit, or more paid back than there is (backstop CFL06 → 409).</summary>
+    public const string AccountMoved = "ACCOUNT_MOVED";
+    /// <summary>Rest on udhaar without a known customer (field <c>partyId</c>).</summary>
+    public const string UdhaarNeedsParty = "UDHAAR_NEEDS_PARTY";
+    /// <summary>Above the customer's limit (params <c>owes</c>, <c>rest</c>, <c>after</c>, <c>limit</c>, <c>over</c>).</summary>
+    public const string UdhaarOverLimit = "UDHAAR_OVER_LIMIT";
+    /// <summary>Section 186: cash for the bill being posted, with the cash credit it uses (params <c>limit</c>, <c>total</c>).</summary>
+    public const string CashThisBillLimitReached = "CASH_THIS_BILL_LIMIT_REACHED";
+    /// <summary>Section 186: cash for one bill on all days (params <c>limit</c>, <c>total</c>, <c>bill</c>).</summary>
+    public const string CashBillLimitReached = "CASH_BILL_LIMIT_REACHED";
+    /// <summary>A customer with a balance can't be deactivated (field <c>isActive</c>, params <c>balance</c>).</summary>
+    public const string PartyHasBalance = "PARTY_HAS_BALANCE";
+    /// <summary>More than the customer owes: confirm that the rest is kept as credit (field <c>keepAsCredit</c>, params <c>owes</c>, <c>extra</c>).</summary>
+    public const string ReceiptMoreThanOwed = "RECEIPT_MORE_THAN_OWED";
+    /// <summary>What is due on a named bill changed since it was shown (HTTP 409, params <c>bill</c>, <c>due</c>).</summary>
+    public const string ReceiptDueChanged = "RECEIPT_DUE_CHANGED";
+    /// <summary>The parts add up to more than the receipt (field <c>bills</c>, params <c>amount</c>, <c>named</c>).</summary>
+    public const string ReceiptPartsTooMuch = "RECEIPT_PARTS_TOO_MUCH";
+    /// <summary>The save key belongs to another branch's receipt (HTTP 409).</summary>
+    public const string ReceiptKeyOtherBranch = "RECEIPT_KEY_OTHER_BRANCH";
+    /// <summary>This branch used up its receipt numbers for the year (params <c>branch</c>).</summary>
+    public const string ReceiptSeriesFull = "RECEIPT_SERIES_FULL";
+    /// <summary>The branch can't give receipts yet (params <c>branch</c>, <c>missing</c>).</summary>
+    public const string ReceiptShopDetailsMissing = "RECEIPT_SHOP_DETAILS_MISSING";
+    /// <summary>The receipt or opening balance was corrected before (HTTP 409).</summary>
+    public const string ReceiptAlreadyCorrected = "RECEIPT_ALREADY_CORRECTED";
+    /// <summary>More than the customer's credit (field <c>amount</c>, params <c>credit</c>).</summary>
+    public const string PayBackTooMuch = "PAY_BACK_TOO_MUCH";
 }

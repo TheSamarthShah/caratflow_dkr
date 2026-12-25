@@ -7,6 +7,7 @@ using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Validation;
+using CaratFlow.Api.Ledger;
 using Npgsql;
 
 namespace CaratFlow.Api.Core.Parties;
@@ -72,6 +73,7 @@ public sealed partial class PartyService(
                     party.PartyCode = existing.PartyCode; // locked after create, whatever the client sent
                     party.IsActive = item.IsActive ?? existing.IsActive;
                     await RequireFieldRightsAsync(party, existing, token);
+                    if (existing.IsActive && !party.IsActive) await RefuseWithBalanceAsync(party.Id, scope, token);
                     ApplyPan(party, item, clientCode, existing);
                 }
 
@@ -105,6 +107,17 @@ public sealed partial class PartyService(
             await access.RequireAsync(Permissions.PartiesEditLimits, field: "metalLimitGrams", ct);
         if (party.IsActive != (existing?.IsActive ?? true))
             await access.RequireAsync(Permissions.PartiesDeactivate, field: "isActive", ct);
+    }
+
+    /// <summary>
+    /// A customer who owes money, or whose money the shop holds, stays active (D24): deactivated they would vanish from the
+    /// receipt screen. Under the customer's lock, so no bill or receipt slips in before the save.
+    /// </summary>
+    private static async Task RefuseWithBalanceAsync(long partyId, ClientWriteScope scope, CancellationToken ct)
+    {
+        await AccountRepository.LockPartyAsync(partyId, scope, ct);
+        var balance = await AccountRepository.BalanceAsync(partyId, scope.Connection, scope.Transaction, ct);
+        if (balance != 0) AppErrors.Validation(MessageCodes.PartyHasBalance, field: "isActive", new { balance });
     }
 
     /// <summary>
