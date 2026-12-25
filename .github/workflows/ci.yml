@@ -60,14 +60,20 @@ jobs:
           dotnet test Api/CaratFlow.Api.slnx --no-build -c Release
           --logger trx --results-directory TestResults/api
 
-      # Only writes the summary: it never changes the job result (a failed test step already failed it).
+      # Only writes the summary and names the failed tests: it never changes the job result (a failed test step already
+      # failed it). stdout is the summary; the ::error annotations go to stderr, which stays in the log, where GitHub reads them.
       - name: Test counts
         if: ${{ always() }}
         env:
           TEST_OUTCOME: ${{ steps.test.outcome }}
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, os, xml.etree.ElementTree as ET
+          import glob, html, os, sys, xml.etree.ElementTree as ET
+          MOST = 20
+          def data(text):  # GitHub's escaping of a command's message
+              return text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          def prop(text):  # a property (title=) also ends at a comma or a colon, and names of [Theory] tests have both
+              return data(text).replace(':', '%3A').replace(',', '%2C')
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           print(f"### API tests: {os.environ['TEST_OUTCOME']}")
           files = sorted(glob.glob('TestResults/api/*.trx'))
@@ -76,8 +82,14 @@ jobs:
           else:
               try:
                   s = dict(total=0, passed=0, failed=0, skipped=0)
+                  names = []
                   for f in files:
-                      c = ET.parse(f).getroot().find('t:ResultSummary/t:Counters', ns)
+                      root = ET.parse(f).getroot()
+                      for r in root.iterfind('t:Results/t:UnitTestResult', ns):
+                          if r.get('outcome') in ('Failed', 'Error', 'Timeout', 'Aborted'):
+                              lines = (r.findtext('t:Output/t:ErrorInfo/t:Message', '', ns)).strip().splitlines()
+                              names.append((r.get('testName', '?'), lines[0][:500] if lines else 'no message'))
+                      c = root.find('t:ResultSummary/t:Counters', ns)
                       s['total'] += int(c.get('total', 0))
                       s['passed'] += int(c.get('passed', 0))
                       s['failed'] += int(c.get('failed', 0)) + int(c.get('error', 0))
@@ -85,6 +97,13 @@ jobs:
                   print('| Total | Passed | Failed | Skipped |')
                   print('|---:|---:|---:|---:|')
                   print(f"| {s['total']} | {s['passed']} | {s['failed']} | {s['skipped']} |")
+                  if names:
+                      print('\n#### Failed tests\n')
+                  for name, line in names[:MOST]:
+                      print(f'- <b>{html.escape(name)}</b><br><code>{html.escape(line)}</code>')
+                      print(f'::error title={prop(name)}::{data(line)}', file=sys.stderr)
+                  if len(names) > MOST:
+                      print(f'- and {len(names) - MOST} more')
               except Exception as e:
                   print(f'No results (TRX file unreadable: {e}).')
           PY
