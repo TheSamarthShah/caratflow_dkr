@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
 import { Decimal, FieldMessage } from '@cf/ui/core';
@@ -19,6 +19,10 @@ import { LABEL_PC, LABEL_PC_LAYOUT, LABEL_SHOP, LABEL_SHOP_LAYOUT } from './labe
 type Row = Record<string, unknown>;
 
 export const SETUP_KEYS = { save: 'F9', test: 'Ctrl+P' };
+
+const PX_PER_MM = 96 / 25.4;
+/** The room for the example inside its panel (label-setup.scss). */
+const PREVIEW_PX = 114;
 
 /** Typed numbers as they are; null when one is missing. */
 const num = (v: unknown): number | null => Decimal.from(v)?.toNumber() ?? null;
@@ -48,6 +52,7 @@ export class LabelSetup {
   private readonly printer = inject(LabelPrintService);
   private readonly printing = inject(LabelPrinting);
   private readonly messages = inject(MessageService);
+  private readonly injector = inject(Injector);
   readonly registry = inject(ScreenActionRegistry);
   readonly keys = SETUP_KEYS;
   readonly branch = inject(SessionService).session()?.branchName ?? '';
@@ -88,7 +93,9 @@ export class LabelSetup {
     // Half-typed sizes ("8" on the way to "81") would draw nonsense.
     if (!f || f.widthMm < 20 || f.heightMm < 8 || f.part1.w < 18 || f.part1.h < 8 || f.part2.w < 12 || f.part2.h < 8 || f.widthMm > 120 || f.heightMm > 80) return null;
     const name = String(this.value()['shopName'] ?? '').trim() || (this.stored()?.branchName ?? '');
-    return { format: f, drawings: [drawLabel(SAMPLE, f, name, { ...this.pc(), shiftXMm: 0, shiftYMm: 0 })] };
+    // At most two and a half times the real size, and always whole: PREVIEW_PX high, and as wide as a 1366 screen has room for.
+    const zoom = Math.min(2.5, PREVIEW_PX / (f.heightMm * PX_PER_MM), 1280 / (f.widthMm * PX_PER_MM));
+    return { format: f, zoom, drawings: [drawLabel(SAMPLE, f, name, { ...this.pc(), shiftXMm: 0, shiftYMm: 0 })] };
   });
 
   private readonly form = viewChild<CfForm>('form');
@@ -115,6 +122,8 @@ export class LabelSetup {
   private async load(): Promise<void> {
     try {
       this.show(await this.api.settings());
+      // The form keeps this wish until its lazy editors have loaded.
+      afterNextRender(() => this.form()?.focusFirst(), { injector: this.injector });
     } catch (error) {
       this.error.set(this.printing.failureText(error, 'LABEL_LOAD_FAILED'));
     }

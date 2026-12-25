@@ -91,6 +91,8 @@ export class StockList {
   readonly labels = signal<{ reprints: boolean; check: LabelCheck | null } | null>(null);
   readonly labelError = signal<string | null>(null);
   readonly labelsDone = signal<string | null>(null);
+  /** "First …, last …": stays until the next print, because it is needed while the filter is being set. */
+  readonly labelsRange = signal<string | null>(null);
   readonly labelsBusy = signal(false);
   readonly labelView = computed(() => {
     const p = this.labels();
@@ -166,6 +168,11 @@ export class StockList {
     const mine = this.labelRequest;
     this.labelsBusy.set(true);
     this.labelError.set(null);
+    // Which labels these were, and how to go on when only some of them are there: the roll stopped, or the answer got lost.
+    const range = view.now > 1
+      ? this.messages.resolve('LABELS_RANGE', { first: view.firstTagNo, last: view.lastTagNo, key: LABEL_KEYS.print, reprints: LABEL_KEYS.reprints }).text
+      : '';
+    this.labelsRange.set(null);
     try {
       const result = await this.labelPrinting.print(view.items, () => mine === this.labelRequest);
       if (mine !== this.labelRequest) return;
@@ -174,9 +181,11 @@ export class StockList {
           this.messages.resolve('LABELS_OPENED', { n: result.answer.labels.length }).text,
           view.later ? this.messages.resolve('LABELS_LATER', { n: view.later, key: LABEL_KEYS.print }).text : '',
         ].filter(Boolean).join(' '));
+        this.labelsRange.set(range);
       } else {
         // Nothing was printed. The panel closes, so the next Ctrl+P counts again instead of repeating an old list.
         this.labelError.set(result.text);
+        if (result.maybeCounted) this.labelsRange.set(range);
       }
       this.closeLabels();
     } finally {

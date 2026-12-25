@@ -18,7 +18,11 @@ export interface LabelCheck {
   with: number;
   notInStock: number;
   max: number;
+  /** By tag number, whatever the list is sorted by. */
   items: LabelItem[];
+  /** Of `items`; null without any. */
+  firstTagNo: string | null;
+  lastTagNo: string | null;
 }
 
 /** C# TagLabelPrintResponse. */

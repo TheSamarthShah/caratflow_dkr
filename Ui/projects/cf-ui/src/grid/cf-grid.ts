@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgComponentOutlet } from '@angular/common';
 import {
   afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, input, model, output,
@@ -51,7 +52,7 @@ interface RowView<T> {
 @Component({
   selector: 'cf-grid',
   imports: [NgComponentOutlet, MatTooltipModule, MatTableModule, MatCheckboxModule, MatIcon, MatMenuModule, MatPaginatorModule,
-    MatProgressBarModule, GridFilter, CfTextPipe],
+    MatProgressBarModule, GridFilter, CfTextPipe, CdkTrapFocus],
   templateUrl: './cf-grid.html',
   styleUrl: './cf-grid.scss',
 })

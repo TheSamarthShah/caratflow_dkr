@@ -57,6 +57,7 @@ VALUES
     ('LABEL_ONLY_NEW',            'Only pieces without a label'),
     ('LABELS_OPENED',             'Print window opened. Labels: {{n}}.'),
     ('LABELS_LATER',              'Still without a label: {{n}}. Press {{key}} for the next ones.'),
+    ('LABELS_RANGE',              'First {{first}}, last {{last}}. Labels missing, for example after a paper jam? Filter Tag no. "Between" the first missing number and {{last}}, then {{key}}, {{reprints}}, {{key}}.'),
     ('LABEL_CHECK_FAILED',        'The labels could not be counted. Try again.'),
     -- setting up
     ('LABEL_SETUP_TITLE',         'Tag labels'),

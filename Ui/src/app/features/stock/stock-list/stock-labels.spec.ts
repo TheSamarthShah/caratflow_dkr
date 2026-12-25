@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { provideCfUi } from '../../../cf-ui.providers';
 import { SessionService } from '../../../core/auth/session.service';
+import { MessageService } from '../../../core/services/message.service';
 import { LabelApi, LabelCheck } from '../label/label-api';
 import { LabelPrintService } from '../label/label-print.service';
 import { StockList } from './stock-list';
@@ -16,7 +17,7 @@ const api = { check: vi.fn(), print: vi.fn() };
 const dialog = vi.fn();
 let mayEdit: boolean;
 const items = (n: number, printedBefore = 0) => Array.from({ length: n }, (_, i) => ({ tagId: i + 1, printedBefore }));
-const answer = (over: Partial<LabelCheck> = {}): LabelCheck => ({ without: 3, with: 2, notInStock: 1, max: 500, items: items(3), ...over });
+const answer = (over: Partial<LabelCheck> = {}): LabelCheck => ({ without: 3, with: 2, notInStock: 1, max: 500, items: items(3), firstTagNo: 'RG00001', lastTagNo: 'RG00003', ...over });
 
 beforeEach(() => {
   mayEdit = true;
@@ -65,6 +66,26 @@ it('the first Ctrl+P shows the number for the filter, the second prints only pie
   expect(field(f, 'labelsDone')!.textContent).toContain('LABELS_OPENED');
 });
 
+it('after a print shows the first and last number, until the next print: the roll may have stopped in the middle', async () => {
+  const resolve = vi.spyOn(TestBed.inject(MessageService), 'resolve');
+  const f = await open();
+  await run(f, 'printLabels');
+  await run(f, 'printLabels');
+  expect(resolve).toHaveBeenCalledWith('LABELS_RANGE', { first: 'RG00001', last: 'RG00003', key: 'Ctrl+P', reprints: 'Alt+I' });
+  expect(field(f, 'labelsRange')!.textContent).toContain('LABELS_RANGE');
+  // It is still there while the filter is set and the labels are counted again.
+  f.componentInstance.query.update((q) => ({ ...q, filters: { tagNo: { op: 'between', value: 'RG00002', value2: 'RG00003' } } }));
+  await settle(f);
+  await run(f, 'printLabels');
+  await run(f, 'labelReprints');
+  expect(field(f, 'labelsRange')).not.toBeNull();
+  // A refusal counted nothing, so there is nothing to go on with.
+  api.print.mockRejectedValueOnce({ success: false, status: 409, traceId: 'x',
+    messages: [{ code: 'LABEL_NOT_IN_STOCK', severity: 'ERROR', displayType: 'DIALOG', text: 'Sold' }] });
+  await run(f, 'printLabels');
+  expect(field(f, 'labelsRange')).toBeNull();
+});
+
 it('Enter, which a scanner sends, prints nothing: not on the panel and not on its button', async () => {
   const f = await open();
   await run(f, 'printLabels');
@@ -111,6 +132,7 @@ it('a lost answer prints nothing, says so, and the next Ctrl+P counts again', as
   await run(f, 'printLabels');
   expect(dialog).not.toHaveBeenCalled();
   expect(field(f, 'labelError')!.textContent).toContain('LABEL_NO_ANSWER');
+  expect(field(f, 'labelsRange')!.textContent).toContain('LABELS_RANGE');
   expect(panel(f)).toBeNull();
   await run(f, 'printLabels');
   expect(api.check).toHaveBeenCalledTimes(2);

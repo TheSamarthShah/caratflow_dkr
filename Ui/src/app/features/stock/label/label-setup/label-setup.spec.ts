@@ -58,6 +58,16 @@ it('a ready-made size brings its own numbers, and the driver steps follow', asyn
   expect(page(f).querySelector('app-label-sheet svg')).not.toBeNull();
 });
 
+it('shows the whole example, however high the label is', async () => {
+  const f = await open();
+  const cs = f.componentInstance;
+  for (const heightMm of [10, 15, 60]) {
+    cs['form']()!.set({ preset: 'OWN', heightMm, part1H: 8, part2H: 8 }, 'user');
+    await settle(f);
+    expect(cs.preview()!.zoom * heightMm * 96 / 25.4).toBeLessThanOrEqual(114.01);
+  }
+});
+
 it('saves the label for the shop and the printer for this PC only', async () => {
   const f = await open();
   f.componentInstance['form']()!.set({ shopName: ' Ganesh ' }, 'user');

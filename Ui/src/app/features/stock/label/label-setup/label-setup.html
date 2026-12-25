@@ -15,6 +15,14 @@
   @if (saved()) { <cf-banner kind="info" data-cf-field="labels.saved">{{ 'LABEL_SAVED' | msg }}</cf-banner> }
 
   @if (stored()) {
+    <section class="cf-panel lset-example" data-cf-part="preview">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_PREVIEW' | msg }}</h3></header>
+      <div class="cf-panel__body lset-preview" aria-hidden="true">
+        @if (preview(); as p) {
+          <app-label-sheet [style.zoom]="p.zoom" [drawings]="p.drawings" [widthMm]="p.format.widthMm" [heightMm]="p.format.heightMm" />
+        }
+      </div>
+    </section>
     <section class="cf-panel" data-cf-part="shop">
       <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_SHOP_PART' | msg: { branch } }}</h3></header>
       <div class="cf-panel__body">
@@ -29,14 +37,6 @@
           (exitStart)="form.focusLast()" (exitEnd)="registry.run('save')" />
       </div>
     </section>
-    @if (preview(); as p) {
-      <section class="cf-panel" data-cf-part="preview">
-        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_PREVIEW' | msg }}</h3></header>
-        <div class="cf-panel__body lset-preview" aria-hidden="true">
-          <app-label-sheet [drawings]="p.drawings" [widthMm]="p.format.widthMm" [heightMm]="p.format.heightMm" />
-        </div>
-      </section>
-    }
     <section class="cf-panel" data-cf-part="driver">
       <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_DRIVER_TITLE' | msg }}</h3></header>
       <ol class="cf-panel__body lset-steps">

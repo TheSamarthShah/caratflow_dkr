@@ -32,6 +32,7 @@ describe('local query', () => {
     ['name', { op: 'endsWith', value: 'ha' }, [9]],
     ['name', { op: 'empty' }, [5]],
     ['name', { op: 'ne', value: 'ALPHA' }, [3]],
+    ['name', { op: 'between', value: 'ALPHA', value2: 'alpha' }, [9]],
     ['amount', { op: 'eq', value: '0.10' }, [9]],
     ['amount', { op: 'gt', value: 2 }, [5]],
     ['amount', { op: 'lt', value: '0.2' }, [9]],
@@ -171,6 +172,21 @@ describe('CfGrid', () => {
     expect(button.tabIndex).toBe(-1);
     button.click();
     expect(action).toHaveBeenCalledWith({ action: 'archive', row: rows[2] });
+  });
+
+  it('keeps the filter open on Tab, so the operator and a second value can be reached; Escape closes it', async () => {
+    const { fixture, root } = setup({ paging: false });
+    root.querySelector<HTMLButtonElement>('[data-cf-action="filter"]')!.click();
+    await fixture.whenStable();
+    const press = async (key: string, keyCode: number) => {
+      document.querySelector('cf-grid-filter input[matInput]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+      await fixture.whenStable();
+    };
+    await press('Tab', 9);
+    expect(document.querySelector('cf-grid-filter')).not.toBeNull();
+    await press('Escape', 27);
+    await vi.waitFor(() => expect(document.querySelector('cf-grid-filter')).toBeNull());
   });
 
   it('opens a filter from the header and applies it without sorting', async () => {

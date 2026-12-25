@@ -32,7 +32,7 @@ export class GridFilter implements OnInit {
     const f = this.field();
     if (f.options || isOptionField(f)) return ['in'];
     return this.date() || this.numeric() ? ['eq', 'ne', 'gt', 'lt', 'between', 'empty']
-      : ['contains', 'startsWith', 'endsWith', 'eq', 'ne', 'empty'];
+      : ['contains', 'startsWith', 'endsWith', 'eq', 'ne', 'between', 'empty'];
   });
   protected readonly date = computed(() => storageOf(this.field()) === 'date');
   protected readonly numeric = computed(() => !this.field().lookup && storageOf(this.field()) === 'number');

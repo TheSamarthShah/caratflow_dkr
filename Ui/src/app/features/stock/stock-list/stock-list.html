@@ -20,6 +20,7 @@
   }
   @if (labelError(); as text) { <cf-banner kind="error" data-cf-field="labelError">{{ text }}</cf-banner> }
   @if (labelsDone(); as text) { <cf-banner kind="info" data-cf-field="labelsDone">{{ text }}</cf-banner> }
+  @if (labelsRange(); as text) { <cf-banner kind="info" icon="print" data-cf-field="labelsRange">{{ text }}</cf-banner> }
   @if (labels(); as p) {
     <!-- Enter does nothing in here, not even on a button: a scanner ends every code with Enter, and would print. -->
     <section #labelPanel class="cf-panel stock-labels" data-cf-part="labels" tabindex="-1" role="group" aria-live="polite"

@@ -65,6 +65,13 @@ public sealed class GridQuerySqlTests
         Assert.Equal("(lower(p.party_code) = lower(@gq0) OR (p.phone IS NULL OR p.phone = ''))", sql.Where);
     }
 
+    [Fact]
+    public void Text_between_ignores_case_too()
+    {
+        var sql = GridQuerySql.Build(Query("""{ "filters": { "partyCode": { "op": "between", "value": "p001", "value2": "p040" } } }"""), Map);
+        Assert.Equal("(lower(p.party_code) BETWEEN lower(@gq0) AND lower(@gq1))", sql.Where);
+    }
+
     [Theory]
     [InlineData("""{ "filters": { "password_hash": { "op": "eq", "value": "x" } } }""", "filters.password_hash")]
     [InlineData("""{ "filters": { "name": { "op": "regex", "value": "x" } } }""", "filters.name")]

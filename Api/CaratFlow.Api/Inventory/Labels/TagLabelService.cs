@@ -27,15 +27,15 @@ public sealed class TagLabelService(IClientDb db, TransactionRunner transactions
     {
         var p = new DynamicParameters(new { Branch = context.BranchId, request.Reprints, Max = MaxLabels });
         var query = request.Query ?? new GridQueryRequest(null, null, null, null);
-        // The list may be sorted by cost, for whoever may see it. The label itself has nothing to do with it.
+        // A filter on the cost is only for whoever may see it. The label itself has nothing to do with it.
         var withCost = (await access.GetAsync(ct)).Has(Permissions.StockViewCost);
-        var grid = GridQuerySql.Build(query with { Page = null }, withCost ? TagQueries.ListMapWithCost : TagQueries.ListMap, p);
+        var grid = GridQuerySql.Build(query with { Page = null, Sort = null }, withCost ? TagQueries.ListMapWithCost : TagQueries.ListMap, p);
         await using var conn = await db.OpenAsync(ct);
         // One statement, so the three numbers and the list are of the same moment. MATERIALIZED (PostgreSQL 12+): the
         // filtered tags are worked out once, not again for each part that reads them.
         var rows = (await conn.QueryAsync<CheckRow>(new CommandDefinition($"""
             WITH m AS MATERIALIZED (
-                SELECT t.id, t.status = 'IN_STOCK' AS here, row_number() OVER (ORDER BY {grid.OrderBy}) AS place,
+                SELECT t.id, t.tag_no, t.status = 'IN_STOCK' AS here,
                        COALESCE((SELECT max(lp.copy_no) FROM inventory.tag_label_print lp WHERE lp.tag_id = t.id), 0) AS prints
                 FROM {TagQueries.From} WHERE t.branch_id = @Branch AND {grid.Where}
             ), n AS (
@@ -43,14 +43,15 @@ public sealed class TagLabelService(IClientDb db, TransactionRunner transactions
                        (count(*) FILTER (WHERE NOT here))::int AS not_in_stock
                 FROM m
             )
-            SELECT n.without, n.with_label, n.not_in_stock, x.id AS tag_id, x.prints
+            SELECT n.without, n.with_label, n.not_in_stock, x.id AS tag_id, x.tag_no, x.prints
             FROM n LEFT JOIN LATERAL (
-                SELECT id, prints, place FROM m WHERE here AND (@Reprints OR prints = 0) ORDER BY place LIMIT @Max) x ON TRUE
-            ORDER BY x.place
+                SELECT id, tag_no, prints FROM m WHERE here AND (@Reprints OR prints = 0) ORDER BY tag_no LIMIT @Max) x ON TRUE
+            ORDER BY x.tag_no
             """, p, cancellationToken: ct))).AsList();
         var first = rows[0]; // n is always one row, also when nothing matches
         return new TagLabelCheck(first.Without, first.WithLabel, first.NotInStock, MaxLabels,
-            rows.Where(r => r.TagId is not null).Select(r => new TagLabelItem(r.TagId!.Value, r.Prints ?? 0)).ToList());
+            rows.Where(r => r.TagId is not null).Select(r => new TagLabelItem(r.TagId!.Value, r.Prints ?? 0)).ToList(),
+            first.TagNo, rows[^1].TagNo);
     }
 
     public async Task<TagLabelPrintResponse> PrintAsync(TagLabelPrintRequest request, CancellationToken ct)
@@ -140,6 +141,7 @@ public sealed class TagLabelService(IClientDb db, TransactionRunner transactions
         public int WithLabel { get; set; }
         public int NotInStock { get; set; }
         public long? TagId { get; set; }
+        public string? TagNo { get; set; }
         public int? Prints { get; set; }
     }
 

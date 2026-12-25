@@ -1,14 +1,19 @@
 namespace CaratFlow.Api.Inventory.Labels;
 
 /// <summary>Which labels to print: every in-stock piece of this branch that matches the stock list's filters.</summary>
-/// <param name="Query">The stock list's own query; its sort is the order of the labels, its page is ignored.</param>
+/// <param name="Query">
+/// The stock list's own query. Only its filters count: labels always come in tag number order, so that after a paper jam a
+/// range of numbers is exactly the labels that are missing.
+/// </param>
 /// <param name="Reprints">False: only pieces that have no label yet. True: the others too (a conscious choice on the screen).</param>
 public sealed record TagLabelCheckRequest(Common.Data.GridQueryRequest? Query, bool Reprints);
 
 /// <param name="Without">In-stock pieces without a label yet. <paramref name="With"/>: those that have one.</param>
 /// <param name="NotInStock">Matching pieces that are sold or removed: never printed.</param>
-/// <param name="Items">What one print takes, in the list's order; at most <see cref="TagLabelService.MaxLabels"/>.</param>
-public sealed record TagLabelCheck(int Without, int With, int NotInStock, int Max, IReadOnlyList<TagLabelItem> Items);
+/// <param name="Items">What one print takes, by tag number; at most <see cref="TagLabelService.MaxLabels"/>.</param>
+/// <param name="FirstTagNo">The first and last of <paramref name="Items"/>: shown after the print, also when its answer got lost.</param>
+public sealed record TagLabelCheck(
+    int Without, int With, int NotInStock, int Max, IReadOnlyList<TagLabelItem> Items, string? FirstTagNo, string? LastTagNo);
 
 /// <param name="PrintedBefore">
 /// How many labels the person was told about. When the server knows another number, someone printed meanwhile and nothing is

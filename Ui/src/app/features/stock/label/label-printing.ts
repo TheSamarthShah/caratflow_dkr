@@ -4,10 +4,13 @@ import { MessageService } from '../../../core/services/message.service';
 import { LabelApi, LabelItem, LabelPrintAnswer } from './label-api';
 import { LabelPrintService } from './label-print.service';
 
-/** `printed`: the dialog was opened. `meanwhile`: someone printed since we looked; ask again with the new number. */
+/**
+ * `printed`: the dialog was opened. `meanwhile`: someone printed since we looked; ask again with the new number.
+ * `failed` with `maybeCounted`: no answer, so the server may have counted the labels all the same.
+ */
 export type LabelOutcome =
   | { kind: 'printed'; answer: LabelPrintAnswer }
-  | { kind: 'meanwhile' | 'failed'; text: string };
+  | { kind: 'meanwhile' | 'failed'; text: string; maybeCounted: boolean };
 
 /** Counting and printing in the right order, for the tag page and the stock list: nothing prints without an answer (D26). */
 @Injectable({ providedIn: 'root' })
@@ -23,7 +26,9 @@ export class LabelPrinting {
       answer = await this.api.print(items);
     } catch (error) {
       const text = this.failureText(error, 'LABEL_NO_ANSWER');
-      return { kind: failureOf(error).messages.some((m) => m.code === 'LABEL_PRINTED_MEANWHILE') ? 'meanwhile' : 'failed', text };
+      const failure = failureOf(error);
+      const meanwhile = failure.messages.some((m) => m.code === 'LABEL_PRINTED_MEANWHILE');
+      return { kind: meanwhile ? 'meanwhile' : 'failed', text, maybeCounted: failure.unknown };
     }
     if (stillWanted()) await this.printer.print(answer);
     return { kind: 'printed', answer };

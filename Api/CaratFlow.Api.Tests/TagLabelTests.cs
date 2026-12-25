@@ -26,15 +26,17 @@ public sealed class TagLabelTests(PostgresFixture db) : InvoiceTestBase(db)
         await SqlAsync("UPDATE inventory.tag SET cost_amount = 98765 WHERE id = @tag", new { tag });
         await SqlAsync("INSERT INTO inventory.tag_huid (tag_id, huid) VALUES (@tag, @A), (@tag, @B)", new { tag, A = $"A{_suffix[..5]}", B = $"B{_suffix[..5]}" });
 
-        var response = await SendPrintAsync(await ManagerAsync(), (tag, 0));
-        var text = await response.Content.ReadAsStringAsync();
-        var answer = await DataAsync(response);
+        var answer = await PrintAsync((tag, 0));
         var label = Assert.Single(answer["labels"]!.AsArray())!;
-        // The whole list of fields: a new one must be thought about here, because everything in it may end up on paper.
-        Assert.Equal(["copyNo", "grossWt", "huids", "netWt", "purityCode", "stoneWt", "tagId", "tagNo"], label.AsObject().Select(p => p.Key).Order());
+        // The whole list of fields, and each value: a new one must be thought about here, because everything in it may end up
+        // on paper. Never a search for "98765" in the answer's text: ids, times and trace ids can hold any digits.
+        static IEnumerable<string> Fields(JsonNode node) => node.AsObject().Select(p => p.Key).Order();
+        Assert.Equal(["copyNo", "grossWt", "huids", "netWt", "purityCode", "stoneWt", "tagId", "tagNo"], Fields(label));
+        Assert.Equal(["format", "labels", "printedAt", "printedBy", "shopName"], Fields(answer));
+        Assert.Equal(["gapMm", "heightMm", "part1", "part2", "part2Turned", "preset", "widthMm"], Fields(answer["format"]!));
+        Assert.Equal((tag, await TagNoAsync(tag), await PurityCodeAsync(tag)), ((long)label["tagId"]!, (string)label["tagNo"]!, (string)label["purityCode"]!));
         Assert.Equal((12.345m, 0.25m, 12.095m, 1), ((decimal)label["grossWt"]!, (decimal)label["stoneWt"]!, (decimal)label["netWt"]!, (int)label["copyNo"]!));
         Assert.Equal([$"A{_suffix[..5]}", $"B{_suffix[..5]}"], label["huids"]!.AsArray().Select(h => (string)h!));
-        foreach (var secret in new[] { "98765", "5000", "cost", "making", "supplier", "price" }) Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("81X12", (string)answer["format"]!["preset"]!); // nothing set up yet
         Assert.Equal($"DB{_suffix}", (string)answer["shopName"]!);
 
@@ -70,9 +72,9 @@ public sealed class TagLabelTests(PostgresFixture db) : InvoiceTestBase(db)
         Assert.Equal(3, (await TagAsync(tag, await SignInAsync(RoleLogins.Auditor, _branch)))["labels"]!.AsArray().Count);
         foreach (var login in new[] { RoleLogins.Cashier, RoleLogins.Staff })
         {
-            var response = await _http.SendJsonAsync($"/api/stock/tags/{tag}", null, await SignInAsync(login, _branch), HttpMethod.Get);
             // Not hidden on the screen but absent from the answer.
-            Assert.DoesNotContain("label", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+            var shown = await TagAsync(tag, await SignInAsync(login, _branch));
+            Assert.DoesNotContain(shown.AsObject(), p => p.Key.Contains("label", StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -97,24 +99,33 @@ public sealed class TagLabelTests(PostgresFixture db) : InvoiceTestBase(db)
     }
 
     [Fact]
-    public async Task Two_hundred_labels_at_once_in_the_order_of_the_list_then_none_is_left()
+    public async Task Two_hundred_labels_at_once_by_tag_number_then_none_is_left()
     {
         var tags = new List<long>();
         for (var i = 0; i < 200; i++) tags.Add(await NewTagAsync(200m - i / 2 * 0.5m));
-        var sort = new[] { new { field = "grossWt", dir = "asc" } };
-        var check = await CheckAsync(sort: sort);
+        // Whatever the list is sorted by: only then can a jammed roll be continued with a range of numbers.
+        var check = await CheckAsync(sort: new[] { new { field = "grossWt", dir = "asc" } });
         Assert.Equal((200, 0, 0), Numbers(check));
 
         var answer = await PrintAsync(Items(check));
         var labels = answer["labels"]!.AsArray();
         Assert.Equal(200, labels.Count);
         Assert.Equal(Items(check).Select(i => i.Tag), labels.Select(l => (long)l!["tagId"]!));
-        var weights = labels.Select(l => (decimal)l!["grossWt"]!).ToList();
-        Assert.Equal(weights.Order(), weights);
+        var numbers = labels.Select(l => (string)l!["tagNo"]!).ToList();
+        Assert.Equal(numbers.Order(StringComparer.Ordinal), numbers);
+        Assert.Equal((numbers[0], numbers[^1]), ((string)check["firstTagNo"]!, (string)check["lastTagNo"]!));
+
+        // The roll stopped after 40: the range from the first missing number, typed in small letters, with reprints.
+        var rest = await CheckAsync(reprints: true, filters: new { tagNo = new { op = "between", value = numbers[40].ToLowerInvariant(), value2 = numbers[^1].ToLowerInvariant() } });
+        Assert.Equal((0, 160, 0), Numbers(rest));
+        Assert.Equal(Items(check).Skip(40).Select(i => i.Tag), Items(rest).Select(i => i.Tag));
+        Assert.Equal((numbers[40], numbers[^1]), ((string)rest["firstTagNo"]!, (string)rest["lastTagNo"]!));
 
         // By default a piece gets no second label; with reprints each says it has one.
         Assert.Equal((0, 200, 0), Numbers(await CheckAsync()));
-        Assert.Empty(Items(await CheckAsync()));
+        var none = await CheckAsync();
+        Assert.Empty(Items(none));
+        Assert.Null(none["firstTagNo"]);
         Assert.All(Items(await CheckAsync(reprints: true)), i => Assert.Equal(1, i.Before));
 
         // The list's filter counts too.
@@ -344,6 +355,12 @@ public sealed class TagLabelTests(PostgresFixture db) : InvoiceTestBase(db)
     {
         await using var conn = Db.OpenClient(Client);
         return (await conn.ExecuteScalarAsync<string>("SELECT tag_no FROM inventory.tag WHERE id = @tag", new { tag }))!;
+    }
+
+    private async Task<string> PurityCodeAsync(long tag)
+    {
+        await using var conn = Db.OpenClient(Client);
+        return (await conn.ExecuteScalarAsync<string>("SELECT m.code FROM inventory.tag t JOIN core.metal_purities m ON m.id = t.purity_id WHERE t.id = @tag", new { tag }))!;
     }
 
     private static async Task<ApiMessage> RefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code)
