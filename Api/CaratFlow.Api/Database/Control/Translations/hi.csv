@@ -127,7 +127,7 @@ BILL_LEAVE_POST,,This bill may still be posted. Check it before you make it agai
 BILL_LEAVE_SAVE,,This bill may still be held. Look in the held bills before you make it again.,,यह बिल शायद होल्ड हो चुका है। दोबारा बनाने से पहले होल्ड बिल देखें।
 BILL_LEAVE_TITLE,,Leave this bill?,,यह बिल छोड़ें?
 BILL_LEAVE_VOID,,This bill may already be voided. Open it again and check before you give money back.,,यह बिल शायद रद्द हो चुका है। पैसे वापस देने से पहले इसे फिर खोलकर जाँचें।
-BILL_LESS_OLD_GOLD,,Less old gold,,पुराना सोना घटाएँ
+BILL_LESS_OLD_GOLD,,Less old gold,,पुराने सोने की कटौती
 BILL_LESS_WT,,Less,,कटौती
 BILL_LINE,,Line,,लाइन
 BILL_LINES,,Items,,आइटम
@@ -259,7 +259,7 @@ BRANCH_STATE_CODE,,State,,राज्य
 BRANCH_STATE_HINT,,Chosen when the branch is added; decides CGST + SGST or IGST,,ब्रांच जोड़ते समय चुना जाता है; इसी से CGST + SGST या IGST तय होता है
 BRANCH_STATE_INVALID,Branch state missing,"Branch {{branch}} has no valid GST state code (2 digits), so GST can't be worked out. Set the branch's state first.",ब्रांच का राज्य नहीं है,"ब्रांच {{branch}} का कोई सही GST राज्य कोड (2 अंक) नहीं है, इसलिए GST नहीं लग सकता। पहले ब्रांच का राज्य डालें।"
 BRANCH_TITLE,,Branches,,ब्रांच
-BUYER_DETAILS_REQUIRED,,Required on bills of ₹{{limit}} or more before GST.,,GST से पहले ₹{{limit}} या ज़्यादा के बिल पर ज़रूरी।
+BUYER_DETAILS_REQUIRED,,Required on bills of ₹{{limit}} or more before GST.,,बिल की रकम GST के बिना ₹{{limit}} या ज़्यादा हो तो ज़रूरी।
 CASH_AFTER_FIRST_COL,,After 1st count,,गिनती 1 के बाद
 CASH_AFTER_FIRST_COUNT,,Entered after the first count,,पहली गिनती के बाद डाला गया
 CASH_ALREADY_CLOSED,Day already closed,{{day}} was closed by {{by}} at {{at}}. Do not take out or bank the money again.,दिन पहले ही बंद है,"{{day}} को {{by}} ने {{at}} पर बंद किया। पैसे दोबारा न निकालें, न बैंक में दोबारा जमा करें।"
@@ -565,7 +565,7 @@ COUNT_NO_ANSWER,,No answer from the server. Check the connection and try again: 
 COUNT_NO_CONNECTION,,No connection. Go on scanning: the scans are kept on this PC and sent as soon as it is back.,,कनेक्शन नहीं है। स्कैन करते रहें: स्कैन इस PC पर रखे जाएँगे और कनेक्शन आते ही भेज दिए जाएँगे।
 COUNT_NO_DETAILS,,Unknown or other branch,,अनजान या दूसरी ब्रांच का
 COUNT_OPEN_NOW,,This count is still open. These are its numbers right now.,,यह गिनती अभी खुली है। ये इसके अभी के आँकड़े हैं।
-COUNT_OPEN_PIECE_HINT,,"Enter opens the piece. A count changes no stock: a missing piece is removed there by hand, after a search.",,Enter से पीस खुलेगा। गिनती स्टॉक नहीं बदलती: गायब पीस को खोजने के बाद वहीं हाथ से हटाएँ।
+COUNT_OPEN_PIECE_HINT,,"Enter opens the piece. A count changes no stock: a missing piece is removed there by hand, after a search.",,Enter से पीस खुलेगा। गिनती स्टॉक नहीं बदलती: गायब पीस पहले ढूँढें; न मिले तो वहीं हाथ से हटाएँ।
 COUNT_OPEN_WAIT,,This count is still open. Its result is shown here once it is closed.,,यह गिनती अभी खुली है। बंद होने के बाद इसका नतीजा यहाँ दिखेगा।
 COUNT_OTHERS_WAITING,,Scans of {{names}} still wait on this PC. They are sent when that person signs in here and opens this page.,,{{names}} के स्कैन अभी इस PC पर रुके हैं। वे तब भेजे जाएँगे जब वह व्यक्ति यहाँ लॉग इन करके यह पेज खोलेगा।
 COUNT_PIECES,,Pieces,,पीस
