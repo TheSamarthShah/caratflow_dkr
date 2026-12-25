@@ -28,6 +28,9 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
         "making_type", "making_value", "supplier_id", "cost_amount", "received_on", "remarks",
     ];
 
+    /// <summary>Who may be a tag's supplier in branch @Branch (a condition on core.parties). Shared with the stock import (D25).</summary>
+    internal const string SupplierRule = "is_supplier AND is_active AND (branch_id IS NULL OR branch_id = @Branch)";
+
     protected override long GetKey(Tag entity) => entity.Id;
 
     protected override object MapToParameters(Tag t) => new
