@@ -42,6 +42,7 @@ public static class AppRoleCheck
         ["summary.message_event"] = [Select, Insert],
         ["summary.message"] = [Select, Insert, Update],     // D23: only its state moves
         ["summary.setting"] = [Select, Insert, Update],
+        ["inventory.stock_import"] = [Select, Insert],      // D25: append-only (client script 125)
         ["inventory.tag_label_print"] = [Select, Insert],   // D26: append-only (client script 126)
         ["inventory.tag_label_setting"] = [Select, Insert, Update],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check

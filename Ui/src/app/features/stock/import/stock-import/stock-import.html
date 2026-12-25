@@ -1,0 +1,104 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'IMPORT_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="template" [disabled]="!setup()" (click)="registry.run('template')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">table_chart</mat-icon>{{ 'IMPORT_TEMPLATE' | msg }}<kbd class="cf-kbd">{{ importKeys.template }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="past" (click)="registry.run('past')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">history</mat-icon>{{ 'IMPORTS_TITLE' | msg }}<kbd class="cf-kbd">{{ importKeys.past }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="check" [disabled]="!file() || !!busy() || !!result()" (click)="registry.run('check')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">fact_check</mat-icon>{{ 'IMPORT_CHECK' | msg }}<kbd class="cf-kbd">{{ importKeys.check }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="run" [disabled]="!canImport()" (click)="registry.run('run')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">inventory_2</mat-icon>{{ 'IMPORT_RUN' | msg }}<kbd class="cf-kbd">{{ importKeys.run }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="imp-work" [attr.aria-busy]="!!busy()">
+  <section class="cf-panel imp-panel" data-cf-part="file">
+    <div class="imp-file">
+      <button #chooseButton type="button" class="cf-btn cf-btn--secondary" data-cf-action="choose" [disabled]="!!busy()" (click)="registry.run('choose')">
+        {{ 'IMPORT_CHOOSE' | msg }}<kbd class="cf-kbd">{{ importKeys.choose }}</kbd>
+      </button>
+      <input #picker type="file" accept=".csv,text/csv" hidden data-cf-field="file" (change)="choose(picker)" />
+      <strong data-cf-field="fileName">{{ file()?.name ?? ('IMPORT_NO_FILE' | msg) }}</strong>
+    </div>
+    <p class="imp-line">{{ 'IMPORT_HOW' | msg }}</p>
+    <p class="imp-line" data-cf-field="practice">{{ 'IMPORT_PRACTICE' | msg }}</p>
+    <p class="imp-line">{{ 'IMPORT_BACKUP' | msg }}</p>
+    @if (columns(); as c) {
+      <details class="imp-columns" data-cf-part="columns">
+        <summary>{{ 'IMPORT_COLUMNS' | msg }}</summary>
+        <p>{{ 'IMPORT_COLUMNS_REQUIRED' | msg: { columns: c.required } }}</p>
+        <p>{{ 'IMPORT_COLUMNS_ALL' | msg: { columns: c.all } }}</p>
+        <p>{{ 'IMPORT_COLUMNS_RULES' | msg }}</p>
+        <p>{{ 'IMPORT_COLUMNS_STONES' | msg }}</p>
+        <p>{{ 'IMPORT_LIMITS' | msg: c.limits }}</p>
+        @for (l of c.lists; track l.label) { <p><strong>{{ l.label | msg }}:</strong> {{ l.codes }}</p> }
+      </details>
+    }
+  </section>
+
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="error">{{ text }}</cf-banner> }
+  @if (busy(); as what) { <cf-banner kind="info" data-cf-field="busy">{{ (what === 'check' ? 'IMPORT_CHECKING' : 'IMPORT_RUNNING') | msg }}</cf-banner> }
+  @if (done(); as text) {
+    <cf-banner kind="info" icon="check" data-cf-field="done">{{ text }}</cf-banner>
+  } @else if (outcome(); as o) {
+    <cf-banner [kind]="o.good ? 'info' : 'error'" [icon]="o.good ? 'check' : null" data-cf-field="outcome">{{ o.text }}</cf-banner>
+  }
+
+  @if (asking()) {
+    <section #panel class="cf-panel imp-panel" role="alertdialog" aria-labelledby="imp-ask" tabindex="-1" data-cf-part="confirm" (keydown.enter)="$event.preventDefault()">
+      <h3 id="imp-ask" class="imp-title">{{ question() }}</h3>
+      <div class="imp-keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmRun" tabindex="-1" (click)="registry.run('confirmRun')">
+          {{ 'IMPORT_RUN_AGAIN' | msg }}<kbd class="cf-kbd">{{ importKeys.run }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelRun" tabindex="-1" (click)="registry.run('cancelRun')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
+
+  @for (w of jumps(); track $index) { <cf-banner kind="info" icon="warning" data-cf-field="jump"><strong>{{ w.text }}</strong></cf-banner> }
+
+  @if (sums().length) {
+    <section class="cf-panel imp-panel" data-cf-part="sums">
+      <h3 class="imp-title">{{ sumsTitle() }}</h3>
+      <table class="imp-sums">
+        <thead><tr><th scope="col">{{ 'IMPORT_PURITY' | msg }}</th><th scope="col">{{ 'IMPORT_PIECES' | msg }}</th><th scope="col">{{ 'TAG_GROSS_WT' | msg }}</th>
+          <th scope="col">{{ 'TAG_NET_WT' | msg }}</th><th scope="col">{{ 'TAG_FINE_WT' | msg }}</th></tr></thead>
+        <tbody>
+          @for (s of sums(); track s.purity) {
+            <tr><th scope="row">{{ s.purity }}</th><td>{{ s.pieces }}</td><td>{{ s.gross }}</td><td>{{ s.net }}</td><td>{{ s.fine }}</td></tr>
+          }
+        </tbody>
+      </table>
+      @for (f of facts(); track f) { <p class="imp-line">{{ f }}</p> }
+    </section>
+  }
+
+  @if (notes().length) {
+    <section class="cf-panel imp-panel" data-cf-part="warnings">
+      <h3 class="imp-title">{{ 'IMPORT_WARNINGS' | msg }}</h3>
+      <ul class="imp-list">@for (w of notes(); track $index) { <li>{{ w.text }}</li> }</ul>
+    </section>
+  }
+  @if (problems().length) {
+    <section class="cf-panel imp-grid" data-cf-part="problems">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'IMPORT_PROBLEMS' | msg }}</h3>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="download" (click)="registry.run('download')">
+          <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">arrow_downward</mat-icon>{{ 'IMPORT_DOWNLOAD' | msg }}<kbd class="cf-kbd">{{ importKeys.download }}</kbd>
+        </button>
+      </header>
+      @if (problemsCut(); as cut) { <p class="imp-line">{{ 'IMPORT_PROBLEMS_FIRST' | msg: cut }}</p> }
+      <cf-grid #grid [def]="def" mode="Detail" [rows]="problems()" [(query)]="query" />
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

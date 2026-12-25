@@ -49,6 +49,8 @@ public sealed class ClientTextTests(PostgresFixture db)
         { "stock count scan answers", new[] { "FOUND", "SOLD", "REMOVED", "OTHER_BRANCH", "OTHER_CATEGORY", "UNKNOWN" }.Select(v => $"COUNT_ANSWER_{v}").ToArray() },
         { "stock count reasons", new[] { "REMOVED", "MOVED_OUT", "MOVED_IN", "SALE_VOID", "ENTRY", "CATEGORY", "OTHER_BRANCH", "OTHER_CATEGORY", "UNKNOWN", "MOVED" }
             .Select(v => $"COUNT_WHY_{v}").ToArray() },
+        // StockImportRepository.PiecesAsync: a piece that is in another branch now.
+        { "stock import pieces", ["IMPORT_STATUS_OTHER_BRANCH"] },
         { "top bar rate chips", RateService.TopBarPurityCodes.Select(v => $"RATE_CHIP_{v}").ToArray() },
         // Day close (D21). The entry kinds the server stores (cash entries, closing screen, day page).
         { "cash entry kinds", CashKinds.All.Select(v => $"CASH_KIND_{v}").ToArray() },

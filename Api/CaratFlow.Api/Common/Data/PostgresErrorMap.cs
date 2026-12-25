@@ -97,6 +97,10 @@ public static class PostgresErrorMap
 
     /// <summary>inventory.tag_label_print: UPDATE, DELETE or TRUNCATE refused (migration 126, D26).</summary>
     public const string LabelPrintAppendOnly = "CFS10";
+    /// <summary>inventory.stock_import: UPDATE, DELETE or TRUNCATE refused (migration 125, D25).</summary>
+    public const string StockImportAppendOnly = "CFS11";
+    /// <summary>An import whose ENTRY movements are not exactly its pieces (deferred, at COMMIT; migration 125).</summary>
+    public const string StockImportIncomplete = "CFS12";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -139,6 +143,8 @@ public static class PostgresErrorMap
         VoidReasonRequired => new AppException(MessageCodes.VoidReasonRequired, StatusCodes.Status422UnprocessableEntity, field: "reason", innerException: ex),
         VoidOwnerOnly => new AppException(MessageCodes.VoidOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),
         AddOnly => new AppException(MessageCodes.RateAddOnly, StatusCodes.Status409Conflict, innerException: ex),
+        StockImportAppendOnly => new AppException(MessageCodes.StockImportAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        StockImportIncomplete => new AppException(MessageCodes.StockImportIncomplete, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

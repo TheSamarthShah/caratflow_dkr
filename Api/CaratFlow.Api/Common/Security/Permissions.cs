@@ -87,6 +87,9 @@ public static class Permissions
     public const string SummaryView = "summary.view";
     /// <summary>The summary's time, discount limit, sending and the owner's phone (D23): OWNER. The database checks the role too.</summary>
     public const string SummarySettings = "summary.settings";
+
+    /// <summary>Import the shop's stock from a CSV file, and see past imports (D25): OWNER, ADMIN.</summary>
+    public const string StockImport = "stock.import";
 }
 
 /// <summary>
@@ -115,6 +118,7 @@ public static class RolePermissions
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.DocumentsVoid, Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView,
             Permissions.SummaryView, Permissions.SummarySettings,
+            Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
         ],
         [Roles.Admin] =
@@ -122,6 +126,7 @@ public static class RolePermissions
             .. ReadOnly, Permissions.RatesAdd, Permissions.RatesAddAllBranches,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
             Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView, Permissions.SummaryView,
+            Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
         ],
         [Roles.Manager] =

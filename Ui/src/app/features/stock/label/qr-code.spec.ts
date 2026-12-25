@@ -53,7 +53,7 @@ describe('QR code against published values', () => {
 });
 
 describe('QR code read by another program (jsQR)', () => {
-  it.each(['RG00042', 'ABC00042', 'ABCDEF00042', 'ABCDEF00000000000042', 'A1', 'TEST'])('%s, 2 and 3 dots per module', (text) => {
+  it.each(['RG00042', 'ABC00042', 'ABCDEF00042', 'ABCDEF00000000000042', 'A1', 'TEST', 'OLD-1/12.345', 'A-7/B.9-00000000042'])('%s, 2 and 3 dots per module', (text) => {
     expect(read(text, 2)).toBe(text);
     expect(read(text, 3)).toBe(text);
   });

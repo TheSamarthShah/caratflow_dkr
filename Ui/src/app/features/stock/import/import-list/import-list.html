@@ -1,0 +1,20 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ title() }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="back" (click)="registry.run('back')">
+      {{ backLabel() | msg }}<kbd class="cf-kbd">{{ backKey }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="implist-work">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner> }
+  <section class="cf-panel implist-grid" data-cf-part="imports">
+    <cf-grid #grid [def]="def()" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query" (rowActivated)="open($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="implist-hint">{{ 'IMPORTS_EMPTY' | msg }}</p> }
+  </section>
+  @if (id()) { <p class="implist-hint">{{ 'IMPORT_PIECES_HINT' | msg }}</p> }
+  <p class="implist-hint" data-cf-field="wrongFile">{{ 'IMPORT_WRONG_FILE' | msg }}</p>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

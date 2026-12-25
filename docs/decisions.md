@@ -26,6 +26,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
 | D21 | Day close | See **D21 in detail** below. At the end of the day the drawer is counted and CaratFlow says whether it is right (migration 120, schema `cash`). Cash without a bill, counts and closings are append-only; a mistake is corrected by an opposite entry. Expected = opening + late cash + cash on bills − cash given back + other cash in − cash out, from the bills list's own sums (`DrawerSums`). The count is blind: the browser has no expected amount until the server answers the count. One closing per branch and day, never changed; the next opening is what was counted less what was taken out. One drawer per branch. |
 | D23 | Evening summary | See **D23 in detail** below. Every evening the owner gets the day in a few lines, on a page and ready to be sent (migration 123, schema `summary`). Written by a worker when the day is closed, or at the shop's time; once per branch and day, never changed. What comes later is in the next one, named as late: found by "in no summary yet", never by clocks. An outbox sends it at most once. Senders today: `off` and a test folder; no WhatsApp yet. |
+| D25 | Stock import | See **D25 in detail** below. A new shop's stock comes from a CSV file in two steps (migration 125): CHECK writes nothing and names every problem at once, IMPORT repeats the whole check in its transaction and stores all rows or none. The rules are the tag screen's own methods. Old label numbers are kept and move our counter past them. The same rows are imported once per client. No undo. |
 | D26 | Tag labels | See **D26 in detail** below. The small label on a piece: shop name, tag number as text and as a QR code, purity, weights, HUID; never a cost, supplier or price (migration 126). Printed by the browser, one label per page, with our own QR encoder. Every opened print is stored and can't be removed; a stock count lists the found pieces whose label was printed again. |
 
 ## D14 in detail: staff users, sessions and passwords
@@ -58,6 +59,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | List the days, every count and difference, print a day; see the bills list's cash sums for days not yet closed (`cash.view`, D21) | ✓ | ✓ | ✓ | | ✓ |
 | Read the day summaries (`summary.view`, D23) | ✓ | ✓ | | | |
 | Change their settings: time, discount limit, sending, phone (`summary.settings`, D23) | ✓ | | | | |
+| Import stock from a CSV file, see past imports (`stock.import`, D25) | ✓ | ✓ | | | |
 | Print tag labels, set up the label and print a test label (`stock.edit`, D26) | ✓ | ✓ | ✓ | | |
 | See how often a piece's label was printed, when and by whom (`stock.countView`, D26) | ✓ | ✓ | ✓ | | ✓ |
 
@@ -128,7 +130,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 
 ### Where
 - Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`, and (migration 123) `summary.setting` (`owner_phone` hidden), and (migration 126) `inventory.tag_label_setting`. Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
-- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason), the other three stock count tables (append-only, D20) and the text tables (`app_messages`, translations, languages).
+- Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason), the other three stock count tables (append-only, D20), `inventory.stock_import` (append-only, D25; the tags it brings in are attached) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
 ### Append-only and its limit
@@ -180,7 +182,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23), `inventory.tag_label_print` (D26) | SELECT, INSERT |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23), `inventory.stock_import` (D25), `inventory.tag_label_print` (D26) | SELECT, INSERT |
 | Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23), `inventory.tag_label_setting` (D26) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
@@ -729,6 +731,69 @@ In `SummaryJob.WriteAsync`, between storing the summary and creating the message
 - **UNKNOWN is never repeated**, so that evening's message may be missing. The page and the next message say so.
 - A void is dated by the database's clock, which the tests can't move: around midnight only bills are tested.
 - Texts are English until the languages branch is merged; the message is written in English (`SummaryMessageText.Language`).
+
+## D25 in detail: stock import from a CSV file (migration 125)
+
+A new shop brings in its stock in one evening. Code: `Inventory/Import`, table `inventory.stock_import`, screens `features/stock/import`, guide for shops: [ops/stock-import.md](ops/stock-import.md). OWNER and ADMIN, into the signed-in branch only.
+
+### The file
+- CSV only, read by our own parser (`CsvText`): UTF-8 with or without BOM, comma or semicolon (the header decides), quotes. At most 5 MB and 10,000 pieces. The file itself is never stored on the server.
+- **Columns** (`StockImportFile.Columns` is the only list; the page and the template read it): `tag_no`, `category`*, `purity`*, `gross_wt`*, `stone_wt`, `net_wt`, `fine_wt`, `making_type`, `making_value`, `huid`, `supplier`, `cost`, `received_on`, `remarks`, and three groups `stone1_…` to `stone3_…` (`type`, `pieces`, `weight`, `unit`, `rate`, `amount`). * = must be filled.
+- **Stones in a flat file**: up to three lines per piece. A piece with more is left out of the file and entered on the tag page: every stone counts in the net weight.
+- `stone_wt`, `net_wt` and `fine_wt` are only compared with our calculation. A difference is a problem, never corrected silently.
+- Both making cells empty: the category's making charge, as the tag screen fills it in (with a warning). `cost` needs `stock.viewCost`; without it the column is refused.
+- **Refused, never guessed**: a comma in a number (1,234), a date with the month first or two digits for the year, a date in the future, what Excel made of a HUID or number (`1.00E+05`, `01-Feb`), a cell with only `?` (letters lost in the other CSV format), an unknown or doubled column, more cells than columns, .xlsx, other encodings.
+- 03/04/2025 can't be told from 04/03/2025. Days come first, and the check shows the oldest and newest date.
+- An unknown category, purity, stone type or supplier is a problem that names it. Masters are never created. A category may also be given by its name, if only one active category has it.
+
+### One set of rules
+`StockImportRules` turns a row into the input the tag screen sends and calls the same methods: `TagService.CheckInputs`, `CheckMasters`, `BuildStone`, `CheckWeights` (with `TagWeights`). It adds only what needs the whole file: the same number or HUID in two rows. A new tag rule without a column for its field throws, so it can't be forgotten. A test compares an imported piece with a typed one, column by column.
+
+### Exactly what was checked
+1. The browser reads the file once and sends the same bytes twice. Changing the file on the disk changes nothing.
+2. CHECK runs in a transaction that PostgreSQL has set to READ ONLY. Without a problem it returns a **fingerprint**: a hash of every row as understood, with ids, touch, prefix, making and date.
+3. IMPORT does the whole check again inside its transaction, with the masters locked. Any problem or another fingerprint: `409 STOCK_IMPORT_CHECK_AGAIN`, nothing stored. So a purity changed in between, or midnight for rows without a date, needs a new check.
+
+The number that a row without `tag_no` will get is not part of the fingerprint.
+
+### Tag numbers
+- An old number is kept, in capitals (`rg42` and `RG42` are one piece, also for the scanner). 1 to 20 characters: A–Z, 0–9, `-`, `/`, `.`.
+- **It never collides with ours**: our numbers are 1 to 6 letters and at least 5 digits. An old number of that shape moves that prefix's counter to at least itself, also when no category uses the prefix yet. Our counter can never produce any other shape.
+- The import moves the counters **before** it reads which numbers exist, so a tag being saved at that moment is seen. The check rejects a number any tag ever had, also a sold or removed one, in any branch.
+- **Jump warning**: an old number that alone moves the counter by more than 1,000 is shown with row and number (at most 20). It doesn't stop the import: the shop may really be there. A counter never goes back.
+- **Lost zeros**: a spreadsheet that opens the CSV again turns `00042` into `42`, a valid number that the label's scan never finds. When some old numbers are only digits and none of those starts with 0, a warning gives how many and the shortest one. One with a zero in front proves that they survived. Only a warning: a shop may really number without zeros.
+- **LibreOffice can turn the HUID `100E03` into `100000`**, a valid HUID, and nothing can show that. So the page and the guide say: the master is an .xlsx with `tag_no` and `huid` as Text, mistakes are corrected there, and the CSV itself is never opened.
+- An own-shape number with more than 12 digits is refused, and so is `TEST`: it is the code on the label printer's test label.
+
+### Cases
+| Case | What happens |
+|---|---|
+| One bad row in 5,000 | Nothing is stored, no number is used |
+| The same file again, renamed, sorted or saved by another program | `STOCK_IMPORT_ALREADY` with number, time and person: UNIQUE `content_hash` over the rows. Per client, not per branch; another branch gets no details |
+| One row changed, then imported again | Another file. The kept numbers and HUIDs are "already used". Rows without both only give the warning "looks like a piece already in stock" |
+| Lost answer, double click | The same `import_key` answers what was stored |
+| Two people at once | One after the other (advisory lock). The second sees what the first stored |
+| A counter saves a tag meanwhile | Same number or HUID: `CHECK_AGAIN`. Otherwise both are stored |
+| A stock count is open in the branch | Refused, and the count is named (`STOCK_IMPORT_COUNT_OPEN`) |
+| A count starts while the import runs | Not refused, and right by D20: the pieces have ENTRY movements after its start list, so unscanned ones are "to check", never "missing". Tested |
+
+### Which tags came from it
+Each piece has one ENTRY movement with `ref_doc_type = 'stock.import'` and the import's id; no second table. `stock_import` holds branch, file name, content hash, pieces, who and when. UPDATE, DELETE and TRUNCATE are refused (`CFS11`), and at COMMIT the movements must be exactly its pieces (`CFS12`). "Past imports" shows the weights of the import and the status of today; a piece in another branch can't be opened (D2).
+
+### A wrong file
+No undo button: pieces may be sold or estimated already. A few wrong pieces are corrected one by one. Mostly wrong and nothing else entered since: restore the backup. Otherwise the pieces are removed one by one, and because a removed number is never used again, they need new labels (accepted for now). So a shop imports into a **separate practice client** first; the page says so in one line.
+
+### The downloaded problem list
+Made in the browser. Every cell is quoted, and text starting with `=`, `+`, `-`, `@`, a tab or a line break gets a `'` in front, so Excel never runs it.
+
+### Measured
+On the developer's PC (test container, API and database on one machine), 5,000 pieces, most with old numbers (half of them of our own shape), a third with a stone line, each with a HUID, while three others worked without a pause: check **0.5 s**, import **4.2 s**. Longest wait of another counter: saving a tag of the **same prefix 4.0 s** (it waits for the number series until the import has committed), a tag of another prefix 0.18 s, pricing a bill 0.20 s. 10,000 pieces (the limit): check 0.5 s, import 8.9 s, same prefix 8.7 s. A shop's server is slower; the test fails above 50 s, because NGINX gives up after 60 s.
+
+### Still open
+- **Evening summary (D23)**: AGENTS.md asks for a line for every new kind of document that moves stock. An import has **none yet**: the udhaar branch changes the CHECK of `summary.day_item`, and two migrations would overwrite each other. Until then the owner sees an import only under "Past imports" and in the change history.
+- Texts are English until the languages branch is merged.
+- The guide's restore replaces the whole database. There is no way to take back one import alone.
+- A tag number that ends like a file (`X.js`, `X.css`) is not found by the scan box behind NGINX, which takes the address for a file. Judged too rare to forbid.
 
 ## D26 in detail: tag labels (migration 126)
 
