@@ -1,0 +1,7 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.lset-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+// Two and a half times the real size: an 81 mm label is easy to read and still fits a small screen.
+.lset-preview { overflow: auto; }
+.lset-preview app-label-sheet { display: inline-block; zoom: 2.5; outline: 0.4px dashed var(--cf-ink-muted); }
+.lset-steps { margin: 0; padding-left: 32px; font: 400 13px/20px var(--font-sans); }

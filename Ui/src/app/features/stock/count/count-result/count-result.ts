@@ -19,8 +19,8 @@ import { CountApi, CountDto, CountPiece, CountTotal } from '../count-api';
 import { COUNT_PIECES_GRID } from '../count.defs';
 
 export const RESULT_KEYS = { print: 'Ctrl+P', counts: 'Alt+O', retry: 'Alt+R' };
-/** The tabs, in the order one works through them; Alt+1 to Alt+7. */
-export const COUNT_GROUPS = ['MISSING', 'TO_CHECK', 'UNEXPECTED', 'LEFT', 'TYPED', 'MOVED', 'FOUND'] as const;
+/** The tabs, in the order one works through them; Alt+1 to Alt+8. */
+export const COUNT_GROUPS = ['MISSING', 'TO_CHECK', 'UNEXPECTED', 'LEFT', 'TYPED', 'MOVED', 'FOUND', 'RELABELLED'] as const;
 type Group = (typeof COUNT_GROUPS)[number];
 /** The groups the print lists piece by piece. Found pieces are only there when they are marked typed or moved. */
 const PRINT_GROUPS = ['MISSING', 'TO_CHECK', 'UNEXPECTED', 'LEFT', 'FOUND'] as const;
@@ -82,7 +82,7 @@ export class CountResult {
   readonly sizes = computed<Record<Group, string> | null>(() => {
     const c = this.count();
     if (!c?.totals) return null;
-    const of = (group: Group) => (group === 'TYPED' ? c.typed! : group === 'MOVED' ? c.moved!
+    const of = (group: Group) => (group === 'TYPED' ? c.typed! : group === 'MOVED' ? c.moved! : group === 'RELABELLED' ? c.relabelled!
       : c.totals!.filter((t) => t.outcome === group).reduce((n, t) => n + t.pieces, 0));
     return Object.fromEntries(COUNT_GROUPS.map((g) => [g, whole(of(g))])) as Record<Group, string>;
   });
@@ -245,6 +245,9 @@ export class CountResult {
         what: [this.text(`COUNT_MOVE_${p.sinceType}`), p.sinceBillNo, p.sinceAt && istTime(p.sinceAt)].filter(Boolean).join(' · '),
       }),
       p.typed && this.text('COUNT_TYPED'),
+      // D26. For a missing piece from the first label on; for a found one only when there was a second.
+      p.labelPrints && p.labelLastAt && p.labelPrints >= (p.outcome === 'FOUND' ? 2 : 1) && (p.outcome === 'FOUND' || p.outcome === 'MISSING')
+        && this.text('COUNT_LABELS', { n: p.labelPrints, at: istTime(p.labelLastAt), by: p.labelLastBy ?? '' }),
     ].filter(Boolean).join(' ');
   }
 

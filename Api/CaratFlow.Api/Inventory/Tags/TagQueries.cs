@@ -2,6 +2,7 @@ using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Inventory.Labels;
 using Dapper;
 
 namespace CaratFlow.Api.Inventory.Tags;
@@ -37,7 +38,7 @@ public sealed class TagQueries(IClientDb db)
         new Dictionary<string, GridColumn>(Columns) { ["costAmount"] = new("t.cost_amount", GridColumnType.Number) },
         defaultOrder: "t.tag_no", tieBreaker: "t.id");
 
-    private const string From = """
+    public const string From = """
         inventory.tag t
         JOIN inventory.item_category c ON c.id = t.category_id
         JOIN core.metal_purities m ON m.id = t.purity_id
@@ -94,7 +95,7 @@ public sealed class TagQueries(IClientDb db)
     public const string HeadByNo = Head + "\nWHERE t.branch_id = @Branch AND t.tag_no = upper(@TagNo)";
 
     /// <summary>The tag with its lines and movements, or null when it is not in this branch.</summary>
-    public async Task<TagDto?> GetAsync(long? id, string? tagNo, long branchId, bool withCost, CancellationToken ct)
+    public async Task<TagDto?> GetAsync(long? id, string? tagNo, long branchId, bool withCost, bool withLabels, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
         var head = await conn.QuerySingleOrDefaultAsync<TagHead>(new CommandDefinition(id is not null ? HeadById : HeadByNo,
@@ -121,12 +122,16 @@ public sealed class TagQueries(IClientDb db)
             WHERE sm.tag_id = @Id ORDER BY sm.id
             """, new { head.Id }, cancellationToken: ct));
 
+        var labels = !withLabels ? null : (await conn.QueryAsync<(int CopyNo, DateTimeOffset PrintedAt, string PrintedBy, bool Outdated)>(
+            new CommandDefinition(TagLabelService.History, new { head.Id }, cancellationToken: ct))).AsList();
+
         return new TagDto(
             head.Id, head.TagNo, head.BranchId, head.BranchName, head.CategoryId, head.CategoryName, head.PurityId,
             head.PurityCode, head.MetalType, head.TouchPercent, head.GrossWt, head.StoneWt, head.NetWt, head.FineWt,
             head.MakingType, head.MakingValue, head.SupplierId, head.SupplierName, withCost ? head.CostAmount : null,
             head.Status, head.ReceivedOn, head.RemovedReason, head.Remarks, head.RowVersion,
-            stones.AsList(), huids.AsList(), movements.AsList());
+            stones.AsList(), huids.AsList(), movements.AsList(),
+            labels?.Select(l => new TagLabelCopy(l.CopyNo, l.PrintedAt, l.PrintedBy)).ToList(), labels is null ? null : labels is [{ Outdated: true }, ..]);
     }
 
     /// <summary>

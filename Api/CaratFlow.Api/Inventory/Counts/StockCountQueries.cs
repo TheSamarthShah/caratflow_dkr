@@ -36,12 +36,16 @@ public sealed class StockCountQueries(IClientDb db, IClientContext context, IUse
         ["scannedAt"] = new("p.scanned_at", GridColumnType.TimestampAsIstDate, Filterable: false),
     }, defaultOrder: "p.code", tieBreaker: "p.code");
 
+    private const string Relabelled = "RELABELLED";
+
     private static readonly Dictionary<string, string> Groups = new(StringComparer.Ordinal)
     {
         [CountOutcome.Found] = "p.outcome = 'FOUND'", [CountOutcome.Missing] = "p.outcome = 'MISSING'",
         [CountOutcome.ToCheck] = "p.outcome = 'TO_CHECK'", [CountOutcome.Left] = "p.outcome = 'LEFT'",
         [CountOutcome.Unexpected] = "p.outcome = 'UNEXPECTED'",
         ["TYPED"] = "p.typed", ["MOVED"] = "p.outcome = 'FOUND' AND p.moved",
+        // D26: a second label could stand in for a piece that is gone, and such a piece is FOUND, never missing.
+        [Relabelled] = "p.outcome = 'FOUND' AND p.label_prints >= 2",
     };
 
     /// <summary>The branch's open count for the scanning screen, or null. Never says what is expected.</summary>
@@ -92,13 +96,14 @@ public sealed class StockCountQueries(IClientDb db, IClientContext context, IUse
         await using var conn = await db.OpenAsync(ct);
         await using var tx = await SnapshotAsync(conn, ct);
         var head = await HeadAsync(conn, tx, id, ct);
-        if (head.Status == StockCountStatus.Open && !await MayManageAsync()) return new StockCountDto(head, null, null, null, null);
+        if (head.Status == StockCountStatus.Open && !await MayManageAsync()) return new StockCountDto(head, null, null, null, null, null);
 
         var parameters = new { Count = id, Branch = context.BranchId };
         var rows = (await conn.QueryAsync<TotalRow>(new CommandDefinition($"""
             SELECT outcome, purity_code, count(*)::int AS pieces, COALESCE(sum(gross_wt), 0) AS gross_wt, COALESCE(sum(net_wt), 0) AS net_wt,
                    COALESCE(sum(fine_wt), 0) AS fine_wt, (count(*) FILTER (WHERE typed))::int AS typed,
-                   (count(*) FILTER (WHERE outcome = 'FOUND' AND moved))::int AS moved
+                   (count(*) FILTER (WHERE outcome = 'FOUND' AND moved))::int AS moved,
+                   (count(*) FILTER (WHERE outcome = 'FOUND' AND label_prints >= 2))::int AS relabelled
             FROM ({Source(head)}) p GROUP BY outcome, purity_code ORDER BY purity_code NULLS LAST, outcome
             """, parameters, tx, cancellationToken: ct))).AsList();
         var scanners = await conn.QueryAsync<StockCountScanner>(new CommandDefinition("""
@@ -108,7 +113,7 @@ public sealed class StockCountQueries(IClientDb db, IClientContext context, IUse
             """, parameters, tx, cancellationToken: ct));
         return new StockCountDto(head,
             rows.Select(r => new StockCountTotal(r.Outcome, r.PurityCode, r.Pieces, r.GrossWt, r.NetWt, r.FineWt)).ToList(),
-            rows.Sum(r => r.Typed), rows.Sum(r => r.Moved), scanners.AsList());
+            rows.Sum(r => r.Typed), rows.Sum(r => r.Moved), rows.Sum(r => r.Relabelled), scanners.AsList());
     }
 
     /// <summary>The pieces of one group, a page at a time, with their last movement and unbilled estimates.</summary>
@@ -124,9 +129,12 @@ public sealed class StockCountQueries(IClientDb db, IClientContext context, IUse
 
         var parameters = new DynamicParameters(new { Count = id, Branch = context.BranchId });
         var grid = GridQuerySql.Build(new GridQueryRequest(request.Sort, null, null, request.Page), PieceMap, parameters);
+        // This group is read newest print first, unless a column was chosen.
+        if (request.Group == Relabelled && request.Sort is not { Count: > 0 }) grid = grid with { OrderBy = "p.label_last_at DESC, p.code" };
         // "t" is what LatestMovement expects: here only the id of the piece.
         var page = await conn.QueryPageAsync<StockCountPieceDto>($"""
             p.code, p.outcome, p.why, p.moved, p.typed, p.tag_id, p.category_name, p.purity_code, p.gross_wt, p.net_wt, p.fine_wt,
+            p.label_prints, p.label_last_at, (SELECT u.full_name FROM core.users u WHERE u.id = p.label_last_by) AS label_last_by,
             p.scanned_at, (SELECT u.full_name FROM core.users u WHERE u.id = p.scanned_by) AS scanned_by,
             lm.movement_type, lm.created_at AS movement_at, (SELECT u.full_name FROM core.users u WHERE u.id = lm.created_by) AS movement_by,
             lm.reason AS movement_reason, {BillNo("lm")} AS movement_bill_no,
@@ -187,5 +195,6 @@ public sealed class StockCountQueries(IClientDb db, IClientContext context, IUse
         public decimal FineWt { get; set; }
         public int Typed { get; set; }
         public int Moved { get; set; }
+        public int Relabelled { get; set; }
     }
 }

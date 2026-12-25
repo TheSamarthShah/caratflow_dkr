@@ -26,6 +26,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
 | D21 | Day close | See **D21 in detail** below. At the end of the day the drawer is counted and CaratFlow says whether it is right (migration 120, schema `cash`). Cash without a bill, counts and closings are append-only; a mistake is corrected by an opposite entry. Expected = opening + late cash + cash on bills − cash given back + other cash in − cash out, from the bills list's own sums (`DrawerSums`). The count is blind: the browser has no expected amount until the server answers the count. One closing per branch and day, never changed; the next opening is what was counted less what was taken out. One drawer per branch. |
 | D23 | Evening summary | See **D23 in detail** below. Every evening the owner gets the day in a few lines, on a page and ready to be sent (migration 123, schema `summary`). Written by a worker when the day is closed, or at the shop's time; once per branch and day, never changed. What comes later is in the next one, named as late: found by "in no summary yet", never by clocks. An outbox sends it at most once. Senders today: `off` and a test folder; no WhatsApp yet. |
+| D26 | Tag labels | See **D26 in detail** below. The small label on a piece: shop name, tag number as text and as a QR code, purity, weights, HUID; never a cost, supplier or price (migration 126). Printed by the browser, one label per page, with our own QR encoder. Every opened print is stored and can't be removed; a stock count lists the found pieces whose label was printed again. |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -57,6 +58,8 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | List the days, every count and difference, print a day; see the bills list's cash sums for days not yet closed (`cash.view`, D21) | ✓ | ✓ | ✓ | | ✓ |
 | Read the day summaries (`summary.view`, D23) | ✓ | ✓ | | | |
 | Change their settings: time, discount limit, sending, phone (`summary.settings`, D23) | ✓ | | | | |
+| Print tag labels, set up the label and print a test label (`stock.edit`, D26) | ✓ | ✓ | ✓ | | |
+| See how often a piece's label was printed, when and by whom (`stock.countView`, D26) | ✓ | ✓ | ✓ | | ✓ |
 
 An unknown role (column default `STAFF`, a typo) gets the read-only set (AUDITOR without `audit.view`): failing closed.
 
@@ -124,7 +127,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 - **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
 
 ### Where
-- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`, and (migration 123) `summary.setting` (`owner_phone` hidden). Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`, and (migration 123) `summary.setting` (`owner_phone` hidden), and (migration 126) `inventory.tag_label_setting`. Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
 - Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason), the other three stock count tables (append-only, D20) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
@@ -177,8 +180,8 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 |---|---|---|
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
-| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23) | SELECT, INSERT |
-| Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23) | SELECT, INSERT, UPDATE |
+| Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23), `inventory.tag_label_print` (D26) | SELECT, INSERT |
+| Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23), `inventory.tag_label_setting` (D26) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
 | Control | `control.client` | SELECT (clients are created and migrated by the CLI) |
@@ -531,7 +534,7 @@ Staff scan every piece in the shop; CaratFlow says what is missing and what shou
 | `stock_count` | branch, optional category, status OPEN → CLOSED or CANCELLED (once), who and when, cancel reason. Its id is the count's number |
 | `stock_count_start` | every piece in stock at the start, with the id of its latest movement |
 | `stock_count_scan` | every scan: text as read, code, tag if known, the answer given, repeat, typed, who, when |
-| `stock_count_piece` | the result: one row per piece or unknown code, with names and weights copied |
+| `stock_count_piece` | the result: one row per piece or unknown code, with names and weights copied, and how often its label had been printed by then (D26) |
 
 - **One open count per branch** (partial unique index, so two people starting at once can't both succeed). Any number of people and PCs scan into it. With two open counts, "which one does this scan belong to?" would be a daily mistake.
 - **Guards, for every login**: an ended count never changes and no count is deleted (`CFS06`); a scan only while OPEN (`CFS07`); scans, start list and result are never changed (`CFS08`); start and result rows are written only by the transaction that starts or ends the count (`CFS09`). Rights: see D17.
@@ -593,6 +596,7 @@ Table in D14. This branch only; another branch's count is a 404. While a count i
 | Scan a loose tag, or a photo of a barcode | **Not detectable.** Weigh a few pieces at random; two people per tray |
 | Type numbers read from the stock list | The result marks pieces that nobody read with a scanner ("typed"). **Known gap, left on purpose**: every role sees the stock list and its totals, also during a count, because the counter needs it |
 | Sell and void, move out and back, or remove during the count | Shown under To check or Left with who did it, or marked "moved" when found |
+| Print a second label, sell the piece without a bill and scan the label | The group "Found, label printed again" (Alt+8, D26) lists found pieces with two or more labels. A second label is often normal, so the list says where to look, not who did wrong |
 | Lend a piece between branches | Count all branches at the same time |
 | Someone who may close reads the missing list and types those codes | Typed mark, with name and time |
 | Send made-up requests | Not detectable; name and time remain |
@@ -725,3 +729,62 @@ In `SummaryJob.WriteAsync`, between storing the summary and creating the message
 - **UNKNOWN is never repeated**, so that evening's message may be missing. The page and the next message say so.
 - A void is dated by the database's clock, which the tests can't move: around midnight only bills are tested.
 - Texts are English until the languages branch is merged; the message is written in English (`SummaryMessageText.Language`).
+
+## D26 in detail: tag labels (migration 126)
+
+A stock count (D20) and the billing counter scan a tag number. This is the label they scan.
+
+### What it says
+- **Part 1**: the code, the tag number as text, the purity code, the HUID (the first one, "+2" when there are two more).
+- **Part 2**: short shop name, gross (G), net (N) and stone weight (S; no line without stones). On the smallest label the shop name is left out when there is a stone weight: small text that nobody can read helps nobody.
+- **Never a cost, supplier, making charge or price.** The answer of the server (`TagLabelDto`) has no such field, and a test holds the whole list of its fields.
+- The code holds the tag number and nothing else, so a scan is the same as typing the number.
+
+### The code
+- **QR, version 1** (21 × 21 modules), always. A bar code of a tag number (Code 128) needs about 25 mm at 203 dpi and does not fit beside text on these labels. QR needs a **2D scanner**; a laser scanner that reads only bars can't read it.
+- Error correction is the highest that fits: H up to 10 characters, Q up to 16, M up to 20 (the longest tag number).
+- Our own encoder (`label/qr-code.ts`, explained step by step in comments). Tested against the worked example of the standard, module by module against another encoder's output, and decoded with `jsqr` (a dev dependency, exact version, never in the app).
+- **Every module is a whole number of printer dots** (at least 0.25 mm: 2 dots at 203 dpi, 3 at 300). Otherwise the driver rounds some modules up and some down, and a small code gets unreadable. That is why the printer's dpi must be set.
+
+### Sizes
+| Preset | Printable parts | |
+|---|---|---|
+| 100 × 15 mm | 2 × 30 mm | |
+| 81 × 12 mm | 2 × 27.5 mm | default |
+| 66 × 10 mm | 2 × 20 mm | |
+| Own size | both parts free, not overlapping | 20 to 120 × 8 to 80 mm |
+
+**These are ASSUMED**, from sellers' lists, not measured: above all the 2 × 30 mm of the first, and that both parts lie at the left end with the tail on the right. Check them on a real roll. The tag may fold over its long edge: "Turn part 2 upside down" is for that.
+
+- **The shop's settings** (`inventory.tag_label_setting`, per branch): size, parts, gap, turned, short shop name.
+- **This PC's settings** (browser storage): dpi and a shift of up to 5 mm. Another counter may have another printer.
+- **The test label** has outlines, a millimetre ruler and the code `TEST`. It uses what is on the screen, saved or not, and is not counted.
+
+### Printing
+- Through the browser (`printNode`, as bills), `@page` = the label without the gap, one label per page.
+- **Tag page**: Ctrl+P prints the piece the button names: the one on the screen, or after "Save and next" the one saved last, also while the next is being typed. Never by itself. A piece that has a label asks first; the next Ctrl+P prints.
+- **Stock list**: Ctrl+P shows how many labels the filter gives, a second Ctrl+P prints. Only pieces without a label; reprints are a choice of their own (Alt+I). Enter does nothing there, because a scanner sends Enter. The grid's row selection is not used: the filter decides.
+- At most 500 at once, because Chrome's preview gets slow. Without reprints the next Ctrl+P takes the next 500.
+- Only pieces IN_STOCK in this branch. **All or nothing**: one piece that can't be printed stops all, and is named.
+- The browser sends how many labels it showed for each piece. If the server knows another number, someone printed meanwhile, and nothing is printed (`LABEL_PRINTED_MEANWHILE`).
+- **A lost answer** prints nothing and says so. The server may have counted a label; the next try finds that out and asks.
+- Tags are locked in ascending id order, as billing does, so many labels and a sale can wait for each other but never deadlock.
+
+### What must be set on the PC
+1. Printer driver: paper = the label's width and height, label with gaps, the gap, margins 0, no scaling. Direct thermal or ribbon as the roll needs. Then calibrate, so that the printer finds the gap.
+2. Chrome's print window: this printer, this paper size, margins None, scale 100, headers and footers off. Chrome remembers it.
+3. Test label: 10 mm must measure 10 mm. If only the place is wrong, use the shift.
+
+**When ZPL or TSPL (the printer's own languages) would be needed**: printing without a print window; knowing whether paper came out; a driver that can't be stopped from scaling; many hundreds of labels at a time. It needs a small program on each PC (a browser can't reach the printer) and one version per printer language.
+
+### Every print is stored
+- `inventory.tag_label_print`: tag, copy number, who, when, the tag's row version, and what stood on the label. Append-only: no right for the app, and a trigger for every login (`CFS10`). It counts **opened** prints, as with bills (D18): the browser can't tell whether paper came out.
+- **Label out of date**: another row version and another purity, weight or HUID than on the last label. The version alone would be wrong, as it also moves with the cost or the remarks. Something new on the label must be added to `TagLabelService.Content` and to the table, or its change goes unnoticed. The shop name is not looked at.
+- **In a stock count**: closing copies the number of labels, the last time and name into the result, so later prints never change a closed count. Older counts have none. The group "Found, label printed again" shows the newest first, in neutral words: labels tear, and corrected weights need new ones.
+- Rights: table in D14. Without `stock.countView` the server leaves the history out of the tag.
+
+### Known limits
+- **Not tested on a real label printer or with a real scanner**, only as PDFs from Chrome at 203 and 300 dpi, read by an independent program (ZXing).
+- A label written with another program, or a photocopy, is not seen by CaratFlow.
+- A PDF page is rounded to 1/72 inch, so up to 0.2 mm off the label's size; the drawing itself is not scaled.
+- Cutting off the old label is up to the shop: CaratFlow can't know whether it still exists.

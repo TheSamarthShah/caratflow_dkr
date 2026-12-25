@@ -17,7 +17,7 @@ const HEAD: CountHead = {
   endedOn: '2026-12-24', endedAt: '2026-12-24T08:10:00Z', endedBy: 'Meena', cancelReason: null, fromEarlierDay: false,
 };
 const COUNT: CountDto = {
-  head: HEAD, typed: 6, moved: 2, scanners: [],
+  head: HEAD, typed: 6, moved: 2, relabelled: 1, scanners: [],
   totals: [
     { outcome: 'FOUND', purityCode: '22K', pieces: 1947, grossWt: 0.1, netWt: 0.1, fineWt: 0.1 },
     { outcome: 'MISSING', purityCode: '22K', pieces: 3, grossWt: 0.2, netWt: 0.2, fineWt: 0.2 },
@@ -27,7 +27,7 @@ const COUNT: CountDto = {
 const piece = (extra: Partial<CountPiece>): CountPiece => ({
   code: 'RG00077', outcome: 'MISSING', why: null, moved: false, typed: false, tagId: 77, categoryName: 'Ring', purityCode: '22K', grossWt: 8.12, netWt: 8, fineWt: 7.3,
   scannedAt: null, scannedBy: null, movementType: 'ENTRY', movementAt: '2026-11-02T05:00:00Z', movementBy: 'Ravi', movementReason: null, movementBillNo: null,
-  sinceType: null, sinceAt: null, sinceBillNo: null, estimates: 'MAIN/E2627/000031 (20/12/2026, Asha)', ...extra,
+  sinceType: null, sinceAt: null, sinceBillNo: null, estimates: 'MAIN/E2627/000031 (20/12/2026, Asha)', labelPrints: 0, labelLastAt: null, labelLastBy: null, ...extra,
 });
 const api = { get: vi.fn(), pieces: vi.fn(), list: vi.fn(), start: vi.fn() };
 let manager: boolean;
@@ -82,6 +82,26 @@ describe('CountResult', () => {
     expect(f.componentInstance.sizes()?.TYPED).toBe('6');
   });
 
+  it('lists found pieces whose label was printed again, with a neutral hint (D26)', async () => {
+    api.pieces.mockResolvedValue({ rows: [
+      piece({ outcome: 'FOUND', labelPrints: 3, labelLastAt: '2026-12-23T09:00:00Z', labelLastBy: 'Asha' }),
+      piece({ outcome: 'FOUND', labelPrints: 1, labelLastAt: '2026-12-23T09:00:00Z', labelLastBy: 'Asha' }),
+      piece({ outcome: 'MISSING', labelPrints: 1, labelLastAt: '2026-12-23T09:00:00Z', labelLastBy: 'Asha' }),
+      piece({ outcome: 'MISSING', labelPrints: null }),
+    ], total: 4 });
+    const f = await open();
+    expect(f.nativeElement.querySelector('[data-cf-field="relabelledHint"]')).toBeNull();
+    expect(TestBed.inject(ScreenActionRegistry).actions().find((a) => a.shortcut === 'Alt+8')?.id).toBe('groupRELABELLED');
+    await TestBed.inject(ScreenActionRegistry).run('groupRELABELLED');
+    await settle(f);
+    expect(api.pieces).toHaveBeenLastCalledWith(12, 'RELABELLED', expect.anything());
+    expect(f.componentInstance.sizes()?.RELABELLED).toBe('1');
+    expect(f.nativeElement.querySelector('[data-cf-field="relabelledHint"]').textContent).toContain('COUNT_RELABELLED_HINT');
+    expect(f.componentInstance.rows().map((r) => r['note'])).toEqual([
+      'COUNT_LABELS(3|23/12/2026 14:30|Asha)', '', 'COUNT_LABELS(1|23/12/2026 14:30|Asha)', '',
+    ]);
+  });
+
   it('says a sold piece politely, and what happened after the count', async () => {
     api.pieces.mockResolvedValue({ rows: [
       piece({ code: 'A', outcome: 'UNEXPECTED', why: 'SOLD', movementBillNo: 'B/1' }), piece({ code: 'B', sinceType: 'SALE', sinceBillNo: 'B/2', sinceAt: '2026-12-24T09:00:00Z' }),
@@ -103,7 +123,7 @@ describe('CountResult', () => {
   });
 
   it('an auditor sees that a count is open, and no numbers', async () => {
-    api.get.mockResolvedValue({ head: { ...HEAD, status: 'OPEN', endedOn: null, endedAt: null, endedBy: null }, totals: null, typed: null, moved: null, scanners: null });
+    api.get.mockResolvedValue({ head: { ...HEAD, status: 'OPEN', endedOn: null, endedAt: null, endedBy: null }, totals: null, typed: null, moved: null, relabelled: null, scanners: null });
     const f = await open();
     expect(f.nativeElement.querySelector('[data-cf-field="stillOpen"]').textContent).toContain('COUNT_OPEN_WAIT');
     expect(f.nativeElement.querySelector('cf-grid, table')).toBeNull();

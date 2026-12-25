@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Inventory.Labels;
 
 namespace CaratFlow.Api.Inventory.Tags;
 
@@ -146,7 +147,11 @@ public sealed record TagDto(
     int RowVersion,
     IReadOnlyList<TagStoneDto> Stones,
     IReadOnlyList<TagHuidDto> Huids,
-    IReadOnlyList<StockMovementDto> Movements);
+    IReadOnlyList<StockMovementDto> Movements,
+    // Labels printed for it, newest first, and whether the last one is out of date (D26). Like the cost, left out of the
+    // JSON for whoever may not see them (stock.countView): a cashier is not told what is noticed.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TagLabelCopy>? Labels,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LabelOutdated);
 
 public sealed record TagStoneDto(
     long Id, short LineNo, long StoneTypeId, string StoneTypeName, int Pieces, decimal Weight, string WeightUnit,

@@ -13,6 +13,13 @@
     <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="toList" (click)="registry.run('toList')">
       <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">inventory_2</mat-icon>{{ 'STOCK_TITLE' | msg }}
     </button>
+    @if (canEdit && labelTarget(); as t) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="printLabel" [disabled]="saving() || printingLabel()"
+        (click)="registry.run('printLabel')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'LABEL_PRINT_OF' | msg: { tagNo: t.tagNo } }}
+        <kbd class="cf-kbd">{{ labelKey }}</kbd>
+      </button>
+    }
     @if (canEdit) {
       <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="newTag" (click)="registry.run('newTag')">
         {{ 'TAG_NEW' | msg }}<kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
@@ -38,6 +45,8 @@
   @for (text of warnings(); track $index) {
     <cf-banner kind="info" icon="warning" data-cf-field="warning">{{ text }}</cf-banner>
   }
+  @if (labelNotice(); as n) { <cf-banner [kind]="n.kind" data-cf-field="labelNotice">{{ n.text }}</cf-banner> }
+  @if (labelOutdated()) { <cf-banner kind="info" icon="warning" data-cf-field="labelOutdated">{{ 'LABEL_OUTDATED' | msg }}</cf-banner> }
   @if (summaryErrors().length || summaryMessages().length) {
     <cf-error-summary [errors]="summaryErrors()" [messages]="summaryMessages()" (jump)="jump($event)" />
   }
@@ -81,6 +90,21 @@
             (click)="remove()">{{ 'TAG_REMOVE' | msg }}</button>
         </div>
       </div>
+    </section>
+  }
+
+  @if (labelCopies().length) {
+    <section class="cf-panel" data-cf-part="labels">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'LABEL_HISTORY' | msg: { n: labelCopies().length } }}</h3>
+        <span class="tag-hint">{{ 'LABEL_HISTORY_HINT' | msg }}</span>
+      </header>
+      <table class="cf-table tag-movements">
+        <thead><tr><th>{{ 'LABEL_COPY' | msg }}</th><th>{{ 'LABEL_AT' | msg }}</th><th>{{ 'LABEL_BY' | msg }}</th></tr></thead>
+        <tbody>
+          @for (c of labelCopies(); track c.copyNo) { <tr><td>{{ c.copyNo }}</td><td>{{ c.at }}</td><td>{{ c.printedBy }}</td></tr> }
+        </tbody>
+      </table>
     </section>
   }
 

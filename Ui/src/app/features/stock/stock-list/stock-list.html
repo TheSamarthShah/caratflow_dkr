@@ -2,6 +2,10 @@
   <h2 class="cf-screenbar__title">{{ 'STOCK_TITLE' | msg }}</h2>
   <div class="cf-screenbar__actions">
     @if (canEdit) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="printLabels" [disabled]="labelsBusy()" (click)="registry.run('printLabels')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'LABEL_PRINT_MANY' | msg }}
+        <kbd class="cf-kbd">{{ labelKeys.print }}</kbd>
+      </button>
       <button type="button" class="cf-btn cf-btn--primary" data-cf-action="newTag" (click)="registry.run('newTag')">
         <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">add</mat-icon>{{ 'TAG_NEW' | msg }}
         <kbd class="cf-kbd">{{ keys.newRecord[0] }}</kbd>
@@ -13,6 +17,39 @@
 <div class="stock-work">
   @if (error(); as text) {
     <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner>
+  }
+  @if (labelError(); as text) { <cf-banner kind="error" data-cf-field="labelError">{{ text }}</cf-banner> }
+  @if (labelsDone(); as text) { <cf-banner kind="info" data-cf-field="labelsDone">{{ text }}</cf-banner> }
+  @if (labels(); as p) {
+    <!-- Enter does nothing in here, not even on a button: a scanner ends every code with Enter, and would print. -->
+    <section #labelPanel class="cf-panel stock-labels" data-cf-part="labels" tabindex="-1" role="group" aria-live="polite"
+      [attr.aria-label]="'LABEL_PRINT_MANY' | msg" [attr.aria-busy]="!p.check || labelsBusy()" (keydown.enter)="$event.preventDefault()">
+      @if (labelView(); as v) {
+        <p class="stock-labels__count" data-cf-field="labels.now">{{ 'LABELS_NOW' | msg: { n: v.now } }}</p>
+        @if (v.tooMany) { <p data-cf-field="labels.tooMany">{{ 'LABELS_TOO_MANY' | msg: { max: v.max } }}</p> }
+        @if (v.later) { <p data-cf-field="labels.later">{{ 'LABELS_MAX' | msg: { n: v.later, max: v.max } }}</p> }
+        @if (v.with) {
+          <p data-cf-field="labels.with">{{ (v.reprints ? 'LABELS_REPRINTS_IN' : 'LABELS_REPRINTS_OUT') | msg: { n: v.with } }}</p>
+        }
+        @if (v.notInStock) { <p data-cf-field="labels.notInStock">{{ 'LABELS_NOT_IN_STOCK' | msg: { n: v.notInStock } }}</p> }
+        <div class="stock-labels__actions">
+          <button type="button" class="cf-btn cf-btn--primary" data-cf-action="printLabelsNow" [disabled]="!v.now || labelsBusy()" (click)="registry.run('printLabels')">
+            {{ 'LABELS_PRINT' | msg: { n: v.now } }}<kbd class="cf-kbd">{{ labelKeys.print }}</kbd>
+          </button>
+          @if (v.with) {
+            <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="labelReprints" [attr.aria-pressed]="v.reprints" [disabled]="labelsBusy()"
+              (click)="registry.run('labelReprints')">
+              {{ (v.reprints ? 'LABEL_ONLY_NEW' : 'LABEL_WITH_REPRINTS') | msg }}<kbd class="cf-kbd">{{ labelKeys.reprints }}</kbd>
+            </button>
+          }
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="closeLabels" [disabled]="labelsBusy()" (click)="registry.run('closeLabels')">
+            {{ 'ACTION_CANCEL' | msg }}<kbd class="cf-kbd">{{ keys.cancel[0] }}</kbd>
+          </button>
+        </div>
+      } @else {
+        <p>{{ 'LABELS_COUNTING' | msg }}</p>
+      }
+    </section>
   }
   <section class="stock-totals" data-cf-part="purityTotals" aria-live="polite">
     @for (p of purityTotals(); track p.purityId) {

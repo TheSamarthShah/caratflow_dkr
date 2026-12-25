@@ -95,8 +95,12 @@ public static class PostgresErrorMap
     /// <summary>A system actor in core.users changed, activated or deleted (migration 123).</summary>
     public const string SystemUserFixed = "CFD07";
 
+    /// <summary>inventory.tag_label_print: UPDATE, DELETE or TRUNCATE refused (migration 126, D26).</summary>
+    public const string LabelPrintAppendOnly = "CFS10";
+
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
+        LabelPrintAppendOnly => new AppException(MessageCodes.LabelPrintAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         SummaryAppendOnly or SummaryDayOrder or SummaryItemsLate or SummaryMessageFinal =>
             new AppException(MessageCodes.SummaryFinal, StatusCodes.Status409Conflict, innerException: ex),
         SummarySettingsOwnerOnly => new AppException(MessageCodes.SummarySettingsOwnerOnly, StatusCodes.Status403Forbidden, innerException: ex),

@@ -20,6 +20,9 @@ import { ApiMessage } from '../../../core/models/api.model';
 import { ApiService } from '../../../core/services/api.service';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
+import { istTime } from '../../../core/data/ist-time';
+import { LabelApi, LabelCopy } from '../label/label-api';
+import { LabelPrinting } from '../label/label-printing';
 import {
   HUID_GRID, KEEP_ON_NEXT, STONE_GRID, TAG_ENTITY, TAG_LAYOUT, TAG_MOVE_ENTITY, TAG_MOVE_LAYOUT,
 } from './tag-entry.entity';
@@ -52,7 +55,16 @@ interface TagDto extends Row {
   stones: Row[];
   huids: Row[];
   movements: MovementDto[];
+  /** Labels printed for it, newest first; absent without stock.countView (D26). */
+  labels?: LabelCopy[];
+  /** Something that stands on the last label is different now. */
+  labelOutdated?: boolean;
 }
+
+/** The piece Ctrl+P prints: the stored one on the screen, else the one saved last (Save and next). */
+interface LabelTarget { id: number; tagNo: string; copies: readonly LabelCopy[]; inStock: boolean; onScreen: boolean }
+
+export const LABEL_KEY = 'Ctrl+P';
 
 interface TagSaveResponse {
   tag: TagDto;
@@ -86,6 +98,8 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly messages = inject(MessageService);
+  private readonly labelApi = inject(LabelApi);
+  private readonly labels = inject(LabelPrinting);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -123,6 +137,21 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   readonly lastSaved = signal<string | null>(null);
   readonly warnings = signal<readonly string[]>([]);
 
+  readonly labelKey = LABEL_KEY;
+  /** The piece saved last, kept while the next one is typed: its label is still to be printed. */
+  private readonly savedPiece = signal<TagDto | null>(null);
+  readonly labelTarget = computed<LabelTarget | null>(() => {
+    const [shown, tag] = [this.tag(), this.tag() ?? this.savedPiece()];
+    return tag && { id: tag.id, tagNo: tag.tagNo, copies: tag.labels ?? [], inStock: tag.status === 'IN_STOCK', onScreen: !!shown };
+  });
+  readonly printingLabel = signal(false);
+  /** Why no label came, or that a second one was asked for. */
+  readonly labelNotice = signal<{ kind: 'info' | 'error'; text: string } | null>(null);
+  /** The question "printed before, one more?" was shown for this piece and this many labels. */
+  private labelAsked: { id: number; copies: number } | null = null;
+  readonly labelCopies = computed(() => (this.tag()?.labels ?? []).map((c) => ({ ...c, at: istTime(c.printedAt) })));
+  readonly labelOutdated = computed(() => this.tag()?.status === 'IN_STOCK' && !!this.tag()?.labelOutdated);
+
   readonly headerMessages = signal<readonly FieldMessage[]>([]);
   readonly stoneErrors = signal<ServerErrors>(new Map());
   readonly huidErrors = signal<ServerErrors>(new Map());
@@ -154,6 +183,15 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), ['save', 'saveAndNext', 'nextPart', 'newTag']));
 
   constructor() {
+    // Only for who may print a label: for everyone else Ctrl+P stays the browser's own.
+    if (this.canEdit) {
+      this.registry.register([
+        // releaseFirst: the second Ctrl+P that prints one more label must be a press of its own, not a held key.
+        { id: 'printLabel', label: 'LABEL_PRINT', shortcut: LABEL_KEY, releaseFirst: true,
+          enabled: computed(() => !this.saving() && !this.loading() && !this.printingLabel()), run: () => this.printLabel() },
+      ], { destroyRef: inject(DestroyRef) });
+    }
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
     const canSave = computed(() => this.ready() && this.editable() && !this.saving());
     this.registry.register([
       { id: 'save', label: 'ACTION_SAVE', enabled: canSave, shortcut: this.keys.save, run: () => this.save(false) },
@@ -241,6 +279,8 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   /** Show a stored tag: Edit while it is in stock and the user may edit, else read-only. */
   private show(tag: TagDto) {
     this.tag.set(tag);
+    this.labelNotice.set(null);
+    this.labelAsked = null;
     this.clearMessages();
     this.mode.set(tag.status === 'IN_STOCK' && this.canEdit ? 'Edit' : 'Detail');
     // The header form gets the tag's own fields; the lists go to the grids (and the movement table).
@@ -294,6 +334,9 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
       const res = await firstValueFrom(this.api.post<TagSaveResponse>('stock/tags/save', body));
       const saved = res.data!;
       this.lastSaved.set(saved.tag.tagNo);
+      this.savedPiece.set(saved.tag);
+      this.labelNotice.set(null);
+      this.labelAsked = null;
       this.warnings.set(saved.warnings.map((code) => this.messages.resolve(code, { tagNo: saved.tag.tagNo }).text));
       if (next) {
         this.location.replaceState('/stock/tag/new');
@@ -324,6 +367,63 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     // Toasts and dialogs were already shown by the interceptor; the summary lists what has no field.
     this.screenErrors.set(routed.screen.filter((m) => m.displayType === 'INLINE'));
     this.parts.focusFirstInvalid();
+  }
+
+  // ------------------------------------------------------------------------------------------------ label
+
+  private gone = false;
+
+  /**
+   * Prints the label of the piece the button names. A first label prints at once; for a piece that has one, this says so and
+   * the next Ctrl+P prints. The cursor is never moved: after Save and next somebody may be typing the next piece.
+   */
+  private async printLabel() {
+    const target = this.labelTarget();
+    this.labelNotice.set(null);
+    if (!target) return this.labelSays('LABEL_NO_PIECE');
+    if (!target.inStock) return this.labelSays('LABEL_ONLY_IN_STOCK', { tagNo: target.tagNo });
+    // Only for the piece on the screen: the one saved last is stored as it is, whatever is being typed now.
+    if (target.onScreen && this.hasUnsavedChanges()) return this.labelSays('LABEL_SAVE_FIRST');
+    const copies = target.copies.length;
+    if (copies && !(this.labelAsked?.id === target.id && this.labelAsked.copies === copies)) return this.askAgain(target);
+
+    this.printingLabel.set(true);
+    try {
+      const result = await this.labels.print([{ tagId: target.id, printedBefore: copies }], () => !this.gone);
+      if (result.kind === 'printed') {
+        const { labels, printedAt, printedBy } = result.answer;
+        this.setCopies(target.id, [{ copyNo: labels[0].copyNo, printedAt, printedBy }, ...target.copies], true);
+        this.labelAsked = null;
+      } else if (result.kind === 'meanwhile') {
+        // Another person, or our own print whose answer was lost: show the real number, then ask.
+        const now = await this.labelApi.copies(target.id);
+        this.setCopies(target.id, now, false);
+        if (this.labelTarget()?.id === target.id) this.askAgain(this.labelTarget()!);
+      } else {
+        this.labelNotice.set({ kind: 'error', text: result.text });
+      }
+    } catch (error) {
+      this.labelNotice.set({ kind: 'error', text: this.labels.failureText(error, 'LABEL_NO_ANSWER') });
+    } finally {
+      this.printingLabel.set(false);
+    }
+  }
+
+  private askAgain(target: LabelTarget) {
+    this.labelAsked = { id: target.id, copies: target.copies.length };
+    const last = target.copies[0];
+    this.labelSays('LABEL_ASK_AGAIN', { tagNo: target.tagNo, n: target.copies.length, at: istTime(last.printedAt), by: last.printedBy, key: LABEL_KEY });
+  }
+
+  private labelSays(code: string, params?: Record<string, unknown>) {
+    this.labelNotice.set({ kind: 'info', text: this.messages.resolve(code, params).text });
+  }
+
+  /** The same piece may be on the screen and the one saved last. The form is not touched. */
+  private setCopies(id: number, labels: LabelCopy[], fresh: boolean) {
+    const update = (tag: TagDto | null) => (tag?.id === id ? { ...tag, labels, ...(fresh ? { labelOutdated: false } : {}) } : tag);
+    this.tag.update(update);
+    this.savedPiece.update(update);
   }
 
   // ------------------------------------------------------------------------------------------------ remove / transfer

@@ -94,6 +94,7 @@ Users work at fast billing counters on modest hardware: speed, keyboard flow and
 - Respect branch and fiscal-year isolation in every query that reads transactional data.
 - Stock counts (D20): every change of a tag's status or branch must lock or update the tag row BEFORE it inserts its `stock_movement` row, because a count compares movement ids. A new `movement_type` needs a place in `StockCountSql.Result` and in the D20 case table.
 - Evening summary (D23): a new kind of document that moves money or stock needs a part in `SummarySql.Uncounted` and a line in `SummaryLines`, else the owner never hears of it. Never add customer data or free text to the stored content.
+- Tag labels (D26): never a cost, supplier, making or price on a label or in `TagLabelDto`. Anything new on the label also goes into `TagLabelService.Content` and `inventory.tag_label_print`, else "label out of date" misses its change.
 
 ## Keyboard-first UX
 - Enter moves to the next editable field (Shift+Enter back), following `FormEngine.focusOrder()`. Textareas and buttons excepted.

@@ -32,8 +32,8 @@ public sealed partial class TagService(
 {
     public async Task<TagDto> GetAsync(long? id, string? tagNo, CancellationToken ct)
     {
-        var withCost = (await access.GetAsync(ct)).Has(Permissions.StockViewCost);
-        var tag = await queries.GetAsync(id, tagNo, context.BranchId, withCost, ct);
+        var user = await access.GetAsync(ct);
+        var tag = await queries.GetAsync(id, tagNo, context.BranchId, user.Has(Permissions.StockViewCost), user.Has(Permissions.StockCountView), ct);
         if (tag is null) AppErrors.NotFound(MessageCodes.TagNotFound, new { Id = id, TagNo = tagNo });
         return tag;
     }
@@ -51,7 +51,8 @@ public sealed partial class TagService(
         var stoneChanges = request.Stones ?? new SaveObj<TagStoneInput>();
         var huidChanges = request.Huids ?? new SaveObj<TagHuidInput>();
         var isAdd = h.Id is null;
-        var withCost = (await access.GetAsync(ct)).Has(Permissions.StockViewCost);
+        var user = await access.GetAsync(ct);
+        var withCost = user.Has(Permissions.StockViewCost);
         var makingType = FieldErrors.Clean(h.MakingType)?.ToUpperInvariant();
 
         // 1. Input checks that need no database: every error at once (FieldErrors), nothing rounded.
@@ -73,7 +74,7 @@ public sealed partial class TagService(
         {
             var (tagId, hasHuid) = await transactions.ExecuteAsync(
                 (scope, token) => SaveInTransactionAsync(h, makingType!, stoneChanges, huidChanges, huidPaths, isAdd, withCost, scope, token), ct);
-            var saved = await queries.GetAsync(tagId, null, context.BranchId, withCost, ct);
+            var saved = await queries.GetAsync(tagId, null, context.BranchId, withCost, user.Has(Permissions.StockCountView), ct);
             return new TagSaveResponse(saved!, hasHuid ? [] : [MessageCodes.HuidMissing]);
         }
         // Two counters saving the same HUID at the same moment: both passed the pre-check, the partial unique

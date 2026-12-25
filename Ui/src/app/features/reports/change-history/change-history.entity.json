@@ -24,6 +24,7 @@
         { "code": "inventory.tag_stone", "label": "AUDIT_TABLE_TAG_STONES" },
         { "code": "inventory.tag_huid", "label": "AUDIT_TABLE_TAG_HUIDS" },
         { "code": "inventory.stock_count", "label": "AUDIT_TABLE_STOCK_COUNTS" },
+        { "code": "inventory.tag_label_setting", "label": "AUDIT_TABLE_LABEL_SETTING" },
         { "code": "sales.invoice", "label": "AUDIT_TABLE_INVOICES" },
         { "code": "sales.invoice_line", "label": "AUDIT_TABLE_INVOICE_LINES" },
         { "code": "sales.invoice_old_gold", "label": "AUDIT_TABLE_INVOICE_OLD_GOLD" },

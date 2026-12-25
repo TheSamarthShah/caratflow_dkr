@@ -63,6 +63,7 @@
     </div>
     <section class="cf-panel cres-grid" data-cf-part="pieces">
       <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loadingRows()" [(query)]="query" (rowActivated)="open($event)" />
+      @if (group() === 'RELABELLED') { <p class="cres-hint" data-cf-field="relabelledHint">{{ 'COUNT_RELABELLED_HINT' | msg }}</p> }
       @if (!loadingRows() && !rows().length) { <p class="cres-hint">{{ 'COUNT_GROUP_EMPTY' | msg }}</p> }
     </section>
     <p class="cres-hint">{{ 'COUNT_OPEN_PIECE_HINT' | msg }}</p>
