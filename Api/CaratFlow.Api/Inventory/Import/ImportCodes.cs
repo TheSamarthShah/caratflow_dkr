@@ -46,6 +46,7 @@ public static class ImportCodes
     // Warnings
     public const string WarnJump = "STOCK_IMPORT_WARN_JUMP";
     public const string WarnMoreJumps = "STOCK_IMPORT_WARN_MORE_JUMPS";
+    public const string WarnZerosLost = "STOCK_IMPORT_WARN_ZEROS_LOST";
     public const string WarnNoHuid = "STOCK_IMPORT_WARN_NO_HUID";
     public const string WarnNoPrice = "STOCK_IMPORT_WARN_NO_PRICE";
     public const string WarnMakingDefault = "STOCK_IMPORT_WARN_MAKING_DEFAULT";

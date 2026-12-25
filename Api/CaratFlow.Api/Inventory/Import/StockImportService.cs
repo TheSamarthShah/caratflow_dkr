@@ -170,6 +170,8 @@ public sealed class StockImportService(
         foreach (var j in jumps.Take(MaxJumps)) await Warn(ImportCodes.WarnJump, new { row = j.Row, tagNo = j.TagNo, prefix = j.Prefix, last = j.From, next = TagRepository.FormatTagNo(j.Prefix, j.To + 1) }, true);
         if (jumps.Count > MaxJumps) await Warn(ImportCodes.WarnMoreJumps, new { n = jumps.Count - MaxJumps }, true);
 
+        if (plan.File.ZerosMayBeLost() is { } zeros) await Warn(ImportCodes.WarnZerosLost, new { n = zeros.Count, tagNo = zeros.Example });
+
         var pieces = plan.Pieces;
         async Task Count(string code, int n) { if (n > 0) await Warn(code, new { n }); }
         if (scope is not null)

@@ -96,6 +96,18 @@ public sealed class StockImportTests(PostgresFixture db, ITestOutputHelper outpu
     }
 
     [Fact]
+    public async Task Lost_zeros_are_a_warning_and_no_problem()
+    {
+        string File(params string[] tagNos) => Head + string.Concat(tagNos.Select(n => $"\n{n},{_cat},{_pur},5,FIXED,100,,"));
+        var check = await CheckAsync(File("98765432101", "9876543210", $"X{_suffix}"));
+        var warning = check["warnings"]!.AsArray().Single(w => (string)w!["code"]! == ImportCodes.WarnZerosLost)!;
+        Assert.Equal("Tag numbers with digits only: 2, for example 9876543210. If your labels have zeros in front, they were lost in the spreadsheet.", (string)warning["text"]!);
+        Assert.NotNull(check["fingerprint"]);
+        Assert.DoesNotContain(ImportCodes.WarnZerosLost, Codes(await CheckAsync(File("98765432101", "09876543210"))));
+        Assert.DoesNotContain(ImportCodes.WarnZerosLost, Codes(await CheckAsync(File($"X{_suffix}", ""))));
+    }
+
+    [Fact]
     public async Task Masters_are_found_by_code_or_by_a_name_that_only_one_has()
     {
         await using var conn = Db.OpenClient(Client);

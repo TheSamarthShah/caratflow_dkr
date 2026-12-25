@@ -159,6 +159,17 @@ public sealed class StockImportFileTests
             (4, "gross_wt", ImportCodes.NumberInvalid)], Problems(file).OrderBy(p => p.Item1).ThenBy(p => p.Item2, StringComparer.Ordinal).ToList());
     }
 
+    [Theory]
+    [InlineData("1042,42,17,RG00001,", 3, "42")]  // only digits, no zero in front: maybe lost
+    [InlineData("1042,00042,17", 0, null)]        // one zero in front: they survived
+    [InlineData("RG00001,R-42,", 0, null)]        // no number with digits only
+    public void Zeros_that_a_spreadsheet_may_have_taken_are_noticed(string tagNos, int count, string? example)
+    {
+        var file = Read("tag_no,category,purity,gross_wt\n" + string.Concat(tagNos.Split(',').Select(n => $"{n},RING,22K,5\n")));
+        Assert.Empty(file.Problems);
+        Assert.Equal(count == 0 ? null : (count, example!), file.ZerosMayBeLost());
+    }
+
     // ---- the same file, and our own numbers ------------------------------------------------------------------------------
 
     [Fact]

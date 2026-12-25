@@ -757,6 +757,8 @@ The number that a row without `tag_no` will get is not part of the fingerprint.
 - **It never collides with ours**: our numbers are 1 to 6 letters and at least 5 digits. An old number of that shape moves that prefix's counter to at least itself, also when no category uses the prefix yet. Our counter can never produce any other shape.
 - The import moves the counters **before** it reads which numbers exist, so a tag being saved at that moment is seen. The check rejects a number any tag ever had, also a sold or removed one, in any branch.
 - **Jump warning**: an old number that alone moves the counter by more than 1,000 is shown with row and number (at most 20). It doesn't stop the import: the shop may really be there. A counter never goes back.
+- **Lost zeros**: a spreadsheet that opens the CSV again turns `00042` into `42`, a valid number that the label's scan never finds. When some old numbers are only digits and none of those starts with 0, a warning gives how many and the shortest one. One with a zero in front proves that they survived. Only a warning: a shop may really number without zeros.
+- **LibreOffice can turn the HUID `100E03` into `100000`**, a valid HUID, and nothing can show that. So the page and the guide say: the master is an .xlsx with `tag_no` and `huid` as Text, mistakes are corrected there, and the CSV itself is never opened.
 - An own-shape number with more than 12 digits is refused, and so is `TEST`: it is the code on the label printer's test label.
 
 ### Cases

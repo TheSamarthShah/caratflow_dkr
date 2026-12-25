@@ -109,6 +109,18 @@ public sealed partial class StockImportFile
     internal static string Hash(IEnumerable<string> lines) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\u001e', lines))));
 
+    /// <summary>
+    /// Old numbers of digits only, when none of them starts with 0: a spreadsheet that opened the CSV may have made 42 out of
+    /// 00042, and the scan box would never find the label. One with a zero in front proves that the zeros survived.
+    /// Null: nothing to say. The example is the shortest, the one that lost most.
+    /// </summary>
+    public (int Count, string Example)? ZerosMayBeLost()
+    {
+        var digits = Rows.Where(r => r.TagNo is not null && r.TagNo.All(char.IsAsciiDigit)).Select(r => r.TagNo!).ToList();
+        // MinBy gives the first of several equally short ones.
+        return digits.Count == 0 || digits.Exists(n => n[0] == '0') ? null : (digits.Count, digits.MinBy(n => n.Length)!);
+    }
+
     // ---- header ----------------------------------------------------------------------------------------------------
 
     private StockImportFile Refuse(string code, object? parameters = null)
