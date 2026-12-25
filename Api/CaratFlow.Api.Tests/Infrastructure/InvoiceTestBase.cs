@@ -194,13 +194,16 @@ public abstract class InvoiceTestBase(PostgresFixture db) : IAsyncLifetime
             """, new { Branch = allBranches ? (long?)null : branch ?? _branch, purity, From = from ?? DateTimeOffset.UtcNow.AddMinutes(-1), sell, buy });
     }
 
+    /// <summary>Never by chance in an answer: tag numbers and codes are random hex, which has no K (it was 123A once).</summary>
+    protected const string PanLast4 = "123K";
+
     protected async Task<long> NewPartyAsync(string? state, string? gstin, bool pan = false, string phone = "9876543210")
     {
         await using var conn = db.OpenClient(Client);
         return await conn.ExecuteScalarAsync<long>("""
             INSERT INTO core.parties (party_code, name, phone, address, state_code, gstin, is_customer, pan_enc, pan_hmac, pan_last4)
             VALUES (@Code, 'Draft party', @phone, '5 MG Road', @state, @gstin, TRUE, @Pan, @Pan, @Last4) RETURNING id
-            """, new { Code = $"DU{_suffix}{++_partyCount}", state, gstin, phone, Pan = pan ? new byte[] { 1 } : null, Last4 = pan ? "123A" : null });
+            """, new { Code = $"DU{_suffix}{++_partyCount}", state, gstin, phone, Pan = pan ? new byte[] { 1 } : null, Last4 = pan ? PanLast4 : null });
     }
 
     /// <summary>An IN_STOCK tag at row_version 1, with one stone line when it has a stone weight.</summary>

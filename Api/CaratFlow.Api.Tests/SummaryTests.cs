@@ -151,6 +151,8 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
     {
         var noon = Noon(DateTimeOffset.UtcNow);
         await StartAppAsync(noon);
+        // The base class's rate starts a minute before the REAL time: after 12:01 IST that is later than this app's noon.
+        await NewRateAsync(_purity, 6000m, 5900m, noon.AddDays(-4));
         await RunAsync();
         var bill = await BillAsync(2m, "CASH");
         await CloseDayAsync(Net(bill));
@@ -447,7 +449,7 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
         Assert.Equal("SUMMARY_PREV_GIVEN_UP", (string)(await PageAsync(June(11)))["lines"]![0]!["code"]!);
 
         // The number is nowhere but in the settings.
-        Assert.DoesNotContain(_log.Lines, l => l.Contains("98765", StringComparison.Ordinal));
+        Assert.DoesNotContain(_log.Lines, l => l.Contains(Phone[3..], StringComparison.Ordinal));
         await using var conn = Db.OpenClient(Client);
         foreach (var table in new[] { "summary.message", "summary.message_event", "summary.day_summary", "audit.row_change" })
             Assert.Equal(0, await conn.ExecuteScalarAsync<int>($"SELECT count(*)::int FROM {table} t WHERE t::text LIKE '%9876501234%'"));
@@ -512,7 +514,7 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
             Assert.Equal(SendState.Sent, await sender.FindAsync(message.Key, default));
             var file = Assert.Single(Directory.GetFiles(folder));
             Assert.Equal("Hello", await File.ReadAllTextAsync(file));
-            Assert.DoesNotContain("98765", file + message);
+            Assert.DoesNotContain(Phone[3..], file + message); // all ten digits: five of them can be in a random key
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
 
