@@ -1,0 +1,891 @@
+code,english_title,english,title,text
+ACTION_CANCEL,,Cancel,,કૅન્સલ
+ACTION_GO_TO_PART,,Go to part,,ભાગ પર જાઓ
+ACTION_NEXT_PART,,Next part,,આગળનો ભાગ
+ACTION_PREV_PART,,Previous part,,પાછળનો ભાગ
+ACTION_SAVE,,Save,,સેવ કરો
+APP_NAME,,CaratFlow,,CaratFlow
+AUDIT_ACTION,,What happened,,શું થયું
+AUDIT_ACTION_CHANGED,,Changed,,બદલાયું
+AUDIT_ACTION_CREATED,,Created,,બનાવ્યું
+AUDIT_ACTION_DELETED,,Deleted,,કાઢી નાખ્યું
+AUDIT_ACTION_HIDDEN,,Changed (value hidden),,બદલાયું (કિંમત છુપાવેલી)
+AUDIT_ACTION_PASSWORD,,Password changed or reset,,પાસવર્ડ બદલાયો કે રીસેટ થયો
+AUDIT_BRANCH,,Branch,,બ્રાન્ચ
+AUDIT_CHANGED_AT,,When (IST),,ક્યારે (IST)
+AUDIT_CHANGE_ID,,Change no.,,ફેરફાર નં.
+AUDIT_COLUMN,,Field,,ફીલ્ડ
+AUDIT_DB_ROLE,,Database login,,ડેટાબેઝ લૉગિન
+AUDIT_FROM_DATE,,From,,થી
+AUDIT_FROM_DATE_HINT,,"Blank = 30 days before ""To""",,"ખાલી = ""સુધી"" થી 30 દિવસ પહેલાં"
+AUDIT_LINE_ID,,Line,,લાઇન
+AUDIT_NEW_VALUE,,New value,,નવી કિંમત
+AUDIT_OLD_VALUE,,Old value,,જૂની કિંમત
+AUDIT_RECORD,,Record,,રેકોર્ડ
+AUDIT_RECORD_HINT,,"The record's ID, e.g. a party ID or a user's login",,"રેકોર્ડની ID, જેમ કે પાર્ટી ID કે યુઝરનું લૉગિન"
+AUDIT_SYSTEM_USER,,System,,સિસ્ટમ
+AUDIT_TABLE,,Table,,ટેબલ
+AUDIT_TABLE_BRANCHES,,Branches,,બ્રાન્ચ
+AUDIT_TABLE_CASH_CLOSINGS,,Day closings,,દિવસ બંધ
+AUDIT_TABLE_CASH_COUNTS,,Cash counts,,કેશ ગણતરી
+AUDIT_TABLE_CASH_ENTRIES,,Cash entries,,કેશ એન્ટ્રી
+AUDIT_TABLE_HINT,,Blank = all tables,,ખાલી = બધાં ટેબલ
+AUDIT_TABLE_INVALID,,Pick a table from the list.,,યાદીમાંથી ટેબલ પસંદ કરો.
+AUDIT_TABLE_INVOICES,,Bills,,બિલ
+AUDIT_TABLE_INVOICE_LINES,,Bill lines,,બિલની લાઇનો
+AUDIT_TABLE_INVOICE_OLD_GOLD,,Bill old gold,,બિલનું જૂનું સોનું
+AUDIT_TABLE_INVOICE_PAYMENTS,,Bill payments,,બિલનાં પેમેન્ટ
+AUDIT_TABLE_INVOICE_REFUNDS,,Bill refunds,,બિલ પર પાછા આપેલા પૈસા
+AUDIT_TABLE_ITEM_CATEGORIES,,Item categories,,આઇટમ કેટેગરી
+AUDIT_TABLE_PARTIES,,Parties,,પાર્ટી
+AUDIT_TABLE_PURITIES,,Metal purities,,ધાતુ શુદ્ધતા
+AUDIT_TABLE_SETTINGS,,System settings,,સિસ્ટમ સેટિંગ
+AUDIT_TABLE_STOCK_COUNTS,,Stock counts,,સ્ટોક ગણતરી
+AUDIT_TABLE_STONE_TYPES,,Stone types,,નંગના પ્રકાર
+AUDIT_TABLE_TAGS,,Tags,,ટેગ
+AUDIT_TABLE_TAG_HUIDS,,Tag HUIDs,,ટેગ HUID
+AUDIT_TABLE_TAG_STONES,,Tag stones,,ટેગના નંગ
+AUDIT_TABLE_TAX_RULES,,Tax rules,,ટેક્સ નિયમ
+AUDIT_TABLE_UNITS,,Units,,યુનિટ
+AUDIT_TABLE_USERS,,Users,,યુઝર
+AUDIT_TO_DATE,,To,,સુધી
+AUDIT_TO_DATE_HINT,,Blank = today,,ખાલી = આજે
+AUDIT_TX_ID,,Transaction,,ટ્રાન્ઝેક્શન
+AUDIT_USER_ID,,Changed by (login),,કોણે બદલ્યું (લૉગિન)
+AUDIT_USER_ID_HINT,,Blank = everyone,,ખાલી = બધા
+AUDIT_USER_NAME,,Changed by,,કોણે બદલ્યું
+BILLS_ALL_DATES,,"Bill no., tag or HUID given: all dates are searched",,"બિલ નં., ટેગ કે HUID આપ્યું છે: બધી તારીખો શોધાશે"
+BILLS_CASH_HIDDEN,,Cash sums are shown once the day is closed.,,કેશનો સરવાળો દિવસ બંધ થયા પછી દેખાશે.
+BILLS_CLEAR,,Clear filters,,ફિલ્ટર કાઢો
+BILLS_COUNT,,Bills,,બિલ
+BILLS_CUSTOMER,,Customer,,ગ્રાહક
+BILLS_DATE,,Date,,તારીખ
+BILLS_DRAWER,,In the drawer,,ગલ્લામાં
+BILLS_EMPTY,,No bills match.,,કોઈ બિલ મળ્યું નહીં.
+BILLS_FROM,,From,,થી
+BILLS_HUID,,HUID,,HUID
+BILLS_ITEMS,,Items,,આઇટમ
+BILLS_MODES,,Paid by,,શેનાથી ચૂકવ્યું
+BILLS_NET,,Net payable,,ચૂકવવાની રકમ
+BILLS_NET_HIDDEN,,Shown once the day is closed,,દિવસ બંધ થયા પછી દેખાશે
+BILLS_NUMBER,,Bill no.,,બિલ નં.
+BILLS_NUMBER_HINT,,e.g. 123 or MAIN/2627/000123,,જેમ કે 123 કે MAIN/2627/000123
+BILLS_PHONE,,Phone,,ફોન
+BILLS_POSTED_BY,,Posted by,,કોણે પાકું કર્યું
+BILLS_REFUNDED,,Given back,,પાછા આપ્યા
+BILLS_RELOAD,,Reload,,ફરી લોડ કરો
+BILLS_SEARCH,,Search,,શોધો
+BILLS_STATUS,,Status,,સ્થિતિ
+BILLS_STATUS_POSTED,,Posted,,પાકું
+BILLS_STATUS_VOID,,Void,,રદ
+BILLS_SUMS_NOTE,,"Over every page. Bills and net: posted bills of these days. Received: payments of these days' bills, also ones voided later. Given back: refunds made on these days.",,"બધાં પાનાંનો સરવાળો. બિલ અને ચૂકવવાની રકમ: આ દિવસોનાં પાકાં બિલ. મળ્યા: આ દિવસોનાં બિલનાં પેમેન્ટ, પછીથી રદ થયેલાં બિલનાં પણ. પાછા આપ્યા: આ દિવસોમાં પાછા આપેલા પૈસા."
+BILLS_TAG,,Tag no.,,ટેગ નં.
+BILLS_TITLE,,Posted bills,,પાકાં બિલ
+BILLS_TO,,To,,સુધી
+BILLS_VOIDED,,Voided,,રદ થયેલાં
+BILLS_VOIDED_AT,,Voided at,,ક્યારે રદ થયું
+BILLS_VOIDED_BY,,Voided by,,કોણે રદ કર્યું
+BILLS_VOID_AFTER_COPIES,,Voided after {{n}} copies printed,,{{n}} કૉપી પ્રિન્ટ થયા પછી રદ
+BILLS_VOID_BY_POSTER,,Voided by the person who posted it,,પાકું કરનારે જ રદ કર્યું
+BILLS_VOID_NOTE,,Check,,તપાસો
+BILLS_VOID_REASON,,Void reason,,રદ કરવાનું કારણ
+BILL_ACCEPT_PRICE,,Accept new price,,નવી કિંમત સ્વીકારો
+BILL_ALREADY_ON_BILL,,Tag {{tagNo}} is already on this bill.,,ટેગ {{tagNo}} પહેલેથી આ બિલમાં છે.
+BILL_ALREADY_POSTED,,"This bill was already posted, as shown.",,"આ બિલ પહેલેથી પાકું થઈ ગયું છે, જેમ દેખાય છે."
+BILL_AMOUNT,,Amount,,રકમ
+BILL_BACK,,Back,,પાછા
+BILL_CASH,,Cash,,કેશ
+BILL_CASH_RECEIVED,,Cash received,,મળેલી કેશ
+BILL_CGST,,CGST,,CGST
+BILL_CHANGE,,Change to give back,,પાછા આપવાના
+BILL_CHANGED_ELSEWHERE,,Your changes were not saved: someone else changed this bill meanwhile. Open it again from the held bills.,,તમારા ફેરફાર સેવ થયા નથી: આ દરમિયાન કોઈ બીજાએ આ બિલ બદલ્યું. હોલ્ડ બિલમાંથી તેને ફરી ખોલો.
+BILL_CHANGE_GIVEN,,Received ₹{{received}}. Give back ₹{{change}}.,,₹{{received}} મળ્યા. ₹{{change}} પાછા આપો.
+BILL_CUSTOMER,,Customer,,ગ્રાહક
+BILL_CUST_ADDRESS,,Address,,સરનામું
+BILL_CUST_GSTIN,,GSTIN,,GSTIN
+BILL_CUST_NAME,,Name,,નામ
+BILL_CUST_PHONE,,Phone,,ફોન
+BILL_CUST_PHONE_HINT,,So the shop can call back,,જેથી દુકાન પાછો ફોન કરી શકે
+BILL_CUST_STATE,,State,,રાજ્ય
+BILL_DISCOUNT,,Discount,,ડિસ્કાઉન્ટ
+BILL_DUE,,Still due,,હજી બાકી
+BILL_EMPTY,,Scan a tag to start.,,શરૂ કરવા ટેગ સ્કેન કરો.
+BILL_FILL_DUE,,Fill due,,બાકી ભરો
+BILL_FINE_WT,,Fine,,ફાઈન
+BILL_FROM_ESTIMATE,,From estimate {{no}},,એસ્ટિમેટ {{no}} માંથી
+BILL_GOLD_DESCRIPTION,,Description,,વર્ણન
+BILL_GROSS_WT,,Gross,,ગ્રોસ
+BILL_HELD,,Bill held. You can open it again from the held bills.,,બિલ હોલ્ડ થયું. હોલ્ડ બિલમાંથી તેને ફરી ખોલી શકો છો.
+BILL_HELD_POST_NOW,,Bill held. Press {{key}} to post it.,,બિલ હોલ્ડ થયું. પાકું કરવા {{key}} દબાવો.
+BILL_HELD_PRICE,,Net payable was ₹{{held}} when the bill was held. At today's rate it is ₹{{now}}.,,હોલ્ડ કરતી વખતે ચૂકવવાની રકમ ₹{{held}} હતી. આજના ભાવે તે ₹{{now}} છે.
+BILL_HOLD,,Hold,,હોલ્ડ
+BILL_IGST,,IGST,,IGST
+BILL_INVOICE_TOTAL,,Invoice total,,બિલનો કુલ
+BILL_LEAVE,,Leave,,છોડો
+BILL_LEAVE_ESTIMATE,,This estimate may still be saved. Look in the estimates before you make it again.,,આ એસ્ટિમેટ કદાચ સેવ થઈ ગયો છે. ફરી બનાવતાં પહેલાં એસ્ટિમેટની યાદી જુઓ.
+BILL_LEAVE_POST,,This bill may still be posted. Check it before you make it again.,,આ બિલ કદાચ પાકું થઈ ગયું છે. ફરી બનાવતાં પહેલાં તેને તપાસો.
+BILL_LEAVE_SAVE,,This bill may still be held. Look in the held bills before you make it again.,,આ બિલ કદાચ હોલ્ડ થઈ ગયું છે. ફરી બનાવતાં પહેલાં હોલ્ડ બિલ જુઓ.
+BILL_LEAVE_TITLE,,Leave this bill?,,આ બિલ છોડવું છે?
+BILL_LEAVE_VOID,,This bill may already be voided. Open it again and check before you give money back.,,આ બિલ કદાચ રદ થઈ ગયું છે. પૈસા પાછા આપતાં પહેલાં તેને ફરી ખોલીને તપાસો.
+BILL_LESS_OLD_GOLD,,Less old gold,,જૂનું સોનું બાદ
+BILL_LESS_WT,,Less,,કપાત
+BILL_LINE,,Line,,લાઇન
+BILL_LINES,,Items,,આઇટમ
+BILL_LINE_TOTAL,,Total,,કુલ
+BILL_MAKING,,Making,,ઘડામણ
+BILL_METAL,,Metal,,ધાતુ
+BILL_NET_PAYABLE,,Net payable,,ચૂકવવાની રકમ
+BILL_NET_WT,,Net,,નેટ
+BILL_NEXT,,Next bill,,આગળનું બિલ
+BILL_NOT_FULLY_PAID,,"The bill must be paid in full: ₹{{net}} is due, ₹{{paid}} is entered.",,"બિલનું પૂરું પેમેન્ટ જરૂરી છે: ₹{{net}} ચૂકવવાના છે, ₹{{paid}} ભર્યા છે."
+BILL_NOT_SAVED,,The bill was not saved: the connection was lost. Save it again.,,બિલ સેવ થયું નથી: કનેક્શન તૂટી ગયું. ફરી સેવ કરો.
+BILL_NO_ANSWER,,No answer from the server. Check the connection and try again.,,સર્વર તરફથી જવાબ આવ્યો નહીં. કનેક્શન તપાસો અને ફરી પ્રયત્ન કરો.
+BILL_NO_PAYMENT,,No payment,,કોઈ પેમેન્ટ નથી
+BILL_NO_PRICE,,"No answer from the server, so the totals may be old. The bill can't be posted until it is priced.",,"સર્વર તરફથી જવાબ આવ્યો નહીં, તેથી કુલ રકમ જૂની હોઈ શકે. કિંમત આવે ત્યાં સુધી બિલ પાકું નહીં થાય."
+BILL_OLD_GOLD,,Old gold,,જૂનું સોનું
+BILL_OVERPAID,,Overpaid by,,વધારે ચૂકવ્યા
+BILL_PAID,,Paid,,જમા
+BILL_PAN_PARTY,,"Hold the bill, add the PAN to this customer's record, then reopen it.",,"બિલ હોલ્ડ કરો, આ ગ્રાહકના રેકોર્ડમાં PAN ઉમેરો, પછી બિલ ફરી ખોલો."
+BILL_PAN_WALK_IN,,"Hold the bill, add the customer with PAN, then reopen it.",,"બિલ હોલ્ડ કરો, ગ્રાહકને PAN સાથે ઉમેરો, પછી બિલ ફરી ખોલો."
+BILL_PAPER,,Paper,,કાગળ
+BILL_PAPER_A4,,A4,,A4
+BILL_PAPER_A5,,A5,,A5
+BILL_PARTY,,Party,,પાર્ટી
+BILL_PARTY_HINT,,"Name, phone or code. Leave empty for a walk-in.",,"નામ, ફોન કે કોડ. કાઉન્ટર ગ્રાહક માટે ખાલી રાખો."
+BILL_PAYMENTS,,Payments,,પેમેન્ટ
+BILL_PAY_MODE,,Mode,,રીત
+BILL_PAY_REFERENCE,,Reference,,રેફરન્સ
+BILL_POST,,Post,,પાકું કરો
+BILL_POSTED,,Posted. Invoice number,,પાકું થયું. બિલ નંબર
+BILL_POSTING,,Posting…,,પાકું થાય છે…
+BILL_POST_AGAIN,,Post,,પાકું કરો
+BILL_POST_ASK,,Post ₹{{net}}?,,₹{{net}} નું બિલ પાકું કરવું છે?
+BILL_POST_UNKNOWN,,No answer from the server. Try again: a bill is never posted twice.,,સર્વર તરફથી જવાબ આવ્યો નહીં. ફરી પ્રયત્ન કરો: કોઈ બિલ બે વાર પાકું થતું નથી.
+BILL_POST_UNKNOWN_TITLE,,This bill may already be posted,,આ બિલ કદાચ પાકું થઈ ગયું છે
+BILL_PRICE_CHANGED,Price changed,"A rate or GST changed since this bill was saved. To pay: it was ₹{{oldNet}}, now ₹{{newNet}}. Nothing was posted. Save the bill again, show the customer the new total, then post.",કિંમત બદલાઈ,"આ બિલ સેવ થયા પછી ભાવ કે GST બદલાયો. ચૂકવવાની રકમ પહેલાં ₹{{oldNet}} હતી, હવે ₹{{newNet}} છે. કશું પાકું થયું નથી. બિલ ફરી સેવ કરો, ગ્રાહકને નવો કુલ બતાવો, પછી પાકું કરો."
+BILL_PRICE_CHANGED_BODY,,"Net payable was ₹{{oldNet}}, now it is ₹{{newNet}}. Tell the customer, accept the new price and correct the payment.",,"ચૂકવવાની રકમ પહેલાં ₹{{oldNet}} હતી, હવે ₹{{newNet}} છે. ગ્રાહકને કહો, નવી કિંમત સ્વીકારો અને પેમેન્ટ સુધારો."
+BILL_PRICE_CHANGED_TITLE,,The price changed. Nothing was posted.,,કિંમત બદલાઈ. કશું પાકું થયું નથી.
+BILL_PRINT,,Print,,પ્રિન્ટ
+BILL_PRINTING,,Printing…,,પ્રિન્ટ થાય છે…
+BILL_PRINT_FAILED,,Copy {{n}} was counted but did not print. Press Print again.,,કૉપી {{n}} ગણાઈ પણ પ્રિન્ટ થઈ નહીં. ફરી પ્રિન્ટ દબાવો.
+BILL_PRINT_LOAD_FAILED,,"The print page could not be loaded, so nothing was printed and no copy was counted. Check the connection and press Print again; if it keeps failing, reload the page.",,"પ્રિન્ટ પેજ લોડ થયું નહીં, તેથી કશું પ્રિન્ટ થયું નથી અને કોઈ કૉપી ગણાઈ નથી. કનેક્શન તપાસો અને ફરી પ્રિન્ટ દબાવો; વારંવાર આવું થાય તો પેજ ફરી લોડ કરો."
+BILL_PRINT_NOT_ALLOWED,,"You may look at bills, but not print them. Ask a cashier or the manager.",,"તમે બિલ જોઈ શકો છો, પ્રિન્ટ કરી શકતા નથી. કેશિયર કે મેનેજરને કહો."
+BILL_PRINT_NO_ANSWER,,"The server did not answer, so nothing was printed. Press Print again.",,"સર્વરે જવાબ આપ્યો નહીં, તેથી કશું પ્રિન્ટ થયું નથી. ફરી પ્રિન્ટ દબાવો."
+BILL_PRINT_POST_FIRST,,Post the bill first. Only a posted bill can be printed.,,પહેલાં બિલ પાકું કરો. ફક્ત પાકું બિલ જ પ્રિન્ટ થઈ શકે.
+BILL_PRINT_REFUSED,,This bill could not be printed.,,આ બિલ પ્રિન્ટ થઈ શક્યું નહીં.
+BILL_PRINT_USE_BUTTON,,Use the Print button on a posted bill.,,પાકા બિલ પર પ્રિન્ટ બટન દબાવો.
+BILL_PRINT_WAIT_POST,,"The bill is still being posted. Wait until it shows its number, then print.",,"બિલ હજી પાકું થાય છે. નંબર દેખાય ત્યાં સુધી રાહ જુઓ, પછી પ્રિન્ટ કરો."
+BILL_PRINT_WAIT_VOID,,"The void has no answer yet. Press Try again first, then print.",,"રદ કરવાનો જવાબ હજી આવ્યો નથી. પહેલાં ""ફરી પ્રયત્ન"" દબાવો, પછી પ્રિન્ટ કરો."
+BILL_PURITY,,Purity,,શુદ્ધતા
+BILL_RATE,,Rate/g,,ભાવ/ગ્રામ
+BILL_RATE_NOT_TODAY,,No rate was entered today: this bill uses the last one. Check it before you post.,,આજનો ભાવ નાખ્યો નથી: આ બિલ છેલ્લો ભાવ લે છે. પાકું કરતાં પહેલાં તપાસો.
+BILL_READ_ONLY,,"You can look at bills, but not make them.",,"તમે બિલ જોઈ શકો છો, બનાવી શકતા નથી."
+BILL_REMOVE_LINE,,Remove line,,લાઇન કાઢો
+BILL_REMOVE_UNAVAILABLE,,Remove the tags that are not in stock,,જે ટેગ સ્ટોકમાં નથી તેને કાઢો
+BILL_RETRY,,Try again,,ફરી પ્રયત્ન
+BILL_ROUND_OFF,,Round-off,,રાઉન્ડ ઑફ
+BILL_SAVED_DIFFERENT,,This bill had already been held as shown here. Your last changes were not saved: make them again.,,આ બિલ પહેલેથી અહીં દેખાય છે તેમ હોલ્ડ થઈ ગયું હતું. તમારા છેલ્લા ફેરફાર સેવ થયા નથી: તે ફરી કરો.
+BILL_SAVE_AGAIN,,The held copy of this bill was deleted meanwhile. Press {{key}} to hold it again.,,આ દરમિયાન આ બિલની હોલ્ડ કૉપી કાઢી નાખવામાં આવી. ફરી હોલ્ડ કરવા {{key}} દબાવો.
+BILL_SAVE_CHECK,,The connection was lost while saving. Try again to see whether the bill was saved.,,સેવ કરતી વખતે કનેક્શન તૂટી ગયું. બિલ સેવ થયું કે નહીં તે જોવા ફરી પ્રયત્ન કરો.
+BILL_SAVE_ESTIMATE,,Save as estimate,,એસ્ટિમેટ તરીકે સેવ કરો
+BILL_SAVE_NEW_UNKNOWN,,No answer from the server. Try again: a bill is never held twice.,,સર્વર તરફથી જવાબ આવ્યો નહીં. ફરી પ્રયત્ન કરો: કોઈ બિલ બે વાર હોલ્ડ થતું નથી.
+BILL_SAVE_UNKNOWN_TITLE,,This bill may have been saved,,આ બિલ કદાચ સેવ થઈ ગયું છે
+BILL_SAVING,,Saving…,,સેવ થાય છે…
+BILL_SCAN,,Scan,,સ્કેન
+BILL_SCANS_WAITING,,{{n}} waiting,,{{n}} બાકી
+BILL_SCAN_ADD,,Add,,ઉમેરો
+BILL_SCAN_HINT,,Scan or type a tag number,,ટેગ નંબર સ્કેન કરો કે ટાઇપ કરો
+BILL_SCAN_NO_ANSWER,,No answer from the server. {{n}} scans are kept: press Enter to try again.,,સર્વર તરફથી જવાબ આવ્યો નહીં. {{n}} સ્કેન રાખ્યા છે: ફરી પ્રયત્ન માટે Enter દબાવો.
+BILL_SGST,,SGST,,SGST
+BILL_SHORT_BY,,Short by,,આટલા ઓછા
+BILL_STATE_ASSUMED,,No state given: GST is worked out for this branch's own state.,,રાજ્ય આપ્યું નથી: GST આ બ્રાન્ચના પોતાના રાજ્ય પ્રમાણે ગણ્યો છે.
+BILL_STATUS_HELD,,Held,,હોલ્ડ
+BILL_STATUS_NEW,,New,,નવું
+BILL_STATUS_POSTED,,Posted,,પાકું
+BILL_STATUS_VOID,,Void,,રદ
+BILL_STAY,,Stay,,રહો
+BILL_STONES,,Stones,,નંગ
+BILL_STONE_WT,,Stone,,નંગ
+BILL_STOP_DUE,,"₹{{amount}} is still due. Enter the payment, then post.",,"₹{{amount}} હજી બાકી છે. પેમેન્ટ નાખો, પછી પાકું કરો."
+BILL_STOP_OLD_GOLD,,The old gold is worth ₹{{amount}} more than the bill. Add items or take less old gold.,,જૂનું સોનું બિલ કરતાં ₹{{amount}} વધારેનું છે. આઇટમ ઉમેરો કે ઓછું જૂનું સોનું લો.
+BILL_STOP_OVERPAID,,"Overpaid by ₹{{amount}}. Correct the payments, then post.",,"₹{{amount}} વધારે ચૂકવ્યા છે. પેમેન્ટ સુધારો, પછી પાકું કરો."
+BILL_TAG,,Tag,,ટેગ
+BILL_TAG_ADDED_CHECK,,Tag {{tagNo}} was added. Check the bill and press {{key}} again.,,ટેગ {{tagNo}} ઉમેર્યો. બિલ તપાસો અને ફરી {{key}} દબાવો.
+BILL_TAG_NOT_IN_STOCK,,Tag {{tagNo}} can't be sold. Its status is: {{status}}.,,ટેગ {{tagNo}} વેચી શકાય નહીં. તેની સ્થિતિ: {{status}}.
+BILL_TAG_REPRICED,,Tag {{tagNo}} was changed after it was scanned. Its line now has the new details: check it.,,ટેગ {{tagNo}} સ્કેન થયા પછી બદલાયો. તેની લાઇનમાં હવે નવી વિગત છે: તપાસો.
+BILL_TAXABLE,,Taxable,,કરપાત્ર
+BILL_TITLE,,Bill,,બિલ
+BILL_TITLE_NO,,Bill {{no}},,બિલ {{no}}
+BILL_TOTALS,,Totals,,કુલ
+BILL_TOUCH,,Touch %,,ટચ %
+BILL_TO_CHECK,,To check: {{n}},,તપાસવાના: {{n}}
+BILL_TRYING_AGAIN,,"No answer, trying again ({{n}} of {{of}})",,"જવાબ આવ્યો નહીં, ફરી પ્રયત્ન ({{n}} / {{of}})"
+BILL_UNSAVED,,Not held yet,,હજી હોલ્ડ થયું નથી
+BILL_UPDATING,,Updating…,,અપડેટ થાય છે…
+BILL_VOID,,Void,,રદ કરો
+BILL_VOIDED_BY,,Voided by,,કોણે રદ કર્યું
+BILL_VOIDING,,Voiding…,,રદ થાય છે…
+BILL_VOID_UNKNOWN,,No answer from the server. Do not give money back yet. Try again: a bill is never voided or refunded twice.,,સર્વર તરફથી જવાબ આવ્યો નહીં. હમણાં પૈસા પાછા ન આપો. ફરી પ્રયત્ન કરો: કોઈ બિલ બે વાર રદ થતું નથી અને પૈસા બે વાર પાછા થતા નથી.
+BILL_VOID_UNKNOWN_TITLE,,This bill may already be voided,,આ બિલ કદાચ રદ થઈ ગયું છે
+BILL_WALK_IN,,Walk-in customer,,કાઉન્ટર ગ્રાહક
+BRANCH_ADDRESS,,Address,,સરનામું
+BRANCH_BIS_LICENSE,,BIS licence no.,,BIS લાઇસન્સ નં.
+BRANCH_CITY,,City,,શહેર
+BRANCH_CODE,,Code,,કોડ
+BRANCH_CODE_EXISTS,,Another branch already has the code {{code}}.,,બીજી બ્રાન્ચનો કોડ પહેલેથી {{code}} છે.
+BRANCH_CODE_HINT,,Can't be changed after saving,,સેવ કર્યા પછી બદલી શકાય નહીં
+BRANCH_DEFAULT_ACTIVE,,The main branch can't be deactivated.,,મુખ્ય બ્રાન્ચ બંધ કરી શકાય નહીં.
+BRANCH_GSTIN,,GSTIN,,GSTIN
+BRANCH_HAS_DRAFTS,,This branch has {{count}} held bill(s). Post or delete them first.,,આ બ્રાન્ચમાં {{count}} હોલ્ડ બિલ છે. પહેલાં તેને પાકાં કરો કે કાઢી નાખો.
+BRANCH_HAS_STOCK,,{{count}} piece(s) are in stock at this branch. Transfer or remove them first.,,આ બ્રાન્ચના સ્ટોકમાં {{count}} પીસ છે. પહેલાં તેને ટ્રાન્સફર કરો કે કાઢો.
+BRANCH_HAS_USERS,,{{count}} active user(s) have this as their home branch ({{users}}). Move them to another branch first.,,{{count}} ચાલુ યુઝરની હોમ બ્રાન્ચ આ જ છે ({{users}}). પહેલાં તેમને બીજી બ્રાન્ચમાં ખસેડો.
+BRANCH_ID,,Id,,Id
+BRANCH_INACTIVE,Branch closed,Branch {{branch}} is no longer active. Sign in to another branch.,બ્રાન્ચ બંધ છે,બ્રાન્ચ {{branch}} હવે ચાલુ નથી. બીજી બ્રાન્ચમાં લૉગ ઇન કરો.
+BRANCH_INVOICE_PREFIX,,Invoice prefix,,બિલ પ્રીફિક્સ
+BRANCH_IS_ACTIVE,,Active,,ચાલુ
+BRANCH_IS_DEFAULT,,Main branch,,મુખ્ય બ્રાન્ચ
+BRANCH_LEGAL_NAME,,Legal name,,કાનૂની નામ
+BRANCH_LEGAL_NAME_HINT,,Exactly as on the GST registration; printed on bills,,GST રજિસ્ટ્રેશનમાં છે બરાબર તેવું જ; બિલ પર છપાય છે
+BRANCH_NAME,,Branch,,બ્રાન્ચ
+BRANCH_NAME_HINT,,Short name for menus and the top bar,,મેનુ અને ઉપરની પટ્ટી માટે ટૂંકું નામ
+BRANCH_NOT_AVAILABLE,,This branch does not exist or is inactive.,,આ બ્રાન્ચ નથી અથવા બંધ છે.
+BRANCH_PHONE,,Phone,,ફોન
+BRANCH_PINCODE,,PIN code,,પિન કોડ
+BRANCH_PREFIX_HINT,,1 to 4 capital letters; fixed for the year once a bill is posted or an estimate saved,,1 થી 4 મોટા અક્ષર (A–Z); બિલ પાકું થયા કે એસ્ટિમેટ સેવ થયા પછી આખા વર્ષ માટે નક્કી
+BRANCH_SECTION_ADDRESS,,Address,,સરનામું
+BRANCH_SECTION_MAIN,,Branch,,બ્રાન્ચ
+BRANCH_SECTION_TAX,,GST and invoices,,GST અને બિલ
+BRANCH_STATE_CODE,,State,,રાજ્ય
+BRANCH_STATE_HINT,,Chosen when the branch is added; decides CGST + SGST or IGST,,બ્રાન્ચ ઉમેરતી વખતે પસંદ થાય છે; તેનાથી CGST + SGST કે IGST નક્કી થાય છે
+BRANCH_STATE_INVALID,Branch state missing,"Branch {{branch}} has no valid GST state code (2 digits), so GST can't be worked out. Set the branch's state first.",બ્રાન્ચનું રાજ્ય નથી,"બ્રાન્ચ {{branch}} નો કોઈ સાચો GST રાજ્ય કોડ (2 અંક) નથી, તેથી GST ગણી શકાય નહીં. પહેલાં બ્રાન્ચનું રાજ્ય નાખો."
+BRANCH_TITLE,,Branches,,બ્રાન્ચ
+BUYER_DETAILS_REQUIRED,,Required on bills of ₹{{limit}} or more before GST.,,GST પહેલાં ₹{{limit}} કે તેથી વધુના બિલ પર જરૂરી.
+CASH_AFTER_FIRST_COL,,After 1st count,,પહેલી ગણતરી પછી
+CASH_AFTER_FIRST_COUNT,,Entered after the first count,,પહેલી ગણતરી પછી નાખ્યું
+CASH_ALREADY_CLOSED,Day already closed,{{day}} was closed by {{by}} at {{at}}. Do not take out or bank the money again.,દિવસ પહેલેથી બંધ છે,"{{day}} ને {{by}} એ {{at}} વાગ્યે બંધ કર્યો. પૈસા ફરી ન કાઢો, ન બેંકમાં ફરી જમા કરો."
+CASH_ALREADY_CORRECTED,,This entry has already been corrected.,,આ એન્ટ્રી પહેલેથી સુધારાઈ ગઈ છે.
+CASH_AMOUNT,,Amount,,રકમ
+CASH_APPEND_ONLY,Not allowed,"Cash entries, counts and closings are never changed or deleted. Correct a mistake with an opposite entry.",મંજૂરી નથી,"કેશ એન્ટ્રી, ગણતરી અને દિવસ બંધ ક્યારેય બદલાતાં કે કાઢી નખાતાં નથી. ભૂલને ઊલટી એન્ટ્રીથી સુધારો."
+CASH_BANK,,Bank transfer,,બેંક ટ્રાન્સફર
+CASH_BLIND_HINT,,Type what is in the drawer. The expected amount is shown after the count is sent.,,ગલ્લામાં જેટલું છે તે લખો. કેટલું હોવું જોઈએ તે ગણતરી મોકલ્યા પછી દેખાશે.
+CASH_BY,,By,,કોણે
+CASH_BY_OWNER,,Taken by the owner,,માલિકે લીધા
+CASH_CANNOT_CORRECT,,"This entry cannot be corrected: it is a correction, already corrected, or part of a closing.",,"આ એન્ટ્રી સુધારી શકાય નહીં: તે પોતે એક સુધારો છે, પહેલેથી સુધારાઈ છે, કે દિવસ બંધનો ભાગ છે."
+CASH_CARD,,Card,,કાર્ડ
+CASH_CARD_SLIP,,Card machine slip total,,કાર્ડ મશીન સ્લિપનો કુલ
+CASH_CHEQUE,,Cheque,,ચેક
+CASH_CHOICE_ADDED,,"Money added (from the safe, change)",,"પૈસા નાખ્યા (તિજોરીમાંથી, છૂટા)"
+CASH_CHOICE_BANK,,Taken to the bank,,બેંકમાં જમા
+CASH_CHOICE_EXPENSE,,Small expense,,નાનો ખર્ચ
+CASH_CHOICE_OPENING,,Opening money (first day only),,ઓપનિંગ કેશ (ફક્ત પહેલા દિવસે)
+CASH_CHOICE_OTHER_IN,,Other cash in,,બીજી કેશ આવી
+CASH_CHOICE_OTHER_OUT,,Other cash out,,બીજી કેશ ગઈ
+CASH_CHOICE_OWNER,,Taken by the owner,,માલિકે લીધા
+CASH_CLOSED_BY,,{{day}} was closed by {{by}} at {{at}}.,,{{day}} ને {{by}} એ {{at}} વાગ્યે બંધ કર્યો.
+CASH_CLOSED_COL,,Closed by,,કોણે બંધ કર્યો
+CASH_CLOSED_LINE,,"Closed by {{by}} at {{at}}. Taken out ₹{{out}}, left in the drawer ₹{{stays}}.",,"{{by}} એ {{at}} વાગ્યે બંધ કર્યો. કાઢ્યા ₹{{out}}, ગલ્લામાં રહ્યા ₹{{stays}}."
+CASH_CLOSED_NOW,,Closed by {{by}} at {{at}}. ₹{{stays}} stays in the drawer for the next day.,,{{by}} એ {{at}} વાગ્યે બંધ કર્યો. આવતા દિવસ માટે ₹{{stays}} ગલ્લામાં રહેશે.
+CASH_CLOSE_DAY,,Close the day,,દિવસ બંધ કરો
+CASH_CLOSE_TITLE,,Close the day,,દિવસ બંધ કરો
+CASH_CLOSE_TODAY,,Close today,,આજે બંધ કરો
+CASH_CLOSE_YESTERDAY,,Close yesterday,,ગઈકાલ બંધ કરો
+CASH_CLOSING_ROWS_LATE,Not allowed,Money taken out at a closing is recorded only together with that closing.,મંજૂરી નથી,દિવસ બંધ કરતી વખતે કાઢેલા પૈસા ફક્ત તે જ દિવસ બંધ સાથે નોંધાય છે.
+CASH_COINS,,Coins,,સિક્કા
+CASH_COINS_HINT,,"The value of all coins together, e.g. 87 for ₹87. Not how many coins.",,"બધા સિક્કાની કુલ રકમ, જેમ કે ₹87 માટે 87. સિક્કાની સંખ્યા નહીં."
+CASH_COINS_TOTAL,,Coins (total ₹),,સિક્કા (કુલ ₹)
+CASH_CORRECTING,,Correcting: {{entry}},,સુધારો: {{entry}}
+CASH_CORRECTION_INVALID,,"Only an entry that is not itself a correction can be corrected, by its exact opposite.",,"ફક્ત એવી એન્ટ્રી સુધારી શકાય જે પોતે સુધારો ન હોય, અને તે પણ બરાબર ઊલટી એન્ટ્રીથી."
+CASH_CORRECT_TITLE,,Correct an entry,,એન્ટ્રી સુધારો
+CASH_CORRECT_WHY,,Why is it wrong?,,આ ખોટી કેમ છે?
+CASH_COUNTED,,Counted,,ગણ્યા
+CASH_COUNTED_BY_OTHER,,{{by}} counted again. Only the latest count can close the day: this is it.,,{{by}} એ ફરી ગણ્યું. દિવસ ફક્ત છેલ્લી ગણતરીથી બંધ થઈ શકે: તે આ જ છે.
+CASH_COUNTS,,Counts,,ગણતરી
+CASH_COUNTS_FIRST,,"{{counts}} counts, first difference {{first}}",,"{{counts}} ગણતરી, પહેલો ફરક {{first}}"
+CASH_COUNT_AGAIN,,Count again,,ફરી ગણો
+CASH_COUNT_NOTES,,Count the drawer,,ગલ્લો ગણો
+CASH_COUNT_NOT_LATEST,Count again,"Someone counted again, or another day was closed after this count. Count the drawer again.",ફરી ગણો,"આ ગણતરી પછી કોઈએ ફરી ગણ્યું, અથવા બીજો દિવસ બંધ થયો. ગલ્લો ફરી ગણો."
+CASH_COUNT_SENT,,"Count {{no}} by {{by}}, {{at}}",,"ગણતરી {{no}}, {{by}}, {{at}}"
+CASH_COVERS_DAYS,,This closing covers several days: {{range}}. Count all the cash of these days.,,આ દિવસ બંધ ઘણા દિવસોનો છે: {{range}}. આ બધા દિવસોની પૂરી કેશ ગણો.
+CASH_DAYS_COL,,Days,,દિવસ
+CASH_DAYS_EMPTY,,No closed days in this range.,,આ સમયમાં કોઈ દિવસ બંધ થયો નથી.
+CASH_DAYS_HINT,,Enter opens the day with all its counts and entries.,,Enter થી તે દિવસની બધી ગણતરી અને એન્ટ્રી ખૂલશે.
+CASH_DAYS_TITLE,,Closed days,,બંધ થયેલા દિવસ
+CASH_DAY_CLOSED,Day already closed,This branch is closed up to {{day}}. Bills and cash after that are counted in the next closing.,દિવસ પહેલેથી બંધ છે,આ બ્રાન્ચ {{day}} સુધી બંધ છે. ત્યાર પછીનાં બિલ અને કેશ આવતા દિવસ બંધમાં ગણાશે.
+CASH_DAY_NOT_CLOSABLE,,Only today or yesterday can be closed.,,ફક્ત આજનો કે ગઈકાલનો દિવસ બંધ થઈ શકે.
+CASH_DAY_PRINT_TITLE,,Day close {{days}},,દિવસ બંધ {{days}}
+CASH_DAY_SUM,,Bills,,બિલ
+CASH_DAY_TITLE,,Day close,,દિવસ બંધ
+CASH_DIFFERENCE,,Difference,,ફરક
+CASH_DIRECTION,,In / out,,આવ્યા / ગયા
+CASH_DIR_IN,,In,,આવ્યા
+CASH_DIR_OUT,,Out,,ગયા
+CASH_ENTRIES_EMPTY,,No cash entries today.,,આજે કોઈ કેશ એન્ટ્રી નથી.
+CASH_ENTRIES_HINT,,A mistake is never deleted: press Enter on the entry to record its exact opposite.,,ભૂલ ક્યારેય કાઢી નખાતી નથી: તેની બરાબર ઊલટી એન્ટ્રી નોંધવા એન્ટ્રી પર Enter દબાવો.
+CASH_ENTRIES_NET,,Net today: ₹{{amount}},,આજનો કુલ: ₹{{amount}}
+CASH_ENTRIES_TITLE,,Cash in and out,,કેશ આવી અને ગઈ
+CASH_ENTRY_AFTER_CLOSING,,"Saved. The day is closed already, so this goes into the next closing.",,"સેવ થયું. દિવસ પહેલેથી બંધ છે, તેથી આ આવતા દિવસ બંધમાં જશે."
+CASH_EXPECTED,,Expected,,હોવું જોઈએ
+CASH_FIRST_DIFFERENCE,,Difference of the first count,,પહેલી ગણતરીનો ફરક
+CASH_FROM,,From,,થી
+CASH_KIND,,Kind,,પ્રકાર
+CASH_KIND_ADDED,,Money added,,પૈસા નાખ્યા
+CASH_KIND_BANK,,Taken to the bank,,બેંકમાં જમા
+CASH_KIND_EXPENSE,,Small expense,,નાનો ખર્ચ
+CASH_KIND_INVALID,,This kind of entry goes the other way.,,આ પ્રકારની એન્ટ્રી ઊલટી દિશામાં જાય છે.
+CASH_KIND_OPENING,,Opening money,,ઓપનિંગ કેશ
+CASH_KIND_OTHER,,Other,,બીજું
+CASH_KIND_OWNER,,Taken by the owner,,માલિકે લીધા
+CASH_LATE,,Late cash,,મોડી આવેલી કેશ
+CASH_LATE_FROM,,Cash of {{day}} or before that came after its closing,,{{day}} કે તે પહેલાંની કેશ જે તે દિવસ બંધ પછી આવી
+CASH_LIMIT_REACHED,Too much cash,"Cash from one customer in a day must stay below ₹{{limit}}. Already taken today: ₹{{earlier}}; on this bill: ₹{{cash}}. Take the rest by card, UPI, bank or cheque.",ખૂબ વધારે કેશ,"એક ગ્રાહક પાસેથી એક દિવસમાં કેશ ₹{{limit}} થી ઓછી જ રહેવી જોઈએ. આજે પહેલાં લીધી: ₹{{earlier}}; આ બિલ પર: ₹{{cash}}. બાકી કાર્ડ, UPI, બેંક કે ચેકથી લો."
+CASH_LINE,,Amount,,રકમ
+CASH_MARKS,,Marks,,નિશાન
+CASH_MARK_AFTER_CLOSING,,After the closing,,દિવસ બંધ પછી
+CASH_MARK_AFTER_FIRST_COUNT,,Entered after the first count,,પહેલી ગણતરી પછી નાખ્યું
+CASH_MARK_AT_CLOSING,,At the closing,,દિવસ બંધ વખતે
+CASH_MARK_CORRECTED,,Corrected by {{id}},,{{id}} થી સુધાર્યું
+CASH_MARK_CORRECTS,,Corrects {{id}},,{{id}} ને સુધારે છે
+CASH_MINUS_OUT,,− Cash out,,− કેશ ગઈ
+CASH_MINUS_REFUNDS,,− Cash given back on voided bills,,− રદ બિલ પર પાછી આપેલી કેશ
+CASH_NEEDS_PHONE,,Cash of ₹{{limit}} or more needs the customer's phone number or account.,,₹{{limit}} કે તેથી વધુ કેશ પર ગ્રાહકનો ફોન નંબર કે ખાતું જરૂરી છે.
+CASH_NEW_ENTRY,,New entry,,નવી એન્ટ્રી
+CASH_NOTE,,Note,,નોંધ
+CASH_NOTES,,Notes and coins,,નોટ અને સિક્કા
+CASH_NOTES_10,,₹10 notes,,₹10 ની નોટ
+CASH_NOTES_100,,₹100 notes,,₹100 ની નોટ
+CASH_NOTES_20,,₹20 notes,,₹20 ની નોટ
+CASH_NOTES_200,,₹200 notes,,₹200 ની નોટ
+CASH_NOTES_50,,₹50 notes,,₹50 ની નોટ
+CASH_NOTES_500,,₹500 notes,,₹500 ની નોટ
+CASH_NOTE_HINT,,"What it was for, or where the money came from",,"શેના માટે હતું, કે પૈસા ક્યાંથી આવ્યા"
+CASH_NOT_CLOSED,,Not closed,,બંધ નથી
+CASH_NO_ANSWER,,No answer from the server. Check the connection and try again: nothing is done twice.,,સર્વર તરફથી જવાબ આવ્યો નહીં. કનેક્શન તપાસો અને ફરી પ્રયત્ન કરો: કશું બે વાર નહીં થાય.
+CASH_OPENING,,Opening,,ઓપનિંગ
+CASH_OPENING_AFTER_CLOSING,,"The opening money comes from yesterday's count. Money put in later (from the safe, change from the bank) is ""Money added"", with a note.",,"ઓપનિંગ કેશ ગઈકાલની ગણતરીમાંથી આવે છે. પછીથી નાખેલા પૈસા (તિજોરીમાંથી, બેંકમાંથી છૂટા) ""પૈસા નાખ્યા"" માં નોંધ સાથે નોંધો."
+CASH_OPENING_FIRST,,Opening money entered,,ઓપનિંગ કેશ નાખી
+CASH_OPENING_FROM,,Opening (left in the drawer on {{day}}),,ઓપનિંગ ({{day}} ના રોજ ગલ્લામાં રહેલી)
+CASH_OTHER_DAY,,Other day,,બીજો દિવસ
+CASH_PLUS_BILLS,,+ Cash received on bills,,+ બિલ પર મળેલી કેશ
+CASH_PLUS_IN,,+ Other cash in,,+ બીજી કેશ આવી
+CASH_PRINT,,Print,,પ્રિન્ટ
+CASH_REASON,,Reason for the difference,,ફરકનું કારણ
+CASH_REASON_NEEDED,,The difference is more than ₹{{limit}}: say why.,,ફરક ₹{{limit}} થી વધારે છે: કારણ લખો.
+CASH_REASON_REQUIRED,,The difference is more than ₹{{limit}}: say why.,,ફરક ₹{{limit}} થી વધારે છે: કારણ લખો.
+CASH_RELOAD,,Reload,,ફરી લોડ કરો
+CASH_RETRY,,Try again,,ફરી પ્રયત્ન
+CASH_ROLE_NOT_ALLOWED,Not allowed,"Money taken to the bank or by the owner is recorded by an owner, admin or manager.",મંજૂરી નથી,"બેંકમાં લઈ ગયા કે માલિકે લીધા એ પૈસા ફક્ત માલિક, એડમિન કે મેનેજર નોંધે છે."
+CASH_SAVE_ENTRY,,Save,,સેવ કરો
+CASH_SEARCH,,Search,,શોધો
+CASH_SEND,,Send,,મોકલો
+CASH_SEND_AGAIN,,Press {{key}} to send the same again: nothing is stored twice.,,એ જ ફરી મોકલવા {{key}} દબાવો: કશું બે વાર નોંધાશે નહીં.
+CASH_SEND_COUNT,,Send the count,,ગણતરી મોકલો
+CASH_SIGN_CHECKED,,Checked by,,કોણે તપાસ્યું
+CASH_SIGN_COUNTED,,Counted by,,કોણે ગણ્યું
+CASH_SINCE_COUNT,,"Since this count: {{bills}} cash bills, {{refunds}} cash refunds, {{entries}} cash entries. Count again to include them, or press F9 again to close anyway: they go to the next closing.",,"આ ગણતરી પછી: {{bills}} કેશ બિલ, {{refunds}} કેશ વાપસી, {{entries}} કેશ એન્ટ્રી. તેને સામેલ કરવા ફરી ગણો, અથવા તો પણ બંધ કરવા F9 ફરી દબાવો: તે આવતા દિવસ બંધમાં જશે."
+CASH_SLIP,,Slip,,સ્લિપ
+CASH_SLIPS,,Card and UPI,,કાર્ડ અને UPI
+CASH_SLIP_HINT,,The total the machine or app shows for the day. Leave empty if you have none.,,મશીન કે એપમાં દિવસનો જે કુલ દેખાય છે. ન હોય તો ખાલી રાખો.
+CASH_STAYS,,Stays in the drawer for the next day: ₹{{amount}},,આવતા દિવસ માટે ગલ્લામાં રહેશે: ₹{{amount}}
+CASH_TAKE_OUT_TOO_MUCH,,That is more than was counted (₹{{counted}}).,,આ ગણેલા પૈસા (₹{{counted}}) કરતાં વધારે છે.
+CASH_TIME,,Time,,સમય
+CASH_TO,,To,,સુધી
+CASH_TODAYS_BILLS_NOT_IN,,{{count}} cash bills of today are not in this closing. They are counted when today is closed.,,આજનાં {{count}} કેશ બિલ આ દિવસ બંધમાં નથી. તે આજનો દિવસ બંધ કરતી વખતે ગણાશે.
+CASH_TODAY_NOTE,,Bills after this are counted tomorrow.,,આ પછીનાં બિલ આવતીકાલે ગણાશે.
+CASH_TO_BANK,,Taken to the bank,,બેંકમાં જમા
+CASH_UPI,,UPI,,UPI
+CASH_UPI_SLIP,,UPI app total,,UPI એપનો કુલ
+CATEGORY_CODE,,Code,,કોડ
+CATEGORY_ID,,ID,,ID
+CATEGORY_IN_USE,,Tags already use this category: its metal can't change.,,આ કેટેગરીના ટેગ પહેલેથી છે: તેની ધાતુ બદલી શકાય નહીં.
+CATEGORY_IS_ACTIVE,,Active,,ચાલુ
+CATEGORY_MAKING_TYPE,,Making type,,ઘડામણનો પ્રકાર
+CATEGORY_MAKING_VALUE,,Making value,,ઘડામણ
+CATEGORY_MAKING_VALUE_HINT,,Copied to each new tag; the tag can change it,,દરેક નવા ટેગમાં કૉપી થાય છે; ટેગમાં બદલી શકાય
+CATEGORY_METAL,,Metal,,ધાતુ
+CATEGORY_NAME,,Name,,નામ
+CATEGORY_NOT_FOUND,,Pick an active category.,,ચાલુ કેટેગરી પસંદ કરો.
+CATEGORY_SECTION_MAIN,,Category,,કેટેગરી
+CATEGORY_SECTION_MAKING,,Default making,,ડિફૉલ્ટ ઘડામણ
+CATEGORY_TAG_PREFIX,,Tag prefix,,ટેગ પ્રીફિક્સ
+CATEGORY_TAG_PREFIX_HINT,,Tag numbers start with it: RG00001,,ટેગ નંબર તેનાથી શરૂ થાય છે: RG00001
+CATEGORY_TITLE,,Item categories,,આઇટમ કેટેગરી
+CF_ACTION_CANCEL,,Cancel,,કૅન્સલ
+CF_ACTION_COPY,,Copy,,કૉપી
+CF_ACTION_EDIT,,Edit,,ફેરફાર
+CF_ACTION_GO_TO_FORM,,Go to form,,ફોર્મ પર જાઓ
+CF_ACTION_GO_TO_LIST,,Go to list,,યાદી પર જાઓ
+CF_ACTION_NEW,,New,,નવું
+CF_ACTION_NEXT_PART,,Next part,,આગળનો ભાગ
+CF_ACTION_PREV_PART,,Previous part,,પાછળનો ભાગ
+CF_ACTION_RUN,,Run,,ચલાવો
+CF_ACTION_SAVE,,Save,,સેવ કરો
+CF_ACTION_SAVE_NEW,,Save & New,,સેવ અને નવું
+CF_AI_FILLED,,Filled by AI: check and confirm,,AI એ ભર્યું: તપાસો અને ખાતરી કરો
+CF_BARCODE_FILLED,,Read from a barcode: confirm,,બારકોડમાંથી વાંચ્યું: ખાતરી કરો
+CF_CALCULATED,,Calculated,,ગણતરીથી
+CF_CHANGED_FROM,,Changed from {{value}},,{{value}} થી બદલાયું
+CF_CLOSE,,Close,,બંધ કરો
+CF_COMMAND_FAILED,,The command failed. Try again.,,કમાન્ડ ચાલ્યો નહીં. ફરી પ્રયત્ન કરો.
+CF_DATE_PLACEHOLDER,,DD/MM/YYYY,,DD/MM/YYYY
+CF_DISCARD_CANCEL,,Keep editing,,ફેરફાર ચાલુ રાખો
+CF_DISCARD_CONFIRM,,Discard,,છોડી દો
+CF_DISCARD_MESSAGE,,The changes you made on this screen will be lost.,,આ સ્ક્રીન પર કરેલા તમારા ફેરફાર ભૂંસાઈ જશે.
+CF_DISCARD_TITLE,,Discard unsaved changes?,,સેવ કર્યા વગરના ફેરફાર છોડી દેવા છે?
+CF_DRAFT_DISCARD,,Discard,,છોડી દો
+CF_DRAFT_FOUND,,Unsaved changes found,,સેવ કર્યા વગરના ફેરફાર મળ્યા
+CF_DRAFT_RESTORE,,Restore,,પાછા લાવો
+CF_DRAFT_SAVED_AT,,from {{time}},,{{time}} ના
+CF_ERRORS_TITLE,,Fix these before saving ({{count}}),,સેવ કરતાં પહેલાં આ સુધારો ({{count}})
+CF_FILTERS,,Filters,,ફિલ્ટર
+CF_GRID_ACTIONS,,Actions,,ક્રિયાઓ
+CF_GRID_ANY,,Match any filter,,કોઈ પણ ફિલ્ટર મળે
+CF_GRID_APPLY,,Apply,,લાગુ કરો
+CF_GRID_CLEAR,,Clear,,સાફ કરો
+CF_GRID_DATE,,dd/MM/yyyy,,dd/MM/yyyy
+CF_GRID_DELETED,,Row deleted. Ctrl+Z to undo.,,લાઇન કાઢી નાખી. પાછી લાવવા Ctrl+Z.
+CF_GRID_FILTER,,Filter,,ફિલ્ટર
+CF_GRID_LOADING,,Loading,,લોડ થાય છે
+CF_GRID_NO,,#,,#
+CF_GRID_OPERATOR,,Condition,,શરત
+CF_GRID_SELECT,,Select,,પસંદ કરો
+CF_GRID_TO,,To,,સુધી
+CF_GRID_between,,Between,,વચ્ચે
+CF_GRID_contains,,Contains,,સમાયેલું છે
+CF_GRID_empty,,Is empty,,ખાલી છે
+CF_GRID_endsWith,,Ends with,,થી પૂરું થાય
+CF_GRID_eq,,Equals,,બરાબર
+CF_GRID_gt,,Greater than,,થી વધારે
+CF_GRID_in,,Is one of,,આમાંથી એક
+CF_GRID_lt,,Less than,,થી ઓછું
+CF_GRID_ne,,Does not equal,,બરાબર નથી
+CF_GRID_startsWith,,Starts with,,થી શરૂ
+CF_HIDE_SECRET,,Hide,,છુપાવો
+CF_LIST,,List,,યાદી
+CF_LOADING,,Loading…,,લોડ થાય છે…
+CF_LOAD_FAILED,,Could not load the data. Try again.,,ડેટા લોડ થયો નહીં. ફરી પ્રયત્ન કરો.
+CF_LOOKUP_KEYS_PICK,,↑↓ choose · Enter pick,,↑↓ પસંદ કરો · Enter લો
+CF_LOOKUP_KEYS_SEARCH,,F2 full search,,F2 પૂરી શોધ
+CF_LOOKUP_NEEDS,,Select {{fields}} first.,,પહેલાં {{fields}} પસંદ કરો.
+CF_LOOKUP_NO_MATCHES,,No matches,,કશું મળ્યું નહીં
+CF_LOOKUP_SEARCH,,Search,,શોધો
+CF_LOOKUP_SEARCHING,,Searching…,,શોધી રહ્યા છીએ…
+CF_LOOKUP_SHOWING,,Showing {{shown}} of {{total}}. Type more to narrow the list.,,{{total}} માંથી {{shown}} દેખાય છે. યાદી ટૂંકી કરવા વધુ ટાઇપ કરો.
+CF_MESSAGE_TITLE,,Message,,સંદેશ
+CF_MODE_ADD,,New,,નવું
+CF_MODE_COPY,,Copy,,કૉપી
+CF_MODE_DETAIL,,View,,જુઓ
+CF_MODE_EDIT,,Edit,,ફેરફાર
+CF_NO,,No,,ના
+CF_NONE,,(None),,(કોઈ નહીં)
+CF_OPEN_CALENDAR,,Open calendar (Alt+↓),,કૅલેન્ડર ખોલો (Alt+↓)
+CF_OPEN_LOOKUP,,Search (F2),,શોધો (F2)
+CF_RECORD,,Details,,વિગત
+CF_RECORD_COUNT,,{{count}} records,,{{count}} રેકોર્ડ
+CF_REPORT_HINT,,Set the filters and press {{key}} to run the report.,,ફિલ્ટર નક્કી કરો અને રિપોર્ટ ચલાવવા {{key}} દબાવો.
+CF_SAVE_FAILED,,Could not save. Your changes are still here; try again.,,સેવ થયું નહીં. તમારા ફેરફાર અહીં જ છે; ફરી પ્રયત્ન કરો.
+CF_SCALE_FILLED,,Read from the scale: confirm,,કાંટામાંથી વાંચ્યું: ખાતરી કરો
+CF_SCREEN_INVALID,,This screen's configuration has errors,,આ સ્ક્રીનના સેટિંગમાં ભૂલો છે
+CF_SHELL_MODULES,,Modules,,મોડ્યુલ
+CF_SHOW_SECRET,,Show,,બતાવો
+CF_SOURCE_AI,,AI,,AI
+CF_SOURCE_BARCODE,,Barcode,,બારકોડ
+CF_SOURCE_SCALE,,Scale,,કાંટો
+CF_TIME,,Time,,સમય
+CF_UNSAVED,,Unsaved changes,,સેવ કર્યા વગરના ફેરફાર
+CF_YES,,Yes,,હા
+CHANGE_HISTORY_TITLE,,Change history,,ફેરફારનો રેકોર્ડ
+CLIENT_SUSPENDED,Account suspended,This account is suspended. Please contact support.,ખાતું બંધ કરાયું,આ ખાતું હાલ બંધ (સસ્પેન્ડ) છે. કૃપા કરી સપોર્ટનો સંપર્ક કરો.
+CODE_INVALID,,"Use letters, digits, / - or _ only.",,"ફક્ત અંગ્રેજી અક્ષર, અંક, / - કે _ જ લખો."
+CONCURRENCY_CONFLICT,Record changed,"Another user changed or deleted this record after you opened it. Your changes were not saved. Reload to see the latest data, then apply your changes again.",રેકોર્ડ બદલાયો,"તમે ખોલ્યા પછી બીજા યુઝરે આ રેકોર્ડ બદલ્યો કે કાઢી નાખ્યો. તમારા ફેરફાર સેવ થયા નથી. નવો ડેટા જોવા ફરી લોડ કરો, પછી તમારા ફેરફાર ફરી કરો."
+COUNTS_EMPTY,,No stock counts yet.,,હજી કોઈ સ્ટોક ગણતરી નથી.
+COUNTS_TITLE,,Stock counts,,સ્ટોક ગણતરી
+COUNT_ADDED_PRESS_AGAIN,,{{code}} was added. Press F9 again.,,{{code}} ઉમેર્યો. F9 ફરી દબાવો.
+COUNT_ANSWER_FOUND,,Found,,મળ્યું
+COUNT_ANSWER_OTHER_BRANCH,,Belongs to another branch.,,બીજી બ્રાન્ચનું છે.
+COUNT_ANSWER_OTHER_CATEGORY,,Not part of this count. Its category is {{category}}.,,આ આ ગણતરીમાં નથી. તેની કેટેગરી {{category}} છે.
+COUNT_ANSWER_REMOVED,,Removed from stock: {{reason}},,સ્ટોકમાંથી કાઢ્યું: {{reason}}
+COUNT_ANSWER_REPEAT,,"Already counted by {{by}}, {{at}}.",,"{{by}} એ પહેલેથી ગણ્યું, {{at}}."
+COUNT_ANSWER_SOLD,,"Sold, bill no. {{no}}. Not collected yet?",,"વેચાયું, બિલ નં. {{no}}. ગ્રાહક હજી લઈ ગયો નથી?"
+COUNT_ANSWER_UNKNOWN,,Unknown code. Is it a tag of this shop?,,અજાણ્યો કોડ. શું આ આ જ દુકાનનો ટેગ છે?
+COUNT_CANCEL,,Cancel count,,ગણતરી કૅન્સલ કરો
+COUNT_CANCELLED_AT,,Cancelled {{at}} by {{by}},,{{at}} એ {{by}} એ કૅન્સલ કરી
+COUNT_CANCEL_AGAIN,,Cancel the count,,ગણતરી કૅન્સલ કરો
+COUNT_CANCEL_ASK,,"Cancel stock count {{no}}? What it found so far is kept, marked as cancelled.",,"સ્ટોક ગણતરી {{no}} કૅન્સલ કરવી છે? અત્યાર સુધી જે મળ્યું તે રખાશે, કૅન્સલના નિશાન સાથે."
+COUNT_CANCEL_REASON,,Reason,,કારણ
+COUNT_CATEGORY,,Category,,કેટેગરી
+COUNT_CATEGORY_HINT,,Empty = the whole branch,,ખાલી = આખી બ્રાન્ચ
+COUNT_CHECK_PCS,,First check that every PC shows 0 waiting to be sent. Scans that wait on another PC can't be seen here.,,પહેલાં તપાસો કે દરેક PC પર મોકલવા માટે 0 બાકી દેખાય છે. બીજા PC પર અટકેલા સ્કેન અહીં દેખાતા નથી.
+COUNT_CHECK_PRESS_AGAIN,,"{{code}} was sent. Read its answer below, then press F9 again.",,"{{code}} મોકલ્યો. નીચે તેનો જવાબ વાંચો, પછી F9 ફરી દબાવો."
+COUNT_CLOSE,,Close count,,ગણતરી બંધ કરો
+COUNT_CLOSED_AT,,Closed {{at}} by {{by}},,{{at}} એ {{by}} એ બંધ કરી
+COUNT_CLOSE_AGAIN,,Close now,,હમણાં બંધ કરો
+COUNT_CLOSE_ASK,,Close stock count {{no}}? Nothing can be scanned into it afterwards.,,સ્ટોક ગણતરી {{no}} બંધ કરવી છે? પછી તેમાં કશું સ્કેન થઈ શકશે નહીં.
+COUNT_ENDED_AT,,Ended,,પૂરી થઈ
+COUNT_ENDED_BY,,Ended by,,કોણે પૂરી કરી
+COUNT_ESTIMATES,,Estimates never billed,,એસ્ટિમેટ જેનું બિલ બન્યું નથી
+COUNT_EXPECTED,,Expected,,હોવા જોઈએ
+COUNT_FOUND_MARKED,,"Found, but typed or moved",,"મળ્યું, પણ ટાઇપ કર્યું કે જગ્યા બદલાઈ"
+COUNT_FROM_EARLIER_DAY,,"This count is still open from an earlier day. The longer it stays open, the less its result says. Close it soon.",,"આ ગણતરી અગાઉના કોઈ દિવસથી ખુલ્લી છે. જેટલી વધુ ખુલ્લી રહે, તેનું પરિણામ તેટલું ઓછું ભરોસાપાત્ર. જલદી બંધ કરો."
+COUNT_GROUPS,,Groups,,જૂથ
+COUNT_GROUP_EMPTY,,No pieces in this group.,,આ જૂથમાં કોઈ પીસ નથી.
+COUNT_GROUP_FOUND,,Found,,મળ્યા
+COUNT_GROUP_LEFT,,Left during the count,,ગણતરી દરમિયાન ગયા
+COUNT_GROUP_MISSING,,Missing,,ગુમ
+COUNT_GROUP_MOVED,,"Found, moved",,"મળ્યા, જગ્યા બદલાઈ"
+COUNT_GROUP_TO_CHECK,,To check,,તપાસવાના
+COUNT_GROUP_TYPED,,Typed,,ટાઇપ કર્યા
+COUNT_GROUP_UNEXPECTED,,Unexpected,,અણધાર્યા (હોવા ન જોઈએ)
+COUNT_HAS_ENDED,,Stock count {{no}} has ended.,,સ્ટોક ગણતરી {{no}} પૂરી થઈ.
+COUNT_KEPT,,Kept on this PC. The answer comes when the connection is back.,,આ PC પર રાખ્યું. કનેક્શન પાછું આવે ત્યારે જવાબ આવશે.
+COUNT_LAST,,Last 20 scans,,છેલ્લા 20 સ્કેન
+COUNT_LAST_MOVEMENT,,Last movement,,છેલ્લી મૂવમેન્ટ
+COUNT_LEAVE_TITLE,,Leave with scans not sent?,,સ્કેન મોકલ્યા વગર છોડવું છે?
+COUNT_LEAVE_WAITING,,"Some scans still wait on this PC. They are only sent when you open this page again. If the count is closed before that, they are not counted.",,કેટલાક સ્કેન હજી આ PC પર અટકેલા છે. તે ત્યારે જ મોકલાશે જ્યારે તમે આ પેજ ફરી ખોલશો. તે પહેલાં ગણતરી બંધ થાય તો તે ગણાશે નહીં.
+COUNT_MENU,,Count stock,,સ્ટોક ગણો
+COUNT_MOVE_ENTRY,,Added,,ઉમેર્યું
+COUNT_MOVE_REMOVE,,Removed,,કાઢ્યું
+COUNT_MOVE_SALE,,Sold,,વેચાયું
+COUNT_MOVE_SALE_VOID,,Bill voided,,બિલ રદ થયું
+COUNT_MOVE_TRANSFER,,Moved,,ટ્રાન્સફર થયું
+COUNT_NO,,No.,,નં.
+COUNT_NONE_ASK,,No stock count is open in this branch. Ask the manager to start one.,,આ બ્રાન્ચમાં કોઈ સ્ટોક ગણતરી ખુલ્લી નથી. મેનેજરને શરૂ કરવા કહો.
+COUNT_NONE_START,,No stock count is open in this branch. Start one in the list of stock counts.,,આ બ્રાન્ચમાં કોઈ સ્ટોક ગણતરી ખુલ્લી નથી. સ્ટોક ગણતરીની યાદીમાંથી એક શરૂ કરો.
+COUNT_NOTE,,Note,,નોંધ
+COUNT_NOTED,,Noted,,નોંધાયું
+COUNT_NOT_COUNTED,,{{n}} scans were not counted,,{{n}} સ્કેન ગણાયા નથી
+COUNT_NO_ANSWER,,No answer from the server. Check the connection and try again: nothing is done twice.,,સર્વર તરફથી જવાબ આવ્યો નહીં. કનેક્શન તપાસો અને ફરી પ્રયત્ન કરો: કશું બે વાર નહીં થાય.
+COUNT_NO_CONNECTION,,No connection. Go on scanning: the scans are kept on this PC and sent as soon as it is back.,,કનેક્શન નથી. સ્કેન કરતા રહો: સ્કેન આ PC પર રખાશે અને કનેક્શન આવતાં જ મોકલાશે.
+COUNT_NO_DETAILS,,Unknown or other branch,,અજાણ્યું કે બીજી બ્રાન્ચનું
+COUNT_OPEN_NOW,,This count is still open. These are its numbers right now.,,આ ગણતરી હજી ખુલ્લી છે. આ તેના હાલના આંકડા છે.
+COUNT_OPEN_PIECE_HINT,,"Enter opens the piece. A count changes no stock: a missing piece is removed there by hand, after a search.",,Enter થી પીસ ખૂલશે. ગણતરી સ્ટોક બદલતી નથી: ગુમ પીસને શોધ્યા પછી ત્યાં જાતે કાઢો.
+COUNT_OPEN_WAIT,,This count is still open. Its result is shown here once it is closed.,,આ ગણતરી હજી ખુલ્લી છે. બંધ થયા પછી તેનું પરિણામ અહીં દેખાશે.
+COUNT_OTHERS_WAITING,,Scans of {{names}} still wait on this PC. They are sent when that person signs in here and opens this page.,,{{names}} ના સ્કેન હજી આ PC પર અટકેલા છે. તે વ્યક્તિ અહીં લૉગ ઇન કરીને આ પેજ ખોલે ત્યારે મોકલાશે.
+COUNT_PIECES,,Pieces,,પીસ
+COUNT_PRINT_USE_BUTTON,,"To print this result, press Print on the page (Ctrl+P).",,આ પરિણામ પ્રિન્ટ કરવા પેજ પર પ્રિન્ટ દબાવો (Ctrl+P).
+COUNT_PROGRESS,,Expected {{expected}} · Missing so far {{missing}} · To check {{toCheck}},,હોવા જોઈએ {{expected}} · અત્યાર સુધી ગુમ {{missing}} · તપાસવાના {{toCheck}}
+COUNT_RELOAD,,Reload,,ફરી લોડ કરો
+COUNT_REMOVE_REASON,,Missing at stock count {{no}} ({{date}}),,સ્ટોક ગણતરી {{no}} માં ગુમ ({{date}})
+COUNT_RESULT,,Stock count result,,સ્ટોક ગણતરીનું પરિણામ
+COUNT_SCAN,,Scan a tag,,ટેગ સ્કેન કરો
+COUNT_SCANNED,,Scanned: {{n}} (you {{mine}}),,સ્કેન થયા: {{n}} (તમે {{mine}})
+COUNT_SCANNED_BY,,Scanned,,સ્કેન કર્યું
+COUNT_SCANNER,,"{{name}}: {{pieces}} pieces, last scan {{at}}",,"{{name}}: {{pieces}} પીસ, છેલ્લો સ્કેન {{at}}"
+COUNT_SCAN_FIRST,,Scan the first piece.,,પહેલો પીસ સ્કેન કરો.
+COUNT_SEND_AGAIN,,Send again,,ફરી મોકલો
+COUNT_SINCE,,Since the count: {{what}}.,,ગણતરી પછી: {{what}}.
+COUNT_SOUND,,Sound,,અવાજ
+COUNT_SOUND_OFF,,Sound off,,અવાજ બંધ
+COUNT_SOUND_ON,,Sound on,,અવાજ ચાલુ
+COUNT_START,,Start count,,ગણતરી શરૂ કરો
+COUNT_STARTED,,Started {{at}} by {{by}},,{{at}} એ {{by}} એ શરૂ કરી
+COUNT_STARTED_AT,,Started,,શરૂ થઈ
+COUNT_STARTED_BY,,Started by,,કોણે શરૂ કરી
+COUNT_START_HINT,,"Selling can go on during the count. Each branch has one open count, and everyone scans into it.",,"ગણતરી દરમિયાન વેચાણ ચાલુ રહી શકે. દરેક બ્રાન્ચમાં એક જ ગણતરી ખુલ્લી હોય છે, અને બધા તેમાં જ સ્કેન કરે છે."
+COUNT_START_NOW,,Start now,,હમણાં શરૂ કરો
+COUNT_STATUS,,Status,,સ્થિતિ
+COUNT_STATUS_CANCELLED,,Cancelled,,કૅન્સલ
+COUNT_STATUS_CLOSED,,Closed,,બંધ
+COUNT_STATUS_OPEN,,Open,,ખુલ્લી
+COUNT_STORAGE_BLOCKED,,This PC can't keep scans. Don't close or refresh this page while scans are waiting.,,આ PC સ્કેન રાખી શકતું નથી. સ્કેન બાકી હોય ત્યારે આ પેજ બંધ કે રીફ્રેશ ન કરો.
+COUNT_TITLE_NO,,Stock count {{no}},,સ્ટોક ગણતરી {{no}}
+COUNT_TYPED,,"Typed, not scanned.",,"ટાઇપ કર્યું, સ્કેન નહીં."
+COUNT_WAITING,,{{n}} waiting to be sent,,{{n}} મોકલવાના બાકી
+COUNT_WAITING_FIRST,,{{n}} scans on this PC still wait to be sent. Wait until they are sent.,,આ PC પર {{n}} સ્કેન હજી મોકલવાના બાકી છે. તે મોકલાય ત્યાં સુધી રાહ જુઓ.
+COUNT_WHOLE_BRANCH,,Whole branch,,આખી બ્રાન્ચ
+COUNT_WHY_CATEGORY,,Its category was changed during the count.,,ગણતરી દરમિયાન તેની કેટેગરી બદલાઈ.
+COUNT_WHY_ENTRY,,Added during the count.,,ગણતરી દરમિયાન ઉમેર્યું.
+COUNT_WHY_MOVED,,Came or moved during the count.,,ગણતરી દરમિયાન આવ્યું કે ટ્રાન્સફર થયું.
+COUNT_WHY_MOVED_IN,,Came from another branch during the count.,,ગણતરી દરમિયાન બીજી બ્રાન્ચમાંથી આવ્યું.
+COUNT_WHY_MOVED_OUT,,Moved to another branch.,,બીજી બ્રાન્ચમાં ટ્રાન્સફર થયું.
+COUNT_WHY_OTHER_BRANCH,,Belongs to another branch.,,બીજી બ્રાન્ચનું છે.
+COUNT_WHY_OTHER_CATEGORY,,Another category than this count.,,આ ગણતરીથી જુદી કેટેગરીનું.
+COUNT_WHY_REMOVED,,Removed: {{reason}}.,,કાઢ્યું: {{reason}}.
+COUNT_WHY_SALE_VOID,,Its bill was voided during the count.,,ગણતરી દરમિયાન તેનું બિલ રદ થયું.
+COUNT_WHY_SOLD,,"Sold, bill no. {{no}}.",,"વેચાયું, બિલ નં. {{no}}."
+COUNT_WHY_UNKNOWN,,Unknown code.,,અજાણ્યો કોડ.
+DATE_RANGE_INVALID,,"The ""to"" date is before the ""from"" date.",,"""સુધી"" ની તારીખ ""થી"" ની તારીખ પહેલાંની છે."
+DATE_RANGE_TOO_LONG,,At most {{days}} days at a time.,,એક વખતે વધુમાં વધુ {{days}} દિવસ.
+DEV_AI_FILL,,Simulate AI fill,,AI થી ભરવું (નકલી)
+DEV_CLOSE,,Close,,બંધ કરો
+DEV_DEBUG,,Debug: form value,,ડીબગ: ફોર્મની કિંમત
+DEV_DRAFT_DISCARD,,Discard,,છોડી દો
+DEV_DRAFT_FOUND,,An unsaved draft ({{mode}}) was found on this computer.,,આ કમ્પ્યુટર પર સેવ કર્યા વગરનો ડ્રાફ્ટ ({{mode}}) મળ્યો.
+DEV_DRAFT_RESTORE,,Restore,,પાછો લાવો
+DEV_ERROR_SUMMARY,,Please fix these before saving,,સેવ કરતાં પહેલાં આ સુધારો
+DEV_FORM_PLAYGROUND,,Form playground,,ફોર્મ પ્લેગ્રાઉન્ડ
+DEV_GRID_CLIENT,,Client · 500 tags,,ક્લાયન્ટ · 500 ટેગ
+DEV_GRID_SERVER,,"Server · 20,000 tags",,"સર્વર · 20,000 ટેગ"
+DEV_GRID_TAGS,,Tag inventory,,ટેગ સ્ટોક
+DEV_GROSS_WT_LIMIT,,Simulated server check: gross weight above {{max}} g is not allowed.,,નકલી સર્વર તપાસ: {{max}} g થી વધુ ગ્રોસ વજનની મંજૂરી નથી.
+DEV_HUID_IN_USE,,Simulated server check: this HUID is already on another piece.,,નકલી સર્વર તપાસ: આ HUID પહેલેથી બીજા પીસ પર છે.
+DEV_MODE,,Mode,,મોડ
+DEV_MODIFIED,,Modified fields,,બદલાયેલાં ફીલ્ડ
+DEV_NO_MATCHES,,No matches,,કશું મળ્યું નહીં
+DEV_PARTY_LOOKUP,,Select supplier,,સપ્લાયર પસંદ કરો
+DEV_PART_KEYS,,Move between parts:,,ભાગો વચ્ચે જાઓ:
+DEV_SAVE_REJECTED,,Simulated server answer: nothing was saved.,,નકલી સર્વર જવાબ: કશું સેવ થયું નથી.
+DEV_SCALE_READ,,Simulate scale reading,,કાંટામાંથી વાંચવું (નકલી)
+DEV_SEARCH,,Search name or city,,નામ કે શહેર શોધો
+DEV_SIMULATE_SERVER_ERRORS,,Simulate server errors,,સર્વરની ભૂલો (નકલી)
+DEV_STATE,,Screen state,,સ્ક્રીનની સ્થિતિ
+DEV_TAG_NO_TAKEN,,Simulated server check: this tag number is already used.,,નકલી સર્વર તપાસ: આ ટેગ નંબર પહેલેથી વપરાયેલો છે.
+DISCOUNT_EXCEEDS_MAKING,,The discount can't be more than the making charge (₹{{max}}).,,ડિસ્કાઉન્ટ ઘડામણ (₹{{max}}) કરતાં વધારે ન હોઈ શકે.
+DOCUMENT_NOT_POSTED,,Only a posted document can be voided. Edit or delete the draft instead.,,ફક્ત પાકો ડૉક્યુમેન્ટ રદ થઈ શકે. ડ્રાફ્ટમાં ફેરફાર કરો કે કાઢી નાખો.
+DOCUMENT_POSTED,Document is posted,"This document is posted and cannot be changed or deleted. Ask the owner to void it, or issue a credit note.",ડૉક્યુમેન્ટ પાકો છે,"આ ડૉક્યુમેન્ટ પાકો છે, તેને બદલી કે કાઢી શકાય નહીં. માલિક પાસે રદ કરાવો, અથવા ક્રેડિટ નોટ બનાવો."
+DUPLICATE_RECORD,,"This already exists. Change the code or name, then save again.",,"આ પહેલેથી છે. કોડ કે નામ બદલો, પછી ફરી સેવ કરો."
+EMAIL_INVALID,,Enter a valid email address.,,સાચું ઈમેલ સરનામું નાખો.
+ESTIMATES_ALL_DATES,,all dates,,બધી તારીખો
+ESTIMATES_EMPTY,,No estimates match.,,કોઈ એસ્ટિમેટ મળ્યો નહીં.
+ESTIMATES_NEVER_BILLED,,Pieces never billed,,પીસ જેનું બિલ બન્યું નથી
+ESTIMATES_N_OF_M,,{{n}} of {{m}},,{{m}} માંથી {{n}}
+ESTIMATES_PIECES_BILLED,,Pieces billed,,બિલ થયેલા પીસ
+ESTIMATES_REMOVED,,Removed from stock: {{tags}},,સ્ટોકમાંથી કાઢ્યા: {{tags}}
+ESTIMATES_SHOWN,,Shown: {{range}},,બતાવ્યા: {{range}}
+ESTIMATES_TITLE,,Estimates,,એસ્ટિમેટ
+ESTIMATE_ALREADY_BILLED,,Already billed from this estimate: {{no}}.,,આ એસ્ટિમેટમાંથી પહેલેથી બિલ બન્યું છે: {{no}}.
+ESTIMATE_ALREADY_HELD,,Held bills from this estimate: {{n}}. Look in the held bills first.,,આ એસ્ટિમેટમાંથી હોલ્ડ બિલ: {{n}}. પહેલાં હોલ્ડ બિલ જુઓ.
+ESTIMATE_ALREADY_SAVED,Not allowed,This estimate is already saved: nothing can be added to it.,મંજૂરી નથી,આ એસ્ટિમેટ પહેલેથી સેવ છે: તેમાં કશું ઉમેરી શકાય નહીં.
+ESTIMATE_APPEND_ONLY,Not allowed,An estimate is never changed or deleted. Make a new estimate for a new offer.,મંજૂરી નથી,એસ્ટિમેટ ક્યારેય બદલાતો કે કાઢી નખાતો નથી. નવી કિંમત માટે નવો એસ્ટિમેટ બનાવો.
+ESTIMATE_BILLS,,Bill no.,,બિલ નં.
+ESTIMATE_BILL_FROM,,From estimate {{no}} of {{date}},,{{date}} ના એસ્ટિમેટ {{no}} માંથી
+ESTIMATE_BY,,Made by,,કોણે બનાવ્યો
+ESTIMATE_CHANGE_MAKING,,making,,ઘડામણ
+ESTIMATE_CHANGE_PURITY,,purity,,શુદ્ધતા
+ESTIMATE_CHANGE_STONES,,stones,,નંગ
+ESTIMATE_CHANGE_WEIGHT,,weight,,વજન
+ESTIMATE_DATE,,Date,,તારીખ
+ESTIMATE_EXPIRED_ON,,The estimate was valid until {{date}}.,,એસ્ટિમેટ {{date}} સુધી માન્ય હતો.
+ESTIMATE_GOLD_TAKEN,,The old gold is left out: bill {{no}} already took it.,,જૂનું સોનું છોડી દીધું: બિલ {{no}} માં તે પહેલેથી લઈ લીધું છે.
+ESTIMATE_INCOMPLETE,Estimate not saved,The estimate's totals don't match its items. Nothing was saved. Try again.,એસ્ટિમેટ સેવ થયો નથી,એસ્ટિમેટનો કુલ તેની આઇટમ સાથે મેળ ખાતો નથી. કશું સેવ થયું નથી. ફરી પ્રયત્ન કરો.
+ESTIMATE_ITEM,,Item,,આઇટમ
+ESTIMATE_LEFT_OUT_OTHER_BRANCH,,{{tagNo}} is left out: it is in another branch now.,,{{tagNo}} છોડી દીધો: તે હવે બીજી બ્રાન્ચમાં છે.
+ESTIMATE_LEFT_OUT_REMOVED,,{{tagNo}} is left out: it was removed from stock.,,{{tagNo}} છોડી દીધો: તે સ્ટોકમાંથી કાઢી નખાયો.
+ESTIMATE_LEFT_OUT_SOLD,,{{tagNo}} is left out: sold on bill {{no}}.,,{{tagNo}} છોડી દીધો: બિલ {{no}} માં વેચાઈ ગયો છે.
+ESTIMATE_LEFT_OUT_SOLD_ELSEWHERE,,{{tagNo}} is left out: it is sold.,,{{tagNo}} છોડી દીધો: તે વેચાઈ ગયો છે.
+ESTIMATE_NOT_A_BILL,,"Estimate, not a bill",,"એસ્ટિમેટ, બિલ નહીં"
+ESTIMATE_NOT_FOUND,Estimate not found,The estimate this bill was made from is not in this branch. Start a new bill.,એસ્ટિમેટ મળ્યો નહીં,જે એસ્ટિમેટમાંથી આ બિલ બન્યું તે આ બ્રાન્ચમાં નથી. નવું બિલ શરૂ કરો.
+ESTIMATE_NUMBER,,Estimate no.,,એસ્ટિમેટ નં.
+ESTIMATE_NUMBER_HINT,,e.g. 123 or MAIN/E2627/000123,,જેમ કે 123 કે MAIN/E2627/000123
+ESTIMATE_NUMBER_TOO_LONG,,"An estimate number ends in at most 6 digits, e.g. 123 or MAIN/E2627/000123.",,"એસ્ટિમેટ નંબરના અંતે વધુમાં વધુ 6 અંક હોય છે, જેમ કે 123 કે MAIN/E2627/000123."
+ESTIMATE_OLD_NEW_TOTAL,,The estimate said ₹{{old}}. At today's rate this bill is ₹{{now}}.,,એસ્ટિમેટમાં ₹{{old}} હતા. આજના ભાવે આ બિલ ₹{{now}} છે.
+ESTIMATE_OLD_TOTAL,,The estimate said ₹{{old}}.,,એસ્ટિમેટમાં ₹{{old}} હતા.
+ESTIMATE_PAID_NOT_SAVED,,An estimate takes no payment: the ₹{{amount}} typed as paid was not saved.,,એસ્ટિમેટમાં પેમેન્ટ લેવાતું નથી: જમામાં લખેલા ₹{{amount}} સેવ થયા નથી.
+ESTIMATE_PAN_NEEDED,,The bill for this will need a PAN (above ₹{{limit}}). Tell the customer.,,આના બિલ માટે PAN જોઈશે (₹{{limit}} થી વધુ). ગ્રાહકને કહો.
+ESTIMATE_PARTY_INACTIVE,,The customer's account is not active any more: their details are entered as a walk-in's.,,ગ્રાહકનું ખાતું હવે ચાલુ નથી: તેની વિગત કાઉન્ટર ગ્રાહકની જેમ નાખી છે.
+ESTIMATE_PIECE_CHANGED,,{{tagNo}} changed since the estimate: {{what}}.,,એસ્ટિમેટ પછી {{tagNo}} બદલાયો: {{what}}.
+ESTIMATE_PRICE,,Estimated price,,અંદાજિત કિંમત
+ESTIMATE_PRICE_CHANGED,Price changed,"A rate or GST changed. It was ₹{{oldNet}}, now ₹{{newNet}}. No estimate was saved. Show the customer the new price, then save again.",કિંમત બદલાઈ,"ભાવ કે GST બદલાયો. પહેલાં ₹{{oldNet}} હતા, હવે ₹{{newNet}} છે. કોઈ એસ્ટિમેટ સેવ થયો નથી. ગ્રાહકને નવી કિંમત બતાવો, પછી ફરી સેવ કરો."
+ESTIMATE_PRICE_NOTE,,The final price follows the rate on the day of the bill.,,અંતિમ કિંમત બિલના દિવસના ભાવ પ્રમાણે નક્કી થશે.
+ESTIMATE_PRINT_FAILED,,The estimate could not be printed. Press Print again.,,એસ્ટિમેટ પ્રિન્ટ થયો નહીં. ફરી પ્રિન્ટ દબાવો.
+ESTIMATE_PRINT_NOT_ALLOWED,,"You may look at estimates, but not print them. Ask a cashier or the manager.",,"તમે એસ્ટિમેટ જોઈ શકો છો, પ્રિન્ટ કરી શકતા નથી. કેશિયર કે મેનેજરને કહો."
+ESTIMATE_PRINT_USE_BUTTON,,Use the Print button on the estimate.,,એસ્ટિમેટ પર પ્રિન્ટ બટન દબાવો.
+ESTIMATE_SAVED,,Estimate {{no}} is saved.,,એસ્ટિમેટ {{no}} સેવ થયો.
+ESTIMATE_SAVE_KEY_OTHER_BRANCH,Estimate not saved,This estimate was saved in another branch. Start a new bill here.,એસ્ટિમેટ સેવ થયો નથી,આ એસ્ટિમેટ બીજી બ્રાન્ચમાં સેવ થયો હતો. અહીં નવું બિલ શરૂ કરો.
+ESTIMATE_SERIES_FULL,No estimate number left,Branch {{branch}} has used all its estimate numbers of this financial year.,એસ્ટિમેટ નંબર પૂરા,બ્રાન્ચ {{branch}} એ આ નાણાકીય વર્ષના બધા એસ્ટિમેટ નંબર વાપરી લીધા છે.
+ESTIMATE_SHOP_DETAILS_MISSING,Shop details missing,Estimates of {{branch}} can't be saved: {{missing}} missing. Ask the owner or an admin to complete the branch under Masters > Branches.,દુકાનની વિગત અધૂરી,{{branch}} ના એસ્ટિમેટ સેવ થઈ શકતા નથી: {{missing}} નથી. માલિક કે એડમિન પાસે માસ્ટર > બ્રાન્ચ માં બ્રાન્ચ પૂરી કરાવો.
+ESTIMATE_STATUS_EXPIRED,,Expired,,મુદત પૂરી
+ESTIMATE_STATUS_OPEN,,Open,,ખુલ્લો
+ESTIMATE_STATUS_PART_SOLD,,Part sold,,થોડો વેચાયો
+ESTIMATE_STATUS_SOLD,,Sold,,વેચાયો
+ESTIMATE_TITLE,,Estimate,,એસ્ટિમેટ
+ESTIMATE_TITLE_NO,,Estimate {{no}},,એસ્ટિમેટ {{no}}
+ESTIMATE_TOTAL_WITH_GST,,Total with GST,,GST સાથે કુલ
+ESTIMATE_TO_BILL,,Turn into bill,,બિલ બનાવો
+ESTIMATE_UNKNOWN,,No answer from the server. Try again: an estimate is never saved twice.,,સર્વર તરફથી જવાબ આવ્યો નહીં. ફરી પ્રયત્ન કરો: કોઈ એસ્ટિમેટ બે વાર સેવ થતો નથી.
+ESTIMATE_UNKNOWN_TITLE,,This estimate may have been saved,,આ એસ્ટિમેટ કદાચ સેવ થઈ ગયો છે
+ESTIMATE_VALID_UNTIL,,Valid until,,ક્યાં સુધી માન્ય
+FIELD_INVALID_DATE,,Enter a valid date (DD/MM/YYYY).,,સાચી તારીખ નાખો (DD/MM/YYYY).
+FIELD_INVALID_DATETIME,,Enter a valid date and time.,,સાચી તારીખ અને સમય નાખો.
+FIELD_INVALID_NUMBER,,Enter a valid number.,,સાચી સંખ્યા નાખો.
+FIELD_INVALID_OPTION,,Select a value from the list.,,યાદીમાંથી એક કિંમત પસંદ કરો.
+FIELD_INVALID_TIME,,Enter a valid time (HH:mm).,,સાચો સમય નાખો (HH:mm).
+FIELD_MAX_LENGTH,,Maximum {{max}} characters allowed.,,વધુમાં વધુ {{max}} અક્ષર.
+FIELD_MAX_VALUE,,Value must not exceed {{max}}.,,કિંમત {{max}} થી વધારે ન હોઈ શકે.
+FIELD_MIN_VALUE,,Value must be at least {{min}}.,,કિંમત ઓછામાં ઓછી {{min}} હોવી જોઈએ.
+FIELD_PRECISION_EXCEEDED,,Maximum {{digits}} digits allowed before the decimal point.,,દશાંશ પહેલાં વધુમાં વધુ {{digits}} અંક.
+FIELD_REQUIRED,,This field is required.,,આ ભરવું જરૂરી છે.
+FIELD_SCALE_EXCEEDED,,Maximum {{scale}} decimal places allowed.,,દશાંશ પછી વધુમાં વધુ {{scale}} અંક.
+FIELD_TOO_LONG,,At most {{max}} characters.,,વધુમાં વધુ {{max}} અક્ષર.
+FINE_PURITY_NOT_SET,Fine purity not set,Old {{metal}} can't be valued: exactly one active purity of this metal must be marked as the fine reference.,ફાઈન શુદ્ધતા નક્કી નથી,જૂના {{metal}} ની કિંમત ગણી શકાય નહીં: આ ધાતુની બરાબર એક ચાલુ શુદ્ધતાને ફાઈન તરીકે ચિહ્નિત કરવી જોઈએ.
+FORBIDDEN,,You do not have access to this.,,તમને આની મંજૂરી નથી.
+GSTIN_INVALID,,Enter a valid 15-character GSTIN (e.g. 24ABCDE1234F1Z5).,,સાચો 15 અક્ષરનો GSTIN નાખો (જેમ કે 24ABCDE1234F1Z5).
+GSTIN_STATE_MISMATCH,,The GSTIN belongs to state {{state}}. Correct the state code or the GSTIN.,,આ GSTIN રાજ્ય {{state}} નો છે. રાજ્ય કોડ કે GSTIN સુધારો.
+GST_STATE_01,,01 · Jammu and Kashmir,,01 · જમ્મુ અને કાશ્મીર
+GST_STATE_02,,02 · Himachal Pradesh,,02 · હિમાચલ પ્રદેશ
+GST_STATE_03,,03 · Punjab,,03 · પંજાબ
+GST_STATE_04,,04 · Chandigarh,,04 · ચંદીગઢ
+GST_STATE_05,,05 · Uttarakhand,,05 · ઉત્તરાખંડ
+GST_STATE_06,,06 · Haryana,,06 · હરિયાણા
+GST_STATE_07,,07 · Delhi,,07 · દિલ્હી
+GST_STATE_08,,08 · Rajasthan,,08 · રાજસ્થાન
+GST_STATE_09,,09 · Uttar Pradesh,,09 · ઉત્તર પ્રદેશ
+GST_STATE_10,,10 · Bihar,,10 · બિહાર
+GST_STATE_11,,11 · Sikkim,,11 · સિક્કિમ
+GST_STATE_12,,12 · Arunachal Pradesh,,12 · અરુણાચલ પ્રદેશ
+GST_STATE_13,,13 · Nagaland,,13 · નાગાલેન્ડ
+GST_STATE_14,,14 · Manipur,,14 · મણિપુર
+GST_STATE_15,,15 · Mizoram,,15 · મિઝોરમ
+GST_STATE_16,,16 · Tripura,,16 · ત્રિપુરા
+GST_STATE_17,,17 · Meghalaya,,17 · મેઘાલય
+GST_STATE_18,,18 · Assam,,18 · આસામ
+GST_STATE_19,,19 · West Bengal,,19 · પશ્ચિમ બંગાળ
+GST_STATE_20,,20 · Jharkhand,,20 · ઝારખંડ
+GST_STATE_21,,21 · Odisha,,21 · ઓડિશા
+GST_STATE_22,,22 · Chhattisgarh,,22 · છત્તીસગઢ
+GST_STATE_23,,23 · Madhya Pradesh,,23 · મધ્ય પ્રદેશ
+GST_STATE_24,,24 · Gujarat,,24 · ગુજરાત
+GST_STATE_26,,26 · Dadra and Nagar Haveli and Daman and Diu,,26 · દાદરા અને નગર હવેલી અને દમણ અને દીવ
+GST_STATE_27,,27 · Maharashtra,,27 · મહારાષ્ટ્ર
+GST_STATE_29,,29 · Karnataka,,29 · કર્ણાટક
+GST_STATE_30,,30 · Goa,,30 · ગોવા
+GST_STATE_31,,31 · Lakshadweep,,31 · લક્ષદ્વીપ
+GST_STATE_32,,32 · Kerala,,32 · કેરળ
+GST_STATE_33,,33 · Tamil Nadu,,33 · તમિલનાડુ
+GST_STATE_34,,34 · Puducherry,,34 · પુડુચેરી
+GST_STATE_35,,35 · Andaman and Nicobar Islands,,35 · આંદામાન અને નિકોબાર ટાપુઓ
+GST_STATE_36,,36 · Telangana,,36 · તેલંગાણા
+GST_STATE_37,,37 · Andhra Pradesh,,37 · આંધ્ર પ્રદેશ
+GST_STATE_38,,38 · Ladakh,,38 · લદ્દાખ
+GST_STATE_97,,97 · Other territory,,97 · અન્ય પ્રદેશ
+HELD_BY,,By,,કોણે
+HELD_CLOSE,,Close,,બંધ કરો
+HELD_CUSTOMER,,Customer,,ગ્રાહક
+HELD_DELETE,,Delete,,કાઢી નાખો
+HELD_DELETE_MESSAGE,,It can't be brought back. Its tags stay in stock.,,તે પાછું નહીં આવે. તેના ટેગ સ્ટોકમાં રહેશે.
+HELD_DELETE_TITLE,,Delete this held bill?,,આ હોલ્ડ બિલ કાઢી નાખવું છે?
+HELD_IS_OPEN,,"This bill is open on the screen. Start the next bill first, then delete it.",,"આ બિલ સ્ક્રીન પર ખુલ્લું છે. પહેલાં આગળનું બિલ શરૂ કરો, પછી તેને કાઢી નાખો."
+HELD_ITEMS,,Items,,આઇટમ
+HELD_KEEP,,Keep,,રાખો
+HELD_OPEN,,Open,,ખોલો
+HELD_TIME,,Saved,,સેવ થયું
+HELD_TITLE,,Held bills,,હોલ્ડ બિલ
+HISTORY_APPEND_ONLY,History can't be changed,The change history is never edited or deleted.,ઇતિહાસ બદલી શકાતો નથી,ફેરફારનો રેકોર્ડ ક્યારેય બદલાતો કે કાઢી નખાતો નથી.
+HISTORY_TRUNCATE_REFUSED,Not allowed,"This table keeps a change history, so it can't be emptied at once.",મંજૂરી નથી,"આ ટેબલ ફેરફારનો રેકોર્ડ રાખે છે, તેથી તેને એકસાથે ખાલી કરી શકાય નહીં."
+HOME_KEYS,,"Alt+M opens the menu from any screen, Alt+H comes back here.",,"Alt+M કોઈ પણ સ્ક્રીનથી મેનુ ખોલે છે, Alt+H અહીં પાછા લાવે છે."
+HOME_SUBTITLE,,Branch: {{branch}}. Pick a screen to open.,,બ્રાન્ચ: {{branch}}. ખોલવા માટે સ્ક્રીન પસંદ કરો.
+HOME_TYPE_TO_SEARCH,,Type to find a screen.,,સ્ક્રીન શોધવા ટાઇપ કરો.
+HOME_WELCOME,,"Welcome, {{name}}",,"નમસ્તે, {{name}}"
+HUID_DUPLICATE,,This HUID is already on a piece in stock: {{tagNo}}.,,આ HUID સ્ટોકના એક પીસ પર પહેલેથી છે: {{tagNo}}.
+HUID_INVALID,,"HUID must be 6 letters or digits (A-Z, 0-9).",,"HUID 6 અક્ષર કે અંકનો હોવો જોઈએ (A-Z, 0-9)."
+HUID_MISSING,,Tag {{tagNo}} was saved without a HUID.,,ટેગ {{tagNo}} HUID વગર સેવ થયો.
+INTERNAL_ERROR,,Something went wrong on the server. Tell support this number: {{traceId}},,સર્વર પર કંઈક ગરબડ થઈ. સપોર્ટને આ નંબર કહો: {{traceId}}
+INVOICE_ALREADY_VOIDED,Already cancelled,Already cancelled by {{by}} at {{at}}. Refund recorded: {{refunds}}. Do not give money back again.,પહેલેથી રદ,{{by}} એ {{at}} વાગ્યે પહેલેથી રદ કર્યું. નોંધાયેલી વાપસી: {{refunds}}. પૈસા ફરી પાછા ન આપો.
+INVOICE_INCOMPLETE,Bill not saved,"The bill needs at least one item, and an unpaid balance needs a customer account. Nothing was saved.",બિલ સેવ થયું નથી,"બિલમાં ઓછામાં ઓછી એક આઇટમ જોઈએ, અને બાકી રકમ માટે ગ્રાહકનું ખાતું જોઈએ. કશું સેવ થયું નથી."
+INVOICE_NOT_POSTED,,Post the bill first. Only a posted bill can be printed.,,પહેલાં બિલ પાકું કરો. ફક્ત પાકું બિલ જ પ્રિન્ટ થઈ શકે.
+INVOICE_NO_SELLER_DETAILS,Can't print this bill,"Bill {{no}} was posted before the shop's details were stored on each bill, so it can't be printed as a tax invoice. Ask the owner how to give the customer a copy.",આ બિલ પ્રિન્ટ થઈ શકતું નથી,"બિલ {{no}} ત્યારે પાકું થયું જ્યારે દરેક બિલ પર દુકાનની વિગત રખાતી ન હતી, તેથી તે ટેક્સ ઇન્વૉઇસ તરીકે પ્રિન્ટ થઈ શકે નહીં. ગ્રાહકને કૉપી કેવી રીતે આપવી, માલિકને પૂછો."
+INVOICE_NUMBER_TOO_LONG,,"A bill number ends in at most 6 digits, e.g. 123 or MAIN/2627/000123.",,"બિલ નંબરના અંતે વધુમાં વધુ 6 અંક હોય છે, જેમ કે 123 કે MAIN/2627/000123."
+INVOICE_PREFIX_EXISTS,,Another branch already uses the prefix {{prefix}}.,,પ્રીફિક્સ {{prefix}} પહેલેથી બીજી બ્રાન્ચનું છે.
+INVOICE_PREFIX_INVALID,,"Use 1 to 4 capital letters, e.g. MAIN.",,"1 થી 4 મોટા અંગ્રેજી અક્ષર લખો, જેમ કે MAIN."
+INVOICE_PREFIX_LOCKED,,"This branch has posted bills or estimates in the financial year {{year}}, so its numbers keep this prefix until next April.",,"આ બ્રાન્ચમાં નાણાકીય વર્ષ {{year}} માં પાકાં બિલ કે એસ્ટિમેટ છે, તેથી આવતા એપ્રિલ સુધી નંબરમાં આ જ પ્રીફિક્સ રહેશે."
+INVOICE_PREFIX_MISSING,No invoice prefix,"Branch {{branch}} has no invoice prefix, so its bills can't be numbered. Nothing was posted.",બિલ પ્રીફિક્સ નથી,"બ્રાન્ચ {{branch}} નું કોઈ બિલ પ્રીફિક્સ નથી, તેથી તેનાં બિલને નંબર મળી શકે નહીં. કશું પાકું થયું નથી."
+INVOICE_PRINT_APPEND_ONLY,Not allowed,The record of printed copies is permanent: it is never changed or deleted.,મંજૂરી નથી,પ્રિન્ટ થયેલી કૉપીનો રેકોર્ડ કાયમી છે: તે ક્યારેય બદલાતો કે કાઢી નખાતો નથી.
+INVOICE_REFUND_APPEND_ONLY,Not allowed,Refunds are a permanent record: they are never changed or deleted.,મંજૂરી નથી,પાછા આપેલા પૈસાનો રેકોર્ડ કાયમી છે: તે ક્યારેય બદલાતો કે કાઢી નખાતો નથી.
+INVOICE_REFUND_NOT_IN_VOID,Not allowed,A refund is recorded only while its bill is being voided.,મંજૂરી નથી,પૈસા વાપસી ફક્ત ત્યારે જ નોંધાય છે જ્યારે તેનું બિલ રદ થતું હોય.
+INVOICE_SAVE_KEY_OTHER_BRANCH,,This bill was already saved at another branch. Start the next bill and scan the items again.,,આ બિલ પહેલેથી બીજી બ્રાન્ચમાં સેવ થઈ ગયું છે. આગળનું બિલ શરૂ કરો અને આઇટમ ફરી સ્કેન કરો.
+INVOICE_SERIES_FULL,No invoice numbers left,Branch {{branch}} has used all 999999 invoice numbers of this financial year. Nothing was posted.,બિલ નંબર પૂરા,બ્રાન્ચ {{branch}} એ આ નાણાકીય વર્ષના બધા 999999 બિલ નંબર વાપરી લીધા છે. કશું પાકું થયું નથી.
+INVOICE_TAG_NOT_CLAIMED,Bill not saved,"A tag on this bill was not reserved for it, or changed since it was scanned. Scan the items again.",બિલ સેવ થયું નથી,"આ બિલનો એક ટેગ તેના માટે રોકાયો ન હતો, કે સ્કેન પછી બદલાયો. આઇટમ ફરી સ્કેન કરો."
+INVOICE_TOTALS_MISMATCH,Bill not saved,The bill totals don't match its lines and payments. Nothing was saved: reload the bill and try again.,બિલ સેવ થયું નથી,બિલનો કુલ તેની લાઇનો અને પેમેન્ટ સાથે મેળ ખાતો નથી. કશું સેવ થયું નથી: બિલ ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.
+INVOICE_VOID_INCOMPLETE,Void not finished,"The void was not saved: the refunds, the old gold or the pieces back in stock did not match the bill. Nothing was changed.",રદ પૂરું થયું નથી,"રદ કરવાનું સેવ થયું નથી: પાછા આપેલા પૈસા, જૂનું સોનું કે સ્ટોકમાં પાછા આવેલા પીસ બિલ સાથે મેળ ખાતા નથી. કશું બદલાયું નથી."
+INVOICE_VOID_NOT_POSTED,,Only a posted bill can be voided.,,ફક્ત પાકું બિલ જ રદ થઈ શકે.
+LOGIN_FAILED,,"Client code, login name or password is incorrect.",,"ક્લાયન્ટ કોડ, લૉગિન નામ કે પાસવર્ડ ખોટો છે."
+LOOKUP_CHOOSE,,Choose one from the list,,યાદીમાંથી એક પસંદ કરો
+LOOKUP_NOT_FOUND,,"No match for ""{{text}}"". Pick one from the list, or press F2 to search.",,"""{{text}}"" થી કશું મળ્યું નહીં. યાદીમાંથી એક પસંદ કરો, કે શોધવા F2 દબાવો."
+LOOKUP_NOT_REGISTERED,,This search is not available. Please contact support.,,આ શોધ ઉપલબ્ધ નથી. કૃપા કરી સપોર્ટનો સંપર્ક કરો.
+LOOKUP_NO_ANSWER,,"No answer from the server. Try again, or press F2 to search.",,"સર્વર તરફથી જવાબ આવ્યો નહીં. ફરી પ્રયત્ન કરો, કે શોધવા F2 દબાવો."
+LOOKUP_PARAM_REQUIRED,,Fill in the field this search depends on first.,,પહેલાં તે ફીલ્ડ ભરો જેના પર આ શોધ આધારિત છે.
+MAKING_FIXED,,Fixed per piece,,દરેક પીસ પર નક્કી
+MAKING_INCOMPLETE,,"Give both the making type and its value, or neither.",,"ઘડામણનો પ્રકાર અને તેની કિંમત બંને આપો, કે એક પણ નહીં."
+MAKING_PERCENT,,Percent of metal,,ધાતુના ટકા
+MAKING_PER_GRAM,,Per gram,,પ્રતિ ગ્રામ
+MASTER_CODE_EXISTS,,Code {{code}} is already used.,,કોડ {{code}} પહેલેથી વપરાય છે.
+MASTER_DELETE_NOT_ALLOWED,Cannot delete,"Masters are not deleted. Untick ""Active"" to stop using it.",કાઢી શકાય નહીં,"માસ્ટર કાઢી નખાતા નથી. વાપરવાનું બંધ કરવા ""ચાલુ"" નું નિશાન કાઢો."
+MASTER_NOT_FOUND,,This record no longer exists. Reload the list.,,આ રેકોર્ડ હવે નથી. યાદી ફરી લોડ કરો.
+MENU_BILLS_HINT,,"Find a bill, count the cash drawer",,"બિલ શોધો, ગલ્લાની કેશ ગણો"
+MENU_BILL_HINT,,"Scan, customer, old gold, payment, post",,"સ્કેન, ગ્રાહક, જૂનું સોનું, પેમેન્ટ, પાકું"
+MENU_BRANCH_HINT,,"Shop name, address, GSTIN and invoice prefix",,"દુકાનનું નામ, સરનામું, GSTIN અને બિલ પ્રીફિક્સ"
+MENU_CASH_CLOSE_HINT,,Count the drawer and close the day,,ગલ્લો ગણો અને દિવસ બંધ કરો
+MENU_CASH_DAYS_HINT,,Every day with its count and difference,,"દરેક દિવસ, તેની ગણતરી અને ફરક સાથે"
+MENU_CASH_ENTRIES_HINT,,"Cash without a bill: expenses, money added, taken to the bank",,"બિલ વગરની કેશ: ખર્ચ, નાખેલા પૈસા, બેંકમાં જમા"
+MENU_CATEGORY_HINT,,"Rings, chains, … with tag prefix and making",,"વીંટી, ચેન, … ટેગ પ્રીફિક્સ અને ઘડામણ સાથે"
+MENU_CHANGE_HISTORY_HINT,,"Who changed what, from which value to which",,"કોણે શું બદલ્યું, કઈ કિંમતથી કઈ કિંમત પર"
+MENU_CHANGE_PASSWORD,,Password,,પાસવર્ડ
+MENU_COUNTS_HINT,,"Start a count, see what is missing",,"ગણતરી શરૂ કરો, જુઓ શું ગુમ છે"
+MENU_COUNT_HINT,,Scan the pieces of the open stock count,,ખુલ્લી સ્ટોક ગણતરીના પીસ સ્કેન કરો
+MENU_DEV_FORM,,Form playground,,ફોર્મ પ્લેગ્રાઉન્ડ
+MENU_DEV_FORM_HINT,,Sale document layout with fake data,,નકલી ડેટા સાથે વેચાણ ડૉક્યુમેન્ટનો લેઆઉટ
+MENU_DEV_GRID,,Grid playground,,ગ્રિડ પ્લેગ્રાઉન્ડ
+MENU_DEV_GRID_HINT,,"Grid editing, paging and totals",,"ગ્રિડમાં ફેરફાર, પેજ અને કુલ"
+MENU_DEV_TAG,,Tag playground,,ટેગ પ્લેગ્રાઉન્ડ
+MENU_DEV_TAG_HINT,,Tag entry experiments,,ટેગ એન્ટ્રીના પ્રયોગ
+MENU_ESTIMATES_HINT,,"Find an estimate, see what was never billed",,"એસ્ટિમેટ શોધો, જુઓ કોનું બિલ બન્યું નથી"
+MENU_GROUP_CASH,,Cash,,કેશ
+MENU_GROUP_DEV,,Developer,,ડેવલપર
+MENU_GROUP_MASTERS,,Masters,,માસ્ટર
+MENU_GROUP_REPORTS,,Reports,,રિપોર્ટ
+MENU_GROUP_SALES,,Sales,,વેચાણ
+MENU_GROUP_SETUP,,Setup,,સેટઅપ
+MENU_GROUP_STOCK,,Stock,,સ્ટોક
+MENU_HOME,,Home,,હોમ
+MENU_NO_MATCH,,No screen found.,,કોઈ સ્ક્રીન મળી નહીં.
+MENU_NO_MATCH_SCAN,,No screen found. A scanned tag was not added to the bill.,,કોઈ સ્ક્રીન મળી નહીં. સ્કેન કરેલો ટેગ બિલમાં ઉમેરાયો નથી.
+MENU_OPEN,,Menu,,મેનુ
+MENU_PARTY_HINT,,"Customers, suppliers, karigars, hallmark centres",,"ગ્રાહક, સપ્લાયર, કારીગર, હૉલમાર્ક સેન્ટર"
+MENU_PURITY_HINT,,Karat and touch of each metal,,દરેક ધાતુનું કેરેટ અને ટચ
+MENU_RATE_HINT,,Today's buy and sell rates per purity,,"આજના ખરીદ અને વેચાણ ભાવ, દરેક શુદ્ધતાના"
+MENU_RATE_HISTORY_HINT,,"Past rates of one purity, with averages",,"એક શુદ્ધતાના જૂના ભાવ, સરેરાશ સાથે"
+MENU_SEARCH,,Search screens,,સ્ક્રીન શોધો
+MENU_SIGN_OUT,,Sign out,,લૉગ આઉટ
+MENU_STOCK_HINT,,"Tags in this branch, with totals per purity",,"આ બ્રાન્ચના ટેગ, દરેક શુદ્ધતાના કુલ સાથે"
+MENU_STONE_TYPE_HINT,,"Diamonds, stones and beads",,"હીરા, નંગ અને મોતી"
+MENU_TAG_HINT,,Weigh and tag a new piece,,નવો પીસ તોલો અને ટેગ લગાવો
+MENU_USER_HINT,,"Staff sign-ins, roles and branches",,"સ્ટાફના લૉગિન, રોલ અને બ્રાન્ચ"
+METAL_GOLD,,Gold,,સોનું
+METAL_PLATINUM,,Platinum,,પ્લેટિનમ
+METAL_SILVER,,Silver,,ચાંદી
+MODE_ADD,,Add,,ઉમેરો
+MODE_COPY,,Copy,,કૉપી
+MODE_DETAIL,,View,,જુઓ
+MODE_EDIT,,Edit,,ફેરફાર
+MOVEMENT_ADJUST,,Weight change,,વજન બદલાયું
+MOVEMENT_ENTRY,,Entry,,એન્ટ્રી
+MOVEMENT_REMOVE,,Removal,,કાઢ્યું
+MOVEMENT_SALE,,Sale,,વેચાણ
+MOVEMENT_SALE_VOID,,Sale voided,,વેચાણ રદ
+MOVEMENT_TRANSFER,,Transfer,,ટ્રાન્સફર
+NAV_KARIGAR,,Karigar,,કારીગર
+NAV_LEDGER,,Ledger,,ખાતાવહી
+NAV_PURCHASE,,Purchase,,ખરીદી
+NAV_REPORTS,,Reports,,રિપોર્ટ
+NAV_SALES,,Sales,,વેચાણ
+NAV_STOCK,,Stock,,સ્ટોક
+NET_WEIGHT_NOT_POSITIVE,,Gross weight must be more than the stone weight.,,ગ્રોસ વજન નંગ વજન કરતાં વધારે હોવું જોઈએ.
+NOT_FOUND,,"This record doesn't exist, or it belongs to another branch.",,"આ રેકોર્ડ નથી, અથવા બીજી બ્રાન્ચનો છે."
+OLD_GOLD_EXCEEDS_BILL,,The old gold is worth ₹{{excess}} more than the bill. Add items or take less old gold.,,જૂનું સોનું બિલ કરતાં ₹{{excess}} વધારેનું છે. આઇટમ ઉમેરો કે ઓછું જૂનું સોનું લો.
+OLD_METAL_NOT_ACCEPTED,,Only old gold and silver can be taken in exchange.,,બદલામાં ફક્ત જૂનું સોનું અને ચાંદી જ લઈ શકાય.
+PAGE_NOT_FOUND_HOME,,Go to home,,હોમ પર જાઓ
+PAGE_NOT_FOUND_TEXT,,"There is no screen at {{path}}. Check the address, or start again from home.",,"{{path}} પર કોઈ સ્ક્રીન નથી. સરનામું તપાસો, કે હોમથી ફરી શરૂ કરો."
+PAGE_NOT_FOUND_TITLE,,This page doesn't exist,,આ પેજ નથી
+PAN_DECRYPT_FAILED,,The stored PAN could not be read. Please contact support.,,રાખેલો PAN વાંચી શકાયો નહીં. કૃપા કરી સપોર્ટનો સંપર્ક કરો.
+PAN_INVALID,,Enter a valid PAN (e.g. ABCDE1234F).,,સાચો PAN નાખો (જેમ કે ABCDE1234F).
+PAN_MASK_PREFIX,,XXXXXX,,XXXXXX
+PAN_REQUIRED,,PAN is required on bills above ₹{{limit}}.,,₹{{limit}} થી વધુના બિલ પર PAN જરૂરી છે.
+PARTY_ADDRESS,,Address,,સરનામું
+PARTY_ALT_PHONE,,Other phone,,બીજો ફોન
+PARTY_CITY,,City,,શહેર
+PARTY_CODE,,Code,,કોડ
+PARTY_CODE_EXISTS,,Party code {{code}} is already used.,,પાર્ટી કોડ {{code}} પહેલેથી વપરાય છે.
+PARTY_CODE_HINT,,Can't be changed after saving,,સેવ કર્યા પછી બદલી શકાય નહીં
+PARTY_CREDIT_LIMIT,,Credit limit,,ઉધાર મર્યાદા
+PARTY_EMAIL,,Email,,ઈમેલ
+PARTY_GSTIN,,GSTIN,,GSTIN
+PARTY_GSTIN_HINT,,"15 characters, e.g. 24ABCDE1234F1Z5",,"15 અક્ષર, જેમ કે 24ABCDE1234F1Z5"
+PARTY_ID,,ID,,ID
+PARTY_IS_ACTIVE,,Active,,ચાલુ
+PARTY_IS_CUSTOMER,,Customer,,ગ્રાહક
+PARTY_IS_HALLMARK,,Hallmark centre,,હૉલમાર્ક સેન્ટર
+PARTY_IS_LABOUR,,Karigar / labour,,કારીગર / મજૂરી
+PARTY_IS_SUPPLIER,,Supplier,,સપ્લાયર
+PARTY_METAL_LIMIT,,Metal limit,,ધાતુ મર્યાદા
+PARTY_NAME,,Name,,નામ
+PARTY_NOT_FOUND,,This party does not exist or belongs to another branch.,,આ પાર્ટી નથી અથવા બીજી બ્રાન્ચની છે.
+PARTY_PAN,,PAN,,PAN

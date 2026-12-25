@@ -1,0 +1,891 @@
+code,english_title,english,title,text
+ACTION_CANCEL,,Cancel,,कैंसल
+ACTION_GO_TO_PART,,Go to part,,हिस्से पर जाएँ
+ACTION_NEXT_PART,,Next part,,अगला हिस्सा
+ACTION_PREV_PART,,Previous part,,पिछला हिस्सा
+ACTION_SAVE,,Save,,सेव करें
+APP_NAME,,CaratFlow,,CaratFlow
+AUDIT_ACTION,,What happened,,क्या हुआ
+AUDIT_ACTION_CHANGED,,Changed,,बदला
+AUDIT_ACTION_CREATED,,Created,,बनाया
+AUDIT_ACTION_DELETED,,Deleted,,हटाया
+AUDIT_ACTION_HIDDEN,,Changed (value hidden),,बदला (मान छिपा है)
+AUDIT_ACTION_PASSWORD,,Password changed or reset,,पासवर्ड बदला या रीसेट हुआ
+AUDIT_BRANCH,,Branch,,ब्रांच
+AUDIT_CHANGED_AT,,When (IST),,कब (IST)
+AUDIT_CHANGE_ID,,Change no.,,बदलाव नं.
+AUDIT_COLUMN,,Field,,फ़ील्ड
+AUDIT_DB_ROLE,,Database login,,डेटाबेस लॉगिन
+AUDIT_FROM_DATE,,From,,से
+AUDIT_FROM_DATE_HINT,,"Blank = 30 days before ""To""",,"खाली = ""तक"" से 30 दिन पहले"
+AUDIT_LINE_ID,,Line,,लाइन
+AUDIT_NEW_VALUE,,New value,,नया मान
+AUDIT_OLD_VALUE,,Old value,,पुराना मान
+AUDIT_RECORD,,Record,,रिकॉर्ड
+AUDIT_RECORD_HINT,,"The record's ID, e.g. a party ID or a user's login",,"रिकॉर्ड की ID, जैसे पार्टी ID या यूज़र का लॉगिन"
+AUDIT_SYSTEM_USER,,System,,सिस्टम
+AUDIT_TABLE,,Table,,टेबल
+AUDIT_TABLE_BRANCHES,,Branches,,ब्रांच
+AUDIT_TABLE_CASH_CLOSINGS,,Day closings,,दिन बंद
+AUDIT_TABLE_CASH_COUNTS,,Cash counts,,कैश गिनती
+AUDIT_TABLE_CASH_ENTRIES,,Cash entries,,कैश एंट्री
+AUDIT_TABLE_HINT,,Blank = all tables,,खाली = सभी टेबल
+AUDIT_TABLE_INVALID,,Pick a table from the list.,,सूची से टेबल चुनें।
+AUDIT_TABLE_INVOICES,,Bills,,बिल
+AUDIT_TABLE_INVOICE_LINES,,Bill lines,,बिल की लाइनें
+AUDIT_TABLE_INVOICE_OLD_GOLD,,Bill old gold,,बिल का पुराना सोना
+AUDIT_TABLE_INVOICE_PAYMENTS,,Bill payments,,बिल के पेमेंट
+AUDIT_TABLE_INVOICE_REFUNDS,,Bill refunds,,बिल पर वापस दिए पैसे
+AUDIT_TABLE_ITEM_CATEGORIES,,Item categories,,आइटम कैटेगरी
+AUDIT_TABLE_PARTIES,,Parties,,पार्टी
+AUDIT_TABLE_PURITIES,,Metal purities,,धातु शुद्धता
+AUDIT_TABLE_SETTINGS,,System settings,,सिस्टम सेटिंग
+AUDIT_TABLE_STOCK_COUNTS,,Stock counts,,स्टॉक गिनती
+AUDIT_TABLE_STONE_TYPES,,Stone types,,नग के प्रकार
+AUDIT_TABLE_TAGS,,Tags,,टैग
+AUDIT_TABLE_TAG_HUIDS,,Tag HUIDs,,टैग HUID
+AUDIT_TABLE_TAG_STONES,,Tag stones,,टैग के नग
+AUDIT_TABLE_TAX_RULES,,Tax rules,,टैक्स नियम
+AUDIT_TABLE_UNITS,,Units,,यूनिट
+AUDIT_TABLE_USERS,,Users,,यूज़र
+AUDIT_TO_DATE,,To,,तक
+AUDIT_TO_DATE_HINT,,Blank = today,,खाली = आज
+AUDIT_TX_ID,,Transaction,,ट्रांज़ैक्शन
+AUDIT_USER_ID,,Changed by (login),,किसने बदला (लॉगिन)
+AUDIT_USER_ID_HINT,,Blank = everyone,,खाली = सभी
+AUDIT_USER_NAME,,Changed by,,किसने बदला
+BILLS_ALL_DATES,,"Bill no., tag or HUID given: all dates are searched",,"बिल नं., टैग या HUID दिया है: सभी तारीखें खोजी जाएँगी"
+BILLS_CASH_HIDDEN,,Cash sums are shown once the day is closed.,,कैश का जोड़ दिन बंद होने के बाद दिखेगा।
+BILLS_CLEAR,,Clear filters,,फ़िल्टर हटाएँ
+BILLS_COUNT,,Bills,,बिल
+BILLS_CUSTOMER,,Customer,,ग्राहक
+BILLS_DATE,,Date,,तारीख
+BILLS_DRAWER,,In the drawer,,गल्ले में
+BILLS_EMPTY,,No bills match.,,कोई बिल नहीं मिला।
+BILLS_FROM,,From,,से
+BILLS_HUID,,HUID,,HUID
+BILLS_ITEMS,,Items,,आइटम
+BILLS_MODES,,Paid by,,किससे दिया
+BILLS_NET,,Net payable,,कुल देय
+BILLS_NET_HIDDEN,,Shown once the day is closed,,दिन बंद होने के बाद दिखेगा
+BILLS_NUMBER,,Bill no.,,बिल नं.
+BILLS_NUMBER_HINT,,e.g. 123 or MAIN/2627/000123,,जैसे 123 या MAIN/2627/000123
+BILLS_PHONE,,Phone,,फ़ोन
+BILLS_POSTED_BY,,Posted by,,किसने पक्का किया
+BILLS_REFUNDED,,Given back,,वापस दिए
+BILLS_RELOAD,,Reload,,फिर से लोड करें
+BILLS_SEARCH,,Search,,खोजें
+BILLS_STATUS,,Status,,स्थिति
+BILLS_STATUS_POSTED,,Posted,,पक्का
+BILLS_STATUS_VOID,,Void,,रद्द
+BILLS_SUMS_NOTE,,"Over every page. Bills and net: posted bills of these days. Received: payments of these days' bills, also ones voided later. Given back: refunds made on these days.",,"सभी पेजों का जोड़। बिल और कुल देय: इन दिनों के पक्के बिल। मिले: इन दिनों के बिलों के पेमेंट, बाद में रद्द हुए बिल भी। वापस दिए: इन दिनों में वापस दिए गए पैसे।"
+BILLS_TAG,,Tag no.,,टैग नं.
+BILLS_TITLE,,Posted bills,,पक्के बिल
+BILLS_TO,,To,,तक
+BILLS_VOIDED,,Voided,,रद्द हुए
+BILLS_VOIDED_AT,,Voided at,,कब रद्द हुआ
+BILLS_VOIDED_BY,,Voided by,,किसने रद्द किया
+BILLS_VOID_AFTER_COPIES,,Voided after {{n}} copies printed,,{{n}} कॉपी प्रिंट होने के बाद रद्द
+BILLS_VOID_BY_POSTER,,Voided by the person who posted it,,पक्का करने वाले ने ही रद्द किया
+BILLS_VOID_NOTE,,Check,,जाँचें
+BILLS_VOID_REASON,,Void reason,,रद्द करने का कारण
+BILL_ACCEPT_PRICE,,Accept new price,,नई कीमत मानें
+BILL_ALREADY_ON_BILL,,Tag {{tagNo}} is already on this bill.,,टैग {{tagNo}} पहले से इस बिल में है।
+BILL_ALREADY_POSTED,,"This bill was already posted, as shown.",,"यह बिल पहले ही पक्का हो चुका है, जैसा दिख रहा है।"
+BILL_AMOUNT,,Amount,,रकम
+BILL_BACK,,Back,,वापस
+BILL_CASH,,Cash,,कैश
+BILL_CASH_RECEIVED,,Cash received,,मिला कैश
+BILL_CGST,,CGST,,CGST
+BILL_CHANGE,,Change to give back,,वापस देने हैं
+BILL_CHANGED_ELSEWHERE,,Your changes were not saved: someone else changed this bill meanwhile. Open it again from the held bills.,,आपके बदलाव सेव नहीं हुए: इस बीच किसी और ने यह बिल बदल दिया। होल्ड बिलों से इसे फिर खोलें।
+BILL_CHANGE_GIVEN,,Received ₹{{received}}. Give back ₹{{change}}.,,₹{{received}} मिले। ₹{{change}} वापस दें।
+BILL_CUSTOMER,,Customer,,ग्राहक
+BILL_CUST_ADDRESS,,Address,,पता
+BILL_CUST_GSTIN,,GSTIN,,GSTIN
+BILL_CUST_NAME,,Name,,नाम
+BILL_CUST_PHONE,,Phone,,फ़ोन
+BILL_CUST_PHONE_HINT,,So the shop can call back,,ताकि दुकान वापस फ़ोन कर सके
+BILL_CUST_STATE,,State,,राज्य
+BILL_DISCOUNT,,Discount,,डिस्काउंट
+BILL_DUE,,Still due,,अभी बाकी
+BILL_EMPTY,,Scan a tag to start.,,शुरू करने के लिए टैग स्कैन करें।
+BILL_FILL_DUE,,Fill due,,बाकी भरें
+BILL_FINE_WT,,Fine,,फ़ाइन
+BILL_FROM_ESTIMATE,,From estimate {{no}},,एस्टिमेट {{no}} से
+BILL_GOLD_DESCRIPTION,,Description,,विवरण
+BILL_GROSS_WT,,Gross,,ग्रॉस
+BILL_HELD,,Bill held. You can open it again from the held bills.,,बिल होल्ड हुआ। होल्ड बिलों से इसे फिर खोल सकते हैं।
+BILL_HELD_POST_NOW,,Bill held. Press {{key}} to post it.,,बिल होल्ड हुआ। पक्का करने के लिए {{key}} दबाएँ।
+BILL_HELD_PRICE,,Net payable was ₹{{held}} when the bill was held. At today's rate it is ₹{{now}}.,,होल्ड करते समय कुल देय ₹{{held}} था। आज के भाव से यह ₹{{now}} है।
+BILL_HOLD,,Hold,,होल्ड
+BILL_IGST,,IGST,,IGST
+BILL_INVOICE_TOTAL,,Invoice total,,बिल का कुल
+BILL_LEAVE,,Leave,,छोड़ें
+BILL_LEAVE_ESTIMATE,,This estimate may still be saved. Look in the estimates before you make it again.,,यह एस्टिमेट शायद सेव हो चुका है। दोबारा बनाने से पहले एस्टिमेट की सूची देखें।
+BILL_LEAVE_POST,,This bill may still be posted. Check it before you make it again.,,यह बिल शायद पक्का हो चुका है। दोबारा बनाने से पहले इसे जाँचें।
+BILL_LEAVE_SAVE,,This bill may still be held. Look in the held bills before you make it again.,,यह बिल शायद होल्ड हो चुका है। दोबारा बनाने से पहले होल्ड बिल देखें।
+BILL_LEAVE_TITLE,,Leave this bill?,,यह बिल छोड़ें?
+BILL_LEAVE_VOID,,This bill may already be voided. Open it again and check before you give money back.,,यह बिल शायद रद्द हो चुका है। पैसे वापस देने से पहले इसे फिर खोलकर जाँचें।
+BILL_LESS_OLD_GOLD,,Less old gold,,पुराना सोना घटाएँ
+BILL_LESS_WT,,Less,,कटौती
+BILL_LINE,,Line,,लाइन
+BILL_LINES,,Items,,आइटम
+BILL_LINE_TOTAL,,Total,,कुल
+BILL_MAKING,,Making,,मेकिंग
+BILL_METAL,,Metal,,धातु
+BILL_NET_PAYABLE,,Net payable,,कुल देय
+BILL_NET_WT,,Net,,नेट
+BILL_NEXT,,Next bill,,अगला बिल
+BILL_NOT_FULLY_PAID,,"The bill must be paid in full: ₹{{net}} is due, ₹{{paid}} is entered.",,"बिल का पूरा पेमेंट ज़रूरी है: ₹{{net}} देय है, ₹{{paid}} भरा गया है।"
+BILL_NOT_SAVED,,The bill was not saved: the connection was lost. Save it again.,,बिल सेव नहीं हुआ: कनेक्शन टूट गया। फिर से सेव करें।
+BILL_NO_ANSWER,,No answer from the server. Check the connection and try again.,,सर्वर से जवाब नहीं आया। कनेक्शन जाँचें और फिर से कोशिश करें।
+BILL_NO_PAYMENT,,No payment,,कोई पेमेंट नहीं
+BILL_NO_PRICE,,"No answer from the server, so the totals may be old. The bill can't be posted until it is priced.",,"सर्वर से जवाब नहीं आया, इसलिए कुल रकम पुरानी हो सकती है। कीमत आने तक बिल पक्का नहीं हो सकता।"
+BILL_OLD_GOLD,,Old gold,,पुराना सोना
+BILL_OVERPAID,,Overpaid by,,ज़्यादा दिए
+BILL_PAID,,Paid,,जमा
+BILL_PAN_PARTY,,"Hold the bill, add the PAN to this customer's record, then reopen it.",,"बिल होल्ड करें, इस ग्राहक के रिकॉर्ड में PAN जोड़ें, फिर बिल दोबारा खोलें।"
+BILL_PAN_WALK_IN,,"Hold the bill, add the customer with PAN, then reopen it.",,"बिल होल्ड करें, ग्राहक को PAN के साथ जोड़ें, फिर बिल दोबारा खोलें।"
+BILL_PAPER,,Paper,,कागज़
+BILL_PAPER_A4,,A4,,A4
+BILL_PAPER_A5,,A5,,A5
+BILL_PARTY,,Party,,पार्टी
+BILL_PARTY_HINT,,"Name, phone or code. Leave empty for a walk-in.",,"नाम, फ़ोन या कोड। काउंटर ग्राहक के लिए खाली छोड़ें।"
+BILL_PAYMENTS,,Payments,,पेमेंट
+BILL_PAY_MODE,,Mode,,तरीका
+BILL_PAY_REFERENCE,,Reference,,रेफ़रेंस
+BILL_POST,,Post,,पक्का करें
+BILL_POSTED,,Posted. Invoice number,,पक्का हुआ। बिल नंबर
+BILL_POSTING,,Posting…,,पक्का हो रहा है…
+BILL_POST_AGAIN,,Post,,पक्का करें
+BILL_POST_ASK,,Post ₹{{net}}?,,₹{{net}} का बिल पक्का करें?
+BILL_POST_UNKNOWN,,No answer from the server. Try again: a bill is never posted twice.,,सर्वर से जवाब नहीं आया। फिर से कोशिश करें: कोई बिल दो बार पक्का नहीं होता।
+BILL_POST_UNKNOWN_TITLE,,This bill may already be posted,,यह बिल शायद पक्का हो चुका है
+BILL_PRICE_CHANGED,Price changed,"A rate or GST changed since this bill was saved. To pay: it was ₹{{oldNet}}, now ₹{{newNet}}. Nothing was posted. Save the bill again, show the customer the new total, then post.",कीमत बदल गई,"यह बिल सेव होने के बाद भाव या GST बदल गया। देय रकम पहले ₹{{oldNet}} थी, अब ₹{{newNet}} है। कुछ भी पक्का नहीं हुआ। बिल फिर से सेव करें, ग्राहक को नया कुल दिखाएँ, फिर पक्का करें।"
+BILL_PRICE_CHANGED_BODY,,"Net payable was ₹{{oldNet}}, now it is ₹{{newNet}}. Tell the customer, accept the new price and correct the payment.",,"कुल देय पहले ₹{{oldNet}} था, अब ₹{{newNet}} है। ग्राहक को बताएँ, नई कीमत मानें और पेमेंट ठीक करें।"
+BILL_PRICE_CHANGED_TITLE,,The price changed. Nothing was posted.,,कीमत बदल गई। कुछ भी पक्का नहीं हुआ।
+BILL_PRINT,,Print,,प्रिंट
+BILL_PRINTING,,Printing…,,प्रिंट हो रहा है…
+BILL_PRINT_FAILED,,Copy {{n}} was counted but did not print. Press Print again.,,कॉपी {{n}} गिनी गई पर प्रिंट नहीं हुई। फिर से प्रिंट दबाएँ।
+BILL_PRINT_LOAD_FAILED,,"The print page could not be loaded, so nothing was printed and no copy was counted. Check the connection and press Print again; if it keeps failing, reload the page.",,"प्रिंट पेज लोड नहीं हुआ, इसलिए कुछ प्रिंट नहीं हुआ और कोई कॉपी नहीं गिनी गई। कनेक्शन जाँचें और फिर से प्रिंट दबाएँ; बार-बार ऐसा हो तो पेज फिर से लोड करें।"
+BILL_PRINT_NOT_ALLOWED,,"You may look at bills, but not print them. Ask a cashier or the manager.",,"आप बिल देख सकते हैं, प्रिंट नहीं कर सकते। कैशियर या मैनेजर से कहें।"
+BILL_PRINT_NO_ANSWER,,"The server did not answer, so nothing was printed. Press Print again.",,"सर्वर ने जवाब नहीं दिया, इसलिए कुछ प्रिंट नहीं हुआ। फिर से प्रिंट दबाएँ।"
+BILL_PRINT_POST_FIRST,,Post the bill first. Only a posted bill can be printed.,,पहले बिल पक्का करें। सिर्फ़ पक्का बिल ही प्रिंट हो सकता है।
+BILL_PRINT_REFUSED,,This bill could not be printed.,,यह बिल प्रिंट नहीं हो सका।
+BILL_PRINT_USE_BUTTON,,Use the Print button on a posted bill.,,पक्के बिल पर प्रिंट बटन दबाएँ।
+BILL_PRINT_WAIT_POST,,"The bill is still being posted. Wait until it shows its number, then print.",,"बिल अभी पक्का हो रहा है। नंबर दिखने तक रुकें, फिर प्रिंट करें।"
+BILL_PRINT_WAIT_VOID,,"The void has no answer yet. Press Try again first, then print.",,"रद्द करने का जवाब अभी नहीं आया। पहले ""फिर से कोशिश"" दबाएँ, फिर प्रिंट करें।"
+BILL_PURITY,,Purity,,शुद्धता
+BILL_RATE,,Rate/g,,भाव/ग्राम
+BILL_RATE_NOT_TODAY,,No rate was entered today: this bill uses the last one. Check it before you post.,,आज का भाव नहीं डाला गया: यह बिल पिछला भाव ले रहा है। पक्का करने से पहले जाँचें।
+BILL_READ_ONLY,,"You can look at bills, but not make them.",,"आप बिल देख सकते हैं, बना नहीं सकते।"
+BILL_REMOVE_LINE,,Remove line,,लाइन हटाएँ
+BILL_REMOVE_UNAVAILABLE,,Remove the tags that are not in stock,,"जो टैग स्टॉक में नहीं हैं, उन्हें हटाएँ"
+BILL_RETRY,,Try again,,फिर से कोशिश
+BILL_ROUND_OFF,,Round-off,,राउंड ऑफ़
+BILL_SAVED_DIFFERENT,,This bill had already been held as shown here. Your last changes were not saved: make them again.,,"यह बिल पहले ही ऐसे ही होल्ड हो चुका था, जैसा यहाँ दिख रहा है। आपके आख़िरी बदलाव सेव नहीं हुए: उन्हें फिर से करें।"
+BILL_SAVE_AGAIN,,The held copy of this bill was deleted meanwhile. Press {{key}} to hold it again.,,इस बीच इस बिल की होल्ड कॉपी हटा दी गई। फिर से होल्ड करने के लिए {{key}} दबाएँ।
+BILL_SAVE_CHECK,,The connection was lost while saving. Try again to see whether the bill was saved.,,"सेव करते समय कनेक्शन टूट गया। बिल सेव हुआ या नहीं, यह देखने के लिए फिर से कोशिश करें।"
+BILL_SAVE_ESTIMATE,,Save as estimate,,एस्टिमेट के रूप में सेव करें
+BILL_SAVE_NEW_UNKNOWN,,No answer from the server. Try again: a bill is never held twice.,,सर्वर से जवाब नहीं आया। फिर से कोशिश करें: कोई बिल दो बार होल्ड नहीं होता।
+BILL_SAVE_UNKNOWN_TITLE,,This bill may have been saved,,यह बिल शायद सेव हो चुका है
+BILL_SAVING,,Saving…,,सेव हो रहा है…
+BILL_SCAN,,Scan,,स्कैन
+BILL_SCANS_WAITING,,{{n}} waiting,,{{n}} बाकी
+BILL_SCAN_ADD,,Add,,जोड़ें
+BILL_SCAN_HINT,,Scan or type a tag number,,टैग नंबर स्कैन करें या टाइप करें
+BILL_SCAN_NO_ANSWER,,No answer from the server. {{n}} scans are kept: press Enter to try again.,,सर्वर से जवाब नहीं आया। {{n}} स्कैन रखे गए हैं: फिर से कोशिश के लिए Enter दबाएँ।
+BILL_SGST,,SGST,,SGST
+BILL_SHORT_BY,,Short by,,इतने कम
+BILL_STATE_ASSUMED,,No state given: GST is worked out for this branch's own state.,,राज्य नहीं दिया: GST इस ब्रांच के अपने राज्य के हिसाब से लगाया गया है।
+BILL_STATUS_HELD,,Held,,होल्ड
+BILL_STATUS_NEW,,New,,नया
+BILL_STATUS_POSTED,,Posted,,पक्का
+BILL_STATUS_VOID,,Void,,रद्द
+BILL_STAY,,Stay,,रुकें
+BILL_STONES,,Stones,,नग
+BILL_STONE_WT,,Stone,,नग
+BILL_STOP_DUE,,"₹{{amount}} is still due. Enter the payment, then post.",,"₹{{amount}} अभी बाकी है। पेमेंट डालें, फिर पक्का करें।"
+BILL_STOP_OLD_GOLD,,The old gold is worth ₹{{amount}} more than the bill. Add items or take less old gold.,,पुराना सोना बिल से ₹{{amount}} ज़्यादा का है। आइटम जोड़ें या कम पुराना सोना लें।
+BILL_STOP_OVERPAID,,"Overpaid by ₹{{amount}}. Correct the payments, then post.",,"₹{{amount}} ज़्यादा दिए गए। पेमेंट ठीक करें, फिर पक्का करें।"
+BILL_TAG,,Tag,,टैग
+BILL_TAG_ADDED_CHECK,,Tag {{tagNo}} was added. Check the bill and press {{key}} again.,,टैग {{tagNo}} जोड़ा गया। बिल जाँचें और फिर से {{key}} दबाएँ।
+BILL_TAG_NOT_IN_STOCK,,Tag {{tagNo}} can't be sold. Its status is: {{status}}.,,टैग {{tagNo}} बेचा नहीं जा सकता। इसकी स्थिति: {{status}}।
+BILL_TAG_REPRICED,,Tag {{tagNo}} was changed after it was scanned. Its line now has the new details: check it.,,टैग {{tagNo}} स्कैन होने के बाद बदला गया। इसकी लाइन में अब नई जानकारी है: जाँचें।
+BILL_TAXABLE,,Taxable,,कर योग्य
+BILL_TITLE,,Bill,,बिल
+BILL_TITLE_NO,,Bill {{no}},,बिल {{no}}
+BILL_TOTALS,,Totals,,कुल
+BILL_TOUCH,,Touch %,,टंच %
+BILL_TO_CHECK,,To check: {{n}},,जाँचने हैं: {{n}}
+BILL_TRYING_AGAIN,,"No answer, trying again ({{n}} of {{of}})",,"जवाब नहीं आया, फिर से कोशिश ({{n}} / {{of}})"
+BILL_UNSAVED,,Not held yet,,अभी होल्ड नहीं हुआ
+BILL_UPDATING,,Updating…,,अपडेट हो रहा है…
+BILL_VOID,,Void,,रद्द करें
+BILL_VOIDED_BY,,Voided by,,किसने रद्द किया
+BILL_VOIDING,,Voiding…,,रद्द हो रहा है…
+BILL_VOID_UNKNOWN,,No answer from the server. Do not give money back yet. Try again: a bill is never voided or refunded twice.,,सर्वर से जवाब नहीं आया। अभी पैसे वापस न दें। फिर से कोशिश करें: कोई बिल दो बार रद्द नहीं होता और पैसे दो बार वापस नहीं होते।
+BILL_VOID_UNKNOWN_TITLE,,This bill may already be voided,,यह बिल शायद रद्द हो चुका है
+BILL_WALK_IN,,Walk-in customer,,काउंटर ग्राहक
+BRANCH_ADDRESS,,Address,,पता
+BRANCH_BIS_LICENSE,,BIS licence no.,,BIS लाइसेंस नं.
+BRANCH_CITY,,City,,शहर
+BRANCH_CODE,,Code,,कोड
+BRANCH_CODE_EXISTS,,Another branch already has the code {{code}}.,,किसी दूसरी ब्रांच का कोड पहले से {{code}} है।
+BRANCH_CODE_HINT,,Can't be changed after saving,,सेव करने के बाद नहीं बदल सकते
+BRANCH_DEFAULT_ACTIVE,,The main branch can't be deactivated.,,मुख्य ब्रांच बंद नहीं की जा सकती।
+BRANCH_GSTIN,,GSTIN,,GSTIN
+BRANCH_HAS_DRAFTS,,This branch has {{count}} held bill(s). Post or delete them first.,,इस ब्रांच में {{count}} होल्ड बिल हैं। पहले उन्हें पक्का करें या हटाएँ।
+BRANCH_HAS_STOCK,,{{count}} piece(s) are in stock at this branch. Transfer or remove them first.,,इस ब्रांच के स्टॉक में {{count}} पीस हैं। पहले उन्हें ट्रांसफ़र करें या हटाएँ।
+BRANCH_HAS_USERS,,{{count}} active user(s) have this as their home branch ({{users}}). Move them to another branch first.,,{{count}} चालू यूज़र की होम ब्रांच यही है ({{users}})। पहले उन्हें दूसरी ब्रांच में ले जाएँ।
+BRANCH_ID,,Id,,Id
+BRANCH_INACTIVE,Branch closed,Branch {{branch}} is no longer active. Sign in to another branch.,ब्रांच बंद है,ब्रांच {{branch}} अब चालू नहीं है। किसी दूसरी ब्रांच में लॉग इन करें।
+BRANCH_INVOICE_PREFIX,,Invoice prefix,,बिल प्रीफ़िक्स
+BRANCH_IS_ACTIVE,,Active,,चालू
+BRANCH_IS_DEFAULT,,Main branch,,मुख्य ब्रांच
+BRANCH_LEGAL_NAME,,Legal name,,क़ानूनी नाम
+BRANCH_LEGAL_NAME_HINT,,Exactly as on the GST registration; printed on bills,,ठीक वैसा ही जैसा GST रजिस्ट्रेशन में है; बिलों पर छपता है
+BRANCH_NAME,,Branch,,ब्रांच
+BRANCH_NAME_HINT,,Short name for menus and the top bar,,मेन्यू और ऊपर की पट्टी के लिए छोटा नाम
+BRANCH_NOT_AVAILABLE,,This branch does not exist or is inactive.,,यह ब्रांच नहीं है या बंद है।
+BRANCH_PHONE,,Phone,,फ़ोन
+BRANCH_PINCODE,,PIN code,,पिन कोड
+BRANCH_PREFIX_HINT,,1 to 4 capital letters; fixed for the year once a bill is posted or an estimate saved,,1 से 4 बड़े अक्षर (A–Z); बिल पक्का होने या एस्टिमेट सेव होने के बाद साल भर के लिए तय
+BRANCH_SECTION_ADDRESS,,Address,,पता
+BRANCH_SECTION_MAIN,,Branch,,ब्रांच
+BRANCH_SECTION_TAX,,GST and invoices,,GST और बिल
+BRANCH_STATE_CODE,,State,,राज्य
+BRANCH_STATE_HINT,,Chosen when the branch is added; decides CGST + SGST or IGST,,ब्रांच जोड़ते समय चुना जाता है; इसी से CGST + SGST या IGST तय होता है
+BRANCH_STATE_INVALID,Branch state missing,"Branch {{branch}} has no valid GST state code (2 digits), so GST can't be worked out. Set the branch's state first.",ब्रांच का राज्य नहीं है,"ब्रांच {{branch}} का कोई सही GST राज्य कोड (2 अंक) नहीं है, इसलिए GST नहीं लग सकता। पहले ब्रांच का राज्य डालें।"
+BRANCH_TITLE,,Branches,,ब्रांच
+BUYER_DETAILS_REQUIRED,,Required on bills of ₹{{limit}} or more before GST.,,GST से पहले ₹{{limit}} या ज़्यादा के बिल पर ज़रूरी।
+CASH_AFTER_FIRST_COL,,After 1st count,,पहली गिनती के बाद
+CASH_AFTER_FIRST_COUNT,,Entered after the first count,,पहली गिनती के बाद डाला गया
+CASH_ALREADY_CLOSED,Day already closed,{{day}} was closed by {{by}} at {{at}}. Do not take out or bank the money again.,दिन पहले ही बंद है,"{{day}} को {{by}} ने {{at}} पर बंद किया। पैसे दोबारा न निकालें, न बैंक में दोबारा जमा करें।"
+CASH_ALREADY_CORRECTED,,This entry has already been corrected.,,यह एंट्री पहले ही ठीक की जा चुकी है।
+CASH_AMOUNT,,Amount,,रकम
+CASH_APPEND_ONLY,Not allowed,"Cash entries, counts and closings are never changed or deleted. Correct a mistake with an opposite entry.",अनुमति नहीं,"कैश एंट्री, गिनती और दिन बंद कभी बदले या हटाए नहीं जाते। गलती को उलटी एंट्री से ठीक करें।"
+CASH_BANK,,Bank transfer,,बैंक ट्रांसफ़र
+CASH_BLIND_HINT,,Type what is in the drawer. The expected amount is shown after the count is sent.,,"गल्ले में जितना है वह लिखें। कितना होना चाहिए, यह गिनती भेजने के बाद दिखेगा।"
+CASH_BY,,By,,किसने
+CASH_BY_OWNER,,Taken by the owner,,मालिक ने लिए
+CASH_CANNOT_CORRECT,,"This entry cannot be corrected: it is a correction, already corrected, or part of a closing.",,"यह एंट्री ठीक नहीं की जा सकती: यह ख़ुद एक सुधार है, पहले ही ठीक हो चुकी है, या दिन बंद का हिस्सा है।"
+CASH_CARD,,Card,,कार्ड
+CASH_CARD_SLIP,,Card machine slip total,,कार्ड मशीन स्लिप का कुल
+CASH_CHEQUE,,Cheque,,चेक
+CASH_CHOICE_ADDED,,"Money added (from the safe, change)",,"पैसे डाले (तिजोरी से, छुट्टे)"
+CASH_CHOICE_BANK,,Taken to the bank,,बैंक में जमा
+CASH_CHOICE_EXPENSE,,Small expense,,छोटा खर्च
+CASH_CHOICE_OPENING,,Opening money (first day only),,ओपनिंग कैश (सिर्फ़ पहले दिन)
+CASH_CHOICE_OTHER_IN,,Other cash in,,दूसरा कैश आया
+CASH_CHOICE_OTHER_OUT,,Other cash out,,दूसरा कैश गया
+CASH_CHOICE_OWNER,,Taken by the owner,,मालिक ने लिए
+CASH_CLOSED_BY,,{{day}} was closed by {{by}} at {{at}}.,,{{day}} को {{by}} ने {{at}} पर बंद किया।
+CASH_CLOSED_COL,,Closed by,,किसने बंद किया
+CASH_CLOSED_LINE,,"Closed by {{by}} at {{at}}. Taken out ₹{{out}}, left in the drawer ₹{{stays}}.",,"{{by}} ने {{at}} पर बंद किया। निकाले ₹{{out}}, गल्ले में बचे ₹{{stays}}।"
+CASH_CLOSED_NOW,,Closed by {{by}} at {{at}}. ₹{{stays}} stays in the drawer for the next day.,,{{by}} ने {{at}} पर बंद किया। अगले दिन के लिए ₹{{stays}} गल्ले में रहेंगे।
+CASH_CLOSE_DAY,,Close the day,,दिन बंद करें
+CASH_CLOSE_TITLE,,Close the day,,दिन बंद करें
+CASH_CLOSE_TODAY,,Close today,,आज बंद करें
+CASH_CLOSE_YESTERDAY,,Close yesterday,,कल बंद करें
+CASH_CLOSING_ROWS_LATE,Not allowed,Money taken out at a closing is recorded only together with that closing.,अनुमति नहीं,दिन बंद करते समय निकाले गए पैसे सिर्फ़ उसी दिन बंद के साथ दर्ज होते हैं।
+CASH_COINS,,Coins,,सिक्के
+CASH_COINS_HINT,,"The value of all coins together, e.g. 87 for ₹87. Not how many coins.",,"सभी सिक्कों की कुल रकम, जैसे ₹87 के लिए 87। सिक्कों की गिनती नहीं।"
+CASH_COINS_TOTAL,,Coins (total ₹),,सिक्के (कुल ₹)
+CASH_CORRECTING,,Correcting: {{entry}},,सुधार: {{entry}}
+CASH_CORRECTION_INVALID,,"Only an entry that is not itself a correction can be corrected, by its exact opposite.",,"सिर्फ़ वही एंट्री ठीक हो सकती है जो ख़ुद सुधार न हो, और वह भी ठीक उलटी एंट्री से।"
+CASH_CORRECT_TITLE,,Correct an entry,,एंट्री ठीक करें
+CASH_CORRECT_WHY,,Why is it wrong?,,यह गलत क्यों है?
+CASH_COUNTED,,Counted,,गिना
+CASH_COUNTED_BY_OTHER,,{{by}} counted again. Only the latest count can close the day: this is it.,,{{by}} ने फिर से गिना। दिन सिर्फ़ आख़िरी गिनती से बंद हो सकता है: वह यही है।
+CASH_COUNTS,,Counts,,गिनती
+CASH_COUNTS_FIRST,,"{{counts}} counts, first difference {{first}}",,"{{counts}} गिनती, पहला फ़र्क {{first}}"
+CASH_COUNT_AGAIN,,Count again,,फिर से गिनें
+CASH_COUNT_NOTES,,Count the drawer,,गल्ला गिनें
+CASH_COUNT_NOT_LATEST,Count again,"Someone counted again, or another day was closed after this count. Count the drawer again.",फिर से गिनें,"इस गिनती के बाद किसी ने फिर से गिना, या कोई और दिन बंद हुआ। गल्ला फिर से गिनें।"
+CASH_COUNT_SENT,,"Count {{no}} by {{by}}, {{at}}",,"गिनती {{no}}, {{by}}, {{at}}"
+CASH_COVERS_DAYS,,This closing covers several days: {{range}}. Count all the cash of these days.,,यह दिन बंद कई दिनों का है: {{range}}। इन सभी दिनों का पूरा कैश गिनें।
+CASH_DAYS_COL,,Days,,दिन
+CASH_DAYS_EMPTY,,No closed days in this range.,,इस अवधि में कोई दिन बंद नहीं हुआ।
+CASH_DAYS_HINT,,Enter opens the day with all its counts and entries.,,Enter से उस दिन की सारी गिनती और एंट्री खुलेंगी।
+CASH_DAYS_TITLE,,Closed days,,बंद हुए दिन
+CASH_DAY_CLOSED,Day already closed,This branch is closed up to {{day}}. Bills and cash after that are counted in the next closing.,दिन पहले ही बंद है,यह ब्रांच {{day}} तक बंद है। उसके बाद के बिल और कैश अगले दिन बंद में गिने जाएँगे।
+CASH_DAY_NOT_CLOSABLE,,Only today or yesterday can be closed.,,सिर्फ़ आज या कल का दिन बंद हो सकता है।
+CASH_DAY_PRINT_TITLE,,Day close {{days}},,दिन बंद {{days}}
+CASH_DAY_SUM,,Bills,,बिल
+CASH_DAY_TITLE,,Day close,,दिन बंद
+CASH_DIFFERENCE,,Difference,,फ़र्क
+CASH_DIRECTION,,In / out,,आया / गया
+CASH_DIR_IN,,In,,आया
+CASH_DIR_OUT,,Out,,गया
+CASH_ENTRIES_EMPTY,,No cash entries today.,,आज कोई कैश एंट्री नहीं।
+CASH_ENTRIES_HINT,,A mistake is never deleted: press Enter on the entry to record its exact opposite.,,गलती कभी हटाई नहीं जाती: उसकी ठीक उलटी एंट्री दर्ज करने के लिए एंट्री पर Enter दबाएँ।
+CASH_ENTRIES_NET,,Net today: ₹{{amount}},,आज का कुल: ₹{{amount}}
+CASH_ENTRIES_TITLE,,Cash in and out,,कैश आया और गया
+CASH_ENTRY_AFTER_CLOSING,,"Saved. The day is closed already, so this goes into the next closing.",,"सेव हुआ। दिन पहले ही बंद है, इसलिए यह अगले दिन बंद में जाएगा।"
+CASH_EXPECTED,,Expected,,होना चाहिए
+CASH_FIRST_DIFFERENCE,,Difference of the first count,,पहली गिनती का फ़र्क
+CASH_FROM,,From,,से
+CASH_KIND,,Kind,,प्रकार
+CASH_KIND_ADDED,,Money added,,पैसे डाले
+CASH_KIND_BANK,,Taken to the bank,,बैंक में जमा
+CASH_KIND_EXPENSE,,Small expense,,छोटा खर्च
+CASH_KIND_INVALID,,This kind of entry goes the other way.,,इस प्रकार की एंट्री उलटी दिशा में जाती है।
+CASH_KIND_OPENING,,Opening money,,ओपनिंग कैश
+CASH_KIND_OTHER,,Other,,दूसरा
+CASH_KIND_OWNER,,Taken by the owner,,मालिक ने लिए
+CASH_LATE,,Late cash,,देर से आया कैश
+CASH_LATE_FROM,,Cash of {{day}} or before that came after its closing,,{{day}} या उससे पहले का कैश जो उस दिन बंद के बाद आया
+CASH_LIMIT_REACHED,Too much cash,"Cash from one customer in a day must stay below ₹{{limit}}. Already taken today: ₹{{earlier}}; on this bill: ₹{{cash}}. Take the rest by card, UPI, bank or cheque.",बहुत ज़्यादा कैश,"एक ग्राहक से एक दिन में कैश ₹{{limit}} से कम ही रहना चाहिए। आज पहले लिया: ₹{{earlier}}; इस बिल पर: ₹{{cash}}। बाकी कार्ड, UPI, बैंक या चेक से लें।"
+CASH_LINE,,Amount,,रकम
+CASH_MARKS,,Marks,,निशान
+CASH_MARK_AFTER_CLOSING,,After the closing,,दिन बंद के बाद
+CASH_MARK_AFTER_FIRST_COUNT,,Entered after the first count,,पहली गिनती के बाद डाला गया
+CASH_MARK_AT_CLOSING,,At the closing,,दिन बंद के समय
+CASH_MARK_CORRECTED,,Corrected by {{id}},,{{id}} से ठीक किया गया
+CASH_MARK_CORRECTS,,Corrects {{id}},,{{id}} को ठीक करता है
+CASH_MINUS_OUT,,− Cash out,,− कैश गया
+CASH_MINUS_REFUNDS,,− Cash given back on voided bills,,− रद्द बिलों पर वापस दिया कैश
+CASH_NEEDS_PHONE,,Cash of ₹{{limit}} or more needs the customer's phone number or account.,,₹{{limit}} या ज़्यादा कैश पर ग्राहक का फ़ोन नंबर या खाता ज़रूरी है।
+CASH_NEW_ENTRY,,New entry,,नई एंट्री
+CASH_NOTE,,Note,,नोट
+CASH_NOTES,,Notes and coins,,नोट और सिक्के
+CASH_NOTES_10,,₹10 notes,,₹10 के नोट
+CASH_NOTES_100,,₹100 notes,,₹100 के नोट
+CASH_NOTES_20,,₹20 notes,,₹20 के नोट
+CASH_NOTES_200,,₹200 notes,,₹200 के नोट
+CASH_NOTES_50,,₹50 notes,,₹50 के नोट
+CASH_NOTES_500,,₹500 notes,,₹500 के नोट
+CASH_NOTE_HINT,,"What it was for, or where the money came from",,"किस लिए था, या पैसे कहाँ से आए"
+CASH_NOT_CLOSED,,Not closed,,बंद नहीं
+CASH_NO_ANSWER,,No answer from the server. Check the connection and try again: nothing is done twice.,,सर्वर से जवाब नहीं आया। कनेक्शन जाँचें और फिर से कोशिश करें: कुछ भी दो बार नहीं होगा।
+CASH_OPENING,,Opening,,ओपनिंग
+CASH_OPENING_AFTER_CLOSING,,"The opening money comes from yesterday's count. Money put in later (from the safe, change from the bank) is ""Money added"", with a note.",,"ओपनिंग कैश कल की गिनती से आता है। बाद में डाले गए पैसे (तिजोरी से, बैंक से छुट्टे) ""पैसे डाले"" में नोट के साथ दर्ज करें।"
+CASH_OPENING_FIRST,,Opening money entered,,ओपनिंग कैश डाला गया
+CASH_OPENING_FROM,,Opening (left in the drawer on {{day}}),,ओपनिंग ({{day}} को गल्ले में बचा)
+CASH_OTHER_DAY,,Other day,,दूसरा दिन
+CASH_PLUS_BILLS,,+ Cash received on bills,,+ बिलों पर मिला कैश
+CASH_PLUS_IN,,+ Other cash in,,+ दूसरा कैश आया
+CASH_PRINT,,Print,,प्रिंट
+CASH_REASON,,Reason for the difference,,फ़र्क का कारण
+CASH_REASON_NEEDED,,The difference is more than ₹{{limit}}: say why.,,फ़र्क ₹{{limit}} से ज़्यादा है: कारण लिखें।
+CASH_REASON_REQUIRED,,The difference is more than ₹{{limit}}: say why.,,फ़र्क ₹{{limit}} से ज़्यादा है: कारण लिखें।
+CASH_RELOAD,,Reload,,फिर से लोड करें
+CASH_RETRY,,Try again,,फिर से कोशिश
+CASH_ROLE_NOT_ALLOWED,Not allowed,"Money taken to the bank or by the owner is recorded by an owner, admin or manager.",अनुमति नहीं,"बैंक में ले गए या मालिक ने लिए पैसे सिर्फ़ मालिक, एडमिन या मैनेजर दर्ज करते हैं।"
+CASH_SAVE_ENTRY,,Save,,सेव करें
+CASH_SEARCH,,Search,,खोजें
+CASH_SEND,,Send,,भेजें
+CASH_SEND_AGAIN,,Press {{key}} to send the same again: nothing is stored twice.,,वही फिर से भेजने के लिए {{key}} दबाएँ: कुछ भी दो बार दर्ज नहीं होगा।
+CASH_SEND_COUNT,,Send the count,,गिनती भेजें
+CASH_SIGN_CHECKED,,Checked by,,किसने जाँचा
+CASH_SIGN_COUNTED,,Counted by,,किसने गिना
+CASH_SINCE_COUNT,,"Since this count: {{bills}} cash bills, {{refunds}} cash refunds, {{entries}} cash entries. Count again to include them, or press F9 again to close anyway: they go to the next closing.",,"इस गिनती के बाद: {{bills}} कैश बिल, {{refunds}} कैश वापसी, {{entries}} कैश एंट्री। इन्हें शामिल करने के लिए फिर से गिनें, या फिर भी बंद करने के लिए F9 फिर दबाएँ: ये अगले दिन बंद में जाएँगी।"
+CASH_SLIP,,Slip,,स्लिप
+CASH_SLIPS,,Card and UPI,,कार्ड और UPI
+CASH_SLIP_HINT,,The total the machine or app shows for the day. Leave empty if you have none.,,मशीन या ऐप में दिन का जो कुल दिखता है। न हो तो खाली छोड़ें।
+CASH_STAYS,,Stays in the drawer for the next day: ₹{{amount}},,अगले दिन के लिए गल्ले में रहेंगे: ₹{{amount}}
+CASH_TAKE_OUT_TOO_MUCH,,That is more than was counted (₹{{counted}}).,,यह गिने गए पैसों (₹{{counted}}) से ज़्यादा है।
+CASH_TIME,,Time,,समय
+CASH_TO,,To,,तक
+CASH_TODAYS_BILLS_NOT_IN,,{{count}} cash bills of today are not in this closing. They are counted when today is closed.,,आज के {{count}} कैश बिल इस दिन बंद में नहीं हैं। वे आज का दिन बंद करते समय गिने जाएँगे।
+CASH_TODAY_NOTE,,Bills after this are counted tomorrow.,,इसके बाद के बिल कल गिने जाएँगे।
+CASH_TO_BANK,,Taken to the bank,,बैंक में जमा
+CASH_UPI,,UPI,,UPI
+CASH_UPI_SLIP,,UPI app total,,UPI ऐप का कुल
+CATEGORY_CODE,,Code,,कोड
+CATEGORY_ID,,ID,,ID
+CATEGORY_IN_USE,,Tags already use this category: its metal can't change.,,इस कैटेगरी के टैग पहले से हैं: इसकी धातु नहीं बदल सकती।
+CATEGORY_IS_ACTIVE,,Active,,चालू
+CATEGORY_MAKING_TYPE,,Making type,,मेकिंग का प्रकार
+CATEGORY_MAKING_VALUE,,Making value,,मेकिंग
+CATEGORY_MAKING_VALUE_HINT,,Copied to each new tag; the tag can change it,,हर नए टैग में कॉपी होता है; टैग में बदल सकते हैं
+CATEGORY_METAL,,Metal,,धातु
+CATEGORY_NAME,,Name,,नाम
+CATEGORY_NOT_FOUND,,Pick an active category.,,चालू कैटेगरी चुनें।
+CATEGORY_SECTION_MAIN,,Category,,कैटेगरी
+CATEGORY_SECTION_MAKING,,Default making,,डिफ़ॉल्ट मेकिंग
+CATEGORY_TAG_PREFIX,,Tag prefix,,टैग प्रीफ़िक्स
+CATEGORY_TAG_PREFIX_HINT,,Tag numbers start with it: RG00001,,टैग नंबर इससे शुरू होते हैं: RG00001
+CATEGORY_TITLE,,Item categories,,आइटम कैटेगरी
+CF_ACTION_CANCEL,,Cancel,,कैंसल
+CF_ACTION_COPY,,Copy,,कॉपी
+CF_ACTION_EDIT,,Edit,,बदलें
+CF_ACTION_GO_TO_FORM,,Go to form,,फ़ॉर्म पर जाएँ
+CF_ACTION_GO_TO_LIST,,Go to list,,सूची पर जाएँ
+CF_ACTION_NEW,,New,,नया
+CF_ACTION_NEXT_PART,,Next part,,अगला हिस्सा
+CF_ACTION_PREV_PART,,Previous part,,पिछला हिस्सा
+CF_ACTION_RUN,,Run,,चलाएँ
+CF_ACTION_SAVE,,Save,,सेव करें
+CF_ACTION_SAVE_NEW,,Save & New,,सेव और नया
+CF_AI_FILLED,,Filled by AI: check and confirm,,AI ने भरा: जाँचें और कन्फ़र्म करें
+CF_BARCODE_FILLED,,Read from a barcode: confirm,,बारकोड से पढ़ा: कन्फ़र्म करें
+CF_CALCULATED,,Calculated,,गणना से
+CF_CHANGED_FROM,,Changed from {{value}},,{{value}} से बदला
+CF_CLOSE,,Close,,बंद करें
+CF_COMMAND_FAILED,,The command failed. Try again.,,कमांड नहीं चला। फिर से कोशिश करें।
+CF_DATE_PLACEHOLDER,,DD/MM/YYYY,,DD/MM/YYYY
+CF_DISCARD_CANCEL,,Keep editing,,बदलाव जारी रखें
+CF_DISCARD_CONFIRM,,Discard,,छोड़ दें
+CF_DISCARD_MESSAGE,,The changes you made on this screen will be lost.,,इस स्क्रीन पर किए गए आपके बदलाव मिट जाएँगे।
+CF_DISCARD_TITLE,,Discard unsaved changes?,,बिना सेव किए बदलाव छोड़ दें?
+CF_DRAFT_DISCARD,,Discard,,छोड़ दें
+CF_DRAFT_FOUND,,Unsaved changes found,,बिना सेव किए बदलाव मिले
+CF_DRAFT_RESTORE,,Restore,,वापस लाएँ
+CF_DRAFT_SAVED_AT,,from {{time}},,{{time}} के
+CF_ERRORS_TITLE,,Fix these before saving ({{count}}),,सेव करने से पहले इन्हें ठीक करें ({{count}})
+CF_FILTERS,,Filters,,फ़िल्टर
+CF_GRID_ACTIONS,,Actions,,कार्य
+CF_GRID_ANY,,Match any filter,,कोई भी फ़िल्टर मिले
+CF_GRID_APPLY,,Apply,,लागू करें
+CF_GRID_CLEAR,,Clear,,हटाएँ
+CF_GRID_DATE,,dd/MM/yyyy,,dd/MM/yyyy
+CF_GRID_DELETED,,Row deleted. Ctrl+Z to undo.,,लाइन हटाई गई। वापस लाने के लिए Ctrl+Z।
+CF_GRID_FILTER,,Filter,,फ़िल्टर
+CF_GRID_LOADING,,Loading,,लोड हो रहा है
+CF_GRID_NO,,#,,#
+CF_GRID_OPERATOR,,Condition,,शर्त
+CF_GRID_SELECT,,Select,,चुनें
+CF_GRID_TO,,To,,तक
+CF_GRID_between,,Between,,के बीच
+CF_GRID_contains,,Contains,,में है
+CF_GRID_empty,,Is empty,,खाली है
+CF_GRID_endsWith,,Ends with,,से ख़त्म
+CF_GRID_eq,,Equals,,बराबर
+CF_GRID_gt,,Greater than,,से ज़्यादा
+CF_GRID_in,,Is one of,,इनमें से एक
+CF_GRID_lt,,Less than,,से कम
+CF_GRID_ne,,Does not equal,,बराबर नहीं
+CF_GRID_startsWith,,Starts with,,से शुरू
+CF_HIDE_SECRET,,Hide,,छिपाएँ
+CF_LIST,,List,,सूची
+CF_LOADING,,Loading…,,लोड हो रहा है…
+CF_LOAD_FAILED,,Could not load the data. Try again.,,डेटा लोड नहीं हुआ। फिर से कोशिश करें।
+CF_LOOKUP_KEYS_PICK,,↑↓ choose · Enter pick,,↑↓ चुनें · Enter लें
+CF_LOOKUP_KEYS_SEARCH,,F2 full search,,F2 पूरी खोज
+CF_LOOKUP_NEEDS,,Select {{fields}} first.,,पहले {{fields}} चुनें।
+CF_LOOKUP_NO_MATCHES,,No matches,,कुछ नहीं मिला
+CF_LOOKUP_SEARCH,,Search,,खोजें
+CF_LOOKUP_SEARCHING,,Searching…,,खोज रहे हैं…
+CF_LOOKUP_SHOWING,,Showing {{shown}} of {{total}}. Type more to narrow the list.,,{{total}} में से {{shown}} दिख रहे हैं। सूची छोटी करने के लिए और टाइप करें।
+CF_MESSAGE_TITLE,,Message,,संदेश
+CF_MODE_ADD,,New,,नया
+CF_MODE_COPY,,Copy,,कॉपी
+CF_MODE_DETAIL,,View,,देखें
+CF_MODE_EDIT,,Edit,,बदलें
+CF_NO,,No,,नहीं
+CF_NONE,,(None),,(कोई नहीं)
+CF_OPEN_CALENDAR,,Open calendar (Alt+↓),,कैलेंडर खोलें (Alt+↓)
+CF_OPEN_LOOKUP,,Search (F2),,खोजें (F2)
+CF_RECORD,,Details,,विवरण
+CF_RECORD_COUNT,,{{count}} records,,{{count}} रिकॉर्ड
+CF_REPORT_HINT,,Set the filters and press {{key}} to run the report.,,फ़िल्टर लगाएँ और रिपोर्ट चलाने के लिए {{key}} दबाएँ।
+CF_SAVE_FAILED,,Could not save. Your changes are still here; try again.,,सेव नहीं हुआ। आपके बदलाव यहीं हैं; फिर से कोशिश करें।
+CF_SCALE_FILLED,,Read from the scale: confirm,,काँटे से पढ़ा: कन्फ़र्म करें
+CF_SCREEN_INVALID,,This screen's configuration has errors,,इस स्क्रीन की सेटिंग में गलतियाँ हैं
+CF_SHELL_MODULES,,Modules,,मॉड्यूल
+CF_SHOW_SECRET,,Show,,दिखाएँ
+CF_SOURCE_AI,,AI,,AI
+CF_SOURCE_BARCODE,,Barcode,,बारकोड
+CF_SOURCE_SCALE,,Scale,,काँटा
+CF_TIME,,Time,,समय
+CF_UNSAVED,,Unsaved changes,,बिना सेव किए बदलाव
+CF_YES,,Yes,,हाँ
+CHANGE_HISTORY_TITLE,,Change history,,बदलाव का रिकॉर्ड
+CLIENT_SUSPENDED,Account suspended,This account is suspended. Please contact support.,खाता बंद किया गया,यह खाता अभी बंद (सस्पेंड) है। कृपया सपोर्ट से संपर्क करें।
+CODE_INVALID,,"Use letters, digits, / - or _ only.",,"सिर्फ़ अंग्रेज़ी अक्षर, अंक, / - या _ ही लिखें।"
+CONCURRENCY_CONFLICT,Record changed,"Another user changed or deleted this record after you opened it. Your changes were not saved. Reload to see the latest data, then apply your changes again.",रिकॉर्ड बदल गया,"आपके खोलने के बाद किसी और यूज़र ने यह रिकॉर्ड बदला या हटाया। आपके बदलाव सेव नहीं हुए। नया डेटा देखने के लिए फिर से लोड करें, फिर अपने बदलाव दोबारा करें।"
+COUNTS_EMPTY,,No stock counts yet.,,अभी कोई स्टॉक गिनती नहीं।
+COUNTS_TITLE,,Stock counts,,स्टॉक गिनती
+COUNT_ADDED_PRESS_AGAIN,,{{code}} was added. Press F9 again.,,{{code}} जोड़ा गया। F9 फिर दबाएँ।
+COUNT_ANSWER_FOUND,,Found,,मिला
+COUNT_ANSWER_OTHER_BRANCH,,Belongs to another branch.,,दूसरी ब्रांच का है।
+COUNT_ANSWER_OTHER_CATEGORY,,Not part of this count. Its category is {{category}}.,,यह इस गिनती में नहीं है। इसकी कैटेगरी {{category}} है।
+COUNT_ANSWER_REMOVED,,Removed from stock: {{reason}},,स्टॉक से हटाया गया: {{reason}}
+COUNT_ANSWER_REPEAT,,"Already counted by {{by}}, {{at}}.",,"{{by}} ने पहले ही गिना, {{at}}।"
+COUNT_ANSWER_SOLD,,"Sold, bill no. {{no}}. Not collected yet?",,"बिका, बिल नं. {{no}}। ग्राहक अभी ले नहीं गया?"
+COUNT_ANSWER_UNKNOWN,,Unknown code. Is it a tag of this shop?,,अनजान कोड। क्या यह इसी दुकान का टैग है?
+COUNT_CANCEL,,Cancel count,,गिनती कैंसल करें
+COUNT_CANCELLED_AT,,Cancelled {{at}} by {{by}},,{{at}} को {{by}} ने कैंसल की
+COUNT_CANCEL_AGAIN,,Cancel the count,,गिनती कैंसल करें
+COUNT_CANCEL_ASK,,"Cancel stock count {{no}}? What it found so far is kept, marked as cancelled.",,"स्टॉक गिनती {{no}} कैंसल करें? अब तक जो मिला वह रखा जाएगा, कैंसल के निशान के साथ।"
+COUNT_CANCEL_REASON,,Reason,,कारण
+COUNT_CATEGORY,,Category,,कैटेगरी
+COUNT_CATEGORY_HINT,,Empty = the whole branch,,खाली = पूरी ब्रांच
+COUNT_CHECK_PCS,,First check that every PC shows 0 waiting to be sent. Scans that wait on another PC can't be seen here.,,पहले जाँचें कि हर PC पर भेजने के लिए 0 बाकी दिख रहे हैं। दूसरे PC पर रुके स्कैन यहाँ नहीं दिखते।
+COUNT_CHECK_PRESS_AGAIN,,"{{code}} was sent. Read its answer below, then press F9 again.",,"{{code}} भेजा गया। नीचे उसका जवाब पढ़ें, फिर F9 फिर दबाएँ।"
+COUNT_CLOSE,,Close count,,गिनती बंद करें
+COUNT_CLOSED_AT,,Closed {{at}} by {{by}},,{{at}} को {{by}} ने बंद की
+COUNT_CLOSE_AGAIN,,Close now,,अभी बंद करें
+COUNT_CLOSE_ASK,,Close stock count {{no}}? Nothing can be scanned into it afterwards.,,स्टॉक गिनती {{no}} बंद करें? इसके बाद इसमें कुछ स्कैन नहीं हो सकेगा।
+COUNT_ENDED_AT,,Ended,,ख़त्म हुई
+COUNT_ENDED_BY,,Ended by,,किसने ख़त्म की
+COUNT_ESTIMATES,,Estimates never billed,,एस्टिमेट जिनका बिल नहीं बना
+COUNT_EXPECTED,,Expected,,होने चाहिए
+COUNT_FOUND_MARKED,,"Found, but typed or moved",,"मिला, पर टाइप किया या जगह बदली"
+COUNT_FROM_EARLIER_DAY,,"This count is still open from an earlier day. The longer it stays open, the less its result says. Close it soon.",,"यह गिनती पिछले किसी दिन से खुली है। जितनी देर खुली रहेगी, उसका नतीजा उतना कम भरोसेमंद होगा। जल्दी बंद करें।"
+COUNT_GROUPS,,Groups,,समूह
+COUNT_GROUP_EMPTY,,No pieces in this group.,,इस समूह में कोई पीस नहीं।
+COUNT_GROUP_FOUND,,Found,,मिले
+COUNT_GROUP_LEFT,,Left during the count,,गिनती के दौरान गए
+COUNT_GROUP_MISSING,,Missing,,गायब
+COUNT_GROUP_MOVED,,"Found, moved",,"मिले, जगह बदली"
+COUNT_GROUP_TO_CHECK,,To check,,जाँचने हैं
+COUNT_GROUP_TYPED,,Typed,,टाइप किए
+COUNT_GROUP_UNEXPECTED,,Unexpected,,अनचाहे (नहीं होने चाहिए थे)
+COUNT_HAS_ENDED,,Stock count {{no}} has ended.,,स्टॉक गिनती {{no}} ख़त्म हो गई।
+COUNT_KEPT,,Kept on this PC. The answer comes when the connection is back.,,इस PC पर रखा गया। कनेक्शन वापस आने पर जवाब आएगा।
+COUNT_LAST,,Last 20 scans,,आख़िरी 20 स्कैन
+COUNT_LAST_MOVEMENT,,Last movement,,आख़िरी मूवमेंट
+COUNT_LEAVE_TITLE,,Leave with scans not sent?,,स्कैन भेजे बिना छोड़ें?
+COUNT_LEAVE_WAITING,,"Some scans still wait on this PC. They are only sent when you open this page again. If the count is closed before that, they are not counted.",,कुछ स्कैन अभी इस PC पर रुके हैं। ये तभी भेजे जाएँगे जब आप यह पेज फिर खोलेंगे। उससे पहले गिनती बंद हो गई तो ये नहीं गिने जाएँगे।
+COUNT_MENU,,Count stock,,स्टॉक गिनें
+COUNT_MOVE_ENTRY,,Added,,जोड़ा
+COUNT_MOVE_REMOVE,,Removed,,हटाया
+COUNT_MOVE_SALE,,Sold,,बिका
+COUNT_MOVE_SALE_VOID,,Bill voided,,बिल रद्द हुआ
+COUNT_MOVE_TRANSFER,,Moved,,ट्रांसफ़र हुआ
+COUNT_NO,,No.,,नं.
+COUNT_NONE_ASK,,No stock count is open in this branch. Ask the manager to start one.,,इस ब्रांच में कोई स्टॉक गिनती खुली नहीं है। मैनेजर से शुरू करने को कहें।
+COUNT_NONE_START,,No stock count is open in this branch. Start one in the list of stock counts.,,इस ब्रांच में कोई स्टॉक गिनती खुली नहीं है। स्टॉक गिनती की सूची से एक शुरू करें।
+COUNT_NOTE,,Note,,नोट
+COUNT_NOTED,,Noted,,दर्ज हुआ
+COUNT_NOT_COUNTED,,{{n}} scans were not counted,,{{n}} स्कैन गिने नहीं गए
+COUNT_NO_ANSWER,,No answer from the server. Check the connection and try again: nothing is done twice.,,सर्वर से जवाब नहीं आया। कनेक्शन जाँचें और फिर से कोशिश करें: कुछ भी दो बार नहीं होगा।
+COUNT_NO_CONNECTION,,No connection. Go on scanning: the scans are kept on this PC and sent as soon as it is back.,,कनेक्शन नहीं है। स्कैन करते रहें: स्कैन इस PC पर रखे जाएँगे और कनेक्शन आते ही भेज दिए जाएँगे।
+COUNT_NO_DETAILS,,Unknown or other branch,,अनजान या दूसरी ब्रांच का
+COUNT_OPEN_NOW,,This count is still open. These are its numbers right now.,,यह गिनती अभी खुली है। ये इसके अभी के आँकड़े हैं।
+COUNT_OPEN_PIECE_HINT,,"Enter opens the piece. A count changes no stock: a missing piece is removed there by hand, after a search.",,Enter से पीस खुलेगा। गिनती स्टॉक नहीं बदलती: गायब पीस को खोजने के बाद वहीं हाथ से हटाएँ।
+COUNT_OPEN_WAIT,,This count is still open. Its result is shown here once it is closed.,,यह गिनती अभी खुली है। बंद होने के बाद इसका नतीजा यहाँ दिखेगा।
+COUNT_OTHERS_WAITING,,Scans of {{names}} still wait on this PC. They are sent when that person signs in here and opens this page.,,{{names}} के स्कैन अभी इस PC पर रुके हैं। वे तब भेजे जाएँगे जब वह व्यक्ति यहाँ लॉग इन करके यह पेज खोलेगा।
+COUNT_PIECES,,Pieces,,पीस
+COUNT_PRINT_USE_BUTTON,,"To print this result, press Print on the page (Ctrl+P).",,यह नतीजा प्रिंट करने के लिए पेज पर प्रिंट दबाएँ (Ctrl+P)।
+COUNT_PROGRESS,,Expected {{expected}} · Missing so far {{missing}} · To check {{toCheck}},,होने चाहिए {{expected}} · अब तक गायब {{missing}} · जाँचने हैं {{toCheck}}
+COUNT_RELOAD,,Reload,,फिर से लोड करें
+COUNT_REMOVE_REASON,,Missing at stock count {{no}} ({{date}}),,स्टॉक गिनती {{no}} में गायब ({{date}})
+COUNT_RESULT,,Stock count result,,स्टॉक गिनती का नतीजा
+COUNT_SCAN,,Scan a tag,,टैग स्कैन करें
+COUNT_SCANNED,,Scanned: {{n}} (you {{mine}}),,स्कैन हुए: {{n}} (आपने {{mine}})
+COUNT_SCANNED_BY,,Scanned,,स्कैन किया
+COUNT_SCANNER,,"{{name}}: {{pieces}} pieces, last scan {{at}}",,"{{name}}: {{pieces}} पीस, आख़िरी स्कैन {{at}}"
+COUNT_SCAN_FIRST,,Scan the first piece.,,पहला पीस स्कैन करें।
+COUNT_SEND_AGAIN,,Send again,,फिर से भेजें
+COUNT_SINCE,,Since the count: {{what}}.,,गिनती के बाद: {{what}}।
+COUNT_SOUND,,Sound,,आवाज़
+COUNT_SOUND_OFF,,Sound off,,आवाज़ बंद
+COUNT_SOUND_ON,,Sound on,,आवाज़ चालू
+COUNT_START,,Start count,,गिनती शुरू करें
+COUNT_STARTED,,Started {{at}} by {{by}},,{{at}} को {{by}} ने शुरू की
+COUNT_STARTED_AT,,Started,,शुरू हुई
+COUNT_STARTED_BY,,Started by,,किसने शुरू की
+COUNT_START_HINT,,"Selling can go on during the count. Each branch has one open count, and everyone scans into it.",,"गिनती के दौरान बिक्री चलती रह सकती है। हर ब्रांच में एक ही गिनती खुली रहती है, और सब उसी में स्कैन करते हैं।"
+COUNT_START_NOW,,Start now,,अभी शुरू करें
+COUNT_STATUS,,Status,,स्थिति
+COUNT_STATUS_CANCELLED,,Cancelled,,कैंसल
+COUNT_STATUS_CLOSED,,Closed,,बंद
+COUNT_STATUS_OPEN,,Open,,खुली
+COUNT_STORAGE_BLOCKED,,This PC can't keep scans. Don't close or refresh this page while scans are waiting.,,यह PC स्कैन नहीं रख सकता। स्कैन बाकी रहते यह पेज बंद या रीफ़्रेश न करें।
+COUNT_TITLE_NO,,Stock count {{no}},,स्टॉक गिनती {{no}}
+COUNT_TYPED,,"Typed, not scanned.",,"टाइप किया, स्कैन नहीं।"
+COUNT_WAITING,,{{n}} waiting to be sent,,{{n}} भेजने बाकी
+COUNT_WAITING_FIRST,,{{n}} scans on this PC still wait to be sent. Wait until they are sent.,,इस PC पर {{n}} स्कैन अभी भेजने बाकी हैं। उनके भेजे जाने तक रुकें।
+COUNT_WHOLE_BRANCH,,Whole branch,,पूरी ब्रांच
+COUNT_WHY_CATEGORY,,Its category was changed during the count.,,गिनती के दौरान इसकी कैटेगरी बदली गई।
+COUNT_WHY_ENTRY,,Added during the count.,,गिनती के दौरान जोड़ा गया।
+COUNT_WHY_MOVED,,Came or moved during the count.,,गिनती के दौरान आया या ट्रांसफ़र हुआ।
+COUNT_WHY_MOVED_IN,,Came from another branch during the count.,,गिनती के दौरान दूसरी ब्रांच से आया।
+COUNT_WHY_MOVED_OUT,,Moved to another branch.,,दूसरी ब्रांच में ट्रांसफ़र हुआ।
+COUNT_WHY_OTHER_BRANCH,,Belongs to another branch.,,दूसरी ब्रांच का है।
+COUNT_WHY_OTHER_CATEGORY,,Another category than this count.,,इस गिनती से अलग कैटेगरी का।
+COUNT_WHY_REMOVED,,Removed: {{reason}}.,,हटाया गया: {{reason}}।
+COUNT_WHY_SALE_VOID,,Its bill was voided during the count.,,गिनती के दौरान इसका बिल रद्द हुआ।
+COUNT_WHY_SOLD,,"Sold, bill no. {{no}}.",,"बिका, बिल नं. {{no}}।"
+COUNT_WHY_UNKNOWN,,Unknown code.,,अनजान कोड।
+DATE_RANGE_INVALID,,"The ""to"" date is before the ""from"" date.",,"""तक"" की तारीख ""से"" की तारीख से पहले है।"
+DATE_RANGE_TOO_LONG,,At most {{days}} days at a time.,,एक बार में ज़्यादा से ज़्यादा {{days}} दिन।
+DEV_AI_FILL,,Simulate AI fill,,AI से भरना (नकली)
+DEV_CLOSE,,Close,,बंद करें
+DEV_DEBUG,,Debug: form value,,डीबग: फ़ॉर्म का मान
+DEV_DRAFT_DISCARD,,Discard,,छोड़ दें
+DEV_DRAFT_FOUND,,An unsaved draft ({{mode}}) was found on this computer.,,इस कंप्यूटर पर बिना सेव किया ड्राफ़्ट ({{mode}}) मिला।
+DEV_DRAFT_RESTORE,,Restore,,वापस लाएँ
+DEV_ERROR_SUMMARY,,Please fix these before saving,,सेव करने से पहले इन्हें ठीक करें
+DEV_FORM_PLAYGROUND,,Form playground,,फ़ॉर्म प्लेग्राउंड
+DEV_GRID_CLIENT,,Client · 500 tags,,क्लाइंट · 500 टैग
+DEV_GRID_SERVER,,"Server · 20,000 tags",,"सर्वर · 20,000 टैग"
+DEV_GRID_TAGS,,Tag inventory,,टैग स्टॉक
+DEV_GROSS_WT_LIMIT,,Simulated server check: gross weight above {{max}} g is not allowed.,,नकली सर्वर जाँच: {{max}} g से ज़्यादा ग्रॉस वज़न की अनुमति नहीं।
+DEV_HUID_IN_USE,,Simulated server check: this HUID is already on another piece.,,नकली सर्वर जाँच: यह HUID पहले से किसी दूसरे पीस पर है।
+DEV_MODE,,Mode,,मोड
+DEV_MODIFIED,,Modified fields,,बदले गए फ़ील्ड
+DEV_NO_MATCHES,,No matches,,कुछ नहीं मिला
+DEV_PARTY_LOOKUP,,Select supplier,,सप्लायर चुनें
+DEV_PART_KEYS,,Move between parts:,,हिस्सों के बीच जाएँ:
+DEV_SAVE_REJECTED,,Simulated server answer: nothing was saved.,,नकली सर्वर जवाब: कुछ भी सेव नहीं हुआ।
+DEV_SCALE_READ,,Simulate scale reading,,काँटे से पढ़ना (नकली)
+DEV_SEARCH,,Search name or city,,नाम या शहर खोजें
+DEV_SIMULATE_SERVER_ERRORS,,Simulate server errors,,सर्वर की गलतियाँ (नकली)
+DEV_STATE,,Screen state,,स्क्रीन की स्थिति
+DEV_TAG_NO_TAKEN,,Simulated server check: this tag number is already used.,,नकली सर्वर जाँच: यह टैग नंबर पहले से इस्तेमाल हो चुका है।
+DISCOUNT_EXCEEDS_MAKING,,The discount can't be more than the making charge (₹{{max}}).,,डिस्काउंट मेकिंग चार्ज (₹{{max}}) से ज़्यादा नहीं हो सकता।
+DOCUMENT_NOT_POSTED,,Only a posted document can be voided. Edit or delete the draft instead.,,सिर्फ़ पक्का डॉक्यूमेंट रद्द हो सकता है। ड्राफ़्ट को बदलें या हटाएँ।
+DOCUMENT_POSTED,Document is posted,"This document is posted and cannot be changed or deleted. Ask the owner to void it, or issue a credit note.",डॉक्यूमेंट पक्का है,"यह डॉक्यूमेंट पक्का है, इसे बदला या हटाया नहीं जा सकता। मालिक से रद्द करवाएँ, या क्रेडिट नोट बनाएँ।"
+DUPLICATE_RECORD,,"This already exists. Change the code or name, then save again.",,"यह पहले से है। कोड या नाम बदलें, फिर से सेव करें।"
+EMAIL_INVALID,,Enter a valid email address.,,सही ईमेल पता डालें।
+ESTIMATES_ALL_DATES,,all dates,,सभी तारीखें
+ESTIMATES_EMPTY,,No estimates match.,,कोई एस्टिमेट नहीं मिला।
+ESTIMATES_NEVER_BILLED,,Pieces never billed,,पीस जिनका बिल नहीं बना
+ESTIMATES_N_OF_M,,{{n}} of {{m}},,{{m}} में से {{n}}
+ESTIMATES_PIECES_BILLED,,Pieces billed,,बिल बने पीस
+ESTIMATES_REMOVED,,Removed from stock: {{tags}},,स्टॉक से हटाए गए: {{tags}}
+ESTIMATES_SHOWN,,Shown: {{range}},,दिखाए गए: {{range}}
+ESTIMATES_TITLE,,Estimates,,एस्टिमेट
+ESTIMATE_ALREADY_BILLED,,Already billed from this estimate: {{no}}.,,इस एस्टिमेट से पहले ही बिल बन चुका है: {{no}}।
+ESTIMATE_ALREADY_HELD,,Held bills from this estimate: {{n}}. Look in the held bills first.,,इस एस्टिमेट से होल्ड बिल: {{n}}। पहले होल्ड बिल देखें।
+ESTIMATE_ALREADY_SAVED,Not allowed,This estimate is already saved: nothing can be added to it.,अनुमति नहीं,यह एस्टिमेट पहले ही सेव है: इसमें कुछ जोड़ा नहीं जा सकता।
+ESTIMATE_APPEND_ONLY,Not allowed,An estimate is never changed or deleted. Make a new estimate for a new offer.,अनुमति नहीं,एस्टिमेट कभी बदला या हटाया नहीं जाता। नई कीमत के लिए नया एस्टिमेट बनाएँ।
+ESTIMATE_BILLS,,Bill no.,,बिल नं.
+ESTIMATE_BILL_FROM,,From estimate {{no}} of {{date}},,{{date}} के एस्टिमेट {{no}} से
+ESTIMATE_BY,,Made by,,किसने बनाया
+ESTIMATE_CHANGE_MAKING,,making,,मेकिंग
+ESTIMATE_CHANGE_PURITY,,purity,,शुद्धता
+ESTIMATE_CHANGE_STONES,,stones,,नग
+ESTIMATE_CHANGE_WEIGHT,,weight,,वज़न
+ESTIMATE_DATE,,Date,,तारीख
+ESTIMATE_EXPIRED_ON,,The estimate was valid until {{date}}.,,एस्टिमेट {{date}} तक मान्य था।
+ESTIMATE_GOLD_TAKEN,,The old gold is left out: bill {{no}} already took it.,,पुराना सोना छोड़ दिया गया: बिल {{no}} में वह पहले ही ले लिया गया।
+ESTIMATE_INCOMPLETE,Estimate not saved,The estimate's totals don't match its items. Nothing was saved. Try again.,एस्टिमेट सेव नहीं हुआ,एस्टिमेट का कुल उसके आइटम से मेल नहीं खाता। कुछ सेव नहीं हुआ। फिर से कोशिश करें।
+ESTIMATE_ITEM,,Item,,आइटम
+ESTIMATE_LEFT_OUT_OTHER_BRANCH,,{{tagNo}} is left out: it is in another branch now.,,{{tagNo}} छोड़ दिया गया: वह अब दूसरी ब्रांच में है।
+ESTIMATE_LEFT_OUT_REMOVED,,{{tagNo}} is left out: it was removed from stock.,,{{tagNo}} छोड़ दिया गया: वह स्टॉक से हटा दिया गया।
+ESTIMATE_LEFT_OUT_SOLD,,{{tagNo}} is left out: sold on bill {{no}}.,,{{tagNo}} छोड़ दिया गया: बिल {{no}} में बिक चुका है।
+ESTIMATE_LEFT_OUT_SOLD_ELSEWHERE,,{{tagNo}} is left out: it is sold.,,{{tagNo}} छोड़ दिया गया: वह बिक चुका है।
+ESTIMATE_NOT_A_BILL,,"Estimate, not a bill",,"एस्टिमेट, बिल नहीं"
+ESTIMATE_NOT_FOUND,Estimate not found,The estimate this bill was made from is not in this branch. Start a new bill.,एस्टिमेट नहीं मिला,"जिस एस्टिमेट से यह बिल बना, वह इस ब्रांच में नहीं है। नया बिल शुरू करें।"
+ESTIMATE_NUMBER,,Estimate no.,,एस्टिमेट नं.
+ESTIMATE_NUMBER_HINT,,e.g. 123 or MAIN/E2627/000123,,जैसे 123 या MAIN/E2627/000123
+ESTIMATE_NUMBER_TOO_LONG,,"An estimate number ends in at most 6 digits, e.g. 123 or MAIN/E2627/000123.",,"एस्टिमेट नंबर के आख़िर में ज़्यादा से ज़्यादा 6 अंक होते हैं, जैसे 123 या MAIN/E2627/000123।"
+ESTIMATE_OLD_NEW_TOTAL,,The estimate said ₹{{old}}. At today's rate this bill is ₹{{now}}.,,एस्टिमेट में ₹{{old}} था। आज के भाव से यह बिल ₹{{now}} है।
+ESTIMATE_OLD_TOTAL,,The estimate said ₹{{old}}.,,एस्टिमेट में ₹{{old}} था।
+ESTIMATE_PAID_NOT_SAVED,,An estimate takes no payment: the ₹{{amount}} typed as paid was not saved.,,एस्टिमेट में पेमेंट नहीं लिया जाता: जमा में लिखे ₹{{amount}} सेव नहीं हुए।
+ESTIMATE_PAN_NEEDED,,The bill for this will need a PAN (above ₹{{limit}}). Tell the customer.,,इसके बिल के लिए PAN चाहिए होगा (₹{{limit}} से ज़्यादा)। ग्राहक को बताएँ।
+ESTIMATE_PARTY_INACTIVE,,The customer's account is not active any more: their details are entered as a walk-in's.,,ग्राहक का खाता अब चालू नहीं है: उसकी जानकारी काउंटर ग्राहक की तरह डाली गई है।
+ESTIMATE_PIECE_CHANGED,,{{tagNo}} changed since the estimate: {{what}}.,,एस्टिमेट के बाद {{tagNo}} बदला: {{what}}।
+ESTIMATE_PRICE,,Estimated price,,अनुमानित कीमत
+ESTIMATE_PRICE_CHANGED,Price changed,"A rate or GST changed. It was ₹{{oldNet}}, now ₹{{newNet}}. No estimate was saved. Show the customer the new price, then save again.",कीमत बदल गई,"भाव या GST बदल गया। पहले ₹{{oldNet}} था, अब ₹{{newNet}} है। कोई एस्टिमेट सेव नहीं हुआ। ग्राहक को नई कीमत दिखाएँ, फिर से सेव करें।"
+ESTIMATE_PRICE_NOTE,,The final price follows the rate on the day of the bill.,,आख़िरी कीमत बिल वाले दिन के भाव से तय होगी।
+ESTIMATE_PRINT_FAILED,,The estimate could not be printed. Press Print again.,,एस्टिमेट प्रिंट नहीं हुआ। फिर से प्रिंट दबाएँ।
+ESTIMATE_PRINT_NOT_ALLOWED,,"You may look at estimates, but not print them. Ask a cashier or the manager.",,"आप एस्टिमेट देख सकते हैं, प्रिंट नहीं कर सकते। कैशियर या मैनेजर से कहें।"
+ESTIMATE_PRINT_USE_BUTTON,,Use the Print button on the estimate.,,एस्टिमेट पर प्रिंट बटन दबाएँ।
+ESTIMATE_SAVED,,Estimate {{no}} is saved.,,एस्टिमेट {{no}} सेव हुआ।
+ESTIMATE_SAVE_KEY_OTHER_BRANCH,Estimate not saved,This estimate was saved in another branch. Start a new bill here.,एस्टिमेट सेव नहीं हुआ,यह एस्टिमेट दूसरी ब्रांच में सेव हुआ था। यहाँ नया बिल शुरू करें।
+ESTIMATE_SERIES_FULL,No estimate number left,Branch {{branch}} has used all its estimate numbers of this financial year.,एस्टिमेट नंबर ख़त्म,ब्रांच {{branch}} ने इस वित्त वर्ष के सारे एस्टिमेट नंबर इस्तेमाल कर लिए हैं।
+ESTIMATE_SHOP_DETAILS_MISSING,Shop details missing,Estimates of {{branch}} can't be saved: {{missing}} missing. Ask the owner or an admin to complete the branch under Masters > Branches.,दुकान की जानकारी अधूरी,{{branch}} के एस्टिमेट सेव नहीं हो सकते: {{missing}} नहीं है। मालिक या एडमिन से मास्टर > ब्रांच में ब्रांच पूरी करवाएँ।
+ESTIMATE_STATUS_EXPIRED,,Expired,,समय ख़त्म
+ESTIMATE_STATUS_OPEN,,Open,,खुला
+ESTIMATE_STATUS_PART_SOLD,,Part sold,,कुछ बिका
+ESTIMATE_STATUS_SOLD,,Sold,,बिका
+ESTIMATE_TITLE,,Estimate,,एस्टिमेट
+ESTIMATE_TITLE_NO,,Estimate {{no}},,एस्टिमेट {{no}}
+ESTIMATE_TOTAL_WITH_GST,,Total with GST,,GST के साथ कुल
+ESTIMATE_TO_BILL,,Turn into bill,,बिल बनाएँ
+ESTIMATE_UNKNOWN,,No answer from the server. Try again: an estimate is never saved twice.,,सर्वर से जवाब नहीं आया। फिर से कोशिश करें: कोई एस्टिमेट दो बार सेव नहीं होता।
+ESTIMATE_UNKNOWN_TITLE,,This estimate may have been saved,,यह एस्टिमेट शायद सेव हो चुका है
+ESTIMATE_VALID_UNTIL,,Valid until,,कब तक मान्य
+FIELD_INVALID_DATE,,Enter a valid date (DD/MM/YYYY).,,सही तारीख डालें (DD/MM/YYYY)।
+FIELD_INVALID_DATETIME,,Enter a valid date and time.,,सही तारीख और समय डालें।
+FIELD_INVALID_NUMBER,,Enter a valid number.,,सही संख्या डालें।
+FIELD_INVALID_OPTION,,Select a value from the list.,,सूची से एक मान चुनें।
+FIELD_INVALID_TIME,,Enter a valid time (HH:mm).,,सही समय डालें (HH:mm)।
+FIELD_MAX_LENGTH,,Maximum {{max}} characters allowed.,,ज़्यादा से ज़्यादा {{max}} अक्षर।
+FIELD_MAX_VALUE,,Value must not exceed {{max}}.,,मान {{max}} से ज़्यादा नहीं हो सकता।
+FIELD_MIN_VALUE,,Value must be at least {{min}}.,,मान कम से कम {{min}} होना चाहिए।
+FIELD_PRECISION_EXCEEDED,,Maximum {{digits}} digits allowed before the decimal point.,,दशमलव से पहले ज़्यादा से ज़्यादा {{digits}} अंक।
+FIELD_REQUIRED,,This field is required.,,यह भरना ज़रूरी है।
+FIELD_SCALE_EXCEEDED,,Maximum {{scale}} decimal places allowed.,,दशमलव के बाद ज़्यादा से ज़्यादा {{scale}} अंक।
+FIELD_TOO_LONG,,At most {{max}} characters.,,ज़्यादा से ज़्यादा {{max}} अक्षर।
+FINE_PURITY_NOT_SET,Fine purity not set,Old {{metal}} can't be valued: exactly one active purity of this metal must be marked as the fine reference.,फ़ाइन शुद्धता तय नहीं,पुराने {{metal}} की कीमत नहीं लग सकती: इस धातु की ठीक एक चालू शुद्धता को फ़ाइन के रूप में चिह्नित होना चाहिए।
+FORBIDDEN,,You do not have access to this.,,आपको इसकी अनुमति नहीं है।
+GSTIN_INVALID,,Enter a valid 15-character GSTIN (e.g. 24ABCDE1234F1Z5).,,सही 15 अक्षरों का GSTIN डालें (जैसे 24ABCDE1234F1Z5)।
+GSTIN_STATE_MISMATCH,,The GSTIN belongs to state {{state}}. Correct the state code or the GSTIN.,,यह GSTIN राज्य {{state}} का है। राज्य कोड या GSTIN ठीक करें।
+GST_STATE_01,,01 · Jammu and Kashmir,,01 · जम्मू और कश्मीर
+GST_STATE_02,,02 · Himachal Pradesh,,02 · हिमाचल प्रदेश
+GST_STATE_03,,03 · Punjab,,03 · पंजाब
+GST_STATE_04,,04 · Chandigarh,,04 · चंडीगढ़
+GST_STATE_05,,05 · Uttarakhand,,05 · उत्तराखंड
+GST_STATE_06,,06 · Haryana,,06 · हरियाणा
+GST_STATE_07,,07 · Delhi,,07 · दिल्ली
+GST_STATE_08,,08 · Rajasthan,,08 · राजस्थान
+GST_STATE_09,,09 · Uttar Pradesh,,09 · उत्तर प्रदेश
+GST_STATE_10,,10 · Bihar,,10 · बिहार
+GST_STATE_11,,11 · Sikkim,,11 · सिक्किम
+GST_STATE_12,,12 · Arunachal Pradesh,,12 · अरुणाचल प्रदेश
+GST_STATE_13,,13 · Nagaland,,13 · नागालैंड
+GST_STATE_14,,14 · Manipur,,14 · मणिपुर
+GST_STATE_15,,15 · Mizoram,,15 · मिज़ोरम
+GST_STATE_16,,16 · Tripura,,16 · त्रिपुरा
+GST_STATE_17,,17 · Meghalaya,,17 · मेघालय
+GST_STATE_18,,18 · Assam,,18 · असम
+GST_STATE_19,,19 · West Bengal,,19 · पश्चिम बंगाल
+GST_STATE_20,,20 · Jharkhand,,20 · झारखंड
+GST_STATE_21,,21 · Odisha,,21 · ओडिशा
+GST_STATE_22,,22 · Chhattisgarh,,22 · छत्तीसगढ़
+GST_STATE_23,,23 · Madhya Pradesh,,23 · मध्य प्रदेश
+GST_STATE_24,,24 · Gujarat,,24 · गुजरात
+GST_STATE_26,,26 · Dadra and Nagar Haveli and Daman and Diu,,26 · दादरा और नगर हवेली और दमन और दीव
+GST_STATE_27,,27 · Maharashtra,,27 · महाराष्ट्र
+GST_STATE_29,,29 · Karnataka,,29 · कर्नाटक
+GST_STATE_30,,30 · Goa,,30 · गोवा
+GST_STATE_31,,31 · Lakshadweep,,31 · लक्षद्वीप
+GST_STATE_32,,32 · Kerala,,32 · केरल
+GST_STATE_33,,33 · Tamil Nadu,,33 · तमिलनाडु
+GST_STATE_34,,34 · Puducherry,,34 · पुदुच्चेरी
+GST_STATE_35,,35 · Andaman and Nicobar Islands,,35 · अंडमान और निकोबार द्वीप समूह
+GST_STATE_36,,36 · Telangana,,36 · तेलंगाना
+GST_STATE_37,,37 · Andhra Pradesh,,37 · आंध्र प्रदेश
+GST_STATE_38,,38 · Ladakh,,38 · लद्दाख
+GST_STATE_97,,97 · Other territory,,97 · अन्य क्षेत्र
+HELD_BY,,By,,किसने
+HELD_CLOSE,,Close,,बंद करें
+HELD_CUSTOMER,,Customer,,ग्राहक
+HELD_DELETE,,Delete,,हटाएँ
+HELD_DELETE_MESSAGE,,It can't be brought back. Its tags stay in stock.,,यह वापस नहीं आएगा। इसके टैग स्टॉक में रहेंगे।
+HELD_DELETE_TITLE,,Delete this held bill?,,यह होल्ड बिल हटाएँ?
+HELD_IS_OPEN,,"This bill is open on the screen. Start the next bill first, then delete it.",,"यह बिल स्क्रीन पर खुला है। पहले अगला बिल शुरू करें, फिर इसे हटाएँ।"
+HELD_ITEMS,,Items,,आइटम
+HELD_KEEP,,Keep,,रखें
+HELD_OPEN,,Open,,खोलें
+HELD_TIME,,Saved,,सेव हुआ
+HELD_TITLE,,Held bills,,होल्ड बिल
+HISTORY_APPEND_ONLY,History can't be changed,The change history is never edited or deleted.,इतिहास बदला नहीं जा सकता,बदलाव का रिकॉर्ड कभी बदला या हटाया नहीं जाता।
+HISTORY_TRUNCATE_REFUSED,Not allowed,"This table keeps a change history, so it can't be emptied at once.",अनुमति नहीं,"यह टेबल बदलाव का रिकॉर्ड रखती है, इसलिए इसे एक साथ खाली नहीं किया जा सकता।"
+HOME_KEYS,,"Alt+M opens the menu from any screen, Alt+H comes back here.",,"Alt+M किसी भी स्क्रीन से मेन्यू खोलता है, Alt+H यहाँ वापस लाता है।"
+HOME_SUBTITLE,,Branch: {{branch}}. Pick a screen to open.,,ब्रांच: {{branch}}। खोलने के लिए स्क्रीन चुनें।
+HOME_TYPE_TO_SEARCH,,Type to find a screen.,,स्क्रीन खोजने के लिए टाइप करें।
+HOME_WELCOME,,"Welcome, {{name}}",,"नमस्ते, {{name}}"
+HUID_DUPLICATE,,This HUID is already on a piece in stock: {{tagNo}}.,,यह HUID स्टॉक के एक पीस पर पहले से है: {{tagNo}}।
+HUID_INVALID,,"HUID must be 6 letters or digits (A-Z, 0-9).",,"HUID 6 अक्षर या अंक का होना चाहिए (A-Z, 0-9)।"
+HUID_MISSING,,Tag {{tagNo}} was saved without a HUID.,,टैग {{tagNo}} बिना HUID के सेव हुआ।
+INTERNAL_ERROR,,Something went wrong on the server. Tell support this number: {{traceId}},,सर्वर पर कुछ गड़बड़ हुई। सपोर्ट को यह नंबर बताएँ: {{traceId}}
+INVOICE_ALREADY_VOIDED,Already cancelled,Already cancelled by {{by}} at {{at}}. Refund recorded: {{refunds}}. Do not give money back again.,पहले ही रद्द,{{by}} ने {{at}} पर पहले ही रद्द किया। दर्ज वापसी: {{refunds}}। पैसे दोबारा वापस न दें।
+INVOICE_INCOMPLETE,Bill not saved,"The bill needs at least one item, and an unpaid balance needs a customer account. Nothing was saved.",बिल सेव नहीं हुआ,"बिल में कम से कम एक आइटम चाहिए, और बाकी रकम के लिए ग्राहक का खाता चाहिए। कुछ सेव नहीं हुआ।"
+INVOICE_NOT_POSTED,,Post the bill first. Only a posted bill can be printed.,,पहले बिल पक्का करें। सिर्फ़ पक्का बिल ही प्रिंट हो सकता है।
+INVOICE_NO_SELLER_DETAILS,Can't print this bill,"Bill {{no}} was posted before the shop's details were stored on each bill, so it can't be printed as a tax invoice. Ask the owner how to give the customer a copy.",यह बिल प्रिंट नहीं हो सकता,"बिल {{no}} उस समय पक्का हुआ जब हर बिल पर दुकान की जानकारी नहीं रखी जाती थी, इसलिए यह टैक्स इनवॉइस के रूप में प्रिंट नहीं हो सकता। ग्राहक को कॉपी कैसे दें, मालिक से पूछें।"
+INVOICE_NUMBER_TOO_LONG,,"A bill number ends in at most 6 digits, e.g. 123 or MAIN/2627/000123.",,"बिल नंबर के आख़िर में ज़्यादा से ज़्यादा 6 अंक होते हैं, जैसे 123 या MAIN/2627/000123।"
+INVOICE_PREFIX_EXISTS,,Another branch already uses the prefix {{prefix}}.,,प्रीफ़िक्स {{prefix}} पहले से दूसरी ब्रांच का है।
+INVOICE_PREFIX_INVALID,,"Use 1 to 4 capital letters, e.g. MAIN.",,"1 से 4 बड़े अंग्रेज़ी अक्षर लिखें, जैसे MAIN।"
+INVOICE_PREFIX_LOCKED,,"This branch has posted bills or estimates in the financial year {{year}}, so its numbers keep this prefix until next April.",,"इस ब्रांच में वित्त वर्ष {{year}} में पक्के बिल या एस्टिमेट हैं, इसलिए अगले अप्रैल तक नंबरों में यही प्रीफ़िक्स रहेगा।"
+INVOICE_PREFIX_MISSING,No invoice prefix,"Branch {{branch}} has no invoice prefix, so its bills can't be numbered. Nothing was posted.",बिल प्रीफ़िक्स नहीं,"ब्रांच {{branch}} का कोई बिल प्रीफ़िक्स नहीं है, इसलिए इसके बिलों को नंबर नहीं मिल सकता। कुछ पक्का नहीं हुआ।"
+INVOICE_PRINT_APPEND_ONLY,Not allowed,The record of printed copies is permanent: it is never changed or deleted.,अनुमति नहीं,प्रिंट हुई कॉपियों का रिकॉर्ड पक्का है: यह कभी बदला या हटाया नहीं जाता।
+INVOICE_REFUND_APPEND_ONLY,Not allowed,Refunds are a permanent record: they are never changed or deleted.,अनुमति नहीं,वापस दिए पैसों का रिकॉर्ड पक्का है: यह कभी बदला या हटाया नहीं जाता।
+INVOICE_REFUND_NOT_IN_VOID,Not allowed,A refund is recorded only while its bill is being voided.,अनुमति नहीं,पैसे वापसी सिर्फ़ तभी दर्ज होती है जब उसका बिल रद्द हो रहा हो।
+INVOICE_SAVE_KEY_OTHER_BRANCH,,This bill was already saved at another branch. Start the next bill and scan the items again.,,यह बिल पहले ही दूसरी ब्रांच में सेव हो चुका है। अगला बिल शुरू करें और आइटम फिर से स्कैन करें।
+INVOICE_SERIES_FULL,No invoice numbers left,Branch {{branch}} has used all 999999 invoice numbers of this financial year. Nothing was posted.,बिल नंबर ख़त्म,ब्रांच {{branch}} ने इस वित्त वर्ष के सभी 999999 बिल नंबर इस्तेमाल कर लिए हैं। कुछ पक्का नहीं हुआ।
+INVOICE_TAG_NOT_CLAIMED,Bill not saved,"A tag on this bill was not reserved for it, or changed since it was scanned. Scan the items again.",बिल सेव नहीं हुआ,"इस बिल का एक टैग इसके लिए रोका नहीं गया था, या स्कैन के बाद बदल गया। आइटम फिर से स्कैन करें।"
+INVOICE_TOTALS_MISMATCH,Bill not saved,The bill totals don't match its lines and payments. Nothing was saved: reload the bill and try again.,बिल सेव नहीं हुआ,बिल का कुल उसकी लाइनों और पेमेंट से मेल नहीं खाता। कुछ सेव नहीं हुआ: बिल फिर से लोड करें और फिर से कोशिश करें।
+INVOICE_VOID_INCOMPLETE,Void not finished,"The void was not saved: the refunds, the old gold or the pieces back in stock did not match the bill. Nothing was changed.",रद्द पूरा नहीं हुआ,"रद्द करना सेव नहीं हुआ: वापस दिए पैसे, पुराना सोना या स्टॉक में लौटे पीस बिल से मेल नहीं खाते। कुछ नहीं बदला।"
+INVOICE_VOID_NOT_POSTED,,Only a posted bill can be voided.,,सिर्फ़ पक्का बिल ही रद्द हो सकता है।
+LOGIN_FAILED,,"Client code, login name or password is incorrect.",,"क्लाइंट कोड, लॉगिन नाम या पासवर्ड गलत है।"
+LOOKUP_CHOOSE,,Choose one from the list,,सूची से एक चुनें
+LOOKUP_NOT_FOUND,,"No match for ""{{text}}"". Pick one from the list, or press F2 to search.",,"""{{text}}"" से कुछ नहीं मिला। सूची से एक चुनें, या खोजने के लिए F2 दबाएँ।"
+LOOKUP_NOT_REGISTERED,,This search is not available. Please contact support.,,यह खोज उपलब्ध नहीं है। कृपया सपोर्ट से संपर्क करें।
+LOOKUP_NO_ANSWER,,"No answer from the server. Try again, or press F2 to search.",,"सर्वर से जवाब नहीं आया। फिर से कोशिश करें, या खोजने के लिए F2 दबाएँ।"
+LOOKUP_PARAM_REQUIRED,,Fill in the field this search depends on first.,,पहले वह फ़ील्ड भरें जिस पर यह खोज निर्भर है।
+MAKING_FIXED,,Fixed per piece,,हर पीस पर तय
+MAKING_INCOMPLETE,,"Give both the making type and its value, or neither.",,"मेकिंग का प्रकार और उसका मान दोनों दें, या कोई भी नहीं।"
+MAKING_PERCENT,,Percent of metal,,धातु का प्रतिशत
+MAKING_PER_GRAM,,Per gram,,प्रति ग्राम
+MASTER_CODE_EXISTS,,Code {{code}} is already used.,,कोड {{code}} पहले से इस्तेमाल हो रहा है।
+MASTER_DELETE_NOT_ALLOWED,Cannot delete,"Masters are not deleted. Untick ""Active"" to stop using it.",हटा नहीं सकते,"मास्टर हटाए नहीं जाते। इस्तेमाल बंद करने के लिए ""चालू"" का निशान हटाएँ।"
+MASTER_NOT_FOUND,,This record no longer exists. Reload the list.,,यह रिकॉर्ड अब नहीं है। सूची फिर से लोड करें।
+MENU_BILLS_HINT,,"Find a bill, count the cash drawer",,"बिल खोजें, गल्ले का कैश गिनें"
+MENU_BILL_HINT,,"Scan, customer, old gold, payment, post",,"स्कैन, ग्राहक, पुराना सोना, पेमेंट, पक्का"
+MENU_BRANCH_HINT,,"Shop name, address, GSTIN and invoice prefix",,"दुकान का नाम, पता, GSTIN और बिल प्रीफ़िक्स"
+MENU_CASH_CLOSE_HINT,,Count the drawer and close the day,,गल्ला गिनें और दिन बंद करें
+MENU_CASH_DAYS_HINT,,Every day with its count and difference,,"हर दिन, उसकी गिनती और फ़र्क के साथ"
+MENU_CASH_ENTRIES_HINT,,"Cash without a bill: expenses, money added, taken to the bank",,"बिना बिल का कैश: खर्च, डाले गए पैसे, बैंक में जमा"
+MENU_CATEGORY_HINT,,"Rings, chains, … with tag prefix and making",,"अंगूठी, चेन, … टैग प्रीफ़िक्स और मेकिंग के साथ"
+MENU_CHANGE_HISTORY_HINT,,"Who changed what, from which value to which",,"किसने क्या बदला, किस मान से किस मान पर"
+MENU_CHANGE_PASSWORD,,Password,,पासवर्ड
+MENU_COUNTS_HINT,,"Start a count, see what is missing",,"गिनती शुरू करें, देखें क्या गायब है"
+MENU_COUNT_HINT,,Scan the pieces of the open stock count,,खुली स्टॉक गिनती के पीस स्कैन करें
+MENU_DEV_FORM,,Form playground,,फ़ॉर्म प्लेग्राउंड
+MENU_DEV_FORM_HINT,,Sale document layout with fake data,,नकली डेटा के साथ बिक्री डॉक्यूमेंट का लेआउट
+MENU_DEV_GRID,,Grid playground,,ग्रिड प्लेग्राउंड
+MENU_DEV_GRID_HINT,,"Grid editing, paging and totals",,"ग्रिड में बदलाव, पेज और कुल"
+MENU_DEV_TAG,,Tag playground,,टैग प्लेग्राउंड
+MENU_DEV_TAG_HINT,,Tag entry experiments,,टैग एंट्री के प्रयोग
+MENU_ESTIMATES_HINT,,"Find an estimate, see what was never billed",,"एस्टिमेट खोजें, देखें किसका बिल नहीं बना"
+MENU_GROUP_CASH,,Cash,,कैश
+MENU_GROUP_DEV,,Developer,,डेवलपर
+MENU_GROUP_MASTERS,,Masters,,मास्टर
+MENU_GROUP_REPORTS,,Reports,,रिपोर्ट
+MENU_GROUP_SALES,,Sales,,बिक्री
+MENU_GROUP_SETUP,,Setup,,सेटअप
+MENU_GROUP_STOCK,,Stock,,स्टॉक
+MENU_HOME,,Home,,होम
+MENU_NO_MATCH,,No screen found.,,कोई स्क्रीन नहीं मिली।
+MENU_NO_MATCH_SCAN,,No screen found. A scanned tag was not added to the bill.,,कोई स्क्रीन नहीं मिली। स्कैन किया टैग बिल में नहीं जुड़ा।
+MENU_OPEN,,Menu,,मेन्यू
+MENU_PARTY_HINT,,"Customers, suppliers, karigars, hallmark centres",,"ग्राहक, सप्लायर, कारीगर, हॉलमार्क सेंटर"
+MENU_PURITY_HINT,,Karat and touch of each metal,,हर धातु का कैरेट और टंच
+MENU_RATE_HINT,,Today's buy and sell rates per purity,,"आज के ख़रीद और बिक्री भाव, हर शुद्धता के"
+MENU_RATE_HISTORY_HINT,,"Past rates of one purity, with averages",,"एक शुद्धता के पुराने भाव, औसत के साथ"
+MENU_SEARCH,,Search screens,,स्क्रीन खोजें
+MENU_SIGN_OUT,,Sign out,,लॉग आउट
+MENU_STOCK_HINT,,"Tags in this branch, with totals per purity",,"इस ब्रांच के टैग, हर शुद्धता के कुल के साथ"
+MENU_STONE_TYPE_HINT,,"Diamonds, stones and beads",,"हीरे, नग और मोती"
+MENU_TAG_HINT,,Weigh and tag a new piece,,नया पीस तौलें और टैग लगाएँ
+MENU_USER_HINT,,"Staff sign-ins, roles and branches",,"स्टाफ़ के लॉगिन, रोल और ब्रांच"
+METAL_GOLD,,Gold,,सोना
+METAL_PLATINUM,,Platinum,,प्लैटिनम
+METAL_SILVER,,Silver,,चाँदी
+MODE_ADD,,Add,,जोड़ें
+MODE_COPY,,Copy,,कॉपी
+MODE_DETAIL,,View,,देखें
+MODE_EDIT,,Edit,,बदलें
+MOVEMENT_ADJUST,,Weight change,,वज़न बदला
+MOVEMENT_ENTRY,,Entry,,एंट्री
+MOVEMENT_REMOVE,,Removal,,हटाया
+MOVEMENT_SALE,,Sale,,बिक्री
+MOVEMENT_SALE_VOID,,Sale voided,,बिक्री रद्द
+MOVEMENT_TRANSFER,,Transfer,,ट्रांसफ़र
+NAV_KARIGAR,,Karigar,,कारीगर
+NAV_LEDGER,,Ledger,,खाता बही
+NAV_PURCHASE,,Purchase,,ख़रीद
+NAV_REPORTS,,Reports,,रिपोर्ट
+NAV_SALES,,Sales,,बिक्री
+NAV_STOCK,,Stock,,स्टॉक
+NET_WEIGHT_NOT_POSITIVE,,Gross weight must be more than the stone weight.,,ग्रॉस वज़न नग वज़न से ज़्यादा होना चाहिए।
+NOT_FOUND,,"This record doesn't exist, or it belongs to another branch.",,"यह रिकॉर्ड नहीं है, या दूसरी ब्रांच का है।"
+OLD_GOLD_EXCEEDS_BILL,,The old gold is worth ₹{{excess}} more than the bill. Add items or take less old gold.,,पुराना सोना बिल से ₹{{excess}} ज़्यादा का है। आइटम जोड़ें या कम पुराना सोना लें।
+OLD_METAL_NOT_ACCEPTED,,Only old gold and silver can be taken in exchange.,,बदले में सिर्फ़ पुराना सोना और चाँदी ही ली जा सकती है।
+PAGE_NOT_FOUND_HOME,,Go to home,,होम पर जाएँ
+PAGE_NOT_FOUND_TEXT,,"There is no screen at {{path}}. Check the address, or start again from home.",,"{{path}} पर कोई स्क्रीन नहीं है। पता जाँचें, या होम से फिर शुरू करें।"
+PAGE_NOT_FOUND_TITLE,,This page doesn't exist,,यह पेज नहीं है
+PAN_DECRYPT_FAILED,,The stored PAN could not be read. Please contact support.,,रखा हुआ PAN पढ़ा नहीं जा सका। कृपया सपोर्ट से संपर्क करें।
+PAN_INVALID,,Enter a valid PAN (e.g. ABCDE1234F).,,सही PAN डालें (जैसे ABCDE1234F)।
+PAN_MASK_PREFIX,,XXXXXX,,XXXXXX
+PAN_REQUIRED,,PAN is required on bills above ₹{{limit}}.,,₹{{limit}} से ज़्यादा के बिल पर PAN ज़रूरी है।
+PARTY_ADDRESS,,Address,,पता
+PARTY_ALT_PHONE,,Other phone,,दूसरा फ़ोन
+PARTY_CITY,,City,,शहर
+PARTY_CODE,,Code,,कोड
+PARTY_CODE_EXISTS,,Party code {{code}} is already used.,,पार्टी कोड {{code}} पहले से इस्तेमाल हो रहा है।
+PARTY_CODE_HINT,,Can't be changed after saving,,सेव करने के बाद नहीं बदल सकते
+PARTY_CREDIT_LIMIT,,Credit limit,,उधार सीमा
+PARTY_EMAIL,,Email,,ईमेल
+PARTY_GSTIN,,GSTIN,,GSTIN
+PARTY_GSTIN_HINT,,"15 characters, e.g. 24ABCDE1234F1Z5",,"15 अक्षर, जैसे 24ABCDE1234F1Z5"
+PARTY_ID,,ID,,ID
+PARTY_IS_ACTIVE,,Active,,चालू
+PARTY_IS_CUSTOMER,,Customer,,ग्राहक
+PARTY_IS_HALLMARK,,Hallmark centre,,हॉलमार्क सेंटर
+PARTY_IS_LABOUR,,Karigar / labour,,कारीगर / मज़दूरी
+PARTY_IS_SUPPLIER,,Supplier,,सप्लायर
+PARTY_METAL_LIMIT,,Metal limit,,धातु सीमा
+PARTY_NAME,,Name,,नाम
+PARTY_NOT_FOUND,,This party does not exist or belongs to another branch.,,यह पार्टी नहीं है या दूसरी ब्रांच की है।
+PARTY_PAN,,PAN,,PAN
