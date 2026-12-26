@@ -414,8 +414,10 @@ REVOKE INSERT, UPDATE, DELETE ON purchase.bill_number_series, purchase.account_e
 REVOKE UPDATE, DELETE ON purchase.bill, purchase.bill_line, purchase.bill_cancel, purchase.line_close FROM caratflow_app;
 REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA purchase FROM PUBLIC;
 
--- 12. The evening summary (D23) tells each of the three once.
+-- 12. The evening summary (D23) tells each of the three once. Their names need more than the ten letters of 123; a longer VARCHAR
+--     only changes the catalogue, no row is written again.
 ALTER TABLE summary.day_item DROP CONSTRAINT ck_day_item_kind;
+ALTER TABLE summary.day_item ALTER COLUMN kind TYPE VARCHAR(20);
 ALTER TABLE summary.day_item ADD CONSTRAINT ck_day_item_kind
     CHECK (kind IN ('BILL', 'VOID', 'CLOSING', 'COUNT', 'ESTIMATE', 'RECEIPT', 'OPENING', 'WEIGHING', 'SENT_OUT', 'GOLD_BACK', 'GOLD_USED',
                     'PURCHASE', 'PURCHASE_CANCEL', 'LINE_CLOSED'));
