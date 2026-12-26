@@ -1648,7 +1648,7 @@ FROM (VALUES
     ('SUMMARY_SAVED', NULL, 'સેટિંગ સેવ થયાં.'),
     ('SUMMARY_SAVE_UNKNOWN', NULL, 'સર્વર તરફથી જવાબ આવ્યો નહીં, તેથી ચોક્કસ નથી કે સેટિંગ સેવ થયાં. જોવા માટે આ પેજ ફરી ખોલો.'),
     ('SUMMARY_SECTION_ATTENTION', NULL, 'આના પર ધ્યાન આપો'),
-    ('SUMMARY_SECTION_DAY', NULL, 'આ દિવસ'),
+    ('SUMMARY_SECTION_DAY', NULL, 'દિવસનો હાલ'),
     ('SUMMARY_SECTION_LATE', NULL, 'પોતાના સારાંશ પછી આવ્યું ({{days}})'),
     ('SUMMARY_SEND_AT', NULL, 'મોડામાં મોડું કેટલા વાગ્યે'),
     ('SUMMARY_SEND_AT_HINT', NULL, 'ત્યાં સુધી કોઈએ દિવસ બંધ ન કર્યો હોય, તો પણ સારાંશ બની જાય છે. 12:00 થી 23:55.'),

@@ -1636,7 +1636,7 @@ SUMMARY_SALES,,"Sales: {{amount}}, bills: {{bills}}{{more}}",,"વેચાણ: 
 SUMMARY_SAVED,,Settings saved.,,સેટિંગ સેવ થયાં.
 SUMMARY_SAVE_UNKNOWN,,"No answer from the server, so it is not certain that the settings were saved. Open this page again to see them.",,"સર્વર તરફથી જવાબ આવ્યો નહીં, તેથી ચોક્કસ નથી કે સેટિંગ સેવ થયાં. જોવા માટે આ પેજ ફરી ખોલો."
 SUMMARY_SECTION_ATTENTION,,Needs attention,,આના પર ધ્યાન આપો
-SUMMARY_SECTION_DAY,,The day,,આ દિવસ
+SUMMARY_SECTION_DAY,,The day,,દિવસનો હાલ
 SUMMARY_SECTION_LATE,,Came after its own summary ({{days}}),,પોતાના સારાંશ પછી આવ્યું ({{days}})
 SUMMARY_SEND_AT,,Latest time,,મોડામાં મોડું કેટલા વાગ્યે
 SUMMARY_SEND_AT_HINT,,"If nobody has closed the day by then, the summary is written anyway. 12:00 to 23:55.",,"ત્યાં સુધી કોઈએ દિવસ બંધ ન કર્યો હોય, તો પણ સારાંશ બની જાય છે. 12:00 થી 23:55."

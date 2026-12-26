@@ -1636,7 +1636,7 @@ SUMMARY_SALES,reports/day summary,"Sales: {{amount}}, bills: {{bills}}{{more}}",
 SUMMARY_SAVED,reports/day summary,Settings saved.,सेटिंग सेव हो गई।,સેટિંગ સેવ થયાં.
 SUMMARY_SAVE_UNKNOWN,reports/day summary,"No answer from the server, so it is not certain that the settings were saved. Open this page again to see them.","सर्वर से जवाब नहीं आया, इसलिए पक्का नहीं कि सेटिंग सेव हुई। देखने के लिए यह पेज फिर से खोलें।","સર્વર તરફથી જવાબ આવ્યો નહીં, તેથી ચોક્કસ નથી કે સેટિંગ સેવ થયાં. જોવા માટે આ પેજ ફરી ખોલો."
 SUMMARY_SECTION_ATTENTION,reports/day summary,Needs attention,इस पर ध्यान दें,આના પર ધ્યાન આપો
-SUMMARY_SECTION_DAY,reports/day summary,The day,आज का दिन,આ દિવસ
+SUMMARY_SECTION_DAY,reports/day summary,The day,दिन का हाल,દિવસનો હાલ
 SUMMARY_SECTION_LATE,reports/day summary,Came after its own summary ({{days}}),अपने सारांश के बाद आया ({{days}}),પોતાના સારાંશ પછી આવ્યું ({{days}})
 SUMMARY_SEND_AT,reports/day summary,Latest time,ज़्यादा से ज़्यादा कितने बजे तक,મોડામાં મોડું કેટલા વાગ્યે
 SUMMARY_SEND_AT_HINT,reports/day summary,"If nobody has closed the day by then, the summary is written anyway. 12:00 to 23:55.","तब तक किसी ने दिन बंद न किया हो, तो भी सारांश बन जाता है। 12:00 से 23:55।","ત્યાં સુધી કોઈએ દિવસ બંધ ન કર્યો હોય, તો પણ સારાંશ બની જાય છે. 12:00 થી 23:55."

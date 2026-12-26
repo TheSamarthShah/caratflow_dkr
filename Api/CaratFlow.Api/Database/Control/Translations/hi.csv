@@ -1636,7 +1636,7 @@ SUMMARY_SALES,,"Sales: {{amount}}, bills: {{bills}}{{more}}",,"बिक्र�
 SUMMARY_SAVED,,Settings saved.,,सेटिंग सेव हो गई।
 SUMMARY_SAVE_UNKNOWN,,"No answer from the server, so it is not certain that the settings were saved. Open this page again to see them.",,"सर्वर से जवाब नहीं आया, इसलिए पक्का नहीं कि सेटिंग सेव हुई। देखने के लिए यह पेज फिर से खोलें।"
 SUMMARY_SECTION_ATTENTION,,Needs attention,,इस पर ध्यान दें
-SUMMARY_SECTION_DAY,,The day,,आज का दिन
+SUMMARY_SECTION_DAY,,The day,,दिन का हाल
 SUMMARY_SECTION_LATE,,Came after its own summary ({{days}}),,अपने सारांश के बाद आया ({{days}})
 SUMMARY_SEND_AT,,Latest time,,ज़्यादा से ज़्यादा कितने बजे तक
 SUMMARY_SEND_AT_HINT,,"If nobody has closed the day by then, the summary is written anyway. 12:00 to 23:55.",,"तब तक किसी ने दिन बंद न किया हो, तो भी सारांश बन जाता है। 12:00 से 23:55।"

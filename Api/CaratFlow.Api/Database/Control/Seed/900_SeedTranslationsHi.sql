@@ -1648,7 +1648,7 @@ FROM (VALUES
     ('SUMMARY_SAVED', NULL, 'सेटिंग सेव हो गई।'),
     ('SUMMARY_SAVE_UNKNOWN', NULL, 'सर्वर से जवाब नहीं आया, इसलिए पक्का नहीं कि सेटिंग सेव हुई। देखने के लिए यह पेज फिर से खोलें।'),
     ('SUMMARY_SECTION_ATTENTION', NULL, 'इस पर ध्यान दें'),
-    ('SUMMARY_SECTION_DAY', NULL, 'आज का दिन'),
+    ('SUMMARY_SECTION_DAY', NULL, 'दिन का हाल'),
     ('SUMMARY_SECTION_LATE', NULL, 'अपने सारांश के बाद आया ({{days}})'),
     ('SUMMARY_SEND_AT', NULL, 'ज़्यादा से ज़्यादा कितने बजे तक'),
     ('SUMMARY_SEND_AT_HINT', NULL, 'तब तक किसी ने दिन बंद न किया हो, तो भी सारांश बन जाता है। 12:00 से 23:55।'),
