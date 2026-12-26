@@ -28,6 +28,10 @@ test('sign-in ends in the middle of a bill: the bill is kept and can be held aft
   await c.scan(tag.tagNo);
   await c.walkIn('Session Testbuyer', '9876500077', '7 Made-up Lane');
 
+  // A token's time has whole seconds, and one issued in the same second as the reset stays valid (UserStatusMiddleware). So
+  // that second must be over: no person resets a password within a second of the sign-in.
+  const signedIn = Math.floor(Date.now() / 1000);
+  await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(signedIn);
   // The owner resets the password: the cashier's session ends. The cashier then sets the new password.
   const temp = await owner.resetPassword(login);
   await Api.setFirstPassword(login, temp, second);

@@ -1,0 +1,13 @@
+// Black on white and nothing grey: a thermal printer has only black dots.
+.label {
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  // One label, one page. The last one has no break after it, or an empty label would follow.
+  break-after: page;
+  break-inside: avoid;
+}
+.label:last-child { break-after: auto; }
+svg { display: block; }
+text { font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; fill: #000; white-space: pre; }
+.line { fill: none; stroke: #000; stroke-width: 1; }

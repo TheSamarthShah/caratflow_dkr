@@ -432,4 +432,18 @@ public static class MessageCodes
     public const string StockImportCheckAgain = "STOCK_IMPORT_CHECK_AGAIN";
     /// <summary>No such import in this branch.</summary>
     public const string StockImportNotFound = "STOCK_IMPORT_NOT_FOUND";
+
+    // Tag labels (Inventory/Labels, migration 126, D26)
+    /// <summary>A stored label print never changes (DB guard CFS10 → 409).</summary>
+    public const string LabelPrintAppendOnly = "LABEL_PRINT_APPEND_ONLY";
+    /// <summary>Pieces that are not in stock in this branch any more: nothing was printed (HTTP 409, param <c>tags</c>).</summary>
+    public const string LabelNotInStock = "LABEL_NOT_IN_STOCK";
+    /// <summary>The label was printed since the screen last looked: nothing was printed now (HTTP 409, param <c>tags</c>).</summary>
+    public const string LabelPrintedMeanwhile = "LABEL_PRINTED_MEANWHILE";
+    /// <summary>More labels than one print may have (param <c>max</c>).</summary>
+    public const string LabelTooMany = "LABEL_TOO_MANY";
+    /// <summary>A measure of the label is outside its range (params <c>min</c>, <c>max</c>).</summary>
+    public const string LabelSizeInvalid = "LABEL_SIZE_INVALID";
+    /// <summary>A printable part lies outside the label, or on top of the other one.</summary>
+    public const string LabelPartOutside = "LABEL_PART_OUTSIDE";
 }

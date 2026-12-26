@@ -181,7 +181,7 @@ public sealed class EstimateTests(PostgresFixture db) : InvoiceTestBase(db)
         known["partyId"] = await NewPartyAsync("24", null, pan: true);
         var estimate = await EstimateAsync(known);
         Assert.Null(estimate["panNeededAbove"]);
-        Assert.DoesNotContain("123A", estimate.ToJsonString()); // not even the last four
+        Assert.DoesNotContain(PanLast4, estimate.ToJsonString()); // not even the last four
         Assert.Null((await EstimateAsync(Body(await NewTagAsync(1m))))["panNeededAbove"]);
     }
 

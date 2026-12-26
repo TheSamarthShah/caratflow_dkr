@@ -17,3 +17,8 @@
 }
 .stock-total__fine { font-weight: 600; }
 .stock-empty { margin: 0; color: var(--cf-ink-muted); }
+
+.stock-labels { padding: var(--cf-space-3); outline: none; }
+.stock-labels p { margin: 0 0 4px; font: 400 13px/18px var(--font-sans); }
+.stock-labels .stock-labels__count { font: 600 16px/22px var(--font-sans); }
+.stock-labels__actions { display: flex; flex-wrap: wrap; gap: var(--cf-space-2); margin-top: var(--cf-space-2); }

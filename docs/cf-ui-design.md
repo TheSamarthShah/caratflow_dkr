@@ -317,7 +317,7 @@ export interface SaveOutcome {
 
 Draft rows participate in live calculations. They enter the public rows, validation and save payload on the first non-empty commit. Escape restores the editor's writes, including mapped lookup targets and source markers. While editing, the visible order stays fixed so sorting and filtering cannot remove an active editor. Keyboard undo restores unsaved edits and temporary keys. The delete payload always carries the original server row version.
 
-In read-only navigation Enter activates the row. In a column header Enter cycles the sort direction (Shift preserves other columns) and Alt+Down opens the filter. Home/End move within the row and PageUp/PageDown move by a viewport within the loaded page. The paginator is a separate control.
+In read-only navigation Enter activates the row. In a column header Enter cycles the sort direction (Shift preserves other columns) and Alt+Down opens the filter, where Tab moves between its fields, Enter applies and Escape closes. A text column can be filtered with "between" too, both ends included and case ignored: for running numbers such as RG00041 to RG00500. Home/End move within the row and PageUp/PageDown move by a viewport within the loaded page. The paginator is a separate control.
 
 Client summaries use the filtered set. The optional server `totals` input is a field-to-value record of decimal strings, numbers or nulls. A zero denominator displays a blank. Numeric summaries default to two places when the field has no scale. Counts are whole numbers.
 

@@ -30,6 +30,11 @@ export const STOCK_ROUTES: Routes = [
   { path: 'imports', title: 'IMPORTS_TITLE', loadComponent: () => import('./import/import-list/import-list').then((m) => m.ImportList) },
   { path: 'imports/:id', title: 'IMPORTS_TITLE', loadComponent: () => import('./import/import-list/import-list').then((m) => m.ImportList) },
   {
+    path: 'label-setup',
+    title: 'LABEL_SETUP_TITLE',
+    loadComponent: () => import('./label/label-setup/label-setup').then((m) => m.LabelSetup),
+  },
+  {
     path: 'tag/new',
     title: 'TAG_NEW',
     loadComponent: () => import('./tag-entry/tag-entry').then((m) => m.TagEntry),

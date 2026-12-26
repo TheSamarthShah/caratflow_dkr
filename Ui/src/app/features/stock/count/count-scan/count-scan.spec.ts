@@ -20,7 +20,7 @@ const OPEN: OpenCount = {
   id: 12, categoryName: null, startedOn: '2026-12-24', startedAt: '2026-12-24T04:32:00Z', startedBy: 'Meena', fromEarlierDay: false, scanned: 0, scannedByMe: 0,
 };
 const LIVE = {
-  head: {}, typed: 0, moved: 0, scanners: [{ name: 'Ravi', pieces: 388, lastAt: '2026-12-24T08:00:00Z' }],
+  head: {}, typed: 0, moved: 0, relabelled: 0, scanners: [{ name: 'Ravi', pieces: 388, lastAt: '2026-12-24T08:00:00Z' }],
   totals: [
     { outcome: 'FOUND', purityCode: '22K', pieces: 1204, grossWt: 1, netWt: 1, fineWt: 1 },
     { outcome: 'MISSING', purityCode: '22K', pieces: 746, grossWt: 1, netWt: 1, fineWt: 1 },

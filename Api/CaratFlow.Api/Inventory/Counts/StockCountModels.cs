@@ -75,8 +75,10 @@ public sealed record StockCountScanner(string Name, int Pieces, DateTimeOffset L
 /// <param name="Totals">Null while the count is open, for someone who may not close it.</param>
 /// <param name="Typed">Pieces that nobody read with a scanner.</param>
 /// <param name="Moved">Found pieces that arrived or moved during the count.</param>
+/// <param name="Relabelled">Found pieces whose label had been printed more than once by then (D26).</param>
 public sealed record StockCountDto(
-    StockCountHead Head, IReadOnlyList<StockCountTotal>? Totals, int? Typed, int? Moved, IReadOnlyList<StockCountScanner>? Scanners);
+    StockCountHead Head, IReadOnlyList<StockCountTotal>? Totals, int? Typed, int? Moved, int? Relabelled,
+    IReadOnlyList<StockCountScanner>? Scanners);
 
 /// <param name="AlreadyEnded">Someone (or this same request, whose answer was lost) ended it before. Nothing changed now.</param>
 public sealed record StockCountEndResponse(StockCountDto Count, bool AlreadyEnded);
@@ -100,7 +102,7 @@ public sealed class StockCountListItem
     public int? Unexpected { get; set; }
 }
 
-/// <param name="Group">An outcome, TYPED or MOVED; null: every row that is not a plain found piece (for the print).</param>
+/// <param name="Group">An outcome, TYPED, MOVED or RELABELLED; null: every row that is not a plain found piece (for the print).</param>
 public sealed record StockCountPiecesRequest(string? Group, IReadOnlyList<GridSort>? Sort, GridPage? Page);
 
 public sealed class StockCountPieceDto
@@ -130,4 +132,8 @@ public sealed class StockCountPieceDto
     public string? SinceBillNo { get; set; }
     /// <summary>MISSING: estimates it is on that never became a bill for it (D19), as of now.</summary>
     public string? Estimates { get; set; }
+    /// <summary>How often its label was printed until the count ended (D26), and the last time. Null: not known (an older count).</summary>
+    public int? LabelPrints { get; set; }
+    public DateTimeOffset? LabelLastAt { get; set; }
+    public string? LabelLastBy { get; set; }
 }

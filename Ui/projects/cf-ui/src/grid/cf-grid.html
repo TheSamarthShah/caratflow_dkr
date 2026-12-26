@@ -61,10 +61,11 @@
               </button>
               <mat-menu #menu>
                 <ng-template matMenuContent>
-                  <cf-grid-filter [field]="c.fieldDef" [server]="server()" [initial]="query().filters[c.field]"
+                  <!-- A menu closes on Tab. The filter is a small form: Tab stays inside it (cdkTrapFocus), Escape closes it. -->
+                  <cf-grid-filter cdkTrapFocus [field]="c.fieldDef" [server]="server()" [initial]="query().filters[c.field]"
                     [match]="query().match" (changed)="filter(c.fieldDef, $event, trigger)"
                     (click)="$event.stopPropagation()"
-                    (keydown)="$event.key !== 'Escape' && $event.key !== 'Tab' && $event.stopPropagation()" />
+                    (keydown)="$event.key !== 'Escape' && $event.stopPropagation()" />
                 </ng-template>
               </mat-menu>
             }

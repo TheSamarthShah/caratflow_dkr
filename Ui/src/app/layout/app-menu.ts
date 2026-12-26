@@ -75,6 +75,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       { label: 'USER_TITLE', hint: 'MENU_USER_HINT', icon: 'badge', link: '/s/user', permission: Permission.usersManage },
       { label: 'BRANCH_TITLE', hint: 'MENU_BRANCH_HINT', icon: 'storefront', link: '/s/branch', permission: Permission.branchesManage },
       { label: 'SUMMARY_SETTINGS_TITLE', hint: 'MENU_SUMMARY_SETTINGS_HINT', icon: 'edit', link: '/summary/settings', permission: Permission.summarySettings },
+      { label: 'LABEL_SETUP_TITLE', hint: 'MENU_LABEL_SETUP_HINT', icon: 'print', link: '/stock/label-setup', permission: Permission.stockEdit },
     ],
   },
   ...(isDevMode()

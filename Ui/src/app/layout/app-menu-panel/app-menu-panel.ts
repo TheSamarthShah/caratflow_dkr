@@ -123,6 +123,7 @@ export class AppMenuPanel {
     // The Menu button keeps the focus where it was (mousedown is prevented), so this is e.g. the scan box.
     this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.text.set('');
+    this.search().nativeElement.value = ''; // now, not at the next render: fast typing would land behind the last search
     this.noMatch.set(false);
     const url = this.router.url.split(/[?#]/)[0];
     this.currentUrl.set(url);

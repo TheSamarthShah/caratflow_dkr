@@ -36,7 +36,8 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 12 | A bill with old gold taken in (valued at the fine gold's buy rate) and the rest paid by card with its slip number; money read as the manager |
 | 13 | An estimate: saved, printed, turned into a bill of one of its two pieces, "Part sold"; money read as the manager |
 | 14 | A stock count day: two windows, a lost connection, a piece sold meanwhile, one missing; the cashier sees nothing expected |
-| 15 | A day close (D21): opening money, a cash bill, a UPI bill, a void, an expense; the cashier counts wrong, then right; the owner sees both counts and closes; a bill and an entry after the closing ("After the closing"). Runs last: it closes today. Late cash on the NEXT closing needs tomorrow, which the real clock can't give: CashDayTests covers it |
+| 15 | A day close (D21): opening money, a cash bill, a UPI bill, a void, an expense; the cashier counts wrong, then right; the owner sees both counts and closes; a bill and an entry after the closing ("After the closing"). Runs after every other money test: it closes today. Late cash on the NEXT closing needs tomorrow, which the real clock can't give: CashDayTests covers it |
+| 16 | Tag labels by keyboard: set up the label, test label, many labels from the list (Enter prints nothing), one from the tag page, one while the next piece is typed, and the reprints in a count's result (D26) |
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.

@@ -30,6 +30,11 @@ const devRoutes: Routes = [
     path: 'dev/bill-print',
     loadComponent: () => import('./features/dev/bill-print-preview/bill-print-preview').then((m) => m.BillPrintPreview),
   },
+  {
+    // Labels with made-up pieces, for real PDFs from headless Chrome (D26).
+    path: 'dev/labels',
+    loadComponent: () => import('./features/dev/label-preview/label-preview').then((m) => m.LabelPreview),
+  },
 ];
 
 export const routes: Routes = [

@@ -69,5 +69,7 @@ public static class ChangeHistoryTables
         "cash.movement", "cash.count", "cash.closing",
         // Migration 123 (day summary, D23): its settings; the owner's phone only as "changed".
         "summary.setting",
+        // Migration 126 (tag labels, D26): the label's size. The prints are append-only, their own history.
+        "inventory.tag_label_setting",
     };
 }

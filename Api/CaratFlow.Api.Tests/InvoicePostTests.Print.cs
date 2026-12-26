@@ -165,7 +165,7 @@ public sealed partial class InvoicePostTests
 
         var text = await (await SendPrintAsync(id)).Content.ReadAsStringAsync();
         Assert.DoesNotContain("pan", text, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("123A", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(PanLast4, text, StringComparison.Ordinal);
     }
 
     [Theory]

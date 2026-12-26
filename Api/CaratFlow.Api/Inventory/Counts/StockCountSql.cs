@@ -82,7 +82,7 @@ public static class StockCountSql
     /// <summary>The columns of <see cref="Result"/>, as in <c>inventory.stock_count_piece</c>.</summary>
     public const string ResultColumns =
         "code, outcome, why, in_start, moved, tag_id, category_name, purity_code, gross_wt, net_wt, fine_wt, " +
-        "last_movement_id, scanned_at, scanned_by, typed";
+        "last_movement_id, scanned_at, scanned_by, typed, label_prints, label_last_at, label_last_by";
 
     /// <summary>
     /// The result of a count as things are NOW, one row per piece or unknown code: worked out from the pieces, never from
@@ -159,11 +159,18 @@ public static class StockCountSql
                CASE WHEN why = 'OTHER_BRANCH' THEN NULL WHEN outcome = 'LEFT' THEN COALESCE(mv_net, net_wt) ELSE net_wt END AS net_wt,
                CASE WHEN why = 'OTHER_BRANCH' THEN NULL WHEN outcome = 'LEFT' THEN COALESCE(mv_fine, fine_wt) ELSE fine_wt END AS fine_wt,
                CASE WHEN why = 'OTHER_BRANCH' THEN NULL ELSE mv_id END AS last_movement_id,
-               read_at AS scanned_at, scanned_by, typed
+               read_at AS scanned_at, scanned_by, typed,
+               -- Labels printed so far (D26). Closing stores the numbers, so a print made later changes no ended count.
+               CASE WHEN why = 'OTHER_BRANCH' THEN NULL ELSE COALESCE(lp.copy_no, 0) END AS label_prints,
+               CASE WHEN why = 'OTHER_BRANCH' THEN NULL ELSE lp.printed_at END AS label_last_at,
+               CASE WHEN why = 'OTHER_BRANCH' THEN NULL ELSE lp.printed_by END AS label_last_by
         FROM w
+        -- The last print by copy number, which is also how many there were.
+        LEFT JOIN LATERAL (SELECT p.copy_no, p.printed_at, p.printed_by FROM inventory.tag_label_print p
+                           WHERE p.tag_id = w.id ORDER BY p.copy_no DESC LIMIT 1) lp ON TRUE
         UNION ALL
         SELECT seen.code, 'UNEXPECTED', 'UNKNOWN', FALSE, FALSE, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-               seen.read_at, seen.scanned_by, seen.typed
+               seen.read_at, seen.scanned_by, seen.typed, NULL, NULL, NULL
         FROM seen CROSS JOIN c WHERE NOT EXISTS (SELECT 1 FROM inventory.tag t WHERE t.tag_no = seen.code)
         """;
 

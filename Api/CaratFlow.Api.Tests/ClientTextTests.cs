@@ -41,6 +41,8 @@ public sealed class ClientTextTests(PostgresFixture db)
         { "stock movements (tag screen)", Constants(typeof(MovementTypes)).Select(v => $"MOVEMENT_{v}").ToArray() },
         { "stock count status", Constants(typeof(StockCountStatus)).Select(v => $"COUNT_STATUS_{v}").ToArray() },
         { "stock count result groups", Constants(typeof(CountOutcome)).Select(v => $"COUNT_GROUP_{v}").ToArray() },
+        // TYPED, MOVED and RELABELLED (D26) are groups of the screen (count-result.ts GROUPS), not outcomes.
+        { "stock count result groups across outcomes", ["COUNT_GROUP_TYPED", "COUNT_GROUP_MOVED", "COUNT_GROUP_RELABELLED"] },
         // Movement types of a count's result: StockCountSql.LatestMovement leaves out ADJUST.
         { "stock count movements", Constants(typeof(MovementTypes)).Where(v => v != MovementTypes.Adjust).Select(v => $"COUNT_MOVE_{v}").ToArray() },
         // Literals of StockCountSql (scan answers, result reasons): not a C# class, so listed here.

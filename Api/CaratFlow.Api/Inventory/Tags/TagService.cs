@@ -32,8 +32,8 @@ public sealed partial class TagService(
 {
     public async Task<TagDto> GetAsync(long? id, string? tagNo, CancellationToken ct)
     {
-        var withCost = (await access.GetAsync(ct)).Has(Permissions.StockViewCost);
-        var tag = await queries.GetAsync(id, tagNo, context.BranchId, withCost, ct);
+        var user = await access.GetAsync(ct);
+        var tag = await queries.GetAsync(id, tagNo, context.BranchId, user.Has(Permissions.StockViewCost), user.Has(Permissions.StockCountView), ct);
         if (tag is null) AppErrors.NotFound(MessageCodes.TagNotFound, new { Id = id, TagNo = tagNo });
         return tag;
     }
@@ -51,7 +51,8 @@ public sealed partial class TagService(
         var stoneChanges = request.Stones ?? new SaveObj<TagStoneInput>();
         var huidChanges = request.Huids ?? new SaveObj<TagHuidInput>();
         var isAdd = h.Id is null;
-        var withCost = (await access.GetAsync(ct)).Has(Permissions.StockViewCost);
+        var user = await access.GetAsync(ct);
+        var withCost = user.Has(Permissions.StockViewCost);
 
         // 1. Input checks that need no database: every error at once (FieldErrors), nothing rounded.
         var errors = new FieldErrors();
@@ -63,13 +64,13 @@ public sealed partial class TagService(
 
         // A repeat of a new piece's save (its answer was lost): the tag it stored, nothing written again.
         var saveKey = isAdd && h.SaveKey is { } k && k != Guid.Empty ? k : (Guid?)null;
-        if (saveKey is { } key && await AlreadySavedAsync(key, withCost, ct) is { } stored) return stored;
+        if (saveKey is { } key && await AlreadySavedAsync(key, withCost, user.Has(Permissions.StockCountView), ct) is { } stored) return stored;
 
         try
         {
             var (tagId, hasHuid) = await transactions.ExecuteAsync(
                 (scope, token) => SaveInTransactionAsync(h, makingType!, stoneChanges, huidChanges, huidPaths, isAdd, withCost, saveKey, scope, token), ct);
-            var saved = await queries.GetAsync(tagId, null, context.BranchId, withCost, ct);
+            var saved = await queries.GetAsync(tagId, null, context.BranchId, withCost, user.Has(Permissions.StockCountView), ct);
             return new TagSaveResponse(saved!, hasHuid ? [] : [MessageCodes.HuidMissing]);
         }
         // Two counters saving the same HUID at the same moment: both passed the pre-check, the partial unique
@@ -83,20 +84,20 @@ public sealed partial class TagService(
         // deleted), so answer that one.
         catch (PostgresException pg) when (pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName == SaveKeyIndex)
         {
-            return (await AlreadySavedAsync(saveKey!.Value, withCost, ct))!;
+            return (await AlreadySavedAsync(saveKey!.Value, withCost, user.Has(Permissions.StockCountView), ct))!;
         }
     }
 
     /// <summary>The unique index of migration 121.</summary>
     private const string SaveKeyIndex = "ux_tag_save_key";
 
-    private async Task<TagSaveResponse?> AlreadySavedAsync(Guid key, bool withCost, CancellationToken ct)
+    private async Task<TagSaveResponse?> AlreadySavedAsync(Guid key, bool withCost, bool withLabels, CancellationToken ct)
     {
         var found = await tags.FindBySaveKeyAsync(key, ct);
         if (found is null) return null;
         // Now at another branch (transferred since): not shown here (D2).
         if (found.Value.BranchId != context.BranchId) AppErrors.Conflict(MessageCodes.TagSaveKeyOtherBranch);
-        var saved = await queries.GetAsync(found.Value.Id, null, context.BranchId, withCost, ct);
+        var saved = await queries.GetAsync(found.Value.Id, null, context.BranchId, withCost, withLabels, ct);
         return new TagSaveResponse(saved!, saved!.Huids.Count > 0 ? [] : [MessageCodes.HuidMissing]);
     }
 

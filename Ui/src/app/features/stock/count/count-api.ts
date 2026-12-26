@@ -62,6 +62,8 @@ export interface CountDto {
   totals: readonly CountTotal[] | null;
   typed: number | null;
   moved: number | null;
+  /** Found pieces whose label had been printed more than once when the count ended (D26). */
+  relabelled: number | null;
   scanners: readonly CountScanner[] | null;
 }
 
@@ -94,6 +96,10 @@ export interface CountPiece {
   sinceAt: string | null;
   sinceBillNo: string | null;
   estimates: string | null;
+  /** Labels printed until the count ended (D26); null: not known. */
+  labelPrints: number | null;
+  labelLastAt: string | null;
+  labelLastBy: string | null;
 }
 
 export interface Page<T> { rows: T[]; total: number }
@@ -135,7 +141,7 @@ export class CountApi {
     return this.page(this.http.post<ApiResponse<CountListItem[]>>(`${this.url}/list`, { sort: query.sort, page: query.page }, this.options()));
   }
 
-  /** `group`: an outcome, TYPED or MOVED; null = every piece that is not plainly found (the print). */
+  /** `group`: an outcome, TYPED, MOVED or RELABELLED; null = every piece that is not plainly found (the print). */
   pieces(id: number, group: string | null, query: Pick<GridQuery, 'sort' | 'page'>): Promise<Page<CountPiece>> {
     return this.page(this.http.post<ApiResponse<CountPiece[]>>(`${this.url}/${id}/pieces`, { group, sort: query.sort, page: query.page }, this.options()));
   }

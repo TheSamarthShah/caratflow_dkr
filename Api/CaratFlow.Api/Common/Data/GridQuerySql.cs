@@ -145,6 +145,8 @@ public static class GridQuerySql
                 return $"{col} > {param(Read(column.Type, filter.Value, path))}";
             case "lt":
                 return $"{col} < {param(Read(column.Type, filter.Value, path))}";
+            case "between" when isText: // ignores case, as "eq" does
+                return $"lower({col}) BETWEEN lower({param(Read(column.Type, filter.Value, path))}) AND lower({param(Read(column.Type, filter.Value2, path))})";
             case "between":
                 return $"{col} BETWEEN {param(Read(column.Type, filter.Value, path))} AND {param(Read(column.Type, filter.Value2, path))}";
             case "in":

@@ -1,0 +1,32 @@
+<!-- [attr.x]: an SVG attribute has no matching DOM property, so it needs an attribute binding. -->
+<ng-template #lines let-texts>
+  @for (t of texts; track $index) {
+    <svg:text [attr.x]="t.x" [attr.y]="t.y" [attr.font-size]="t.size" [attr.font-weight]="t.bold ? 700 : 400"
+      [attr.textLength]="t.squeeze" [attr.lengthAdjust]="t.squeeze === null ? null : 'spacingAndGlyphs'">{{ t.text }}</svg:text>
+  }
+</ng-template>
+
+@for (d of drawings(); track $index) {
+  <div class="label" data-cf-part="label" [style.width.mm]="widthMm()" [style.height.mm]="heightMm()">
+    <svg xmlns="http://www.w3.org/2000/svg" [style.width.mm]="widthMm()" [style.height.mm]="heightMm()"
+      [attr.viewBox]="'0 0 ' + d.width + ' ' + d.height" preserveAspectRatio="none">
+      <g [attr.transform]="'translate(' + d.shiftX + ' ' + d.shiftY + ')'">
+        <path data-cf-field="code" shape-rendering="crispEdges" [attr.d]="d.code" />
+        <!-- A nested <svg> cuts off what is wider than its part, so nothing ever lands on the fold or the tail. -->
+        <svg [attr.x]="d.part1.box.x" [attr.y]="d.part1.box.y" [attr.width]="d.part1.box.w" [attr.height]="d.part1.box.h"
+          [attr.viewBox]="d.part1.box.x + ' ' + d.part1.box.y + ' ' + d.part1.box.w + ' ' + d.part1.box.h">
+          <ng-container [ngTemplateOutlet]="lines" [ngTemplateOutletContext]="{ $implicit: d.part1.texts }" />
+        </svg>
+        <svg [attr.x]="d.part2.box.x" [attr.y]="d.part2.box.y" [attr.width]="d.part2.box.w" [attr.height]="d.part2.box.h"
+          [attr.viewBox]="d.part2.box.x + ' ' + d.part2.box.y + ' ' + d.part2.box.w + ' ' + d.part2.box.h">
+          <g [attr.transform]="d.part2.turn"><ng-container [ngTemplateOutlet]="lines" [ngTemplateOutletContext]="{ $implicit: d.part2.texts }" /></g>
+        </svg>
+        @if (d.ruler; as r) {
+          <path class="line" [attr.d]="r.lines" />
+          @for (b of r.boxes; track $index) { <rect class="line" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" /> }
+          <ng-container [ngTemplateOutlet]="lines" [ngTemplateOutletContext]="{ $implicit: r.numbers }" />
+        }
+      </g>
+    </svg>
+  </div>
+}

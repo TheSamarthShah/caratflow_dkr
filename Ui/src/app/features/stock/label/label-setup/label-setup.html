@@ -1,0 +1,53 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'LABEL_SETUP_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="test" [disabled]="busy() || !stored()" (click)="registry.run('test')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'LABEL_TEST' | msg }}<kbd class="cf-kbd">{{ keys.test }}</kbd>
+    </button>
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="save" [disabled]="busy() || !stored()" (click)="registry.run('save')">
+      {{ 'ACTION_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="lset-work">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="labels.error">{{ text }}</cf-banner> }
+  @if (saved()) { <cf-banner kind="info" data-cf-field="labels.saved">{{ 'LABEL_SAVED' | msg }}</cf-banner> }
+
+  @if (stored()) {
+    <section class="cf-panel lset-example" data-cf-part="preview">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_PREVIEW' | msg }}</h3></header>
+      <div class="cf-panel__body lset-preview" aria-hidden="true">
+        @if (preview(); as p) {
+          <app-label-sheet [style.zoom]="p.zoom" [drawings]="p.drawings" [widthMm]="p.format.widthMm" [heightMm]="p.format.heightMm" />
+        }
+      </div>
+    </section>
+    <section class="cf-panel" data-cf-part="shop">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_SHOP_PART' | msg: { branch } }}</h3></header>
+      <div class="cf-panel__body">
+        <cf-form #form [entity]="shopEntity" [layout]="shopLayout" mode="Edit" [initial]="initial()" [(value)]="value" [messages]="formMessages()"
+          (exitEnd)="pcForm.focusFirst()" />
+      </div>
+    </section>
+    <section class="cf-panel" data-cf-part="pc">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_PC_PART' | msg }}</h3></header>
+      <div class="cf-panel__body">
+        <cf-form #pcForm [entity]="pcEntity" [layout]="pcLayout" mode="Edit" [initial]="pcInitial()" [(value)]="pcValue"
+          (exitStart)="form.focusLast()" (exitEnd)="registry.run('save')" />
+      </div>
+    </section>
+    <section class="cf-panel" data-cf-part="driver">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'LABEL_DRIVER_TITLE' | msg }}</h3></header>
+      <ol class="cf-panel__body lset-steps">
+        @if (format(); as f) { <li>{{ 'LABEL_DRIVER_SIZE' | msg: { width: f.widthMm, height: f.heightMm, gap: f.gapMm } }}</li> }
+        <li>{{ 'LABEL_DRIVER_SCALE' | msg }}</li>
+        <li>{{ 'LABEL_DRIVER_CHROME' | msg }}</li>
+        <li>{{ 'LABEL_DRIVER_TEST' | msg }}</li>
+        <li>{{ 'LABEL_DRIVER_SCANNER' | msg }}</li>
+      </ol>
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

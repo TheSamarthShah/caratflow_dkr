@@ -177,6 +177,36 @@ public sealed class StockImportTests(PostgresFixture db, ITestOutputHelper outpu
         Assert.True(await conn.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM audit.row_change WHERE table_name = 'inventory.tag' AND operation = 'INSERT' AND row_key = @Id::text)", new { Id = imported }));
     }
 
+    /// <summary>Labels (D26) of old numbers: any shape, up to the longest, and in the order a jammed roll is continued in.</summary>
+    [Fact]
+    public async Task An_imported_piece_prints_a_label_with_its_old_number()
+    {
+        const string labels = "/api/stock/labels";
+        var longest = $"OLD-{_suffix}/12.345678901"[..20];
+        string[] numbers = [longest, $"9{_suffix}", $"10{_suffix}", $"A.7/{_suffix}", $"A-7-{_suffix}"];
+        await ImportOkAsync(Head + string.Concat(numbers.Select((n, i) => $"\n{n.ToLowerInvariant()},{_cat},{_pur},{i + 5}.125,FIXED,100,LAB00{i},")) + $"\n,{_cat},{_pur},4.5,FIXED,100,,");
+
+        async Task<JsonNode> Check(bool reprints, object filters) =>
+            await DataAsync(await _http.SendJsonAsync($"{labels}/check", new { query = new { filters }, reprints }, _owner));
+        var check = await Check(false, new { });
+        Assert.Equal((6, 0), ((int)check["without"]!, (int)check["with"]!));
+        var items = check["items"]!.DeepClone();
+        var answer = await DataAsync(await _http.SendJsonAsync($"{labels}/print", new { items }, _owner));
+        var printed = answer["labels"]!.AsArray().ToDictionary(l => (string)l!["tagNo"]!, l => l!);
+        Assert.Equal(numbers.Append($"{_series}00001").Order(), printed.Keys.Order()); // the row without a number got ours
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            var label = printed[numbers[i]];
+            Assert.Equal((i + 5.125m, i + 5.125m, 1), ((decimal)label["grossWt"]!, (decimal)label["netWt"]!, (int)label["copyNo"]!));
+            Assert.Equal((_pur, $"LAB00{i}"), ((string)label["purityCode"]!, (string)label["huids"]!.AsArray().Single()!));
+        }
+
+        // The range from the third number on is exactly the rest of the roll, whatever the old numbers look like.
+        var roll = printed.Keys.ToList();
+        var rest = await Check(true, new { tagNo = new { op = "between", value = roll[2].ToLowerInvariant(), value2 = roll[^1] } });
+        Assert.Equal(roll.Skip(2), rest["items"]!.AsArray().Select(i => printed.Single(l => (long)l.Value["tagId"]! == (long)i!["tagId"]!).Key));
+    }
+
     [Fact]
     public async Task Without_making_the_category_decides_and_one_of_the_two_is_a_problem()
     {
