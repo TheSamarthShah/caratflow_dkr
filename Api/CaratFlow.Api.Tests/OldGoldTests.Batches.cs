@@ -17,7 +17,7 @@ public sealed partial class OldGoldTests
     {
         var lot = await InSafeAsync();
         var (key, party) = (Guid.NewGuid(), await NewPartyAsync("24", null));
-        await RefusedAsync(await SendAsync(_token, party, [lot]), HttpStatusCode.Forbidden, MessageCodes.Forbidden);
+        await RefusedAsync(await SendAsync(_token, party, [lot]), HttpStatusCode.Forbidden, MessageCodes.PermissionDenied);
         var sent = await DataAsync(await SendAsync(_manager, party, [lot], key));
         var batch = sent["detail"]!["batch"]!;
         Assert.Matches("/OG/0001$", (string)batch["batchNo"]!);
@@ -96,7 +96,7 @@ public sealed partial class OldGoldTests
 
         // Taken out with a reason: once; the same words again are no error, others are.
         var other = await InSafeAsync();
-        await RefusedAsync(await UseAsync(_token, other, "New ring"), HttpStatusCode.Forbidden, MessageCodes.Forbidden);
+        await RefusedAsync(await UseAsync(_token, other, "New ring"), HttpStatusCode.Forbidden, MessageCodes.PermissionDenied);
         for (var i = 0; i < 2; i++)
         {
             var detail = await DataAsync(await UseAsync(_manager, other, "New ring"));
