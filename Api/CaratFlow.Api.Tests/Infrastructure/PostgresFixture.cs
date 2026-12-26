@@ -106,6 +106,8 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await App.DisposeAsync();
+        var (o, e) = await _container.GetLogsAsync(); // DIAG
+        await File.AppendAllTextAsync("/tmp/diag.txt", string.Join('\n', (o + e).Split('\n').Where(l => l.Contains("FATAL") || l.Contains("deadlock"))) + "\nend\n");
         await _container.DisposeAsync();
     }
 

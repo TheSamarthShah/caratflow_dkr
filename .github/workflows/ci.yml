@@ -60,6 +60,10 @@ jobs:
           dotnet test Api/CaratFlow.Api.slnx --no-build -c Release
           --logger trx --results-directory TestResults/api
 
+      - name: DIAG
+        if: ${{ always() }}
+        run: cat /tmp/diag.txt | cut -c1-1500 | sort | uniq -c | sort -rn | head -60
+
       # Only writes the summary and names the failed tests: it never changes the job result (a failed test step already
       # failed it). stdout is the summary; the ::error annotations go to stderr, which stays in the log, where GitHub reads them.
       - name: Test counts
