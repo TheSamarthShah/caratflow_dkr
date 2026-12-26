@@ -293,6 +293,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 // No receipt or bill has id 0; the others are empty and refused by their checks. All after the permission.
                 Act.UdhaarReceiptGet or Act.UdhaarCorrect or Act.UdhaarOfBill or Act.UdhaarReceiptPrint => HttpStatusCode.NotFound,
                 Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
+                // No packet has id 0; an empty weighing or reason is refused by its checks.
+                Act.OldGoldGet => HttpStatusCode.NotFound,
+                Act.OldGoldCheck or Act.OldGoldReason => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 // Row 0 / a name that does not exist: looked up after the permission.

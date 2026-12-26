@@ -1688,7 +1688,7 @@ OLD_GOLD_TITLE,,Old gold book,,पुराने सोने की बही
 MENU_OLD_GOLD_HINT,,"Every packet of old gold: who took it, where it is, what differs",,"पुराने सोने का हर पैकेट: किसने लिया, कहाँ है, क्या फ़र्क़ है"
 OLD_GOLD_WEIGH_TITLE,,Weigh old gold,,पुराना सोना तौलें
 MENU_OLD_GOLD_WEIGH_HINT,,The second person weighs and tests a packet for the safe,,दूसरा व्यक्ति तिजोरी के लिए पैकेट तौलता और जाँचता है
-OLD_GOLD_WEIGH_HINT,,Packets nobody has weighed a second time yet. Choose one with Enter. Someone else than the person who took it must weigh it.,,"वे पैकेट जिन्हें अभी किसी ने दूसरी बार नहीं तौला। Enter से एक चुनें। जिसने लिया, उसके अलावा कोई और तौले।"
+OLD_GOLD_WEIGH_HINT,,Packets nobody has weighed a second time yet. Press Enter to choose one. Someone else than the person who took it must weigh it.,,"वे पैकेट जिन्हें अभी किसी ने दूसरी बार नहीं तौला। एक चुनने के लिए Enter दबाएँ। जिसने लिया, उसके अलावा कोई और तौले।"
 OLD_GOLD_NONE_WAITING,,No old gold is waiting. Everything is handed over.,,कोई पुराना सोना बाक़ी नहीं है। सब सौंप दिया गया है।
 OLD_GOLD_PACKET,,Packet,,पैकेट
 OLD_GOLD_PACKETS,,Packets,,पैकेट

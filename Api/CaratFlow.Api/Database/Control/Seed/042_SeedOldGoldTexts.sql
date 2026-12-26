@@ -23,7 +23,7 @@ VALUES
     ('MENU_OLD_GOLD_HINT', 'CLIENT', 'INFO', 'INLINE', 'Every packet of old gold: who took it, where it is, what differs'),
     ('OLD_GOLD_WEIGH_TITLE', 'CLIENT', 'INFO', 'INLINE', 'Weigh old gold'),
     ('MENU_OLD_GOLD_WEIGH_HINT', 'CLIENT', 'INFO', 'INLINE', 'The second person weighs and tests a packet for the safe'),
-    ('OLD_GOLD_WEIGH_HINT', 'CLIENT', 'INFO', 'INLINE', 'Packets nobody has weighed a second time yet. Choose one with Enter. Someone else than the person who took it must weigh it.'),
+    ('OLD_GOLD_WEIGH_HINT', 'CLIENT', 'INFO', 'INLINE', 'Packets nobody has weighed a second time yet. Press Enter to choose one. Someone else than the person who took it must weigh it.'),
     ('OLD_GOLD_NONE_WAITING', 'CLIENT', 'INFO', 'INLINE', 'No old gold is waiting. Everything is handed over.'),
     ('OLD_GOLD_PACKET', 'CLIENT', 'INFO', 'INLINE', 'Packet'),
     ('OLD_GOLD_PACKETS', 'CLIENT', 'INFO', 'INLINE', 'Packets'),

@@ -155,6 +155,7 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
     {
         await NewRateAsync(_purity, 6000m, 5900m, Ist(9, 10, 0));
         await NewRateAsync(await FineGoldAsync(), 6000m, 5900m, Ist(9, 10, 0));
+        await RunAsync(); // the branch starts today
         var first = await BillAsync(5m, "UPI", oldGold: 1m);
         var second = await BillAsync(5m, "UPI", oldGold: 1m);
         _clock.SetUtcNow(Ist(10, 23, 0));
