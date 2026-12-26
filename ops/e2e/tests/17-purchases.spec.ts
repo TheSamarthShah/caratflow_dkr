@@ -37,11 +37,11 @@ test('a purchase bill, its pieces tagged, and one that is missing', async ({ des
   const at = (f: string) => expect(lines.locator(`td.is-active[data-cf-field="${f}"]`)).toBeVisible();
   await at('categoryId');
   await d.type(category);
-  await expect(p.getByRole('option').first()).toBeVisible();
+  await expect(p.locator('.cf-lookup__list [role=option]').first()).toBeVisible();
   await d.key('Enter');
   await at('purityId');
   await d.type('AU916');
-  await expect(p.getByRole('option').first()).toBeVisible();
+  await expect(p.locator('.cf-lookup__list [role=option]').first()).toBeVisible();
   await d.key('Enter');
   for (const [f, value] of [['pieces', '3'], ['grossWt', '30'], ['stoneWt', '0'], ['chargedPercent', '94'], ['ratePerGram', '10000']] as const) {
     await at(f);

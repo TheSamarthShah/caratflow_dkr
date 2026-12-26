@@ -182,7 +182,7 @@ public sealed class PurchaseTests(PostgresFixture db) : InvoiceTestBase(db), IAs
         var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => TagAsync(line, 5m, token: i % 2 == 0 ? _manager : _owner)));
         Assert.Equal(3, answers.Count(a => a.StatusCode == HttpStatusCode.OK));
         foreach (var refused in answers.Where(a => a.StatusCode != HttpStatusCode.OK))
-            Assert.Contains((await refused.ReadAsync<object>()).Messages[0].Code, [MessageCodes.PurchaseLineFull, MessageCodes.PurchaseWeightOver]);
+            Assert.Contains((await refused.ReadAsync<object>()).Messages[0].Code, new[] { MessageCodes.PurchaseLineFull, MessageCodes.PurchaseWeightOver });
         Assert.Equal(620000m, (await DetailAsync(bill))["tags"]!.AsArray().Sum(t => Dec(t!, "costAmount")));
     }
 
