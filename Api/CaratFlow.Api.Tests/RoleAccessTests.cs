@@ -36,6 +36,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         UsersSave, UsersResetPassword, BranchesList, BranchesGet, BranchesSave,
         CashDay, CashCount, CashClose, CashMovementAdd, CashMovements, CashDays, CashDayReport,
         UdhaarBrief, UdhaarAccount, UdhaarOwing, UdhaarReceive, UdhaarReceiptGet, UdhaarCorrect, UdhaarPayBack, UdhaarOpening, UdhaarOpeningCorrect,
+        UdhaarOfBill,
     }
 
     /// <summary>
@@ -116,6 +117,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.CashDayReport] = "GET api/cash/days/{day}",
         [Act.UdhaarBrief] = "GET api/accounts/{partyId:long}/brief",
         [Act.UdhaarAccount] = "GET api/accounts/{partyId:long}",
+        [Act.UdhaarOfBill] = "GET api/sales/invoices/{id:long}/on-account",
         [Act.UdhaarOwing] = "POST api/accounts/owing",
         [Act.UdhaarReceive] = "POST api/receipts",
         [Act.UdhaarReceiptGet] = "GET api/receipts/{id:long}",
@@ -187,7 +189,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] SummarySetting = [Act.SummarySettingsGet, Act.SummarySettingsSave];
 
     /// <summary>Customers' accounts (D24): the counter sees one customer and takes money, the list of all who owe is not for it.</summary>
-    private static readonly Act[] UdhaarLooking = [Act.UdhaarBrief, Act.UdhaarAccount, Act.UdhaarReceiptGet];
+    private static readonly Act[] UdhaarLooking = [Act.UdhaarBrief, Act.UdhaarAccount, Act.UdhaarReceiptGet, Act.UdhaarOfBill];
     private static readonly Act[] UdhaarManaging = [.. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarOwing, Act.UdhaarCorrect, Act.UdhaarPayBack];
     private static readonly Act[] UdhaarAll = [.. UdhaarManaging, Act.UdhaarOpening, Act.UdhaarOpeningCorrect];
 
@@ -275,8 +277,8 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
                 // No count has id 0, and no category: both are looked up after the permission. Nothing is really started.
                 Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces or Act.ImportPieces => HttpStatusCode.NotFound,
-                // No receipt has id 0; the others are empty and refused by their checks. All after the permission.
-                Act.UdhaarReceiptGet or Act.UdhaarCorrect => HttpStatusCode.NotFound,
+                // No receipt or bill has id 0; the others are empty and refused by their checks. All after the permission.
+                Act.UdhaarReceiptGet or Act.UdhaarCorrect or Act.UdhaarOfBill => HttpStatusCode.NotFound,
                 Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
@@ -466,6 +468,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.LabelSettingsSave => _http.SendJsonAsync("/api/stock/labels/settings", new { }, token),
             Act.UdhaarBrief => _http.SendJsonAsync($"/api/accounts/{_party}/brief", null, token, HttpMethod.Get),
             Act.UdhaarAccount => _http.SendJsonAsync($"/api/accounts/{_party}", null, token, HttpMethod.Get),
+            Act.UdhaarOfBill => _http.SendJsonAsync("/api/sales/invoices/0/on-account", null, token, HttpMethod.Get),
             Act.UdhaarOwing => _http.SendJsonAsync("/api/accounts/owing", new { }, token),
             Act.UdhaarReceive => _http.SendJsonAsync("/api/receipts", new { }, token),
             Act.UdhaarReceiptGet => _http.SendJsonAsync("/api/receipts/0", null, token, HttpMethod.Get),

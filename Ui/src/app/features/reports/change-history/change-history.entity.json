@@ -33,6 +33,9 @@
         { "code": "cash.movement", "label": "AUDIT_TABLE_CASH_ENTRIES" },
         { "code": "cash.count", "label": "AUDIT_TABLE_CASH_COUNTS" },
         { "code": "cash.closing", "label": "AUDIT_TABLE_CASH_CLOSINGS" },
+        { "code": "ledger.account_entry", "label": "AUDIT_TABLE_ACCOUNT_ENTRY" },
+        { "code": "ledger.receipt", "label": "AUDIT_TABLE_RECEIPT" },
+        { "code": "ledger.receipt_bill", "label": "AUDIT_TABLE_RECEIPT_BILL" },
         { "code": "summary.setting", "label": "AUDIT_TABLE_SUMMARY_SETTING" }
       ]
     },

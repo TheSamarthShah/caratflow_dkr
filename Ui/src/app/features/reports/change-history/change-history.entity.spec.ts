@@ -11,6 +11,7 @@ const TABLES = [
   'inventory.item_category', 'inventory.stone_type', 'inventory.tag', 'inventory.tag_stone', 'inventory.tag_huid',
   'sales.invoice', 'sales.invoice_line', 'sales.invoice_old_gold', 'sales.invoice_payment', 'sales.invoice_refund',
   'inventory.stock_count', 'cash.movement', 'cash.count', 'cash.closing', 'summary.setting', 'inventory.tag_label_setting',
+  'ledger.account_entry', 'ledger.receipt', 'ledger.receipt_bill',
 ];
 
 interface Option { code: string; label: string }
