@@ -25,6 +25,8 @@ services:
     pull_policy: never
     volumes: !override
       - ${CFE2E_CERT_DIR:?CFE2E_CERT_DIR is not set}:/etc/nginx/certs:ro
+      # Ui/nginx.conf with one number changed by run.sh: the sign-in limit per address (all "counters" share one here).
+      - ${CFE2E_NGINX_CONF:?CFE2E_NGINX_CONF is not set}:/etc/nginx/templates/default.conf.template:ro
     ports: !override
       # Loopback only: the test's NGINX is never reachable from the network.
       - "127.0.0.1:${UI_PORT:?}:80"

@@ -1,18 +1,23 @@
 // The design system's cf-rate chips (docs/design-system AppShell). Domain styles, so they live in the app.
-// The chips are the first thing to give way when the bar is narrow: they may shrink (and clip), the rest of the
+// The chips are the first thing to give way when the bar is narrow: those without room are hidden, the rest of the
 // bar may not; below 1280 px the units go, below 1100 px the purity labels too.
 :host {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 1000 auto; // flexbox shares missing room by these weights: the chips give up practically all of it
   min-width: 0;
   overflow: hidden;
 }
 
+// A chip shows whole or not at all: half a number (₹1,05,10 of ₹1,05,102.50) would be read as a rate. A chip without
+// room wraps onto a second line, and the fixed height hides that line.
 .app-rates {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  height: 28px;
+  overflow: hidden;
 }
 
 .app-rate {
@@ -45,6 +50,7 @@
 .app-rate--stale .app-rate__value { opacity: 0.7; }
 
 .app-rates__asof {
+  order: -1; // first, so that the time of an old number is never the part without room
   flex: none;
   font: 500 12px/16px var(--font-sans);
   color: var(--cf-on-shell-muted);

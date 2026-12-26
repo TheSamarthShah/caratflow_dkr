@@ -41,3 +41,11 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.
+
+## On GitHub
+
+`.github/workflows/e2e.yml` runs the same script on every push to main, on branches named `e2e/...`, and by hand (Actions, Browser tests, Run workflow).
+After a failure its screenshots, traces and log are kept there for 7 days (`e2e-results`).
+
+One difference from production: `run.sh` raises NGINX's limit of sign-in requests per address in a copy of `Ui/nginx.conf`, because all the
+counters of the tests share one address and a fast machine signs in more often than one a second.

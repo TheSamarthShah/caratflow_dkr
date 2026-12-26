@@ -1,4 +1,3 @@
-using Dapper;
 using System.Net;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Constants;
@@ -98,12 +97,7 @@ public sealed class LoginLockoutTests(PostgresFixture db) : IAsyncLifetime
         var ip = NewIp();
         var (real, all) = (_app.PasswordChecks.Real, _app.PasswordChecks.All);
 
-        // 40 in flight at a time: the test database allows 100 connections, and each attempt holds two.
-        await using var diag = db.OpenControl(); // DIAG
-        await diag.OpenAsync();
-        async Task Note(string when) => await File.AppendAllTextAsync("/tmp/diag.txt", when + ": " + string.Join("; ",
-            await diag.QueryAsync<string>("SELECT coalesce(datname,'-') || '/' || coalesce(usename,'-') || ' ' || state || ' ' || count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' GROUP BY datname, usename, state ORDER BY count(*) DESC")) + "\n");
-        await Note("before");
+        // 40 in flight at a time: enough to race for the 10 allowed tries (an attempt holds one connection at a time).
         using var gate = new SemaphoreSlim(40);
         var answers = await Task.WhenAll(Enumerable.Range(0, 100).Select(async _ =>
         {
@@ -112,7 +106,6 @@ public sealed class LoginLockoutTests(PostgresFixture db) : IAsyncLifetime
             finally { gate.Release(); }
         }));
 
-        await Note("after " + answers.Count(x => x != HttpStatusCode.Unauthorized) + " bad"); // DIAG
         Assert.All(answers, a => Assert.Equal(HttpStatusCode.Unauthorized, a));
         Assert.Equal(LoginThrottlePolicy.LoginIp.BlockAfter, _app.PasswordChecks.Real - real);
         // Blocked now: even the right password is not tried, and the answer is the same 401.

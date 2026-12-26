@@ -166,6 +166,12 @@ CFCI2_HTTP_PORT=$HTTP_PORT CFCI2_HTTPS_PORT=$HTTPS_PORT CFCI2_SUBNET=$SUBNET CFC
     CFCI2_CLIENT_CODE=$CLIENT bash "$repo/ops/ci/make-env.sh" "$repo/.env.example" "$ENVF"
 sed -i 's/^POSTGRES_USER=.*/POSTGRES_USER=cfe2e_owner/' "$ENVF"
 echo "CFE2E_CERT_DIR=$CERT_DIR" >> "$ENVF"
+# The production limit is one sign-in request a second per address. Here some thirty people sign in from one address within
+# three minutes, and a fast machine ran into it (429). Only that number is changed, in a copy.
+NGINX_CONF="$WORK/nginx.conf"
+sed 's/zone=auth:10m rate=60r\/m;/zone=auth:10m rate=6000r\/m;/' "$repo/Ui/nginx.conf" > "$NGINX_CONF"
+grep -q 'rate=6000r/m;' "$NGINX_CONF" || fail "the sign-in limit was not found in Ui/nginx.conf"
+echo "CFE2E_NGINX_CONF=$NGINX_CONF" >> "$ENVF"
 while IFS='=' read -r name _; do [[ -n "$name" ]] && unset "$name"; done < "$ENVF"
 openssl rand -hex 16 > "$WORK/owner.pw"
 mkdir "$CERT_DIR" && chmod 700 "$CERT_DIR"
@@ -176,7 +182,7 @@ ok "throwaway env file, owner password and certificate in $WORK"
 
 # --- Collisions: checked BEFORE anything is created. -------------------------------------------------------------
 dc config --format json > "$WORK/config.json" 2> "$WORK/config.err" || { cat "$WORK/config.err"; fail "docker compose config failed"; }
-helper check-config "$WORK/config.json" "$CERT_DIR" > "$WORK/names.txt" || exit 3
+helper check-config "$WORK/config.json" "$CERT_DIR" "$NGINX_CONF" > "$WORK/names.txt" || exit 3
 collisions=()
 while read -r kind name; do
     case "$kind" in

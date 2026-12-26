@@ -1,5 +1,5 @@
 // Helpers for ops/e2e/run.sh: Node only, no packages.
-//   node e2e-helpers.mjs check-config <compose-config.json> <cert dir>   merged config is all cfe2e; prints the names to check
+//   node e2e-helpers.mjs check-config <compose-config.json> <allowed bind mount> ... merged config is all cfe2e; prints the names to check
 //   node e2e-helpers.mjs redact <env file> [extra secret ...]             stdin → stdout with every secret value hidden
 //   node e2e-helpers.mjs overlaps <cidr> <cidr> ...                       exit 0 if the first overlaps any other, else 1
 //   node e2e-helpers.mjs status <url> <ca cert.pem>                        prints the HTTP status (000 = no answer), TLS checked
@@ -11,7 +11,7 @@ const PREFIX = 'cfe2e';
 const [cmd, ...args] = process.argv.slice(2);
 const fail = (msg) => { console.error(`e2e-helpers: ${msg}`); process.exit(1); };
 
-function checkConfig(file, certDir) {
+function checkConfig(file, ...allowedBinds) {
   const cfg = JSON.parse(readFileSync(file, 'utf8'));
   const problems = [];
   const names = [];
@@ -32,7 +32,7 @@ function checkConfig(file, certDir) {
     for (const v of s.volumes ?? []) {
       if (v.type === 'bind') {
         const norm = (x) => String(x).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-        if (norm(v.source) !== norm(certDir)) problems.push(`${svc}: unexpected bind mount ${v.source}`);
+        if (!allowedBinds.some((b) => norm(v.source) === norm(b))) problems.push(`${svc}: unexpected bind mount ${v.source}`);
       } else if (v.type === 'volume' && cfg.volumes?.[v.source]?.name !== `${PREFIX}_${v.source}`) {
         problems.push(`${svc}: volume ${v.source} is not named ${PREFIX}_${v.source}`);
       }
@@ -96,7 +96,7 @@ function status(url, caFile) {
 }
 
 switch (cmd) {
-  case 'check-config': checkConfig(args[0], args[1]); break;
+  case 'check-config': checkConfig(...args); break;
   case 'redact': redact(args[0], args.slice(1)); break;
   case 'overlaps': overlaps(args[0], args.slice(1)); break;
   case 'status': status(args[0], args[1]); break;

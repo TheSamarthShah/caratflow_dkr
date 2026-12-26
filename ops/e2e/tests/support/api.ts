@@ -11,6 +11,7 @@ export class Api {
   static async signIn(login: string, password: string): Promise<Api> {
     const ctx = await request.newContext({ baseURL: env.baseUrl, ignoreHTTPSErrors: true });
     const res = await ctx.post('/api/auth/login', { data: { loginName: login, password } });
+    if (res.status() === 429) throw new Error(`sign-in of ${login}: 429, the request limit of NGINX`); // an HTML page, not JSON
     const body = await res.json();
     if (!res.ok()) throw new Error(`sign-in of ${login} failed (${res.status()}): ${JSON.stringify(body.messages ?? body)}`);
     return new Api(ctx, body.data.accessToken, login);

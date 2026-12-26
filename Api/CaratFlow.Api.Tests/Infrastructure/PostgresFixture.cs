@@ -33,6 +33,10 @@ public sealed class PostgresFixture : IAsyncLifetime
     // A random owner password, so tests can assert that no message ever contains it (the default equals the user name).
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18-alpine")
         .WithPassword("Own" + Guid.NewGuid().ToString("N"))
+        // The default is 100, 3 of them kept for the superuser. Every test host keeps its own connection pools, and pools
+        // hold idle connections for minutes: a full run was measured at 97 of the 97 the app role may use, so one more
+        // gave a 500 now and then.
+        .WithCommand("-c", "max_connections=300")
         .Build();
 
     /// <summary>OWNER login (the container's superuser): migrations, the CLI, and raw-SQL test setup.</summary>
@@ -106,8 +110,6 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await App.DisposeAsync();
-        var (o, e) = await _container.GetLogsAsync(); // DIAG
-        await File.AppendAllTextAsync("/tmp/diag.txt", string.Join('\n', (o + e).Split('\n').Where(l => l.Contains("FATAL") || l.Contains("deadlock"))) + "\nend\n");
         await _container.DisposeAsync();
     }
 

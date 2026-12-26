@@ -13,11 +13,15 @@
   color: inherit;
   text-decoration: none;
   margin-right: var(--cf-space-3);
+  flex: none;
 }
 
+// A button keeps its width: "Sign out" in Hindi went onto two lines and out of the bar when the chips took the room.
 .app-topbar__btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  white-space: nowrap;
   gap: var(--cf-space-1);
   height: 30px;
   padding: 0 var(--cf-space-2);
@@ -33,12 +37,17 @@
 
 .app-topbar__kbd { opacity: 0.8; }
 
-// Right-aligned next to the user; the chips shrink first when the bar is narrow (see rate-chips.scss).
+// Right-aligned next to the user; the chips shrink first when the bar is narrow (see rate-chips.scss), then a long
+// name is cut off. min-width: 0 lets a flex item become narrower than its text; without it the bar would overflow.
 .app-topbar__rates { margin-left: auto; }
+.cf-topbar__end { min-width: 0; }
 .app-topbar__rates + .cf-topbar__end { margin-left: 0; }
 
 .app-topbar__user {
   display: inline-flex;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   align-items: center;
   gap: var(--cf-space-1);
   color: var(--cf-on-shell-muted);
