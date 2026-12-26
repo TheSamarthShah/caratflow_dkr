@@ -9,7 +9,7 @@ export type SummarySection = 'ATTENTION' | 'LATE' | 'DAY';
 
 /** Where a line leads (C# SummaryLink). `from`..`to`: the days the list behind it is opened for. */
 export interface SummaryLink {
-  kind: 'BILL' | 'BILLS' | 'VOIDS' | 'ESTIMATES' | 'COUNT' | 'CASH_DAY' | 'CASH_DAYS' | 'SUMMARY';
+  kind: 'BILL' | 'BILLS' | 'VOIDS' | 'ESTIMATES' | 'COUNT' | 'CASH_DAY' | 'CASH_DAYS' | 'SUMMARY' | 'RECEIPT' | 'OWING';
   from: string;
   to: string;
   id: number | null;

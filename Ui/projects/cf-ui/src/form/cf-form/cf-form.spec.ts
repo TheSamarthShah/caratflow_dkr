@@ -181,6 +181,10 @@ describe('cf-form', () => {
     expect(text('grossWt')).toBe('10.255');
     expect(text('purity')).toBe('22K');
     expect(text('partyId')).toBe('Acme'); // the lookup shows its display field, not the id 3
+    // A name stands left, although the lookup stores a number; a weight stands right.
+    const align = (name: string) => field(name)!.querySelector<HTMLElement>('.cf-input__value')!.style.justifyContent;
+    expect([align('partyId'), align('grossWt')]).toEqual(['', 'flex-end']);
+    expect(field('partyId')!.querySelector('.cf-input--num')).toBeNull();
     expect(field('partyName')).toBeNull(); // hidden stays hidden
   });
 

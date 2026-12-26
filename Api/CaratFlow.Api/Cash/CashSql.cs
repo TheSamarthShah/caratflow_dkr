@@ -17,6 +17,9 @@ public static class CashSql
     private static string Refunded(string from, string to) =>
         DrawerSums.Refunded(Bills, $"r.refunded_on BETWEEN {from}::date AND {to}::date");
 
+    private static string Receipts(string from, string to) =>
+        DrawerSums.Receipts(DrawerSums.BranchReceipts, $"rc.receipt_date BETWEEN {from}::date AND {to}::date");
+
     /// <summary>
     /// Entries of a range. Money taken out AT a closing (closing_id) is left out everywhere, also from late cash: the
     /// closing already took it off what it carried forward.
@@ -28,25 +31,32 @@ public static class CashSql
         WHERE branch_id = @cf_branch AND closing_id IS NULL AND business_day BETWEEN {from}::date AND {to}::date
         """;
 
-    private static string Mode(string cte, string mode) => $"""COALESCE((SELECT "Amount" FROM {cte} WHERE "Mode" = '{mode}'), 0)""";
+    private static string Mode(string cte, string mode, string column = "Amount") =>
+        $"""COALESCE((SELECT "{column}" FROM {cte} WHERE "Mode" = '{mode}'), 0)""";
+
+    /// <summary>One mode without cash: bills, refunds and receipts together, as the machine's slip or the bank shows it.</summary>
+    private static string Total(string mode) =>
+        $"{Mode("rec", mode)} - {Mode("ref", mode)} + {Mode("rcp", mode, "In")} - {Mode("rcp", mode, "Out")}";
 
     /// <summary>
     /// The CTEs that end in <c>parts</c>: one row with every part of the expected amount and the rows it saw. Used in ONE
     /// statement, so it is one snapshot: as the count's <c>INSERT .. SELECT</c>, or to compare a count with now.
     /// <para>
-    /// Late cash = the previous closing's days summed again now, minus what its count stored: a bill, a void or an entry dated
+    /// Late cash = the previous closing's days summed again now, minus what its count stored: a bill, a void, a receipt or an entry dated
     /// a day that was already counted. It is final once that day is over, because every date is the day of the write.
     /// </para>
     /// </summary>
     private static readonly string Parts = $"""
         rec AS ({Received("@d_from", "@d_to")}),
         ref AS ({Refunded("@d_from", "@d_to")}),
+        rcp AS ({Receipts("@d_from", "@d_to")}),
         mv AS ({Entries("@d_from", "@d_to")}),
         prec AS ({Received("@p_from", "@p_to")}),
         pref AS ({Refunded("@p_from", "@p_to")}),
+        prcp AS ({Receipts("@p_from", "@p_to")}),
         pmv AS ({Entries("@p_from", "@p_to")}),
         prev AS (
-            SELECT k.bills_cash, k.refunds_cash, k.other_in, k.other_out, cl.carried_forward
+            SELECT k.bills_cash, k.refunds_cash, k.receipts_in, k.receipts_out, k.other_in, k.other_out, cl.carried_forward
             FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
             WHERE cl.id = @prev::bigint AND cl.branch_id = @cf_branch),
         parts AS (
@@ -54,21 +64,26 @@ public static class CashSql
                    CASE WHEN EXISTS (SELECT 1 FROM prev) THEN
                          ({Mode("prec", "CASH")} - (SELECT bills_cash FROM prev))
                        - ({Mode("pref", "CASH")} - (SELECT refunds_cash FROM prev))
+                       + ({Mode("prcp", "CASH", "In")} - (SELECT receipts_in FROM prev))
+                       - ({Mode("prcp", "CASH", "Out")} - (SELECT receipts_out FROM prev))
                        + ((SELECT amt_in FROM pmv) - (SELECT other_in FROM prev))
                        - ((SELECT amt_out FROM pmv) - (SELECT other_out FROM prev))
                    ELSE 0 END AS late,
                    {Mode("rec", "CASH")} AS bills_cash,
                    {Mode("ref", "CASH")} AS refunds_cash,
+                   {Mode("rcp", "CASH", "In")} AS receipts_in,
+                   {Mode("rcp", "CASH", "Out")} AS receipts_out,
                    (SELECT amt_in FROM mv) AS other_in,
                    (SELECT amt_out FROM mv) AS other_out,
-                   {Mode("rec", "CARD")} - {Mode("ref", "CARD")} AS card_total,
-                   {Mode("rec", "UPI")} - {Mode("ref", "UPI")} AS upi_total,
-                   {Mode("rec", "BANK")} - {Mode("ref", "BANK")} AS bank_total,
-                   {Mode("rec", "CHEQUE")} - {Mode("ref", "CHEQUE")} AS cheque_total,
+                   {Total("CARD")} AS card_total,
+                   {Total("UPI")} AS upi_total,
+                   {Total("BANK")} AS bank_total,
+                   {Total("CHEQUE")} AS cheque_total,
                    (SELECT count(DISTINCT i.id)::int FROM sales.invoice i JOIN sales.invoice_payment pm ON pm.invoice_id = i.id
                     WHERE {Bills} AND pm.mode = 'CASH' AND i.invoice_date BETWEEN @d_from::date AND @d_to::date) AS bills_seen,
                    (SELECT count(*)::int FROM sales.invoice_refund r JOIN sales.invoice i ON i.id = r.invoice_id
                     WHERE {Bills} AND r.mode = 'CASH' AND r.refunded_on BETWEEN @d_from::date AND @d_to::date) AS refunds_seen,
+                   {Mode("rcp", "CASH", "Count")} AS receipts_seen,
                    (SELECT n FROM mv) AS entries_seen)
         """;
 
@@ -76,13 +91,15 @@ public static class CashSql
     public static readonly string InsertCount = $"""
         WITH {Parts}
         INSERT INTO cash.count (branch_id, business_day, count_no, count_key, notes_500, notes_200, notes_100, notes_50, notes_20,
-                                notes_10, coins, prev_closing_id, from_day, opening, late, bills_cash, refunds_cash, other_in,
-                                other_out, expected, bills_seen, refunds_seen, entries_seen, card_total, upi_total, bank_total,
+                                notes_10, coins, prev_closing_id, from_day, opening, late, bills_cash, refunds_cash,
+                                receipts_in, receipts_out, other_in,
+                                other_out, expected, bills_seen, refunds_seen, receipts_seen, entries_seen, card_total, upi_total, bank_total,
                                 cheque_total, card_slip, upi_slip)
         SELECT @cf_branch, @d_to::date, @CountNo, @CountKey, @Notes500, @Notes200, @Notes100, @Notes50, @Notes20, @Notes10, @Coins,
-               @prev::bigint, @d_from::date, p.opening, p.late, p.bills_cash, p.refunds_cash, p.other_in, p.other_out,
-               p.opening + p.late + p.bills_cash - p.refunds_cash + p.other_in - p.other_out,
-               p.bills_seen, p.refunds_seen, p.entries_seen, p.card_total, p.upi_total, p.bank_total, p.cheque_total,
+               @prev::bigint, @d_from::date, p.opening, p.late, p.bills_cash, p.refunds_cash,
+               p.receipts_in, p.receipts_out, p.other_in, p.other_out,
+               p.opening + p.late + p.bills_cash - p.refunds_cash + p.receipts_in - p.receipts_out + p.other_in - p.other_out,
+               p.bills_seen, p.refunds_seen, p.receipts_seen, p.entries_seen, p.card_total, p.upi_total, p.bank_total, p.cheque_total,
                @CardSlip, @UpiSlip
         FROM parts p
         RETURNING id
@@ -91,7 +108,7 @@ public static class CashSql
     /// <summary>The rows a count's range holds now, to say what came after the count.</summary>
     public static readonly string SeenNow = $"""
         WITH {Parts}
-        SELECT bills_seen AS "Bills", refunds_seen AS "Refunds", entries_seen AS "Entries" FROM parts
+        SELECT bills_seen AS "Bills", refunds_seen AS "Refunds", entries_seen AS "Entries", receipts_seen AS "Receipts" FROM parts
         """;
 
     /// <summary>Does <c>@from</c>..<c>@to</c> hold a day no closing covers? Closings' ranges never overlap (each starts the day
@@ -118,10 +135,11 @@ public static class CashSql
         k.from_day AS "FromDay", k.prev_closing_id AS "PrevClosingId",
         (SELECT pc.business_day FROM cash.closing pc WHERE pc.id = k.prev_closing_id) AS "PrevDay",
         k.opening AS "Opening", k.late AS "Late", k.bills_cash AS "BillsCash", k.refunds_cash AS "RefundsCash",
+        k.receipts_in AS "ReceiptsIn", k.receipts_out AS "ReceiptsOut",
         k.other_in AS "OtherIn", k.other_out AS "OtherOut", k.expected AS "Expected", k.difference AS "Difference",
         k.card_total AS "CardTotal", k.upi_total AS "UpiTotal", k.bank_total AS "BankTotal", k.cheque_total AS "ChequeTotal",
         k.card_slip AS "CardSlip", k.upi_slip AS "UpiSlip",
-        k.bills_seen AS "BillsSeen", k.refunds_seen AS "RefundsSeen", k.entries_seen AS "EntriesSeen",
+        k.bills_seen AS "BillsSeen", k.refunds_seen AS "RefundsSeen", k.entries_seen AS "EntriesSeen", k.receipts_seen AS "ReceiptsSeen",
         k.created_at AS "CreatedAt", (SELECT u.full_name FROM core.users u WHERE u.id = k.created_by) AS "CreatedBy"
         """;
 

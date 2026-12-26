@@ -8,6 +8,7 @@ using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Core.Purities;
 using CaratFlow.Api.Inventory.Tags;
+using CaratFlow.Api.Ledger;
 using CaratFlow.Api.Sales.Billing;
 using Npgsql;
 
@@ -20,7 +21,8 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// </summary>
 [Scoped]
 public sealed class InvoiceService(
-    InvoiceRepository invoices, InvoicePricer pricer, TagQueries tags, TransactionRunner transactions, IClientContext context, TimeProvider clock)
+    InvoiceRepository invoices, InvoicePricer pricer, TagQueries tags, TransactionRunner transactions, IClientDb db, IClientContext context,
+    TimeProvider clock)
 {
     /// <summary>Far above any real bill; keeps one request's work (and the SMALLINT line numbers) bounded.</summary>
     private const int MaxRows = 500;
@@ -139,6 +141,13 @@ public sealed class InvoiceService(
         var bill = await invoices.GetStoredAsync(id, context.BranchId, clock.TodayIst(), ct);
         if (bill is null) AppErrors.NotFound(MessageCodes.NotFound, new { Id = id });
         return bill;
+    }
+
+    public async Task<BillOnAccount?> OnAccountAsync(long id, CancellationToken ct)
+    {
+        var bill = await GetAsync(id, ct); // this branch's (D2)
+        await using var conn = await db.OpenAsync(ct);
+        return await AccountService.OfBillAsync(bill, clock.TodayIst(), conn, null, ct);
     }
 
     public Task<PagedResult<DraftListItem>> ListDraftsAsync(GridQueryRequest query, CancellationToken ct) =>
@@ -282,7 +291,8 @@ public sealed class InvoiceService(
         errors.ThrowIfAny();
 
         return new PricingInput(
-            lines.Select(l => new ScannedLine(l.TagId!.Value, l.TagRowVersion!.Value, l.DiscountAmount ?? 0)).ToList(), metals, paid);
+            lines.Select(l => new ScannedLine(l.TagId!.Value, l.TagRowVersion!.Value, l.DiscountAmount ?? 0)).ToList(), metals, paid,
+            request.RestOnUdhaar);
     }
 
     /// <summary>A missing list is empty; JSON <c>[null]</c> and an absurd number of rows are refused.</summary>

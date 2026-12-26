@@ -36,6 +36,18 @@ export const Permission = {
   cashView: 'cash.view',
   /** Taken to the bank or by the owner, also at closing: OWNER, ADMIN, MANAGER. */
   cashTakeOut: 'cash.takeOut',
+  /** One customer's account, looked up by name or phone (D24): everyone who bills, and AUDITOR. */
+  udhaarView: 'udhaar.view',
+  /** The list of all who owe, with phone numbers: OWNER, ADMIN, MANAGER, AUDITOR. */
+  udhaarList: 'udhaar.list',
+  /** Leave the rest of a bill on the customer's account: OWNER, ADMIN, MANAGER, CASHIER. */
+  udhaarGive: 'udhaar.give',
+  /** Take a customer's money and write a receipt: OWNER, ADMIN, MANAGER, CASHIER. */
+  udhaarReceive: 'udhaar.receive',
+  /** Correct a receipt, and pay a customer's credit back: OWNER, ADMIN, MANAGER. */
+  udhaarCorrect: 'udhaar.correct',
+  /** What a customer owed before CaratFlow: OWNER, ADMIN. */
+  udhaarOpening: 'udhaar.opening',
   /** The evening summaries of this branch (D23): OWNER, ADMIN. */
   summaryView: 'summary.view',
   /** Their time, sending and the owner's phone: OWNER. */

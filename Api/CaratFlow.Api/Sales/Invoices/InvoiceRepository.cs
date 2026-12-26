@@ -26,7 +26,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     [
         "invoice_date", "party_id", "cust_name", "cust_phone", "cust_address", "cust_state_code", "cust_gstin", "is_inter_state",
         "tax_rule_version", "taxable_total", "cgst_total", "sgst_total", "igst_total", "invoice_total", "old_gold_total",
-        "round_off", "net_payable", "paid_total",
+        "round_off", "net_payable", "paid_total", "rest_on_udhaar",
     ];
 
     protected override string TableName => "sales.invoice";
@@ -67,6 +67,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
         round_off = i.RoundOff,
         net_payable = i.NetPayable,
         paid_total = i.PaidTotal,
+        rest_on_udhaar = i.RestOnUdhaar,
     };
 
     // ---- draft writes (inside the caller's transaction) ------------------------------------------------------
@@ -205,10 +206,18 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     /// on that bill is subtracted (a UPI bill refunded in cash took no cash in), and only refunds of bills dated
     /// <paramref name="day"/>, made on that day: refunding yesterday's bill must not make room for more cash today.
     /// </para>
+    /// <para>
+    /// Receipts (D24) count with the bills. A corrected one never happened, so it comes off the day it was DATED, whenever it
+    /// was corrected. Credit paid back takes nothing off: the cash did come in.
+    /// </para>
     /// </summary>
     public static Task<decimal> CashTakenAsync(long? partyId, string? phone, DateOnly day, ClientWriteScope scope, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<decimal>(new CommandDefinition("""
             SELECT COALESCE(sum(b.paid - LEAST(b.refunded, b.paid)), 0)
+                   + (SELECT COALESCE(sum(c.amount), 0) FROM ledger.receipt c
+                      WHERE c.receipt_date = @Day AND c.mode = 'CASH' AND c.direction = 'IN' AND c.corrects_id IS NULL
+                        AND (c.party_id = @PartyId OR c.party_phone = ANY(@Phones))
+                        AND NOT EXISTS (SELECT 1 FROM ledger.receipt x WHERE x.corrects_id = c.id))
             FROM (
                 SELECT (SELECT COALESCE(sum(p.amount), 0) FROM sales.invoice_payment p
                         WHERE p.invoice_id = i.id AND p.mode = 'CASH') AS paid,
@@ -353,6 +362,7 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
             Void = voided,
             EstimateId = h.EstimateId,
             EstimateNo = h.EstimateNo,
+            RestOnUdhaar = h.RestOnUdhaar,
         };
     }
 

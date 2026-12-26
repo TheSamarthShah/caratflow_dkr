@@ -53,7 +53,7 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
             """, new { P = _purity });
         _taxRule = await conn.ExecuteScalarAsync<long>("SELECT id FROM core.tax_rules WHERE code = 'GST_3_JEWELLERY'");
         _party = await conn.ExecuteScalarAsync<long>(
-            "INSERT INTO core.parties (party_code, name, is_customer) VALUES (@C, 'Test customer', TRUE) RETURNING id", new { C = $"IU{code}" });
+            "INSERT INTO core.parties (party_code, name, is_customer, credit_limit_inr) VALUES (@C, 'Test customer', TRUE, 500) RETURNING id", new { C = $"IU{code}" });
     }
 
     public async Task DisposeAsync() => await _appFactory.DisposeAsync();
@@ -113,7 +113,17 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
         await AssertRefusedAsync(() => PostAsync(new Bill { Tag = tag, Unpaid = 100m }),
             PostgresErrorMap.InvoiceIncomplete, MessageCodes.InvoiceIncomplete, 422);
 
-        await PostAsync(new Bill { Tag = tag, Unpaid = 100m, PartyId = _party }); // the party is the only difference
+        // Migration 124 (D24): and its row on the customer's account, of exactly this amount, asked for by the counter.
+        foreach (var wrong in new[]
+                 {
+                     new Bill { Tag = tag, Unpaid = 100m, PartyId = _party },
+                     new Bill { Tag = tag, Unpaid = 100m, PartyId = _party, Udhaar = true, OnAccount = 99m },
+                     new Bill { Tag = tag, Unpaid = 100m, PartyId = _party, Udhaar = false, OnAccount = 100m },
+                     new Bill { Tag = tag, Unpaid = 0m, PartyId = _party, Udhaar = true, OnAccount = 100m }, // paid, and still a debt
+                 })
+            await AssertRefusedAsync(() => PostAsync(wrong), PostgresErrorMap.InvoiceIncomplete, MessageCodes.InvoiceIncomplete, 422);
+
+        await PostAsync(new Bill { Tag = tag, Unpaid = 100m, PartyId = _party, Udhaar = true, OnAccount = 100m });
     }
 
     [Fact]
@@ -398,6 +408,8 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
         public long? PartyId { get; init; }
         public int FiscalYear { get; init; } = 2026;
         public string YearInNumber { get; init; } = "2627";
+        public bool Udhaar { get; init; }
+        public decimal? OnAccount { get; init; }
     }
 
     /// <summary>Just enough maths for a valid line. NOT the bill rules: those belong to BillCalculator (B1).</summary>
@@ -435,12 +447,12 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
         // 1. The header as DRAFT, then everything under it: the D6 guard refuses lines under a POSTED header.
         var id = await conn.ExecuteScalarAsync<long>("""
             INSERT INTO sales.invoice (branch_id, invoice_date, party_id, cust_state_code, is_inter_state, tax_rule_version,
-                                       taxable_total, cgst_total, sgst_total, invoice_total, old_gold_total, round_off, net_payable, paid_total)
-            VALUES (@Branch, @BillDate, @PartyId, '24', FALSE, 'test', @Taxable, @Gst, @Gst, @Total, @OldGold, @RoundOff, @Net, @Paid)
+                                       taxable_total, cgst_total, sgst_total, invoice_total, old_gold_total, round_off, net_payable, paid_total, rest_on_udhaar)
+            VALUES (@Branch, @BillDate, @PartyId, '24', FALSE, 'test', @Taxable, @Gst, @Gst, @Total, @OldGold, @RoundOff, @Net, @Paid, @Udhaar)
             RETURNING id
             """, new
         {
-            Branch = _branch, BillDate, bill.PartyId, line.Gst, Net = net, RoundOff = net - beforeRounding,
+            Branch = _branch, BillDate, bill.PartyId, bill.Udhaar, line.Gst, Net = net, RoundOff = net - beforeRounding,
             Taxable = line.Taxable + Off("taxable_total"), Total = line.Total + Off("taxable_total"), // ck_invoice_total ties the two
             OldGold = oldGold + Off("old_gold_total"), Paid = paid + Off("paid_total"),
         }, tx);
@@ -463,6 +475,14 @@ public sealed class SalesInvoiceTests(PostgresFixture db) : IAsyncLifetime
             RETURNING last_no
             """, new { Branch = _branch, fiscalYear }, tx);
         var number = _numberTaken = $"{_invoicePrefix}/{bill.YearInNumber}/{no:D6}";
+
+        if (bill.OnAccount is { } owed)
+        {
+            await conn.ExecuteAsync("""
+                INSERT INTO ledger.account_entry (party_id, branch_id, business_day, kind, amount, invoice_id)
+                VALUES (@PartyId, @Branch, @BillDate, 'BILL', @owed, @id)
+                """, new { bill.PartyId, Branch = _branch, BillDate, owed, id }, tx);
+        }
 
         // 4. The status LAST. The deferred check then runs at COMMIT.
         await conn.ExecuteAsync("UPDATE sales.invoice SET status = 'POSTED', invoice_no = @number, fiscal_year = @fiscalYear WHERE id = @id",

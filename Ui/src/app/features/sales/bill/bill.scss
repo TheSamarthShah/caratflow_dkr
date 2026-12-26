@@ -42,6 +42,11 @@
 .bill-rail__due { font-weight: 600; color: var(--cf-error); }
 .bill-rail__empty { margin: 0; color: var(--cf-ink-muted); }
 
+.bill-account { border-top: 1px solid var(--cf-line, currentColor); }
+p.bill-account { padding: var(--cf-space-2) var(--cf-space-3); }
+.bill-udhaar { margin: 0 var(--cf-space-3) var(--cf-space-2); gap: var(--cf-space-2); justify-content: center; }
+.bill-prompt__udhaar { font-weight: 700; }
+
 .bill-prompt { padding: var(--cf-space-4); border-color: var(--cf-primary); outline: none; }
 .bill-prompt__title { margin: 0 0 var(--cf-space-2); font: 700 22px/28px var(--font-sans); }
 .bill-prompt__detail { margin: 0 0 var(--cf-space-1); font: 500 14px/20px var(--font-sans); }

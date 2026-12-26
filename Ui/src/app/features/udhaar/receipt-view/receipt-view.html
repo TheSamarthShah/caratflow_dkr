@@ -1,0 +1,91 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'RECEIPT_TITLE' | msg }}</h2>
+  @if (view(); as v) { <span class="cf-screenbar__doc">{{ v.no }}</span> }
+  <div class="cf-screenbar__actions">
+    @if (canCorrect()) {
+      <button type="button" class="cf-btn cf-btn--danger" data-cf-action="correct" (click)="registry.run('correct')">
+        {{ 'RECEIPT_CORRECT' | msg }}<kbd class="cf-kbd">{{ keys.correct }}</kbd>
+      </button>
+    }
+    @if (mayReceive) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="nextReceipt" [disabled]="correcting()" (click)="registry.run('nextReceipt')">
+        {{ 'RECEIPT_NEXT' | msg }}<kbd class="cf-kbd">{{ cfKeys.newRecord[0] }}</kbd>
+      </button>
+    }
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="!receipt() || printing()" (click)="registry.run('print')">
+      <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'BILL_PRINT' | msg }}<kbd class="cf-kbd">{{ keys.print }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="urec-work">
+  @if (notice(); as text) { <cf-banner kind="error" data-cf-field="receipt.different">{{ text }}</cf-banner> }
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="receipt.error">{{ text }}</cf-banner> }
+
+  @if (correcting()) {
+    <section class="cf-panel" data-cf-part="correctReceipt" [attr.inert]="busy() ? '' : null">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'RECEIPT_CORRECT' | msg }}</h3></header>
+      <div class="cf-panel__body">
+        <p class="urec-hint">{{ 'RECEIPT_CORRECT_HINT' | msg }}</p>
+        <div [attr.inert]="lost() ? '' : null">
+          <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [(value)]="note" [messages]="noteMessages()" />
+        </div>
+        <div class="urec-keys">
+          <button type="button" class="cf-btn cf-btn--danger" data-cf-action="sendCorrection" [disabled]="busy()" (click)="registry.run('sendCorrection')">
+            {{ 'RECEIPT_CORRECT' | msg }}<kbd class="cf-kbd">{{ keys.send }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelCorrection" [disabled]="busy() || lost()" (click)="registry.run('cancelCorrection')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (view(); as v) {
+    <!-- The page is the paper: Ctrl+P prints exactly this on A5 (print-node.ts). -->
+    <article #paper class="cf-panel urec-paper" data-cf-part="receiptPaper">
+      <header class="urec-head">
+        <div>
+          <div class="urec-shop">{{ v.seller.name }}</div>
+          <div class="urec-address">{{ v.seller.address }}</div>
+          @if (v.seller.phone) { <div>{{ 'PRINT_PHONE' | msg }} {{ v.seller.phone }}</div> }
+          @if (v.seller.gstin) { <div>{{ 'PRINT_GSTIN' | msg }} {{ v.seller.gstin }}</div> }
+        </div>
+        <div class="urec-meta">
+          <div class="urec-title" data-cf-field="receipt.title">{{ v.title | msg }}</div>
+          <div data-cf-field="receipt.no"><strong>{{ v.no }}</strong></div>
+          <div>{{ 'PRINT_DATE' | msg }} {{ v.date }}</div>
+        </div>
+      </header>
+      @if (v.correctsNo) { <p class="urec-band" data-cf-field="receipt.corrects">{{ 'RECEIPT_CORRECTS' | msg: { no: v.correctsNo } }}</p> }
+      @if (v.correctedByNo) { <p class="urec-band" data-cf-field="receipt.correctedBy">{{ 'RECEIPT_CORRECTED_BY' | msg: { no: v.correctedByNo } }}</p> }
+
+      <p class="urec-line">{{ v.line | msg }} <strong data-cf-field="receipt.customer">{{ v.name }}</strong> @if (v.phone) { · {{ v.phone }} }</p>
+      <p class="urec-amount"><strong data-cf-field="receipt.amount">₹ {{ v.amount }}</strong>
+        <span>{{ v.mode | msg }}@if (v.reference) { ({{ v.reference }})}</span></p>
+      <p class="urec-line" data-cf-field="receipt.words">{{ v.words }}</p>
+
+      @if (v.parts.length) {
+        <div class="urec-bills" [class.urec-bills--two]="v.parts.length > 6"><table class="urec-parts" data-cf-field="receipt.parts">
+          <tbody>
+            @for (p of v.parts; track p.id) { <tr><th>{{ p.doc }}</th><td>{{ p.since }}</td><td class="num">{{ p.amount }}</td></tr> }
+          </tbody>
+        </table></div>
+      }
+      @if (v.note) { <p class="urec-line" data-cf-field="receipt.note">{{ 'RECEIPT_NOTE' | msg }}: {{ v.note }}</p> }
+      <!-- Never a signature alone on a second page: it stays with the balance and the receipt's number. -->
+      <div class="urec-end">
+      <p class="urec-balance" data-cf-field="receipt.balance">{{ 'RECEIPT_BALANCE_AFTER' | msg: { balance: v.balance } }}</p>
+
+      <footer class="urec-sign">
+        <span>{{ 'PRINT_CUSTOMER_SIGNATURE' | msg }}</span>
+        <span>{{ 'PRINT_FOR' | msg: { name: v.seller.legalName || v.seller.name } }}<br />{{ v.no }} · {{ v.by }} · {{ v.at }}</span>
+      </footer>
+      </div>
+    </article>
+    <a class="urec-hint" [routerLink]="['/udhaar/account', receipt()!.partyId]" data-cf-action="account">{{ 'ACCOUNT_TITLE' | msg }} <kbd class="cf-kbd">{{ keys.account }}</kbd></a>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

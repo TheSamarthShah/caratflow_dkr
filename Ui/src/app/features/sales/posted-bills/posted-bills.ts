@@ -29,6 +29,8 @@ export interface PostedBillRow {
   netPayable: number;
   paymentModes: string | null;
   status: 'POSTED' | 'VOID';
+  /** Still to be paid of a bill with a rest on udhaar, today (D24). Null: nothing is, or this user sees no accounts. */
+  due?: number | null;
   /** Who posted it; never the person who voided it (null before migration 113). */
   postedBy: string | null;
   /** A VOID bill's void: when (an instant), by whom, why. */
@@ -42,6 +44,8 @@ export interface PostedBillRow {
 }
 
 interface ModeTotal { mode: string; amount: number }
+/** Money from and to customers' accounts of one mode (D24). */
+interface ReceiptTotal { mode: string; in: number; out: number; count: number }
 
 /**
  * C# InvoiceListResponse: the page, the sums of the dates (D18 "Posted bills list") and the dates the server used.
@@ -55,6 +59,10 @@ export interface PostedBillsResponse {
   sums: {
     bills: number; netPayable: number | null; received: ModeTotal[]; voided: number; refunded?: ModeTotal[] | null; drawer?: ModeTotal[] | null;
     cashHidden?: boolean;
+    /** Of these bills, what was left on customers' accounts when they were posted (D24). */
+    onUdhaar?: number;
+    /** Receipts of those days, in the drawer above too. Null when a number, tag or HUID was searched. */
+    receipts?: ReceiptTotal[] | null;
   };
   from: string | null;
   to: string | null;
@@ -119,8 +127,13 @@ export class PostedBills {
       voided: sums.voided ?? 0,
       received: modeSums(sums.received),
       refunded: modeSums(sums.refunded ?? []),
-      // Only worth a line of its own when something went back.
-      drawer: sums.refunded?.length ? modeSums(sums.drawer ?? []) : [],
+      onUdhaar: sums.onUdhaar ? formatNumber(sums.onUdhaar, 2) : null,
+      // Per mode, never added up: with the cash hidden (D21) a total minus UPI and card would be the cash.
+      receipts: (sums.receipts ?? []).map((r) => ({
+        mode: r.mode, label: `PAY_MODE_${r.mode}`, amount: formatNumber(r.in, 2), out: r.out ? formatNumber(r.out, 2) : null,
+      })),
+      // Only worth a line of its own when it is not simply what was received on bills.
+      drawer: sums.refunded?.length || sums.receipts?.length ? modeSums(sums.drawer ?? []) : [],
       cashHidden: sums.cashHidden === true,
     };
   });

@@ -7,6 +7,7 @@ using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Inventory.Tags;
+using CaratFlow.Api.Ledger;
 using CaratFlow.Api.Sales.Billing;
 using Dapper;
 using Npgsql;
@@ -18,7 +19,7 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// why; the money handed back is recorded; its pieces return to stock. The number stays used. There is no edit and no undo.
 /// <para>
 /// ORDER, as the database needs it: lock the bill (FOR UPDATE, the lock post and print take, so a void and a print queue)
-/// → status VOID (the D6 guard checks the role and sets who and when) → refund rows (allowed only under a bill this
+/// → the customer's row, when the bill has a rest on udhaar (D24; before the tags, as in a post) → status VOID (the D6 guard checks the role and sets who and when) → refund rows (allowed only under a bill this
 /// transaction voided) → tags by ascending id (allowed only while their latest sale is a VOID bill). The check at COMMIT
 /// (CFV07) then proves the refunds add up and every piece came back.
 /// </para>
@@ -98,6 +99,11 @@ public sealed class InvoiceVoidService(
         if (errors.Count > 0) AppErrors.ValidationMany(errors);
         await RefuseHuidClashAsync(id, scope.Connection, scope.Transaction, ct);
 
+        // A bill with a rest on udhaar: the customer's row, so a receipt for this bill is either before the void (its money
+        // becomes credit) or after it (it finds the bill gone). The refunds stay what was paid at the counter (116).
+        var onAccount = posted.Totals.PaidTotal < posted.Totals.NetPayable;
+        if (onAccount) await AccountRepository.LockPartyAsync(posted.PartyId!.Value, scope, ct);
+
         // 4. The void itself. The guard (116) refuses a role that may not void, and sets voided_at / voided_by.
         //    void_old_gold_returned stays NULL when the bill took no old gold: there was nothing to hand back.
         await scope.Connection.ExecuteAsync(new CommandDefinition("""
@@ -105,6 +111,8 @@ public sealed class InvoiceVoidService(
             WHERE id = @Id AND status = 'POSTED'
             """, new { Id = id, Reason = reason, OldGold = posted.Totals.OldGoldTotal > 0 ? true : (bool?)null },
             scope.Transaction, cancellationToken: ct));
+
+        if (onAccount) await AccountService.TakeBillBackAsync(id, posted.PartyId!.Value, context.BranchId, today, scope, ct);
 
         // 5. The money handed back, dated today (IST).
         for (var i = 0; i < refunds.Count; i++)

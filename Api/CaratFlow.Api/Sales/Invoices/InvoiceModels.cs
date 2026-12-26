@@ -33,6 +33,8 @@ public sealed class Invoice : IPostedDocument
     public decimal RoundOff { get; set; }
     public decimal NetPayable { get; set; }
     public decimal PaidTotal { get; set; }
+    /// <summary>The counter asked for the unpaid rest on udhaar (D24).</summary>
+    public bool RestOnUdhaar { get; set; }
     // The seller as it was at POST (migration 113). NULL on a draft and on bills posted before 113.
     public string? SellerName { get; set; }
     public string? SellerLegalName { get; set; }
@@ -76,6 +78,9 @@ public sealed class Invoice : IPostedDocument
 /// Save of a NEW bill only: the estimate it was made from (D19), which must be this branch's. Ignored with an <c>Id</c>:
 /// a bill keeps the estimate of its first save. Calculate ignores it.
 /// </param>
+/// <param name="RestOnUdhaar">
+/// What is not paid now goes on the customer's account (D24). Without it a bill must be paid in full to be posted.
+/// </param>
 public sealed record InvoiceRequest(
     long? Id,
     int? RowVersion,
@@ -88,7 +93,8 @@ public sealed record InvoiceRequest(
     IReadOnlyList<InvoiceOldGoldInput?>? OldGold,
     IReadOnlyList<InvoicePaymentInput?>? Payments,
     Guid? SaveKey = null,
-    long? EstimateId = null);
+    long? EstimateId = null,
+    bool RestOnUdhaar = false);
 
 /// <param name="TagRowVersion">The tag's row_version as scanned.</param>
 public sealed record InvoiceLineInput(long? TagId, int? TagRowVersion, decimal? DiscountAmount);
@@ -134,6 +140,8 @@ public sealed record InvoiceDto(
     /// <summary>The estimate the bill was made from (D19), once saved; a calculation doesn't know it.</summary>
     public long? EstimateId { get; init; }
     public string? EstimateNo { get; init; }
+    /// <summary>The unpaid rest goes, or went, on the customer's account (D24).</summary>
+    public bool RestOnUdhaar { get; init; }
 }
 
 /// <param name="OldGoldReturned">The cashier confirmed the old gold went back. Null: the bill took no old gold.</param>

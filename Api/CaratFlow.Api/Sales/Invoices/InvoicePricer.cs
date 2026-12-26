@@ -17,7 +17,9 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// <param name="RowVersion">The tag's row_version as SCANNED.</param>
 public sealed record ScannedLine(long TagId, int RowVersion, decimal Discount);
 public sealed record OldMetal(string Description, string MetalType, decimal GrossWt, decimal LessWt, decimal TouchPercent);
-public sealed record PricingInput(IReadOnlyList<ScannedLine> Lines, IReadOnlyList<OldMetal> OldGold, IReadOnlyList<BillPayment> Payments);
+/// <param name="RestOnUdhaar">What is not paid now goes on the customer's account (D24).</param>
+public sealed record PricingInput(
+    IReadOnlyList<ScannedLine> Lines, IReadOnlyList<OldMetal> OldGold, IReadOnlyList<BillPayment> Payments, bool RestOnUdhaar = false);
 
 /// <param name="StateCode">The customer's real state, null when unknown: the branch's is NOT filled in here.</param>
 public sealed record BillCustomer(
@@ -111,10 +113,13 @@ public sealed class InvoicePricer(
             HasPartyOrPhone: customer.PartyId is not null || customer.Phone is not null);
         // The shop's own details first: they block every post of this branch, not just this bill. Posting refuses them
         // before it claims anything (InvoicePostService step 2); here they are warnings.
-        IReadOnlyList<AppErrorDetail> problems =
-            [.. ShopDetails.Problems(branch), .. BillComplianceChecker.Check(bill.Totals, input.Payments, buyer, earlierCashToday, settings.Compliance)];
-
         var t = bill.Totals;
+        List<AppErrorDetail> problems =
+            [.. ShopDetails.Problems(branch), .. BillComplianceChecker.Check(t, input.Payments, buyer, earlierCashToday, settings.Compliance)];
+        // An account is a known customer's. The limit itself is checked when posting, under the customer's lock (D24).
+        if (input.RestOnUdhaar && customer.PartyId is null && t.PaidTotal < t.NetPayable)
+            problems.Add(AppErrors.Detail(MessageCodes.UdhaarNeedsParty, "partyId"));
+
         var header = new Invoice
         {
             BranchId = context.BranchId, InvoiceDate = today, PartyId = customer.PartyId,
@@ -123,11 +128,11 @@ public sealed class InvoicePricer(
             IsInterState = t.IsInterState, TaxRuleVersion = t.TaxRuleVersion,
             TaxableTotal = t.TaxableTotal, CgstTotal = t.CgstTotal, SgstTotal = t.SgstTotal, IgstTotal = t.IgstTotal,
             InvoiceTotal = t.InvoiceTotal, OldGoldTotal = t.OldGoldTotal, RoundOff = t.RoundOff,
-            NetPayable = t.NetPayable, PaidTotal = t.PaidTotal,
+            NetPayable = t.NetPayable, PaidTotal = t.PaidTotal, RestOnUdhaar = input.RestOnUdhaar,
         };
         var dto = new InvoiceDto(null, null, DocumentStatus.Draft, null, today, customer.PartyId, customer.Name, customer.Phone,
             customer.Address, supply.StateCode, customer.Gstin, t, lines, oldGold, input.Payments,
-            RateNotToday: lines.Any(l => l.RateNotToday) || oldGold.Any(o => o.RateNotToday));
+            RateNotToday: lines.Any(l => l.RateNotToday) || oldGold.Any(o => o.RateNotToday)) { RestOnUdhaar = input.RestOnUdhaar };
         return new PricedBill(dto, supply.StateAssumed, problems, bill, header);
     }
 

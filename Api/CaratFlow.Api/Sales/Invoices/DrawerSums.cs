@@ -7,7 +7,9 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// <item><see cref="Received"/>: payments of bills whose own date is in the range, POSTED or VOID (a bill voided later was
 /// still paid that day);</item>
 /// <item><see cref="Refunded"/>: refunds made on those days (<c>refunded_on</c>), whatever the bill's date;</item>
-/// <item><see cref="Drawer"/>: received minus refunded, per mode.</item>
+/// <item><see cref="Receipts"/>: money from and to customers' accounts on those days (D24), its own table: a bill's payments
+/// are never in it;</item>
+/// <item><see cref="Drawer"/>: received minus refunded, plus receipts in minus out, per mode.</item>
 /// </list>
 /// Each is its own query over payments or refunds, filtered by conditions on the bill only (<c>i</c>), so a bill paid in
 /// several modes or refunded in two is counted once. Columns: <c>"Mode"</c>, <c>"Amount"</c>. No ORDER BY, so they can be
@@ -41,10 +43,28 @@ public static class DrawerSums
         GROUP BY r.mode
         """;
 
-    /// <summary>In the drawer = received − refunded, per mode. A subtraction of stored two-decimal sums: nothing to round.</summary>
-    public static List<ModeTotal> Drawer(IReadOnlyList<ModeTotal> received, IReadOnlyList<ModeTotal> refunded) =>
-        received.Select(m => m.Mode).Union(refunded.Select(m => m.Mode)).Order(StringComparer.Ordinal)
+    /// <summary>The receipts every sum starts from: this branch's (parameter <c>@cf_branch</c>).</summary>
+    public const string BranchReceipts = "rc.branch_id = @cf_branch";
+
+    /// <summary>
+    /// Receipts (D24) per mode: <c>"In"</c> received, <c>"Out"</c> paid back or taken back by a correction, <c>"Count"</c> rows.
+    /// A correction counts on the day it is MADE: that is when the money leaves this drawer.
+    /// </summary>
+    /// <param name="where">Conditions on the receipt <c>rc</c>; must include <see cref="BranchReceipts"/>.</param>
+    /// <param name="days">The range on <c>rc.receipt_date</c> (or TRUE).</param>
+    public static string Receipts(string where, string days) => $"""
+        SELECT rc.mode AS "Mode", COALESCE(sum(rc.amount) FILTER (WHERE rc.direction = 'IN'), 0) AS "In",
+               COALESCE(sum(rc.amount) FILTER (WHERE rc.direction = 'OUT'), 0) AS "Out", count(*)::int AS "Count"
+        FROM ledger.receipt rc
+        WHERE {where} AND {days}
+        GROUP BY rc.mode
+        """;
+
+    /// <summary>In the drawer = received − refunded + receipts in − out, per mode. Stored two-decimal sums: nothing to round.</summary>
+    public static List<ModeTotal> Drawer(IReadOnlyList<ModeTotal> received, IReadOnlyList<ModeTotal> refunded, IReadOnlyList<ReceiptTotal> receipts) =>
+        received.Select(m => m.Mode).Union(refunded.Select(m => m.Mode)).Union(receipts.Select(m => m.Mode)).Order(StringComparer.Ordinal)
             .Select(mode => new ModeTotal(mode,
-                received.Where(m => m.Mode == mode).Sum(m => m.Amount) - refunded.Where(m => m.Mode == mode).Sum(m => m.Amount)))
+                received.Where(m => m.Mode == mode).Sum(m => m.Amount) - refunded.Where(m => m.Mode == mode).Sum(m => m.Amount)
+                + receipts.Where(m => m.Mode == mode).Sum(m => m.In - m.Out)))
             .ToList();
 }

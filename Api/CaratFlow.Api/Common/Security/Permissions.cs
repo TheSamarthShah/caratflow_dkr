@@ -90,6 +90,18 @@ public static class Permissions
 
     /// <summary>Import the shop's stock from a CSV file, and see past imports (D25): OWNER, ADMIN.</summary>
     public const string StockImport = "stock.import";
+    /// <summary>See ONE customer's account, balance and limit (D24): everyone at the counter, and AUDITOR.</summary>
+    public const string UdhaarView = "udhaar.view";
+    /// <summary>The list of ALL who owe, with phone numbers (D24). Not CASHIER: it is the shop's customer list with their debts.</summary>
+    public const string UdhaarList = "udhaar.list";
+    /// <summary>Post a bill whose rest goes on the customer's account, up to their limit (D24).</summary>
+    public const string UdhaarGive = "udhaar.give";
+    /// <summary>Take money from a customer and give a receipt (D24).</summary>
+    public const string UdhaarReceive = "udhaar.receive";
+    /// <summary>Correct a receipt and pay a customer's credit back (D24): OWNER, ADMIN, MANAGER. The database checks the role too.</summary>
+    public const string UdhaarCorrect = "udhaar.correct";
+    /// <summary>Enter what a customer owed before CaratFlow (D24): OWNER, ADMIN. The database checks the role too.</summary>
+    public const string UdhaarOpening = "udhaar.opening";
 }
 
 /// <summary>
@@ -109,6 +121,10 @@ public static class RolePermissions
     /// <summary>Day close of OWNER, ADMIN and MANAGER (D21). A CASHIER only counts; an AUDITOR only looks.</summary>
     private static readonly string[] CashWork = [Permissions.CashCount, Permissions.CashView, Permissions.CashTakeOut];
 
+    /// <summary>Customers' accounts (D24): at the counter, and what a MANAGER may do on top.</summary>
+    private static readonly string[] UdhaarCounter = [Permissions.UdhaarView, Permissions.UdhaarGive, Permissions.UdhaarReceive];
+    private static readonly string[] UdhaarWork = [.. UdhaarCounter, Permissions.UdhaarList, Permissions.UdhaarCorrect];
+
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>
     {
@@ -120,6 +136,7 @@ public static class RolePermissions
             Permissions.SummaryView, Permissions.SummarySettings,
             Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
+            .. UdhaarWork, Permissions.UdhaarOpening,
         ],
         [Roles.Admin] =
         [
@@ -128,15 +145,18 @@ public static class RolePermissions
             Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView, Permissions.SummaryView,
             Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
+            .. UdhaarWork, Permissions.UdhaarOpening,
         ],
         [Roles.Manager] =
         [
             .. ReadOnly, Permissions.RatesAdd,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
+            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork, .. UdhaarWork,
         ],
-        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid, Permissions.StockCount, Permissions.CashCount],
-        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost, Permissions.StockCountView, Permissions.CashView],
+        [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid, Permissions.StockCount, Permissions.CashCount,
+            .. UdhaarCounter],
+        [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost, Permissions.StockCountView, Permissions.CashView,
+            Permissions.UdhaarView, Permissions.UdhaarList],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> ReadOnlySet = ReadOnly.ToFrozenSet(StringComparer.Ordinal);

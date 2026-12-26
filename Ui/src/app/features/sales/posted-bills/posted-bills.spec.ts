@@ -110,6 +110,27 @@ describe('PostedBills', () => {
     expect(pending()).toHaveLength(0); // moving the cursor searches nothing
   });
 
+  it('udhaar received stands per mode, never as one total, and with the cash hidden nothing gives it away (D21, D24)', async () => {
+    const fixture = await open();
+    pending()[0].flush({
+      success: true, traceId: 'T', timestamp: '', messages: [],
+      data: { rows: [{ ...bill(1), due: 400 }], from: '2026-12-23', to: '2026-12-23', allDates: false,
+        sums: { bills: 1, netPayable: null, voided: 0, received: [{ mode: 'UPI', amount: 2000 }], refunded: [], cashHidden: true, onUdhaar: 700,
+          receipts: [{ mode: 'UPI', in: 300, out: 50, count: 2 }], drawer: [{ mode: 'UPI', amount: 2250 }] } },
+      pagination: { totalCount: 1, pageIndex: 0, pageSize: 50 },
+    });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const text = (name: string) => root.querySelector(`[data-cf-field="${name}"]`)?.textContent?.replace(/\s+/g, ' ');
+    expect(text('sum.onUdhaar')).toContain('₹700.00');
+    expect(text('receipt.UPI')).toContain('₹300.00');
+    expect(text('receipt.CASH')).toBeUndefined();
+    expect(root.querySelector('[data-cf-field="sum.receipts"]')!.querySelectorAll('.bills-sum')).toHaveLength(1);
+    expect(text('drawer.UPI')).toContain('₹2,250.00'); // shown for receipts alone, without a refund
+    expect(text('sum.cashHidden')).toBeDefined();
+    expect(root.querySelector('[data-cf-part="bills"]')?.textContent).toContain('400.00');
+  });
+
   it('back from a bill on page 2: same filters, page, size and sort, and the cursor on that bill', async () => {
     const focus = vi.spyOn(CfGrid.prototype, 'focusCell');
     const first = await open();

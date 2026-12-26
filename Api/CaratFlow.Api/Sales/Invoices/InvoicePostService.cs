@@ -4,9 +4,11 @@ using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Models;
+using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Inventory.Tags;
+using CaratFlow.Api.Ledger;
 using CaratFlow.Api.Sales.Billing;
 
 namespace CaratFlow.Api.Sales.Invoices;
@@ -16,7 +18,8 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// in ONE transaction.
 /// <para>
 /// LOCK ORDER, the same for every post, so two posts can never wait for each other in a circle:
-/// draft row → branch row (shared) → cash: party, then phone → tags by id → the branch's number series.
+/// draft row → branch row (shared) → the customer's row, only with a rest on udhaar (D24) → cash: party, then phone → tags by
+/// id → the branch's number series.
 /// Don't take one earlier or add one without checking this order; the series comes last because every counter of the
 /// branch waits for it.
 /// </para>
@@ -24,7 +27,7 @@ namespace CaratFlow.Api.Sales.Invoices;
 [Scoped]
 public sealed class InvoicePostService(
     InvoiceRepository invoices, InvoicePricer pricer, TagStockService stock, TagQueries tags, TransactionRunner transactions,
-    IClientContext context, TimeProvider clock)
+    AccountService accounts, IUserAccessService access, IClientContext context, TimeProvider clock)
 {
     /// <summary>
     /// Posting a bill that is already POSTED returns that bill with <c>AlreadyPosted</c>, never a second one: the first
@@ -62,6 +65,16 @@ public sealed class InvoicePostService(
         if (shop.Count > 0) throw new AppException(shop, StatusCodes.Status422UnprocessableEntity);
         await InvoiceService.RequireEstimateAsync(draft.EstimateId, context.BranchId, scope, ct);
 
+        // A rest on udhaar (D24): the customer's row is locked before it is read, so the limit, the balance and the phone stay as
+        // they are until the commit. The draft's own amounts decide: other amounts are refused as a new price in step 5. A
+        // bill paid in full takes no lock and reads no account: it posts exactly as fast as before.
+        LockedParty? debtor = null;
+        if (draft is { RestOnUdhaar: true, PartyId: { } debtorId } && draft.Totals.PaidTotal < draft.Totals.NetPayable)
+        {
+            await access.RequireAsync(Permissions.UdhaarGive, ct: ct);
+            debtor = await AccountRepository.LockPartyAsync(debtorId, scope, ct);
+        }
+
         // The party is read ONCE, before the cash locks: the phone that is locked must be the phone stored on the bill.
         var customer = draft.PartyId is { } partyId
             ? await pricer.PartyAsync(partyId, scope, ct)
@@ -84,7 +97,7 @@ public sealed class InvoicePostService(
         var input = new PricingInput(
             draft.Lines.Select(l => new ScannedLine(l.TagId, l.TagRowVersion, l.DiscountAmount)).ToList(),
             draft.OldGold.Select(o => new OldMetal(o.Description, o.MetalType, o.GrossWt, o.LessWt, o.TouchPercent)).ToList(),
-            draft.Payments);
+            draft.Payments, draft.RestOnUdhaar);
         var priced = await pricer.PriceAsync(input, customer, branch, draft.Lines.Select(l => claimed[l.TagId]).ToList(), now, earlierCash, scope, ct);
 
         // The customer pays what they were shown. Checked first: after a price change the payments can't match either.
@@ -94,6 +107,12 @@ public sealed class InvoicePostService(
                 new { oldNet = draft.Totals.NetPayable, newNet = priced.Bill.Totals.NetPayable });
         }
         RefuseProblems(priced);
+        var totals = priced.Bill.Totals;
+        if (totals.PaidTotal < totals.NetPayable) // RefuseProblems let it pass: on udhaar, by a known customer (locked above)
+        {
+            await accounts.ChargeBillAsync(id, debtor!, totals.NetPayable - totals.PaidTotal,
+                draft.Payments.Where(p => p.Mode == PaymentModes.Cash).Sum(p => p.Amount), today, scope, ct);
+        }
 
         // 6. Everything under the header while it is still DRAFT: the D6 guard refuses lines under a POSTED one.
         priced.Header.Id = id;
@@ -137,8 +156,8 @@ public sealed class InvoicePostService(
     private static InvoiceOldGoldDto PriceOfOld(InvoiceOldGoldDto line) => line with { DailyRateId = null, RateNotToday = false, Description = "" };
 
     /// <summary>
-    /// Reports everything at once. Full payment only, for now: there are no receipts and no customer ledger, so a balance
-    /// could never be collected or checked against the party's credit limit (D18).
+    /// Reports everything at once. Paid in full, unless the counter put the rest on the customer's account (D24): an amount
+    /// that is only mistyped must not become a debt. Never more than the bill.
     /// </summary>
     private static void RefuseProblems(PricedBill priced)
     {
@@ -146,7 +165,7 @@ public sealed class InvoicePostService(
         var t = priced.Bill.Totals;
         if (t.NetPayable < 0)
             errors.Add(AppErrors.Detail(MessageCodes.OldGoldExceedsBill, "oldGold", new { excess = -t.NetPayable }));
-        else if (t.PaidTotal != t.NetPayable)
+        else if (t.PaidTotal > t.NetPayable || (t.PaidTotal < t.NetPayable && !priced.Bill.RestOnUdhaar))
             errors.Add(AppErrors.Detail(MessageCodes.BillNotFullyPaid, "payments", new { net = t.NetPayable, paid = t.PaidTotal }));
         if (errors.Count > 0) AppErrors.ValidationMany(errors);
     }

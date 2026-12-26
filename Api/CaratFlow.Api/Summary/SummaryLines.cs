@@ -9,7 +9,7 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
 
 /// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
-/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY.</param>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING.</param>
 public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
 
 /// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
@@ -24,11 +24,7 @@ public static class SummaryLines
 {
     public const string Attention = "ATTENTION", Late = "LATE", OfDay = "DAY";
 
-    // By hand rather than CultureInfo("en-IN"): a container without ICU data has no cultures, and would group by thousands.
-    private static readonly NumberFormatInfo Indian = new()
-    {
-        NumberGroupSizes = [3, 2], NumberGroupSeparator = ",", NumberDecimalSeparator = ".", NegativeSign = "-",
-    };
+    private static readonly NumberFormatInfo Indian = MessageUtil.Indian;
 
     /// <summary>-₹1,500.00. U+2060 (word joiner, invisible) keeps the minus from staying behind at the end of a line.</summary>
     private static string Money(decimal v) => (v < 0 ? "-\u2060₹" : "₹") + Math.Abs(v).ToString("N2", Indian);
@@ -78,6 +74,14 @@ public static class SummaryLines
             yield return new(L("SUMMARY_VOID", P(("no", v.BillNo), ("date", Date(v.BillDate)), ("amount", Money(v.Net)), ("by", v.By ?? "?")), Link("BILL", v.BillId)), Attention: true);
         foreach (var d in b.Discounts)
             yield return new(L("SUMMARY_DISCOUNT", P(("no", d.BillNo), ("amount", Money(d.Amount)), ("by", d.By ?? "?")), Link("BILL", d.BillId)), Attention: true);
+        foreach (var r in b.Udhaar?.Attention ?? [])
+        {
+            var p = P(("no", r.No), ("first", r.CorrectsNo ?? ""), ("by", r.By ?? "?"));
+            yield return new(L(r.CorrectsNo is null ? "SUMMARY_PAID_BACK" : "SUMMARY_RECEIPT_CORRECTED", p, Link("RECEIPT", r.Id),
+                Modes([new(r.Mode, r.Amount)])), Attention: true);
+        }
+        foreach (var o in b.Udhaar?.OpeningsCorrected ?? [])
+            yield return new(L("SUMMARY_OPENING_CORRECTED", P(("amount", Money(o.Amount)), ("by", o.By ?? "?")), Link("OWING")), Attention: true);
         foreach (var k in b.Counts)
         {
             var p = P(("no", k.Id), ("pieces", k.Missing), ("weight", Weight(k.MissingWeight)), ("by", k.By ?? "?"));
@@ -91,6 +95,13 @@ public static class SummaryLines
             : new(L("SUMMARY_SALES", P(("bills", b.Bills), ("amount", Money(b.Net))), Link("BILLS"), Metals(b.Sold)));
         if (b.Received.Count > 0) yield return new(L("SUMMARY_RECEIVED", P(), Link("BILLS"), Modes(b.Received)));
         if (b.Refunded.Count > 0) yield return new(L("SUMMARY_REFUNDED", P(), Link("VOIDS"), Modes(b.Refunded)));
+        if (b.Udhaar is { } u)
+        {
+            if (u.Bills > 0) yield return new(L("SUMMARY_ON_UDHAAR", P(("bills", u.Bills), ("amount", Money(u.Amount))), Link("BILLS")));
+            if (u.Received.Count > 0) yield return new(L("SUMMARY_UDHAAR_RECEIVED", P(), Link("BILLS"), Modes(u.Received)));
+            if (u.Openings > 0)
+                yield return new(L("SUMMARY_OPENINGS", P(("count", u.Openings), ("owed", Money(u.Owed)), ("advances", Money(u.Advances))), Link("OWING")));
+        }
         if (b.OldGold.Count > 0)
             yield return new(L("SUMMARY_OLD_GOLD", P(("amount", Money(b.OldGold.Sum(o => o.Amount)))), Link("BILLS"), Metals(b.OldGold)));
         if (b.Estimates > 0)

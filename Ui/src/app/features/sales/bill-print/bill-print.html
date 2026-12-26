@@ -262,6 +262,16 @@
                   }
                 </div>
               }
+              @if (account(); as a) {
+                <dl class="bp-dl bp-dl--totals bp-account" data-cf-part="account">
+                  <dt>{{ 'PRINT_PAID_TOTAL' | msg }}</dt><dd data-cf-field="paidTotal">{{ a.paid }}</dd>
+                  <dt class="bp-strong">{{ 'PRINT_BALANCE_DUE' | msg }}</dt><dd class="bp-strong" data-cf-field="balanceDue">{{ a.rest }}</dd>
+                  @if (a.since; as s) {
+                    <dt>{{ 'PRINT_RECEIVED_SINCE' | msg }}</dt><dd data-cf-field="receivedSince">{{ s.received }}</dd>
+                    <dt class="bp-strong">{{ 'PRINT_STILL_DUE' | msg: { date: s.date } }}</dt><dd class="bp-strong" data-cf-field="stillDue">{{ s.due }}</dd>
+                  }
+                </dl>
+              }
             </div>
           </div>
 

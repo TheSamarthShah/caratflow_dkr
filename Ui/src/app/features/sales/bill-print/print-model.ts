@@ -1,5 +1,5 @@
 import { Decimal } from '@cf/ui/core';
-import { InvoiceDto } from '../bill/bill-model';
+import { BillOnAccount, InvoiceDto } from '../bill/bill-model';
 
 /**
  * What `POST api/sales/invoices/{id}/print` answers (C# InvoicePrint.cs). Everything the page prints is in here, as the
@@ -11,6 +11,8 @@ export interface InvoicePrint {
   bill: InvoiceDto;
   taxSummary: TaxSummaryRow[];
   sums: LineSums;
+  /** A POSTED bill with a rest on udhaar (D24): how it stands on the day of this copy. */
+  onAccount?: BillOnAccount | null;
   /**
    * Set = the page is an ESTIMATE (D19), not a bill: the same sheet with the band "ESTIMATE - NOT A BILL" and without
    * everything that would make it look like a tax invoice. Made by estimateAsPrint().

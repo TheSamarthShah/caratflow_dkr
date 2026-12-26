@@ -5,7 +5,7 @@ import { firstValueFrom, map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HANDLES_OWN_MESSAGES } from '../../core/interceptors/handles-own-messages';
 import { ApiResponse } from '../../core/models/api.model';
-import { DraftListItem, InvoiceDto, InvoiceRequest, InvoiceResponse, ScannedTag, VoidRequest } from './bill/bill-model';
+import { BillOnAccount, DraftListItem, InvoiceDto, InvoiceRequest, InvoiceResponse, ScannedTag, VoidRequest } from './bill/bill-model';
 import type { InvoicePrint } from './bill-print/print-model';
 import type { EstimateDto, EstimateForBill, EstimatePrint, EstimateRequest } from './estimate/estimate-model';
 
@@ -47,6 +47,11 @@ export class SalesApi {
   void(id: number, body: VoidRequest): Promise<{ bill: InvoiceDto; alreadyVoided: boolean }> {
     return this.data(this.http.post<ApiResponse<{ bill: InvoiceDto; alreadyVoided: boolean }>>(
       `${this.bills}/${id}/void`, body, this.options()));
+  }
+
+  /** A POSTED bill with a rest on udhaar as it stands today (D24); null for every other bill. Counts no copy. */
+  onAccount(id: number): Promise<BillOnAccount | null> {
+    return this.data(this.http.get<ApiResponse<BillOnAccount | null>>(`${this.bills}/${id}/on-account`, this.options()));
   }
 
   /** Records the next copy of a POSTED or VOID bill and answers it with the bill as stored. Each call is one more copy. */

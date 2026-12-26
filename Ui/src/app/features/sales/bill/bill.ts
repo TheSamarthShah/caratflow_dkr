@@ -9,6 +9,7 @@ import { keyHints, ScreenActionRegistry } from '@cf/ui/actions';
 import {
   CF_KEYMAP, cellKey, CfPart, CfScreenError, CfScreenParts, CfScreenTemplate, Decimal, FieldMessage, formatNumber, Mode, RowKey, toDateOnly,
 } from '@cf/ui/core';
+import { formatDateOnly } from '@cf/ui/editors';
 import { CfBanner, CfErrorItem, CfErrorSummary } from '@cf/ui/feedback';
 import { CfForm } from '@cf/ui/form';
 import { CfGrid } from '@cf/ui/grid';
@@ -18,6 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { Permission } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
 import { ApiMessage } from '../../../core/models/api.model';
+import { AccountBrief, UdhaarApi } from '../../udhaar/udhaar-api';
 import { MessageService } from '../../../core/services/message.service';
 import { PageTitle } from '../../../core/services/page-title';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
@@ -27,7 +29,7 @@ import { ApiFailure, failureOf, SalesApi, serverErrorText } from '../sales-api';
 import { BillPrintService } from '../bill-print/bill-print.service';
 import { PaperSize } from '../bill-print/print-model';
 import {
-  BillContent, billContent, contentOf, InvoiceDto, InvoiceRequest, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
+  BillContent, billContent, BillOnAccount, contentOf, InvoiceDto, InvoiceRequest, InvoiceResponse, isWhatWeSent, num, priceInput, routeBillMessages, Row, RowIndex,
   samePrice, ScannedTag, VoidRequest,
 } from './bill-model';
 import { BillPricer } from './bill-pricer';
@@ -58,11 +60,12 @@ type Tried<T> = { value: T } | { failure: ApiFailure; refused: boolean } | null;
 /**
  * Keys of this screen only; the rest comes from CF_KEYMAP. Only Ctrl+P belongs to the browser, on purpose: on this
  * screen it prints the bill (or says why not), never the screen. F4 (void) belongs to no browser on its own: F3 finds,
- * F5 reloads, F7 is caret browsing, Alt+V opens Firefox's View menu. Alt+Q (quote) and Alt+O belong to no browser either.
+ * F5 reloads, F7 is caret browsing, Alt+V opens Firefox's View menu. Alt+Q (quote), Alt+O and Alt+U (udhaar) belong to
+ * no browser either.
  */
 export const BILL_KEYS = {
   fillDue: 'F8', held: 'Alt+L', retry: 'Alt+R', acceptPrice: 'Alt+A', removeUnavailable: 'Alt+X', postedBills: 'Alt+P', print: 'Ctrl+P',
-  void: 'F4', estimate: 'Alt+Q', estimates: 'Alt+O',
+  void: 'F4', estimate: 'Alt+Q', estimates: 'Alt+O', udhaar: 'Alt+U',
 };
 
 const NO_ERRORS: CellErrors = new Map();
@@ -77,8 +80,9 @@ const GOLD_VALUES = ['netWt', 'fineWt', 'ratePerGram', 'amount'];
 /**
  * The billing counter: scan, customer, old gold, payment, post. A hand-built screen TEMPLATE (D8, docs §6a).
  *
- * Every price comes from the server (BillPricer). The browser does two exact subtractions and no rounding:
- * still due = net payable − paid, and change = cash received − cash on the bill.
+ * Every price comes from the server (BillPricer). The browser does two exact subtractions, one addition and no rounding:
+ * still due = net payable − paid, change = cash received − cash on the bill, and with the rest on udhaar (D24) what the
+ * customer owes after this bill = what they owe + still due. The server checks the limit itself when it posts.
  *
  * Writes that may have happened are never guessed at: see save(), checkSave() and send().
  */
@@ -96,6 +100,7 @@ export class Bill implements CfScreenTemplate {
   readonly estimate = input<string>();
 
   private readonly api = inject(SalesApi);
+  private readonly accounts = inject(UdhaarApi);
   private readonly printer = inject(BillPrintService);
   private readonly messages = inject(MessageService);
   private readonly pageTitle = inject(PageTitle);
@@ -111,6 +116,9 @@ export class Bill implements CfScreenTemplate {
   readonly canBill = this.session.can(Permission.salesBill);
   /** May void a POSTED bill: the Void button and F4 exist only then. */
   readonly canVoid = this.session.can(Permission.salesVoid);
+  /** May leave the rest of a bill on the customer's account (D24). */
+  readonly canGive = this.canBill && this.session.can(Permission.udhaarGive);
+  private readonly canSeeAccount = this.session.can(Permission.udhaarView);
   /** Confirming a post takes a second F9: Ctrl+Enter is left out, because a scanner sends Enter. */
   readonly confirmKeys = this.keys.run.filter((k) => !/enter/i.test(k));
 
@@ -164,6 +172,18 @@ export class Bill implements CfScreenTemplate {
   readonly cashValue = signal<Row>({});
   readonly goldOpen = signal(false);
 
+  // ---- rest on udhaar (D24)
+  /** What is not paid goes on the customer's account. Belongs to ONE customer: picking another one switches it off. */
+  readonly udhaar = signal(false);
+  private udhaarParty: number | null = null;
+  /** What the picked customer owes, their limit, and other records with their phone. Null: not asked, or no answer (yet). */
+  readonly account = signal<AccountBrief | null>(null);
+  /** The account could not be read. Only shown: the server checks the limit when it posts. */
+  readonly accountFailed = signal(false);
+  private accountRequest = 0;
+  /** The bill to void has a rest on udhaar: what becomes of the account. 'unknown': it could not be read. */
+  readonly voidAccount = signal<BillOnAccount | 'unknown' | null>(null);
+
   // ---- printing (D18 "Printing")
   readonly papers: readonly PaperSize[] = ['A4', 'A5'];
   readonly paperSize = signal<PaperSize>(this.printer.size());
@@ -195,7 +215,7 @@ export class Bill implements CfScreenTemplate {
    */
   readonly tries = signal<{ n: number; of: number } | null>(null);
   readonly openFailed = signal(false);
-  readonly prompt = signal<{ net: string; customer: string; modes: string } | null>(null);
+  readonly prompt = signal<{ net: string; customer: string; modes: string; udhaar: string | null } | null>(null);
   readonly priceChange = signal<{ oldNet: number; newNet: number } | null>(null);
   /** Net payable a reopened bill was held at, until its first price is compared with it. */
   private heldNet: number | null = null;
@@ -242,7 +262,7 @@ export class Bill implements CfScreenTemplate {
 
   // ---- content and price
   private readonly content = computed(() => billContent(
-    this.customerValue(), this.lines().rows(), this.gold().rows(), this.payments().rows()));
+    this.customerValue(), this.lines().rows(), this.gold().rows(), this.payments().rows(), this.udhaar()));
   private readonly index = computed<RowIndex>(() => ({
     lines: keysOf(this.lines()), oldGold: keysOf(this.gold()), payments: keysOf(this.payments()),
   }));
@@ -280,6 +300,24 @@ export class Bill implements CfScreenTemplate {
     const t = this.bill()?.totals;
     return t ? Decimal.from(t.netPayable)!.minus(Decimal.from(t.paidTotal)!) : null;
   });
+  /** The picked customer's account in the totals panel: owes (or has as credit), after this bill, limit. */
+  readonly accountView = computed(() => {
+    const account = this.account();
+    if (!account || !this.editable()) return null;
+    const balance = Decimal.from(account.balance)!;
+    const limit = Decimal.from(account.creditLimit)!;
+    const due = this.due();
+    const rest = this.udhaar() && this.hasContent() && due && due.compare(Decimal.ZERO) > 0 ? due : null;
+    const after = rest && balance.plus(rest);
+    const over = after?.minus(limit);
+    return {
+      credit: balance.compare(Decimal.ZERO) < 0, balance: money(balance.abs().toNumber()), limit: money(limit.toNumber()),
+      since: account.owesSince ? formatDateOnly(account.owesSince) : null,
+      rest: rest && money(rest.toNumber()),
+      after: after && { credit: after.compare(Decimal.ZERO) < 0, owes: after.compare(Decimal.ZERO) > 0, text: money(after.abs().toNumber()) },
+      over: over && over.compare(Decimal.ZERO) > 0 ? money(over.toNumber()) : null,
+    };
+  });
   /** Subtraction 2 of 2: what to hand back. Too little cash is "short by", never a negative change. */
   readonly change = computed(() => {
     const cash = this.cashOnBill();
@@ -302,6 +340,7 @@ export class Bill implements CfScreenTemplate {
       ...answer.warnings.map((m) => this.warningText(m)),
       ...(answer.bill.rateNotToday ? [this.text('BILL_RATE_NOT_TODAY')] : []),
       ...(answer.stateAssumed ? [this.text('BILL_STATE_ASSUMED')] : []),
+      ...this.samePhoneWarnings(),
     ];
   });
   /** What the cashier must know about a bill made from an estimate; the new total follows the price on the screen. */
@@ -349,6 +388,8 @@ export class Bill implements CfScreenTemplate {
     const due = this.due();
     return this.idle() && this.editable() && this.pricer.fresh() && !!due && due.compare(Decimal.ZERO) > 0;
   });
+  /** Alt+U: only for who may give udhaar. Without a customer it says to pick one. */
+  readonly canUdhaar = computed(() => this.canGive && this.idle() && this.editable());
   readonly canRetry = computed(() => !this.busy() && !this.prompt() && !this.voidOpen() &&
     (this.scans.stopped() || this.noPrice() || this.openFailed() || !!this.unknown()));
   /** F4 opens the void panel: a POSTED bill shown as stored, nothing under way. */
@@ -356,12 +397,12 @@ export class Bill implements CfScreenTemplate {
     !this.voidOpen() && !this.editable() && this.stored()?.status === 'POSTED');
   readonly actions = [
     'post', 'hold', 'saveEstimate', 'fillDue', 'nextBill', 'heldBills', 'nextPart', 'prevPart', 'removeLine', 'retry', 'acceptPrice', 'removeUnavailable',
-    'print', 'void',
+    'print', 'void', 'udhaar',
   ];
   readonly statusKeys = computed(() => keyHints(this.registry.actions(), [
     ...(this.prompt() ? ['confirmPost', 'cancelPost'] : []),
     ...(this.voidOpen() ? ['confirmVoid', 'cancelVoid'] : []),
-    'retry', 'post', 'hold', 'saveEstimate', 'fillDue', ...(this.current() === 'lines' ? ['removeLine'] : []),
+    'retry', 'post', 'hold', 'saveEstimate', 'fillDue', ...(this.canUdhaar() && this.customerValue()['partyId'] != null ? ['udhaar'] : []), ...(this.current() === 'lines' ? ['removeLine'] : []),
     ...(this.canBill && this.printable() ? ['print'] : []), ...(this.mayVoid() ? ['void'] : []), 'nextPart', 'heldBills', 'nextBill',
   ]));
   /** A VOID bill's void as shown: who, when (IST), why, and what went back. */
@@ -396,6 +437,7 @@ export class Bill implements CfScreenTemplate {
     });
     destroyRef.onDestroy(() => this.pageTitle.clear(this));
     const always = computed(() => this.ready() && !this.busy() && !this.prompt() && !this.voidOpen());
+    const udhaar = this.udhaar;
     this.registry.register([
       { id: 'post', label: 'BILL_POST', enabled: this.canPost, shortcut: fKeysFirst(this.keys.run), run: () => this.askPost() },
       { id: 'hold', label: 'BILL_HOLD', enabled: this.canHold, shortcut: this.holdKeys, run: () => this.hold() },
@@ -404,6 +446,9 @@ export class Bill implements CfScreenTemplate {
       { id: 'estimates', label: 'ESTIMATES_TITLE', enabled: always, shortcut: BILL_KEYS.estimates,
         run: () => { void this.router.navigate(['/sales/estimates']); } },
       { id: 'fillDue', label: 'BILL_FILL_DUE', enabled: this.canFillDue, shortcut: BILL_KEYS.fillDue, run: () => this.fillDue() },
+      // A getter: the status bar says what the key does NOW (keyHints reads it again when the signal changes).
+      ...(this.canGive ? [{ id: 'udhaar', get label() { return udhaar() ? 'BILL_UDHAAR_TAKE_OFF' : 'BILL_UDHAAR'; }, enabled: this.canUdhaar, shortcut: BILL_KEYS.udhaar,
+        run: () => this.toggleUdhaar() }] : []),
       { id: 'nextBill', label: 'BILL_NEXT', enabled: always, shortcut: this.keys.newRecord, run: () => this.nextBill() },
       { id: 'heldBills', label: 'HELD_TITLE', enabled: always, shortcut: BILL_KEYS.held, run: () => this.openHeld() },
       // Leaving asks through the route's mayLeave(), like F7 (next bill).
@@ -464,6 +509,19 @@ export class Bill implements CfScreenTemplate {
       untracked(() => {
         if (hadParty && partyId === null && this.editable()) this.customer().set({ custAddress: null }, 'system');
         hadParty = partyId !== null;
+      });
+    });
+    // The customer's account (D24): read beside everything else, so picking a customer waits for nothing.
+    const party = computed(() => (this.editable() ? num(this.customerValue()['partyId']) : null));
+    effect(() => {
+      const partyId = party();
+      untracked(() => {
+        // Only while it can be changed: a posted bill has no picked party here, but its rest IS on udhaar.
+        if (this.udhaar() && this.editable() && this.busy() !== 'opening' && partyId !== this.udhaarParty) {
+          this.udhaar.set(false);
+          this.notices.set([this.text('BILL_UDHAAR_OFF')]);
+        }
+        void this.readAccount(partyId);
       });
     });
   }
@@ -603,6 +661,8 @@ export class Bill implements CfScreenTemplate {
     this.given.set(null);
     this.closeVoid?.();
     this.voidStop.set(null);
+    this.udhaarParty = bill?.partyId ?? null;
+    this.udhaar.set(bill?.restOnUdhaar ?? false);
 
     // A blank bill gets its own key; a stored one has an id and needs none.
     this.saveKey = bill ? null : newUuid();
@@ -875,6 +935,47 @@ export class Bill implements CfScreenTemplate {
     });
   }
 
+  /** Alt+U: the rest of this bill on the customer's account, or not after all. Only for a saved customer. */
+  private toggleUdhaar() {
+    if (this.udhaar()) return this.udhaar.set(false);
+    const partyId = num(this.customerValue()['partyId']);
+    if (partyId === null) {
+      this.screenMessages.set([this.text('UDHAAR_NEEDS_PARTY')]);
+      this.focusLater(() => this.customer().focusField('partyId'));
+      return;
+    }
+    this.udhaarParty = partyId;
+    this.udhaar.set(true);
+    if (this.accountFailed()) void this.readAccount(partyId);
+  }
+
+  /** What the customer owes and their limit. No answer never stops a bill: the server checks again when it posts. */
+  private async readAccount(partyId: number | null): Promise<void> {
+    const mine = ++this.accountRequest;
+    if (this.account()?.partyId !== partyId) this.account.set(null);
+    this.accountFailed.set(false);
+    if (partyId === null || !this.canSeeAccount) return;
+    try {
+      const account = await this.accounts.brief(partyId);
+      if (mine === this.accountRequest) this.account.set(account);
+    } catch {
+      if (mine !== this.accountRequest) return;
+      this.account.set(null); // old figures would look like today's
+      this.accountFailed.set(true);
+    }
+  }
+
+  /** Another record with this phone has a limit of its own: said while udhaar is given, never a refusal. */
+  private samePhoneWarnings(): string[] {
+    if (!this.udhaar()) return [];
+    return (this.account()?.samePhone ?? []).map((other) => {
+      const balance = Decimal.from(other.balance)!;
+      return this.text(balance.compare(Decimal.ZERO) < 0 ? 'UDHAAR_SAME_PHONE_CREDIT' : 'UDHAAR_SAME_PHONE', {
+        who: other.name ? `${other.name} (${other.partyCode})` : this.text('UDHAAR_OTHER_BRANCH_CUSTOMER'), amount: money(balance.abs().toNumber()),
+      });
+    });
+  }
+
   /** After the last payment: cash received when there is cash, else the Post button. */
   leavePayments() {
     if (!this.cashOnBill() || !this.cash()?.focusFirst()) void this.focusPost();
@@ -1110,8 +1211,14 @@ export class Bill implements CfScreenTemplate {
     if (!(await this.checked())) return;
     await this.pricer.settled(); // ending an open cell edit may have changed the bill
     if (mine !== this.shown || !this.canPost() || !this.paidExactly()) return;
+    if (this.udhaar() && !this.due()!.isZero()) {
+      // Another counter may have given or taken money since the customer was picked: the panel shows today's figures.
+      await this.readAccount(this.udhaarParty);
+      if (mine !== this.shown || !this.canPost() || !this.withinLimit()) return;
+    }
     const bill = this.bill()!;
     this.prompt.set({
+      udhaar: this.udhaarText(),
       net: money(bill.totals.netPayable),
       customer: bill.custName ?? this.text('BILL_WALK_IN'),
       modes: this.content().payments.map((p) => `${this.text(`PAY_MODE_${p.mode}`)} ₹${money(p.amount)}`).join(' · ') || this.text('BILL_NO_PAYMENT'),
@@ -1141,10 +1248,35 @@ export class Bill implements CfScreenTemplate {
     if (!this.notNegative()) return false;
     const due = this.due()!;
     if (due.isZero()) return true;
-    const code = due.compare(Decimal.ZERO) > 0 ? 'BILL_STOP_DUE' : 'BILL_STOP_OVERPAID';
-    this.screenMessages.set([this.text(code, { amount: money(due.abs().toNumber()) })]);
+    const short = due.compare(Decimal.ZERO) > 0;
+    if (short && this.content().restOnUdhaar) return true;
+    const code = short ? 'BILL_STOP_DUE' : 'BILL_STOP_OVERPAID';
+    this.screenMessages.set([
+      this.text(code, { amount: money(due.abs().toNumber()) }),
+      ...(short && this.canGive && this.content().partyId !== null ? [this.text('BILL_UDHAAR_HINT', { key: BILL_KEYS.udhaar })] : []),
+    ]);
     this.focusLater(() => this.payments().focusFirst());
     return false;
+  }
+
+  /** Above the customer's limit: said now instead of after a save. Nobody can go over it at the counter. */
+  private withinLimit(): boolean {
+    const a = this.accountView();
+    if (!a?.over) return true;
+    this.screenMessages.set([this.text('BILL_STOP_OVER_LIMIT', { after: a.after!.text, limit: a.limit, over: a.over })]);
+    this.focusLater(() => this.payments().focusFirst());
+    return false;
+  }
+
+  /** The confirm panel's line about the account; null when everything is paid now. */
+  private udhaarText(): string | null {
+    const due = this.due()!;
+    if (!this.udhaar() || due.isZero()) return null;
+    const a = this.accountView();
+    const rest = money(due.toNumber());
+    if (!a?.after) return this.text('BILL_ASK_UDHAAR_NO_ACCOUNT', { rest });
+    // Nothing owed after it: the customer's credit pays the rest, also when it is just enough.
+    return this.text(a.after.owes ? 'BILL_ASK_UDHAAR' : 'BILL_ASK_UDHAAR_CREDIT', { rest, after: a.after.text, limit: a.limit });
   }
 
   /** Old gold worth more than the pieces: neither a bill nor an estimate. */
@@ -1296,6 +1428,7 @@ export class Bill implements CfScreenTemplate {
     this.voidStop.set(null);
     this.todayIst.set(toDateOnly(new Date())!); // read again: the counter may have been open since yesterday
     this.voidOpen.set(true);
+    void this.readVoidAccount();
     const unregister = this.registry.register([
       // Not awaited, like confirmPost: busy guards a second press. releaseFirst: the F4 that opened the panel is still
       // down, and holding it can never open and confirm in one go, even where repeats come without the `repeat` flag.
@@ -1311,6 +1444,20 @@ export class Bill implements CfScreenTemplate {
       this.voidMessages.set([]);
     };
     this.focusLater(() => this.voidPanel()?.focusFirst());
+  }
+
+  /** What the void does to the customer's account (D24): read when the panel opens, and only for a bill with a rest on it. */
+  private async readVoidAccount() {
+    const bill = this.stored()!;
+    const mine = this.shown;
+    this.voidAccount.set(null);
+    if (!bill.restOnUdhaar || bill.totals.paidTotal >= bill.totals.netPayable) return;
+    try {
+      const account = await this.api.onAccount(bill.id!);
+      if (mine === this.shown) this.voidAccount.set(account);
+    } catch {
+      if (mine === this.shown) this.voidAccount.set('unknown');
+    }
   }
 
   cancelVoid() {
@@ -1398,6 +1545,7 @@ export class Bill implements CfScreenTemplate {
       return;
     }
     void this.refused(failure, this.index());
+    if (this.udhaar()) void this.readAccount(this.udhaarParty); // over the limit: what they owe has moved
     // Posting stops at the first bad tag; pricing names them all.
     if (failure.messages.some((m) => m.code === 'TAG_NOT_AVAILABLE')) this.pricer.refresh();
     if (failure.messages.some((m) => m.field === 'payments')) this.focusLater(() => this.payments().focusFirst());

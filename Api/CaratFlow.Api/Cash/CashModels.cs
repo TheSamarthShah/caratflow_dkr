@@ -77,8 +77,8 @@ public sealed class CashMovementDto
 /// <summary>The answer to an entry: the row, and whether its day was already closed (then the next closing counts it).</summary>
 public sealed record CashMovementResponse(CashMovementDto Entry, bool DayClosed, bool AlreadySaved);
 
-/// <summary>What came after a count: bills with cash, cash refunds and entries the count's snapshot did not see.</summary>
-public sealed record CashSinceCount(int Bills, int Refunds, int Entries);
+/// <summary>What came after a count: bills with cash, cash refunds, entries and cash receipts (D24) the count's snapshot did not see.</summary>
+public sealed record CashSinceCount(int Bills, int Refunds, int Entries, int Receipts);
 
 /// <summary>
 /// One count with what was expected at that moment. Only ever in the answer to that count, to a later reading of the day by
@@ -104,6 +104,10 @@ public sealed class CashCountDto
     public decimal Late { get; set; }
     public decimal BillsCash { get; set; }
     public decimal RefundsCash { get; set; }
+    /// <summary>Cash received from customers' accounts (D24).</summary>
+    public decimal ReceiptsIn { get; set; }
+    /// <summary>Cash credit paid back, and cash receipts taken back by a correction.</summary>
+    public decimal ReceiptsOut { get; set; }
     public decimal OtherIn { get; set; }
     public decimal OtherOut { get; set; }
     public decimal Expected { get; set; }
@@ -117,6 +121,7 @@ public sealed class CashCountDto
     public int BillsSeen { get; set; }
     public int RefundsSeen { get; set; }
     public int EntriesSeen { get; set; }
+    public int ReceiptsSeen { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string CreatedBy { get; set; } = "";
 }
@@ -158,9 +163,10 @@ public sealed class CashClosedBy
 /// <param name="ClosableDays">Today and yesterday, newest first, without the ones on or before the last closing.</param>
 /// <param name="FromDay">The first day this closing covers (a range of several days says so before counting).</param>
 /// <param name="TodaysCashBills">When closing yesterday: today's bills with cash, which are NOT part of it.</param>
+/// <param name="TodaysCashReceipts">The same for today's cash receipts.</param>
 public sealed record CashDayState(
     DateOnly Day, DateOnly Today, IReadOnlyList<DateOnly> ClosableDays, DateOnly FromDay, CashClosedBy? LastClosing,
-    CashClosedBy? Closed, bool OpeningAllowed, int Counts, CashCountResult? LatestCount, int TodaysCashBills);
+    CashClosedBy? Closed, bool OpeningAllowed, int Counts, CashCountResult? LatestCount, int TodaysCashBills, int TodaysCashReceipts);
 
 public sealed class CashDayRow
 {

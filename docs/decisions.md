@@ -21,11 +21,12 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D15 | Change history | See **D15 in detail** below. One append-only table `audit.row_change`, filled by an AFTER row trigger (raw SQL is recorded too): table, row key, operation, changed columns only with old and new values, user, branch, database login, time, transaction id. Secrets are stored only as "changed". New tables get it with `CALL audit.attach_row_history('schema.table')`. Read through the "Change history" report (`audit.view`: OWNER, ADMIN, AUDITOR). |
 | D16 | Stock (tags) | See **D16 in detail** below. One row per physical piece in `inventory.tag`; the server computes stone, net and fine weight and refuses different client values; tag numbers come from a per-prefix counter row locked inside the save transaction; billing sells a tag only through a conditional claim (`IN_STOCK` → `SOLD`); every status change writes an append-only `inventory.stock_movement` row in the same transaction. |
 | D17 | Database logins | See **D17 in detail** below. Two logins per deployment, plus a read-only one for backups: the owner runs migrations, seeds and the CLI; the running API connects as `caratflow_app`, which owns nothing and has data rights only (no CREATE, ALTER, TRUNCATE or TRIGGER; read-only history; insert-only stock movements and daily rates); the backup service connects as `caratflow_backup`, which may only read (explicit SELECT grants, not `pg_read_all_data`, so no password hashes from `pg_authid`). Production migrates only through the CLI (`migrate` compose service); the API refuses to start as an owner or superuser, with a missing grant, or with a script pending. |
-| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is not paid in full, writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. A POSTED or VOID bill prints from what it stored, with an append-only copy count (migration 115). |
+| D18 | Sales invoices | See **D18 in detail** below. Five tables (migration 112). The database checks only maths no tax rule can change; the order of the bill steps lives in C# (`BillCalculator` and `BillRules`, versioned by `tax_rule_version`); D18 in detail lists which CA answers need more than that. Number `PPPP/YYYY/NNNNNN` per branch and financial year, taken only at POST. A DRAFT has no number and claims no tag. POST locks the draft, claims the tags, prices the bill again and refuses it if the price changed or it is neither paid in full nor put on udhaar (D24), writes the lines and the seller snapshot, takes the number and flips the status last; a deferred check at COMMIT refuses a bill that doesn't add up. A branch without complete shop details can't post (`SHOP_DETAILS_MISSING`, migration 113). Legal limits are C# settings, not DB rules. A POSTED or VOID bill prints from what it stored, with an append-only copy count (migration 115). |
 | D19 | Estimates | See **D19 in detail** below. A price without a sale (migration 118): own tables and numbers (`PPPP/EYYYY/NNNNNN`), stored as shown, never changed or deleted, no paid amount anywhere, no tag claimed. Priced only by `InvoicePricer`. Turning one into a bill opens a new bill at today's rate and shows old and new total; the bill keeps `estimate_id`. The owner can list estimates whose pieces were never billed. |
 | D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
 | D21 | Day close | See **D21 in detail** below. At the end of the day the drawer is counted and CaratFlow says whether it is right (migration 120, schema `cash`). Cash without a bill, counts and closings are append-only; a mistake is corrected by an opposite entry. Expected = opening + late cash + cash on bills − cash given back + other cash in − cash out, from the bills list's own sums (`DrawerSums`). The count is blind: the browser has no expected amount until the server answers the count. One closing per branch and day, never changed; the next opening is what was counted less what was taken out. One drawer per branch. |
 | D23 | Evening summary | See **D23 in detail** below. Every evening the owner gets the day in a few lines, on a page and ready to be sent (migration 123, schema `summary`). Written by a worker when the day is closed, or at the shop's time; once per branch and day, never changed. What comes later is in the next one, named as late: found by "in no summary yet", never by clocks. An outbox sends it at most once. Senders today: `off` and a test folder; no WhatsApp yet. |
+| D24 | Udhaar (customer accounts) | See **D24 in detail** below. A known customer may pay the rest of a bill later, up to `credit_limit_inr` (migration 124, schema `ledger`). The account is append-only rows and the balance is always their SUM; "still due" is worked out by one class, `AccountSettler`. Receipts have their own numbers and pay the oldest debt first unless the counter says otherwise; a mistake is corrected by an opposite row. One shared check for the cash limit of section 186, per day and per bill. A void refunds what was paid at the counter; later receipts stay as credit. One account across all branches. |
 | D25 | Stock import | See **D25 in detail** below. A new shop's stock comes from a CSV file in two steps (migration 125): CHECK writes nothing and names every problem at once, IMPORT repeats the whole check in its transaction and stores all rows or none. The rules are the tag screen's own methods. Old label numbers are kept and move our counter past them. The same rows are imported once per client. No undo. |
 | D26 | Tag labels | See **D26 in detail** below. The small label on a piece: shop name, tag number as text and as a QR code, purity, weights, HUID; never a cost, supplier or price (migration 126). Printed by the browser, one label per page, with our own QR encoder. Every opened print is stored and can't be removed; a stock count lists the found pieces whose label was printed again. |
 
@@ -57,6 +58,12 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Count the drawer and close the day; record opening money (first day only), money added, small expenses and other cash; correct an entry (`cash.count`, D21) | ✓ | ✓ | ✓ | ✓ | |
 | Record money taken to the bank or by the owner, also at the closing (`cash.takeOut`, D21) | ✓ | ✓ | ✓ | | |
 | List the days, every count and difference, print a day; see the bills list's cash sums for days not yet closed (`cash.view`, D21) | ✓ | ✓ | ✓ | | ✓ |
+| See one customer's account, balance and limit (`udhaar.view`, D24) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| List everyone who owes, with phone numbers (`udhaar.list`, D24) | ✓ | ✓ | ✓ | | ✓ |
+| Post a bill whose rest goes on udhaar (`udhaar.give`, D24) | ✓ | ✓ | ✓ | ✓ | |
+| Take money from a customer and give a receipt (`udhaar.receive`, D24) | ✓ | ✓ | ✓ | ✓ | |
+| Correct a receipt; pay a customer's credit back (`udhaar.correct`, D24) | ✓ | ✓ | ✓ | | |
+| Enter or take back an opening balance (`udhaar.opening`, D24) | ✓ | ✓ | | | |
 | Read the day summaries (`summary.view`, D23) | ✓ | ✓ | | | |
 | Change their settings: time, discount limit, sending, phone (`summary.settings`, D23) | ✓ | | | | |
 | Import stock from a CSV file, see past imports (`stock.import`, D25) | ✓ | ✓ | | | |
@@ -133,7 +140,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 - **Password changes and resets**: `core.users.tokens_valid_after` moves on every password write (D14) and is hidden, so the history shows who changed or reset whose password, never anything about the password. The report labels it "Password changed or reset".
 
 ### Where
-- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`, and (migration 123) `summary.setting` (`owner_phone` hidden), and (migration 126) `inventory.tag_label_setting`. Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
+- Attached to `core.branches`, `core.users`, `core.parties`, `core.metal_purities`, `core.units`, `core.tax_rules`, `core.system_settings`, and (migration 110) `inventory.item_category`, `inventory.stone_type`, `inventory.tag`, `inventory.tag_stone`, `inventory.tag_huid`, and (migration 112) `sales.invoice`, `sales.invoice_line`, `sales.invoice_old_gold`, `sales.invoice_payment` (`in_stock` skipped: a mirror of the tag status), and (migration 116) `sales.invoice_refund` (append-only, attached anyway so the owner sees the refunds in the same report as the void), and (migration 119) `inventory.stock_count`, and (migration 123) `summary.setting` (`owner_phone` hidden), and (migration 124) `ledger.account_entry`, `ledger.receipt`, `ledger.receipt_bill` (append-only, attached so the owner sees them in the same report), and (migration 126) `inventory.tag_label_setting`. Not `inventory.stock_movement`: it is append-only, so it is its own history. A new table gets it with one line in its migration: `CALL audit.attach_row_history('schema.table' [, p_hidden => ARRAY[..]] [, p_skip => ARRAY[..]])`. The procedure reads the primary key (a table without one is refused) and refuses unknown column names, so a typo can't leave a secret recorded. `ChangeHistoryTables` in the API lists the same tables (a test compares it with the triggers).
 - Not attached: `core.daily_rates` (add-only per D12, every row already keeps `created_by`, `created_at` and `branch_id`, so it is its own history), the estimate tables `sales.estimate*` (append-only, D19: the same reason), the other three stock count tables (append-only, D20), `inventory.stock_import` (append-only, D25; the tags it brings in are attached) and the text tables (`app_messages`, translations, languages).
 - A table with history refuses TRUNCATE (`CFH02 HISTORY_TRUNCATE_REFUSED`): TRUNCATE skips row triggers, and a "truncated" note could not keep the lost values.
 
@@ -193,6 +200,8 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 | Client | every table in every business schema | SELECT, INSERT, UPDATE, DELETE |
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
 | Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23), `inventory.stock_import` (D25), `inventory.tag_label_print` (D26) | SELECT, INSERT |
+| Client | `ledger.account_entry`, `ledger.receipt`, `ledger.receipt_bill` (D24) | SELECT, INSERT |
+| Client | `ledger.receipt_number_series` (D24) | SELECT, INSERT, UPDATE |
 | Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23), `inventory.tag_label_setting` (D26) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
 | Both | `public.schemaversions` (DbUp journal) | SELECT |
@@ -320,11 +329,11 @@ The request holds only the draft's id and `row_version`. One transaction:
 
 The D6 guard refuses lines under a POSTED header, so `BaseRepository`'s Delete → Update → Add batch must never write the status.
 
-**Lock order**, the same for every post, so two posts can't deadlock: draft → branch (shared) → cash party → cash phone → tags by id → number series. The series comes last because every counter of the branch waits for it. The shared branch lock makes `client set-branch-state` wait for a running post; posts don't block each other with it.
+**Lock order**, the same for every post, so two posts can't deadlock: draft → branch (shared) → the customer's row (only with a rest on udhaar, D24) → cash party → cash phone → tags by id → number series. The series comes last because every counter of the branch waits for it. The shared branch lock makes `client set-branch-state` wait for a running post; posts don't block each other with it.
 
 **Price changed.** The customer pays what they were shown. If any weight, rate, percentage, amount or total differs from the draft, or CGST + SGST became IGST, the post is refused with 409 `BILL_PRICE_CHANGED` (`oldNet`, `newNet`) and nothing changes. The counter prices the bill again and shows both totals; the cashier accepts, corrects the payment and posts (see The billing counter). Not compared: the ids of the rate and tax rule rows, the HSN, the rules version's name, the tag number and purity code, the names a line shows (category, purity, HUIDs: a renamed category is not a new price) and the old gold description. The counter's own check (`samePrice` in `bill-model.ts`) ignores exactly the same fields; both say so, and change together. A shop that enters the same rate every morning can still post yesterday's drafts.
 
-**Full payment only, for now.** Paid must equal net payable, else `BILL_NOT_FULLY_PAID`. There are no receipts and no customer ledger, so a balance could never be collected or checked against `credit_limit_inr`. The database still allows a balance against a party (CFV02), ready for the ledger. Old gold worth more than the bill (net payable below 0 after round-off) → `OLD_GOLD_EXCEEDS_BILL`.
+**Paid in full, or the rest on udhaar (D24).** Paid must equal net payable, else `BILL_NOT_FULLY_PAID`, unless the counter put the rest on a known customer's account. Old gold worth more than the bill (net payable below 0 after round-off) → `OLD_GOLD_EXCEEDS_BILL`.
 
 **Cash limit (section 186).** Cash from one person in one day must stay below ₹2,00,000, also with two counters at once:
 - Transaction-level advisory locks on the party and on the phone, always in that order; then, in a separate statement, the sum of today's cash on POSTED bills matching the party OR the phone. In the same statement the sum would miss the bill it had just waited for.
@@ -628,7 +637,7 @@ At the end of the day the shop counts its cash, and CaratFlow says whether it is
 - Guards (CFC01..CFC08, mapped in `PostgresErrorMap`): no UPDATE, DELETE or TRUNCATE for anybody (owner login too); an active user; BANK/OWNER only for OWNER/ADMIN/MANAGER; the correction rules; OPENING after the first closing refused ("the opening money comes from yesterday's count"); a count only after the last closing, with the right `prev_closing_id` and `from_day`; a closing only of the latest count of its day with the same previous closing; a reason when |difference| > the shop setting. The app login has only SELECT, INSERT (D17); the trigger functions are not executable by PUBLIC. Change history (D15) on all three.
 
 ### The expected amount
-`expected = opening + late + cash on bills − cash given back + other cash in − cash out`, for the closing's range `from_day..day`:
+`expected = opening + late + cash on bills − cash given back + cash receipts in − out (D24) + other cash in − cash out`, for the closing's range `from_day..day`:
 - **Opening** = the previous closing's `carried_forward` (what was counted, less what was taken to the bank or by the owner). Before the first closing: 0, and the opening money is an `OPENING` entry (it is "other cash in").
 - **Cash on bills / given back** come from `DrawerSums`, the SAME queries as the bills list's "In the drawer" strip (D18): payments of the bills dated in the range (also bills voided later: the money did come in), refunds made in the range. Never a second copy. A test compares the count with the strip.
 - **Other cash in / out**: entries of the range, without the rows taken out at a closing (the closing already took those off what it carried forward).
@@ -705,7 +714,7 @@ One branch, one day, a few lines: on a page (`/summary`) and as the text of one 
 - `SummaryWorker` looks every 30 seconds: one cheap query per client (index look-ups per branch). Due is: the day is closed, or the shop's time has come (22:30 unless changed; 12:00 to 23:55).
 - **Once per branch and day, never changed**: UNIQUE (branch, day), and triggers refuse UPDATE, DELETE and TRUNCATE (`CFD01`). Days have no gaps (`CFD02`).
 - **Start day**: written per branch when the worker first sees it (`summary.branch_start`). Nothing older is ever counted, so a branch with years of bills starts with a normal first summary.
-- **Late**: `summary.day_item` holds every bill, void, closing, count and estimate a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
+- **Late**: `summary.day_item` holds every bill, void, closing, count, estimate, receipt and opening balance (D24) a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
 - **Fast after years**: the search covers at most 31 days and never goes before the start day. Per kind it uses `idx_sales_invoice_branch_date`, `idx_sales_invoice_voided`, `ux_cash_closing_day`, `idx_stock_count_branch`, `idx_sales_estimate_branch_date`, and then the primary key of `day_item`. A test checks that the plan can use them.
 
 | Case | What happens |
@@ -741,6 +750,139 @@ In `SummaryJob.WriteAsync`, between storing the summary and creating the message
 - **UNKNOWN is never repeated**, so that evening's message may be missing. The page and the next message say so.
 - A void is dated by the database's clock, which the tests can't move: around midnight only bills are tested.
 - Texts are English until the languages branch is merged; the message is written in English (`SummaryMessageText.Language`).
+
+## D24 in detail: udhaar, the customer's account (migration 124)
+
+A known customer pays part of a bill now and the rest later, and the shop always knows who owes what. Rupees only. Code: `Ledger/`, `Sales/Billing/CashLimitCheck.cs`; schema `ledger`; screens `features/udhaar` and the bill.
+
+### Tables (schema `ledger`)
+- **`account_entry`**: one row per thing that changed what a customer owes. Above 0 they owe more, below 0 less. Kinds: `OPENING`, `BILL`, `BILL_VOID`, `RECEIPT`, `PAID_BACK`. Party, branch, Indian day, the bill or receipt behind it.
+- **The balance is always `SUM(amount)`** and is stored nowhere. Below 0 the shop owes the customer (credit).
+- **`receipt`**: money in, or credit paid back (OUT). Own number `PPPP/RYYYY/NNNNNN` per branch and financial year (`receipt_number_series`), one payment mode each, name and phone as printed.
+- **`receipt_bill`**: which debts a receipt was given for. It names the ACCOUNT ROW of the bill, never the invoice: a foreign key to the invoice would lock the bill's row, and a void (bill, then customer) and a receipt (customer, then bill) could deadlock.
+- All three are append-only for everybody. A mistake is corrected by an opposite row that names the first one, once. Change history (D15) is on all three.
+- `sales.invoice.rest_on_udhaar`: the counter asked for it. Without it an underpaid bill is refused as before, so a mistyped amount never becomes a debt.
+
+**"Still due"** per bill is worked out, never stored. `AccountSettler` (pure C#) is the only place: it replays the account in order; what was taken back is left out together with the row that took it back; a new debt first uses the credit there is; named money pays its bill; the rest pays the oldest debt; what is left is credit. So there is never credit and an open debt at the same time.
+
+| SQLSTATE | Code | Refused by the database |
+|---|---|---|
+| `CFL01` | `ACCOUNT_APPEND_ONLY` (409) | UPDATE, DELETE, TRUNCATE of the three tables |
+| `CFL02` | `ACCOUNT_ROLE_NOT_ALLOWED` (403) | a row by a role that may not write it |
+| `CFL03` | `ACCOUNT_CORRECTION_INVALID` (422) | a correction that is not the exact opposite, or of a correction |
+| `CFL04` | `OPENING_EXISTS` (409) | a second valid opening balance |
+| `CFL05` | `ACCOUNT_RECEIPT_MISMATCH` (409) | at COMMIT: a receipt without its account row, or one that names more than its amount |
+| `CFL06` | `ACCOUNT_MOVED` (409) | a bill above the limit, or more paid back than the credit |
+| `CFV02` / `CFV07` | as in D18 | at COMMIT: a posted bill with a balance and no account row / a void one whose balance is still on the account |
+
+**Fine gold later (not built).** Add a nullable `metal_type` and `fine_wt NUMERIC(12,3) DEFAULT 0` to `account_entry`, and widen the check to "amount or fine_wt is not 0". Stored rows stay as they are. A rate cut is then two rows in one transaction: gold off, rupees on.
+
+### Giving udhaar
+- Only a known customer, never a walk-in (`UDHAAR_NEEDS_PARTY`). Balance after the bill ≤ `credit_limit_inr`; nobody can override it, a manager can raise the limit. Limit 0 means no udhaar, but a customer with credit may use it.
+- **Lock order** (D18, extended): draft or bill → branch (shared) → **the customer's row** (`FOR NO KEY UPDATE`) → cash: customer, then phone → tags by id → number series. A receipt: branch → customer → cash → its series. A void: bill → customer → tags. Changing the limit takes the same customer row. Two counters therefore can't pass the limit together (tested).
+- **A bill paid in full** takes no such lock and reads no account; only a cash bill's daily sum also looks at receipts.
+- **Two records with the same phone** have two limits. The bill warns and shows what the other one owes; it doesn't refuse.
+- A customer with a balance (either way) can't be deactivated.
+
+### Receipts
+- The money goes on the oldest debt first; the counter can change each part. What is named for no bill is on account and pays the oldest.
+- More than is owed needs a second confirm and stays as credit. A cashier may do that; paying credit back needs `udhaar.correct`.
+- A receipt carries what the screen showed as due. If that changed, nothing is saved (`RECEIPT_DUE_CHANGED`) and the new amounts are shown.
+- **Lost answer**: same key, same receipt (`alreadySaved`). Same key with other content: the stored receipt is shown and the screen says so. Another branch's key is refused.
+- The date is always today. A bounced cheque is a correction of its receipt.
+- Only the branch that wrote a receipt corrects it: the money went into that drawer.
+- **A typed address** for which the role has no right (`/udhaar/owing` for a cashier) shows "This page doesn't exist" and asks the server for nothing (`permitted`, a `canMatch` guard on every `/udhaar` route). The API answers 403 all the same.
+- The paper (A5): more than 6 bills stand in two columns, and the balance, number and signatures stay together, so a signature is never alone on a second page.
+
+### Cash limit (section 186)
+One shared check, `CashLimitCheck`: cash stays below ₹2,00,000 per person and day (bills and receipts, all branches, by customer or phone), and per bill on all days together.
+- **Credit that came in cash counts for the bill that uses it.** ₹1,50,000 cash advance on Monday; on Thursday a bill of ₹2,50,000 with ₹60,000 cash, the credit and ₹40,000 on udhaar: refused, 2,10,000 cash for one bill. With ₹49,999.99 cash: allowed.
+- **A receipt corrected on a later day**, two rules:
+  - *Section 186*: it comes off the day and the bill of the ORIGINAL receipt.
+  - *Drawer*: the opposite receipt counts on the day it is MADE. A closed day never changes.
+  - Example: Monday ₹1,50,000 is entered as cash for bill A, but it was UPI. On Thursday it is corrected and entered again as UPI. For section 186, Monday and bill A now have ₹0 cash. In the drawer Monday keeps +1,50,000 and Thursday has −1,50,000. So Monday's closing was short by 1,50,000 and Thursday's correction explains it.
+- Paying credit back in cash makes no room for more cash.
+
+**Assumptions for the CA:**
+1. One transaction is one bill, and an opening balance is one transaction.
+2. When a bill is voided, cash received for it counts for the bill it pays next.
+3. How an opening ADVANCE was paid is not known, so it counts as **no cash**. A shop that took such an advance in cash must watch the limit itself.
+4. Taking an advance in cash and paying credit back in cash are allowed (other limits may apply to advances and repayments).
+5. One branch may take money for a bill of a branch with another GSTIN.
+
+### Void of a bill with a balance
+The refunds equal what was paid at the counter (`paid_total`), as before (migration 116). Later receipts are not paid out: they first pay the customer's other debts, and what is left is credit. The void panel says so before the second F4.
+
+Bill ₹1,00,000, paid ₹40,000, on udhaar ₹60,000, unless the row says otherwise. "+" = the customer owes, "−" = credit.
+
+| Before the void | Refund at the counter | Balance before → after |
+|---|---|---|
+| No receipts | 40,000 | +60,000 → 0 |
+| Receipt 25,000 | 40,000 | +35,000 → −25,000 |
+| Receipts 60,000 (all paid) | 40,000 | 0 → −60,000 |
+| Receipt 25,000, and 30,000 owed on bill B | 40,000 | +65,000 → +5,000, on B |
+| Nothing paid at the counter | none | +1,00,000 → 0 |
+| Bill 50,000: 20,000 cash and 30,000 old credit | 20,000 | 0 → −30,000 |
+| Receipt 25,000, then that credit is paid back after the void | 40,000 | −25,000 → 0 |
+| Receipt 25,000, corrected after the void | 40,000 | −25,000 → 0 |
+| Receipt and void at the same moment | 40,000 | receipt first: it becomes credit; void first: a receipt naming the bill is refused |
+
+### Opening balances
+One valid row per customer, by OWNER or ADMIN: what they owe or their advance, since when, a note. A wrong one is taken back by its opposite, with a reason, and entered again. It may be above the limit, because the debt exists.
+
+### Every place that counts money
+| Place | What changed |
+|---|---|
+| Bills list, strip | Received on accounts and given back per mode; both are in "In the drawer"; "On udhaar" of the days' bills |
+| Bills list, rows | "Still due", one query for the whole page |
+| Day close, day page and its print | Cash receipts in and out are lines of the expected amount; card, UPI, bank and cheque totals include receipts; receipts after a count are named; late ones are late cash |
+| Evening summary | New udhaar, receipts per mode, opening balances; credit paid back and every correction under "attention". `day_item` kinds `RECEIPT` and `OPENING`, content version 2 |
+| Section 186, one day | Receipts count with bills |
+| Bill print | Paid and balance due as posted; a later copy also says what came in since and what is due that day |
+| Void panel | What becomes of the customer's account |
+| Not affected | Estimates, stock counts, rates, GST (the tax is due on the bill, paid or not), the golden bills (same paisa) |
+
+**Hidden cash (D21).** While cash is hidden from a cashier, the CASH receipts are left out too, and no total over the modes is sent or shown: total minus UPI and card would be the cash. "On udhaar" stays: net payable is hidden, so it gives nothing away. The closing screen names only how MANY cash receipts came later.
+
+### Rights
+Table in D14. **An account is one customer's across all branches** (a deliberate exception to D2, else the limit would hold per branch only): every branch sees day, number, branch name and amount of all its rows. Another branch's bill or receipt can't be opened, and a customer that belongs to one branch is seen only there. The list of ALL who owe, with phones, is its own permission without CASHIER; a cashier sees the one customer they looked up.
+
+### What a dishonest cashier could still do
+| Trick | What makes it visible |
+|---|---|
+| **Take cash and write no receipt** | Nothing in the software: the drawer balances, because CaratFlow never heard of the money. The debt stays, so it shows when the customer hears their balance: on the next bill, receipt or printed account, or when the owner calls the oldest debts in "Who owes". What helps: a sign at the counter, **"No printed receipt, not paid"**, somebody other than the cashier calling about old debts, and printed accounts for customers |
+| Write a smaller amount than was taken | The printed receipt shows amount and balance. The same calls |
+| Cover it with the next customer's money (lapping) | Debts that stay old although the customer "has paid"; the receipt's name and number |
+| Give udhaar to friends | Only up to the limit, which a cashier can't change; new udhaar in the evening summary |
+| Enter cash as UPI and keep the cash | The UPI total against the bank or the app's report (D21) |
+| Void a bill to turn receipts into credit | The void is in the summary; paying credit back needs a manager and is under "attention" |
+| A manager corrects a real receipt and keeps the money | Under "attention" in the summary with both numbers and the name; the customer holds the paper |
+| An ADMIN takes an opening balance back | Under "attention", with the name; change history |
+
+### Speed
+Measured through the endpoints as `caratflow_app` (Release build, PostgreSQL 18 in a container on the development PC): 10,000 customers, 2,000 of them owing, 30,000 bills, 20,000 account rows. 20 to 30 calls each.
+
+| What | Median | 95% under |
+|---|---|---|
+| Who owes, first page | 183 ms | 219 ms |
+| Who owes, page 30 | 166 ms | 191 ms |
+| Who owes, by name and older than 90 days | 129 ms | 181 ms |
+| Bills list with "still due", today | 12 ms | 16 ms |
+| Bills list, a whole year, 50 rows / 500 rows | 46 / 55 ms | 57 / 68 ms |
+| One account / the balance on the bill | 4 / 4 ms | 6 / 5 ms |
+| Post a bill with a rest on udhaar | 37 ms | 40 ms |
+
+- No query per row: who owes takes three queries for everybody, "still due" one per page. Who owes grows with the number of customers who OWE (the oldest open debt needs their whole account), not with all customers.
+- **Paid in full, before and after D24** (commit 8ba6539 against this branch, 30,000 bills, about 100 posts per mode and run, three runs each in turns): UPI median 28 to 33 ms before, 26 to 41 ms after; cash 31 to 36 ms before, 29 to 42 ms after. The runs of one version differ more than the versions do, and the last run of each was 28.5 before and 26.4 after for UPI. No slowdown was found, but these runs can't rule out one of a few milliseconds.
+
+### Release note
+- Migration 124 stops if a posted bill with a balance exists. None can: every earlier version refuses one.
+- **A previous API version on the new schema**: its void of a bill with a balance is refused (`CFV07`), never half done. Its day count knows no receipts and stores 0 for them, so the next closing shows that cash as late. Close the day with the new version.
+
+### Known limits
+- No list of customers who have CREDIT; it shows on the customer's account.
+- No message to a customer about their debt, and no interest.
+- Texts are English until the languages branch is merged.
 
 ## D25 in detail: stock import from a CSV file (migration 125)
 

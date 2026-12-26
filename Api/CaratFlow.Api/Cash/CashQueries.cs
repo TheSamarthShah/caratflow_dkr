@@ -107,7 +107,8 @@ public sealed class CashQueries(IClientDb db, IClientContext context, IUserAcces
             cf_branch = context.BranchId, d_from = count.FromDay, d_to = count.BusinessDay, prev = (long?)null,
             p_from = (DateOnly?)null, p_to = (DateOnly?)null,
         }, cancellationToken: ct));
-        var since = new CashSinceCount(now.Bills - count.BillsSeen, now.Refunds - count.RefundsSeen, now.Entries - count.EntriesSeen);
+        var since = new CashSinceCount(now.Bills - count.BillsSeen, now.Refunds - count.RefundsSeen, now.Entries - count.EntriesSeen,
+            now.Receipts - count.ReceiptsSeen);
         return new CashCountResult(count, limit, Math.Abs(count.Difference) > limit, first?.Difference, entries, since, alreadySaved);
     }
 
@@ -145,13 +146,14 @@ public sealed class CashQueries(IClientDb db, IClientContext context, IUserAcces
             """, new { Branch = context.BranchId, day, prev = last?.Id }, cancellationToken: ct));
         var counts = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
             "SELECT count(*)::int FROM cash.count WHERE branch_id = @Branch AND business_day = @day", new { Branch = context.BranchId, day }, cancellationToken: ct));
-        var todaysBills = day == today ? 0 : await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
-            SELECT count(DISTINCT i.id)::int FROM sales.invoice i JOIN sales.invoice_payment pm ON pm.invoice_id = i.id
-            WHERE i.branch_id = @Branch AND i.status IN ('POSTED', 'VOID') AND i.invoice_date = @today AND pm.mode = 'CASH'
+        var (todaysBills, todaysReceipts) = day == today ? (0, 0) : await conn.QuerySingleAsync<(int, int)>(new CommandDefinition("""
+            SELECT (SELECT count(DISTINCT i.id)::int FROM sales.invoice i JOIN sales.invoice_payment pm ON pm.invoice_id = i.id
+                    WHERE i.branch_id = @Branch AND i.status IN ('POSTED', 'VOID') AND i.invoice_date = @today AND pm.mode = 'CASH'),
+                   (SELECT count(*)::int FROM ledger.receipt rc WHERE rc.branch_id = @Branch AND rc.receipt_date = @today AND rc.mode = 'CASH')
             """, new { Branch = context.BranchId, today }, cancellationToken: ct));
 
         return new CashDayState(day, today, closable, from, last is null ? null : new CashClosedBy { Day = last.Day, By = last.By, At = last.At }, closed,
-            OpeningAllowed: last is null, counts, latest is { } id ? await CountResultAsync(id, conn, ct) : null, todaysBills);
+            OpeningAllowed: last is null, counts, latest is { } id ? await CountResultAsync(id, conn, ct) : null, todaysBills, todaysReceipts);
     }
 
     /// <summary>Entries of a range (blank: today). Without <c>cash.view</c> only today and yesterday.</summary>

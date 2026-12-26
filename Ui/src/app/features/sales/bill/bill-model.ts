@@ -27,6 +27,8 @@ export interface BillContent {
   lines: LineInput[];
   oldGold: OldGoldInput[];
   payments: PaymentInput[];
+  /** What is not paid now goes on the customer's account (D24). Only with a party. */
+  restOnUdhaar: boolean;
 }
 /**
  * `saveKey`: a new bill's key (save only, while `id` is null): the server holds one bill per key, so a repeat is safe.
@@ -73,6 +75,8 @@ export interface InvoiceDto {
   /** The estimate this bill was made from (D19); null for every other bill. */
   estimateId?: number | null;
   estimateNo?: string | null;
+  /** D24: the rest (net payable - paid) is, or will be, on the customer's account. */
+  restOnUdhaar?: boolean;
   /** A VOID bill's void: who, when, why, the refunds. Null on every other bill. */
   void?: InvoiceVoid | null;
 }
@@ -93,6 +97,12 @@ export interface InvoiceRefund {
   reference: string | null;
   refundedOn: string;
 }
+
+/**
+ * C# BillOnAccount: a bill with a rest on udhaar as it stands today (D24), for its print and for the void panel.
+ * `balanceAfterVoid` below 0: money received for this bill stays as the customer's credit.
+ */
+export interface BillOnAccount { rest: number; received: number; due: number; balance: number; balanceAfterVoid: number; asOf: string }
 
 /** What a void sends: the bill's version, why, the money handed back, and the old-gold answer. */
 export interface VoidRequest {
@@ -135,7 +145,9 @@ const text = (v: unknown): string | null => (typeof v === 'string' ? v.trim() ||
 /** A typed number that parsed; text that is not a number stays text in the grid and counts as missing here. */
 export const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-export function billContent(header: Row, lines: readonly Row[], oldGold: readonly Row[], payments: readonly Row[]): BillContent {
+export function billContent(
+  header: Row, lines: readonly Row[], oldGold: readonly Row[], payments: readonly Row[], restOnUdhaar = false,
+): BillContent {
   const partyId = num(header['partyId']);
   const own = (field: string) => (partyId === null ? text(header[field]) : null);
   return {
@@ -152,10 +164,11 @@ export function billContent(header: Row, lines: readonly Row[], oldGold: readonl
       lessWt: num(o['lessWt']) ?? 0, touchPercent: num(o['touchPercent']),
     })),
     payments: payments.map((p) => ({ mode: text(p['mode']), amount: num(p['amount']), reference: text(p['reference']) })),
+    restOnUdhaar: restOnUdhaar && partyId !== null, // a walk-in never owes
   };
 }
 
-export const contentOf = (bill: InvoiceDto) => billContent({ ...bill }, bill.lines, bill.oldGold, bill.payments);
+export const contentOf = (bill: InvoiceDto) => billContent({ ...bill }, bill.lines, bill.oldGold, bill.payments, bill.restOnUdhaar ?? false);
 
 /** Text in a number cell ("12x"): nothing may be priced until it is corrected. Empty is fine. */
 const notANumber = (v: unknown) => v !== null && v !== undefined && v !== '' && num(v) === null;
@@ -199,7 +212,8 @@ const sameRows = (a: readonly Row[], b: readonly Row[], ignore: readonly string[
  * KEEP IN STEP with the server's check when it posts (InvoicePostService.SamePrice): both ignore exactly the same
  * fields, else a bill passes one check and fails the other. Ignored: the rules version's name; per line the rate and
  * tax rule ids, HSN, tag number, purity code, "rate not today" and the names shown (category, purity, HUIDs: a renamed
- * category is not a new price); per old gold row the rate id, "rate not today" and the description.
+ * category is not a new price); per old gold row the rate id, "rate not today" and the description. The rest on udhaar
+ * (D24) needs no line here: it is net payable - paid, and both are totals.
  */
 export function samePrice(shown: InvoiceDto, now: InvoiceDto): boolean {
   return same({ ...shown.totals }, { ...now.totals }, ['taxRuleVersion'])

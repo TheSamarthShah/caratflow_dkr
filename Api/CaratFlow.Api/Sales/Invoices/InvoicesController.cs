@@ -2,6 +2,7 @@ using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.Models;
 using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Services;
+using CaratFlow.Api.Ledger;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CaratFlow.Api.Sales.Invoices;
@@ -56,6 +57,12 @@ public sealed class InvoicesController(
     [RequirePermission(Permissions.SalesView)]
     public async Task<ActionResult<ApiResponse<InvoiceDto>>> Get(long id, CancellationToken ct) =>
         Ok(ApiResponse<InvoiceDto>.Ok(await invoices.GetAsync(id, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>How a bill's rest on udhaar stands now, for the void: what stays as the customer's credit. Null without one (D24).</summary>
+    [HttpGet("{id:long}/on-account")]
+    [RequirePermission(Permissions.UdhaarView)]
+    public async Task<ActionResult<ApiResponse<BillOnAccount?>>> OnAccount(long id, CancellationToken ct) =>
+        Ok(ApiResponse<BillOnAccount?>.Ok(await invoices.OnAccountAsync(id, ct), HttpContext.TraceIdentifier));
 
     /// <summary>
     /// Posted and void bills of this branch, newest first, and the cash-drawer strip of the chosen days (posted bills,

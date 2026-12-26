@@ -13,7 +13,8 @@ public sealed record SummaryContent(
     decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late)
 {
     /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
-    public const short Version = 1;
+    /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.</remarks>
+    public const short Version = 2;
 }
 
 /// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
@@ -32,7 +33,26 @@ public sealed record SummaryBlock(
     DateOnly From, DateOnly To, int Bills, decimal Net, IReadOnlyList<MetalWeight> Sold,
     IReadOnlyList<ModeTotal> Received, IReadOnlyList<ModeTotal> Refunded, IReadOnlyList<SummaryVoid> Voids,
     IReadOnlyList<SummaryClosing> Closings, IReadOnlyList<MetalWeight> OldGold, IReadOnlyList<SummaryDiscount> Discounts,
-    int Estimates, int EstimatesNeverBilled, IReadOnlyList<SummaryCount> Counts);
+    int Estimates, int EstimatesNeverBilled, IReadOnlyList<SummaryCount> Counts,
+    // From version 2 (D24): null in a row of version 1. System.Text.Json leaves a missing constructor parameter at its default.
+    SummaryUdhaar? Udhaar = null);
+
+/// <summary>Customers' accounts. Never a customer's name: the receipt's number leads to it.</summary>
+/// <param name="Bills">Bills that are sales and put a rest on udhaar, and how much.</param>
+/// <param name="Received">Receipts per mode, also one corrected later: the money did come in.</param>
+/// <param name="Attention">Credit paid back, and every correction: money that left, or was never there.</param>
+/// <param name="Owed">Opening balances entered: what customers owed before.</param>
+/// <param name="Advances">Opening balances entered: what the shop held for customers.</param>
+/// <param name="OpeningsCorrected">Opening balances taken back.</param>
+public sealed record SummaryUdhaar(
+    int Bills, decimal Amount, IReadOnlyList<ModeTotal> Received, IReadOnlyList<SummaryReceipt> Attention,
+    int Openings, decimal Owed, decimal Advances, IReadOnlyList<SummaryOpening> OpeningsCorrected);
+
+/// <param name="CorrectsNo">Null: credit paid back. Else the receipt this one took back.</param>
+public sealed record SummaryReceipt(long Id, string No, string Mode, decimal Amount, string? CorrectsNo, string? By);
+
+/// <param name="Amount">What was taken back: above 0 the customer no longer owes it, below 0 it was their advance.</param>
+public sealed record SummaryOpening(decimal Amount, string? By);
 
 /// <param name="Weight">Net weight in grams.</param>
 /// <param name="Amount">Old gold: what the shop gave for it. Sold pieces: 0 (the bills' amount says it).</param>

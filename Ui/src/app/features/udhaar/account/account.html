@@ -1,0 +1,97 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'ACCOUNT_TITLE' | msg }}</h2>
+  @if (account()) {
+    <div class="cf-screenbar__actions">
+      @if (mayReceive) {
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="receive" [disabled]="busy() || !!opening()" (click)="registry.run('receive')">
+          {{ 'RECEIPT_NEW' | msg }}<kbd class="cf-kbd">{{ keys.receive }}</kbd>
+        </button>
+      }
+      @if (canPayBack()) {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="payBack" [disabled]="busy() || !!opening()" (click)="registry.run('payBack')">
+          {{ 'PAY_BACK_NEW' | msg }}<kbd class="cf-kbd">{{ keys.payBack }}</kbd>
+        </button>
+      }
+      @if (canOpen()) {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="opening" [disabled]="busy() || !!opening()" (click)="registry.run('opening')">
+          {{ 'OPENING_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.opening }}</kbd>
+        </button>
+      }
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="print" [disabled]="printing()" (click)="registry.run('print')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'BILL_PRINT' | msg }}<kbd class="cf-kbd">{{ keys.print }}</kbd>
+      </button>
+    </div>
+  }
+</div>
+
+<div class="uacc-work">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="account.error">{{ text }}</cf-banner> }
+  @if (notice(); as text) { <cf-banner kind="info" data-cf-field="account.notice">{{ text }}</cf-banner> }
+
+  <section class="cf-panel" data-cf-part="customer" [attr.inert]="opening() || busy() ? '' : null">
+    <div class="cf-panel__body">
+      <cf-form #customerForm [entity]="customerEntity" [layout]="customerLayout" mode="Add" [initial]="customerInitial()" [(value)]="customer" />
+      @if (view(); as v) {
+        <p class="uacc-balance">
+          <strong data-cf-field="account.balance" [class.uacc-owes]="v.owes">{{ v.balance }}</strong>
+          <span data-cf-field="account.limit">{{ 'BILL_ACCOUNT_LIMIT' | msg }}: ₹{{ v.limit }}</span>
+        </p>
+        @for (s of v.samePhone; track $index) { <p class="uacc-hint" data-cf-field="account.samePhone">{{ s }}</p> }
+      }
+    </div>
+  </section>
+
+  @if (opening(); as what) {
+    <section class="cf-panel" data-cf-part="opening" [attr.inert]="busy() ? '' : null">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ (what === 'correct' ? 'OPENING_CORRECT' : 'OPENING_TITLE') | msg }}</h3></header>
+      <div class="cf-panel__body">
+        <p class="uacc-hint">{{ what === 'correct' ? openingText() : ('OPENING_HINT' | msg) }}</p>
+        <cf-form #openingForm [entity]="openingEntity()" [layout]="openingLayout()" mode="Add" [(value)]="openingValue" [messages]="openingMessages()" />
+        <div class="uacc-keys">
+          <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveOpening" [disabled]="busy()" (click)="registry.run('saveOpening')">
+            {{ (what === 'correct' ? 'OPENING_CORRECT' : 'OPENING_SAVE') | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelOpening" [disabled]="busy()" (click)="registry.run('cancelOpening')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (account()) {
+    <section class="cf-panel uacc-grid" data-cf-part="lines">
+      <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" (exitStart)="customerForm.focusLast()" />
+      @if (!rows().length) { <p class="uacc-hint" data-cf-field="account.empty">{{ 'ACCOUNT_EMPTY' | msg }}</p> }
+    </section>
+  }
+
+  @if (view(); as v) {
+    <!-- For paper only (never seen on the screen): a statement the customer can take home. -->
+    <article #paper class="uacc-paper" data-cf-part="accountPaper">
+      <h1>{{ 'ACCOUNT_PRINT_TITLE' | msg: { day: v.today } }}</h1>
+      <p>{{ shop }}</p>
+      <p><strong>{{ v.name }}</strong> ({{ v.code }}) @if (v.phone) { · {{ v.phone }} }</p>
+      <p class="uacc-paper__balance" data-cf-field="paper.balance">{{ v.balance }}</p>
+      <table data-cf-field="paper.lines">
+        <thead><tr><th>{{ 'BILLS_DATE' | msg }}</th><th>{{ 'ACCOUNT_DOC' | msg }}</th><th>{{ 'ACCOUNT_BRANCH' | msg }}</th><th class="num">{{ 'ACCOUNT_OWED' | msg }}</th>
+          <th class="num">{{ 'ACCOUNT_PAID' | msg }}</th><th class="num">{{ 'ACCOUNT_BALANCE' | msg }}</th></tr></thead>
+        <tbody>
+          @for (r of rows(); track r['id']) {
+            <tr><td>{{ dayText(r['day']) }}</td><td>{{ r['doc'] }}</td><td>{{ r['branchName'] }}</td><td class="num">{{ r['owed'] === null ? '' : money(r['owed']) }}</td>
+              <td class="num">{{ r['paid'] === null ? '' : money(r['paid']) }}</td><td class="num">{{ r['balanceText'] }}</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (v.open.length) {
+        <h2>{{ 'ACCOUNT_OPEN' | msg }}</h2>
+        <table data-cf-field="paper.open">
+          <thead><tr><th>{{ 'ACCOUNT_DOC' | msg }}</th><th>{{ 'ACCOUNT_BRANCH' | msg }}</th><th>{{ 'ACCOUNT_SINCE' | msg }}</th><th class="num">{{ 'ACCOUNT_DAYS' | msg }}</th><th class="num">{{ 'ACCOUNT_DUE' | msg }}</th></tr></thead>
+          <tbody>@for (d of v.open; track d.id) { <tr><td>{{ d.doc }}</td><td>{{ d.branch }}</td><td>{{ d.since }}</td><td class="num">{{ d.days }}</td><td class="num">{{ d.due }}</td></tr> }</tbody>
+        </table>
+      }
+    </article>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

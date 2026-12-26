@@ -35,6 +35,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         SalesList, SalesPrint, SalesVoid,
         UsersSave, UsersResetPassword, BranchesList, BranchesGet, BranchesSave,
         CashDay, CashCount, CashClose, CashMovementAdd, CashMovements, CashDays, CashDayReport,
+        UdhaarBrief, UdhaarAccount, UdhaarOwing, UdhaarReceive, UdhaarReceiptGet, UdhaarCorrect, UdhaarPayBack, UdhaarOpening, UdhaarOpeningCorrect,
     }
 
     /// <summary>
@@ -113,6 +114,15 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.CashMovements] = "POST api/cash/movements/list",
         [Act.CashDays] = "POST api/cash/days/list",
         [Act.CashDayReport] = "GET api/cash/days/{day}",
+        [Act.UdhaarBrief] = "GET api/accounts/{partyId:long}/brief",
+        [Act.UdhaarAccount] = "GET api/accounts/{partyId:long}",
+        [Act.UdhaarOwing] = "POST api/accounts/owing",
+        [Act.UdhaarReceive] = "POST api/receipts",
+        [Act.UdhaarReceiptGet] = "GET api/receipts/{id:long}",
+        [Act.UdhaarCorrect] = "POST api/receipts/{id:long}/correct",
+        [Act.UdhaarPayBack] = "POST api/receipts/pay-back",
+        [Act.UdhaarOpening] = "POST api/accounts/{partyId:long}/opening",
+        [Act.UdhaarOpeningCorrect] = "POST api/accounts/{partyId:long}/opening/correct",
         [Act.ImportSetup] = "GET api/stock/import/setup",
         [Act.ImportCheck] = "POST api/stock/import/check",
         [Act.ImportRun] = "POST api/stock/import",
@@ -176,6 +186,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     /// <summary>Evening summary (D23): OWNER and ADMIN read it, only the OWNER changes its settings.</summary>
     private static readonly Act[] SummarySetting = [Act.SummarySettingsGet, Act.SummarySettingsSave];
 
+    /// <summary>Customers' accounts (D24): the counter sees one customer and takes money, the list of all who owe is not for it.</summary>
+    private static readonly Act[] UdhaarLooking = [Act.UdhaarBrief, Act.UdhaarAccount, Act.UdhaarReceiptGet];
+    private static readonly Act[] UdhaarManaging = [.. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarOwing, Act.UdhaarCorrect, Act.UdhaarPayBack];
+    private static readonly Act[] UdhaarAll = [.. UdhaarManaging, Act.UdhaarOpening, Act.UdhaarOpeningCorrect];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
@@ -183,12 +198,13 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting, .. UdhaarAll],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay],
-        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling],
-        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting],
-        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. UdhaarAll],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling, .. UdhaarManaging],
+        [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting,
+            .. UdhaarLooking, Act.UdhaarReceive],
+        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking, .. UdhaarLooking, Act.UdhaarOwing],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
 
@@ -259,6 +275,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.Void or Act.EstimatesGet or Act.EstimatesPrint or Act.EstimatesForBill => HttpStatusCode.NotFound,
                 // No count has id 0, and no category: both are looked up after the permission. Nothing is really started.
                 Act.CountScan or Act.CountClose or Act.CountCancel or Act.CountGet or Act.CountPieces or Act.ImportPieces => HttpStatusCode.NotFound,
+                // No receipt has id 0; the others are empty and refused by their checks. All after the permission.
+                Act.UdhaarReceiptGet or Act.UdhaarCorrect => HttpStatusCode.NotFound,
+                Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 // Row 0 / a name that does not exist: looked up after the permission.
@@ -445,6 +464,15 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.LabelPrint => _http.SendJsonAsync("/api/stock/labels/print", new { }, token),
             Act.LabelSettingsGet => _http.SendJsonAsync("/api/stock/labels/settings", null, token, HttpMethod.Get),
             Act.LabelSettingsSave => _http.SendJsonAsync("/api/stock/labels/settings", new { }, token),
+            Act.UdhaarBrief => _http.SendJsonAsync($"/api/accounts/{_party}/brief", null, token, HttpMethod.Get),
+            Act.UdhaarAccount => _http.SendJsonAsync($"/api/accounts/{_party}", null, token, HttpMethod.Get),
+            Act.UdhaarOwing => _http.SendJsonAsync("/api/accounts/owing", new { }, token),
+            Act.UdhaarReceive => _http.SendJsonAsync("/api/receipts", new { }, token),
+            Act.UdhaarReceiptGet => _http.SendJsonAsync("/api/receipts/0", null, token, HttpMethod.Get),
+            Act.UdhaarCorrect => _http.SendJsonAsync("/api/receipts/0/correct", new { receiptKey = Guid.NewGuid(), note = "test" }, token),
+            Act.UdhaarPayBack => _http.SendJsonAsync("/api/receipts/pay-back", new { }, token),
+            Act.UdhaarOpening => _http.SendJsonAsync($"/api/accounts/{_party}/opening", new { }, token),
+            Act.UdhaarOpeningCorrect => _http.SendJsonAsync($"/api/accounts/{_party}/opening/correct", new { }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }

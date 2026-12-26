@@ -103,6 +103,15 @@ describe('CfGrid', () => {
     expect(format).toHaveBeenCalledTimes(2);
   });
 
+  it('a text column aligned to the end has its heading there too', () => {
+    const fields = def.entity.fields.map((f) => (f.name === 'name' ? { ...f, align: 'end' as const } : f));
+    const { root } = setup({ entity: { ...def.entity, fields } });
+    const head = (name: string) => root.querySelector(`thead th[data-cf-field="${name}"]`)!.classList;
+    expect(head('name')).toContain('cf-col--end');
+    expect(head('day')).not.toContain('cf-col--end');
+    expect(head('amount')).toContain('cf-num');
+  });
+
   it('activates a row on double-click when the grid is read-only (a master list opens it)', () => {
     const { grid, root } = setup({ paging: false });
     const activate = vi.fn();

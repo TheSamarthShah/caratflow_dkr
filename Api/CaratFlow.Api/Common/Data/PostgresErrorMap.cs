@@ -101,6 +101,18 @@ public static class PostgresErrorMap
     public const string StockImportAppendOnly = "CFS11";
     /// <summary>An import whose ENTRY movements are not exactly its pieces (deferred, at COMMIT; migration 125).</summary>
     public const string StockImportIncomplete = "CFS12";
+    /// <summary>ledger.account_entry, receipt, receipt_bill: UPDATE, DELETE or TRUNCATE refused (migration 124, D24).</summary>
+    public const string AccountAppendOnly = "CFL01";
+    /// <summary>An account row or receipt by a role that may not write it (migration 124).</summary>
+    public const string AccountRoleNotAllowed = "CFL02";
+    /// <summary>A correction that is not the opposite of an uncorrected row (migration 124).</summary>
+    public const string AccountCorrectionInvalid = "CFL03";
+    /// <summary>A second valid opening balance for one customer (migration 124).</summary>
+    public const string OpeningExists = "CFL04";
+    /// <summary>A receipt without its account row, or one that differs or names something else (partly at COMMIT; migration 124).</summary>
+    public const string AccountReceiptMismatch = "CFL05";
+    /// <summary>Above the customer's limit, or more paid back than their credit (migration 124; the services check first).</summary>
+    public const string AccountMoved = "CFL06";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -145,6 +157,12 @@ public static class PostgresErrorMap
         AddOnly => new AppException(MessageCodes.RateAddOnly, StatusCodes.Status409Conflict, innerException: ex),
         StockImportAppendOnly => new AppException(MessageCodes.StockImportAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
         StockImportIncomplete => new AppException(MessageCodes.StockImportIncomplete, StatusCodes.Status409Conflict, innerException: ex),
+        AccountAppendOnly => new AppException(MessageCodes.AccountAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        AccountRoleNotAllowed => new AppException(MessageCodes.AccountRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
+        AccountCorrectionInvalid => new AppException(MessageCodes.AccountCorrectionInvalid, StatusCodes.Status422UnprocessableEntity, innerException: ex),
+        OpeningExists => new AppException(MessageCodes.OpeningExists, StatusCodes.Status409Conflict, innerException: ex),
+        AccountReceiptMismatch => new AppException(MessageCodes.AccountReceiptMismatch, StatusCodes.Status409Conflict, innerException: ex),
+        AccountMoved => new AppException(MessageCodes.AccountMoved, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

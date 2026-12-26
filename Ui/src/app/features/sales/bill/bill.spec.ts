@@ -17,11 +17,12 @@ import { PageTitle } from '../../../core/services/page-title';
 import { BillPrintService } from '../bill-print/bill-print.service';
 import { InvoicePrint } from '../bill-print/print-model';
 import { SalesApi } from '../sales-api';
+import { AccountBrief, UdhaarApi } from '../../udhaar/udhaar-api';
 import { SALES_ROUTES } from '../sales.routes';
 import { EstimateDto, EstimateForBill, EstimateRequest } from '../estimate/estimate-model';
 import { EstimatePage } from '../estimate/estimate';
 import { Bill } from './bill';
-import { InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag, VoidRequest } from './bill-model';
+import { BillOnAccount, InvoiceDto, InvoiceRequest, InvoiceResponse, Row, ScannedTag, VoidRequest } from './bill-model';
 
 /** The browser's own crypto, kept before a test replaces the global one. */
 const realCrypto = globalThis.crypto;
@@ -54,7 +55,7 @@ function priced(body: InvoiceRequest, over: Partial<InvoiceDto> = {}): InvoiceDt
       isInterState: false, taxRuleVersion: 'v1', taxableTotal: invoiceTotal, cgstTotal: 0, sgstTotal: 0, igstTotal: 0, invoiceTotal,
       oldGoldTotal, roundOff: 0, netPayable: invoiceTotal - oldGoldTotal, paidTotal: body.payments.reduce((sum, p) => sum + (p.amount ?? 0), 0),
     },
-    lines, oldGold, payments: body.payments.map((p) => ({ ...p })), rateNotToday: false, ...over,
+    lines, oldGold, payments: body.payments.map((p) => ({ ...p })), rateNotToday: false, restOnUdhaar: body.restOnUdhaar, ...over,
   };
 }
 const answer = (body: InvoiceRequest): InvoiceResponse => ({ bill: priced(body), stateAssumed: false, warnings: warnings as never });
@@ -87,7 +88,9 @@ const api = {
   saveEstimate: vi.fn<(body: EstimateRequest) => Promise<{ estimate: EstimateDto; alreadySaved: boolean }>>(),
   estimate: vi.fn<(id: number) => Promise<EstimateDto>>(),
   estimateForBill: vi.fn<(id: number) => Promise<EstimateForBill>>(),
+  onAccount: vi.fn<(id: number) => Promise<BillOnAccount | null>>(),
 };
+const accounts = { brief: vi.fn<(partyId: number) => Promise<AccountBrief>>() };
 /** The print page itself is BillPrint's spec; here only what the counter hands it. */
 const printer = {
   size: vi.fn(() => 'A4' as const), setSize: vi.fn(), load: vi.fn<() => Promise<void>>(),
@@ -113,7 +116,7 @@ beforeEach(() => {
   warnings = [];
   version = 0;
   keys = new Map();
-  for (const f of [...Object.values(api), ask, discardChanges, printer.setSize, printer.load, printer.print]) f.mockReset();
+  for (const f of [...Object.values(api), accounts.brief, ask, discardChanges, printer.setSize, printer.load, printer.print]) f.mockReset();
   api.print.mockImplementation(async () => ({ copyNo: 1, bill: stored!, taxSummary: [], sums: {} as InvoicePrint['sums'] }));
   printer.load.mockResolvedValue(undefined);
   printer.print.mockResolvedValue(undefined);
@@ -130,6 +133,7 @@ beforeEach(() => {
       provideRouter([{ path: 'sales', children: SALES_ROUTES }, { path: 'elsewhere', title: 'ELSEWHERE', component: Elsewhere }],
         withComponentInputBinding()),
       { provide: SalesApi, useValue: api },
+      { provide: UdhaarApi, useValue: accounts },
       { provide: BillPrintService, useValue: printer },
       { provide: CfConfirm, useValue: { ask, discardChanges } },
       { provide: SessionService, useValue: { can: (p: PermissionName) => permissions.has(p) } },
@@ -992,7 +996,7 @@ describe('holding', () => {
 describe('stored bills', () => {
   const BODY: InvoiceRequest = {
     id: null, rowVersion: null, partyId: null, custName: 'Asha', custPhone: null, custAddress: null, custStateCode: '24',
-    lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [],
+    lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [], restOnUdhaar: false,
   };
 
   it("opens a held bill at today's price and shows both totals", async () => {
@@ -1093,7 +1097,7 @@ describe('customer', () => {
 
   it('a walk-in on a stored bill is not shown as a party', async () => {
     store({ id: null, rowVersion: null, partyId: null, custName: 'Asha', custPhone: null, custAddress: null, custStateCode: '24',
-      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [] });
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [], restOnUdhaar: false });
     posted();
     const { field } = await render(42);
     expect(field('partyId')).not.toContain('Asha');
@@ -1342,7 +1346,7 @@ describe('printing', () => {
   };
   const openPosted = async () => {
     stored = priced({ id: 42, rowVersion: 2, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null,
-      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [{ mode: 'CASH', amount: 1000, reference: null }] },
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [{ mode: 'CASH', amount: 1000, reference: null }], restOnUdhaar: false },
       { id: 42, rowVersion: 2 });
     posted();
     return render(42);
@@ -1515,7 +1519,7 @@ describe('printing', () => {
   it('a bill posted before the seller snapshot is not sent to the server at all', async () => {
     const codes = shownCodes();
     stored = { ...priced({ id: 42, rowVersion: 2, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null,
-      lines: [], oldGold: [], payments: [] }, { id: 42 }), status: 'POSTED', invoiceNo: 'MAIN/2526/000001', seller: null };
+      lines: [], oldGold: [], payments: [], restOnUdhaar: false }, { id: 42 }), status: 'POSTED', invoiceNo: 'MAIN/2526/000001', seller: null };
     const { press } = await render(42);
     await press('p', ctrlP);
     expect(codes()).toEqual(['INVOICE_NO_SELLER_DETAILS']);
@@ -1537,7 +1541,7 @@ describe('voiding (F4)', () => {
   /** A posted bill of 1,000 paid in cash, opened from the list. */
   const storePosted = (over: Partial<InvoiceDto> = {}) => {
     stored = priced({ id: 42, rowVersion: 2, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null,
-      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [{ mode: 'CASH', amount: 1000, reference: null }] },
+      lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], oldGold: [], payments: [{ mode: 'CASH', amount: 1000, reference: null }], restOnUdhaar: false },
       { id: 42, rowVersion: 2, ...over });
     posted();
   };
@@ -1917,6 +1921,215 @@ describe('estimates (D19)', () => {
   });
 });
 
+describe('rest on udhaar (D24)', () => {
+  const altU = { altKey: true, code: 'KeyU' } as const;
+  const brief = (over: Partial<AccountBrief> = {}): AccountBrief =>
+    ({ partyId: 5, balance: 400, creditLimit: 2000, owesSince: '2026-11-01', samePhone: [], ...over });
+  /** The customer as a lookup pick writes them. */
+  const pick = async (r: Awaited<ReturnType<typeof render>>, id: number | null = 5) => {
+    r.bill.customer().set({ partyId: id, partyName: id && 'Meena Shah', custName: id && 'Meena Shah', custPhone: id && '9876543210' }, 'lookup');
+    await r.settle();
+  };
+  /** One piece of 1,000, a customer, nothing paid. */
+  const open = async () => {
+    const r = await render();
+    await r.scan('R1');
+    await pick(r);
+    return r;
+  };
+
+  beforeEach(() => {
+    permissions.add(Permission.udhaarGive);
+    permissions.add(Permission.udhaarView);
+    accounts.brief.mockImplementation(async (partyId) => brief({ partyId }));
+  });
+
+  it('Alt+U puts the rest on the account: shown in the totals and the confirm panel, sent with the save, posted on F9 F9', async () => {
+    const { bill, press, field, at } = await open();
+    expect(field('accountBalance')).toBe('400.00');
+    expect(field('accountLimit')).toBe('2,000.00');
+    expect(at('[data-cf-field="accountAfter"]')).toBeNull();
+    await press('u', altU);
+    expect(bill.udhaar()).toBe(true);
+    expect(field('accountAfter')).toBe('1,400.00');
+    expect(api.calculate.mock.lastCall![0].restOnUdhaar).toBe(true);
+    await press('F9');
+    expect(field('promptUdhaar')).toContain('BILL_ASK_UDHAAR');
+    expect(accounts.brief).toHaveBeenCalledTimes(2); // read again: another counter may have given udhaar meanwhile
+    expect(api.save).not.toHaveBeenCalled();
+    await press('F9');
+    expect(api.save.mock.lastCall![0]).toMatchObject({ partyId: 5, restOnUdhaar: true, payments: [] });
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('once posted it still says "On udhaar": the read-only bill has no picked party, which is not another customer', async () => {
+    const { bill, press, post, field } = await open();
+    await press('u', altU);
+    await post();
+    expect(bill.stored()?.status).toBe('POSTED');
+    expect(bill.notices()).toEqual([]);
+    expect(bill.udhaar()).toBe(true);
+    expect(field('dueLabel')).toBe('BILL_ON_UDHAAR');
+  });
+
+  it('a voided bill says the rest was taken off, and not in red', async () => {
+    store({ ...EMPTY, partyId: 5, lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], restOnUdhaar: true });
+    posted();
+    stored = { ...stored!, status: 'VOID' };
+    const { field, at } = await render(42);
+    expect(field('dueLabel')).toBe('BILL_WAS_ON_UDHAAR');
+    expect(at('.bill-rail__due')).toBeNull();
+  });
+
+  it('the status bar says what Alt+U does now', async () => {
+    const { bill, press } = await open();
+    const label = () => bill.statusKeys().find((k) => k.key === 'Alt+U')?.label;
+    expect(label()).toBe('BILL_UDHAAR');
+    await press('u', altU);
+    expect(label()).toBe('BILL_UDHAAR_TAKE_OFF');
+    await press('u', altU);
+    expect(label()).toBe('BILL_UDHAAR');
+  });
+
+  it('credit that is just enough: the panel says the credit pays, not that nothing is owed "on udhaar"', async () => {
+    accounts.brief.mockResolvedValue(brief({ balance: -1000, creditLimit: 0 }));
+    const { press, field } = await open();
+    await press('u', altU);
+    await press('F9');
+    expect(field('promptUdhaar')).toContain('BILL_ASK_UDHAAR_CREDIT');
+  });
+
+  it('part cash now, the rest on udhaar; F8 pays the rest instead', async () => {
+    const { bill, press, field, settle } = await open();
+    bill.payments().addRow({ mode: 'CASH', amount: 250 });
+    bill.pricer.now();
+    await press('u', altU);
+    await settle();
+    expect(field('due')).toBe('750.00');
+    expect(field('accountAfter')).toBe('1,150.00');
+    await press('F8');
+    expect(bill.totals()!.due).toBeNull();
+    await press('F9');
+    expect(bill.prompt()).toMatchObject({ udhaar: null });
+  });
+
+  it('without Alt+U nothing changes: money still due stops the post, and the hint names the key', async () => {
+    const { bill, press } = await open();
+    await press('F9');
+    expect(bill.prompt()).toBeNull();
+    expect(bill.screenMessages()).toHaveLength(2);
+    expect(bill.screenMessages()[0]).toContain('BILL_STOP_DUE');
+    expect(bill.screenMessages()[1]).toContain('BILL_UDHAAR_HINT');
+  });
+
+  it('over the limit: stops before anything is saved', async () => {
+    accounts.brief.mockResolvedValue(brief({ balance: 1500 }));
+    const { bill, press, field } = await open();
+    await press('u', altU);
+    expect(field('accountOver')).toBe('500.00');
+    await press('F9');
+    expect(bill.prompt()).toBeNull();
+    expect(bill.screenMessages()[0]).toContain('BILL_STOP_OVER_LIMIT');
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('exactly the limit is allowed; the server\'s refusal at the post is shown and the account is read again', async () => {
+    accounts.brief.mockResolvedValue(brief({ balance: 1000 }));
+    api.post.mockRejectedValue(refusal(422, 'UDHAAR_OVER_LIMIT', 'payments'));
+    const { bill, press, post, field } = await open();
+    await press('u', altU);
+    await post();
+    expect(api.post).toHaveBeenCalledOnce();
+    expect(bill.screenMessages()).toEqual(['UDHAAR_OVER_LIMIT']);
+    expect(accounts.brief).toHaveBeenCalledTimes(3);
+    expect(field('status')).toContain('BILL_STATUS_HELD');
+  });
+
+  it('a walk-in: Alt+U says to pick a customer and puts the cursor there', async () => {
+    const { bill, scan, press } = await render();
+    await scan('R1');
+    await press('u', altU);
+    expect(bill.udhaar()).toBe(false);
+    expect(bill.screenMessages()[0]).toContain('UDHAAR_NEEDS_PARTY');
+    expect(document.activeElement?.closest('[data-cf-field]')?.getAttribute('data-cf-field')).toBe('partyId');
+    expect(accounts.brief).not.toHaveBeenCalled();
+  });
+
+  it('another customer, or none, switches it off: nobody gets a stranger\'s udhaar', async () => {
+    const r = await open();
+    await r.press('u', altU);
+    await pick(r, 6);
+    expect(r.bill.udhaar()).toBe(false);
+    expect(r.bill.notices()[0]).toContain('BILL_UDHAAR_OFF');
+    expect(accounts.brief).toHaveBeenLastCalledWith(6);
+    await r.press('u', altU);
+    await pick(r, null);
+    expect(r.bill.udhaar()).toBe(false);
+    expect(api.calculate.mock.lastCall![0].restOnUdhaar).toBe(false);
+  });
+
+  it('another record with the same phone: warned with what it owes, only while udhaar is given, and never stopped', async () => {
+    accounts.brief.mockResolvedValue(brief({ samePhone: [{ name: 'M. Shah', partyCode: 'P009', balance: 900 }] }));
+    const { bill, press } = await open();
+    expect(bill.warnings()).toEqual([]);
+    await press('u', altU);
+    expect(bill.warnings()).toHaveLength(1);
+    expect(bill.warnings()[0]).toContain('UDHAAR_SAME_PHONE');
+    await press('F9');
+    expect(bill.prompt()).not.toBeNull();
+  });
+
+  it('an account that can\'t be read stops nothing: the server checks the limit', async () => {
+    accounts.brief.mockRejectedValue(LOST);
+    const { bill, press, post, at } = await open();
+    expect(at('[data-cf-field="accountUnknown"]')).not.toBeNull();
+    await press('u', altU);
+    await post();
+    expect(api.post).toHaveBeenCalledOnce();
+    expect(bill.stored()?.status).toBe('POSTED');
+  });
+
+  it('a lost answer to the save: the same save again, and the stored bill is ours only with the same flag', async () => {
+    api.save.mockImplementationOnce(arrivesButLost);
+    const { press, post, bill } = await open();
+    await press('u', altU);
+    await post();
+    const [first, again] = api.save.mock.calls.map((c) => c[0]);
+    expect(again).toEqual(first);
+    expect(first.restOnUdhaar).toBe(true);
+    expect(api.post).toHaveBeenCalledOnce();
+    expect(bill.stored()?.status).toBe('POSTED');
+  });
+
+  it('a held bill keeps it, and opening it is not a change', async () => {
+    store({ ...EMPTY, partyId: 5, lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], restOnUdhaar: true });
+    const { bill, field } = await render(42);
+    expect(bill.udhaar()).toBe(true);
+    expect(bill.hasUnsavedChanges()).toBe(false);
+    expect(field('accountAfter')).toBe('1,400.00');
+  });
+
+  it('without udhaar.give there is no key and no button', async () => {
+    permissions.delete(Permission.udhaarGive);
+    const { bill, press, at } = await open();
+    expect(at('[data-cf-action="udhaar"]')).toBeNull();
+    await press('u', altU);
+    expect(bill.udhaar()).toBe(false);
+  });
+
+  it('voiding it says what becomes of the account; a fully paid bill asks nothing', async () => {
+    permissions.add(Permission.salesVoid);
+    store({ ...EMPTY, partyId: 5, lines: [{ tagId: 1, tagRowVersion: 1, discountAmount: 0 }], restOnUdhaar: true });
+    posted();
+    api.onAccount.mockResolvedValue({ rest: 1000, received: 600, due: 400, balance: 400, balanceAfterVoid: -600, asOf: '2026-12-25' });
+    const { press, field } = await render(42);
+    expect(accounts.brief).not.toHaveBeenCalled();
+    await press('F4');
+    expect(field('voidAccount')).toContain('VOID_UDHAAR_RECEIVED');
+    expect(field('voidAccount')).toContain('VOID_UDHAAR_CREDIT');
+  });
+});
+
 const EMPTY: InvoiceRequest = {
-  id: null, rowVersion: null, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null, lines: [], oldGold: [], payments: [],
+  id: null, rowVersion: null, partyId: null, custName: null, custPhone: null, custAddress: null, custStateCode: null, lines: [], oldGold: [], payments: [], restOnUdhaar: false,
 };
