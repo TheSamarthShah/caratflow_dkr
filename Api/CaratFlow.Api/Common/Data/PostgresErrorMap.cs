@@ -138,6 +138,22 @@ public static class PostgresErrorMap
     public const string OldGoldBatchInvalid = "CFG11";
     /// <summary>A second result for one batch (migration 131, D22).</summary>
     public const string OldGoldBatchDone = "CFG12";
+    /// <summary>UPDATE, DELETE or TRUNCATE of a purchase table (migration 132, D27).</summary>
+    public const string PurchaseAppendOnly = "CFB01";
+    /// <summary>Purchases by a role other than OWNER, ADMIN, MANAGER (migration 132, D27).</summary>
+    public const string PurchaseRoleNotAllowed = "CFB02";
+    /// <summary>A bill without lines, lines that do not add up, a line added later, no supplier of this branch (migration 132, D27).</summary>
+    public const string PurchaseBillInvalid = "CFB03";
+    /// <summary>More pieces or weight tagged than the line has (migration 132, D27).</summary>
+    public const string PurchaseLineFull = "CFB04";
+    /// <summary>Tagging from or closing a line that is closed, cancelled or complete (migration 132, D27).</summary>
+    public const string PurchaseLineClosed = "CFB05";
+    /// <summary>A cancel of a bill from which a piece was tagged (migration 132, D27).</summary>
+    public const string PurchaseHasTags = "CFB06";
+    /// <summary>A tag that differs from its line, or a changed link (migration 132, D27).</summary>
+    public const string PurchaseTagMismatch = "CFB07";
+    /// <summary>The supplier's bill number is stored for that financial year (migration 132, D27).</summary>
+    public const string PurchaseBillExists = "CFB08";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -200,6 +216,14 @@ public static class PostgresErrorMap
         OldGoldNotInSafe => new AppException(MessageCodes.OldGoldNotInSafe, StatusCodes.Status409Conflict, innerException: ex),
         OldGoldBatchInvalid => new AppException(MessageCodes.OldGoldBatchInvalid, StatusCodes.Status409Conflict, innerException: ex),
         OldGoldBatchDone => new AppException(MessageCodes.OldGoldBatchDone, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseAppendOnly => new AppException(MessageCodes.PurchaseAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseRoleNotAllowed => new AppException(MessageCodes.PurchaseRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
+        PurchaseBillInvalid => new AppException(MessageCodes.PurchaseBillInvalid, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseLineFull => new AppException(MessageCodes.PurchaseLineFull, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseLineClosed => new AppException(MessageCodes.PurchaseLineClosed, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseHasTags => new AppException(MessageCodes.PurchaseHasTags, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseTagMismatch => new AppException(MessageCodes.PurchaseTagMismatch, StatusCodes.Status409Conflict, innerException: ex),
+        PurchaseBillExists => new AppException(MessageCodes.PurchaseBillExists, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

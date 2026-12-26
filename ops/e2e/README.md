@@ -38,6 +38,7 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 14 | A stock count day: two windows, a lost connection, a piece sold meanwhile, one missing; the cashier sees nothing expected |
 | 15 | A day close (D21): opening money, a cash bill, a UPI bill, a void, an expense; the cashier counts wrong, then right; the owner sees both counts and closes; a bill and an entry after the closing ("After the closing"). Runs after every other money test: it closes today. Late cash on the NEXT closing needs tomorrow, which the real clock can't give: CashDayTests covers it |
 | 16 | Tag labels by keyboard: set up the label, test label, many labels from the list (Enter prints nothing), one from the tag page, one while the next piece is typed, and the reprints in a count's result (D26) |
+| 17 | A supplier's bill by keyboard (refused while it differs from the paper's total), two pieces tagged from it with their cost, the missing third closed with a reason, the supplier's account; a cashier finds no such page |
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.

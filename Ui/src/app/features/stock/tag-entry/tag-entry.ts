@@ -22,6 +22,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { istTime } from '../../../core/data/ist-time';
+import { PurchaseApi, PurchaseLineForTag } from '../../purchases/purchase-api';
 import { LabelApi, LabelCopy } from '../label/label-api';
 import { LabelPrinting } from '../label/label-printing';
 import {
@@ -60,6 +61,10 @@ interface TagDto extends Row {
   labels?: LabelCopy[];
   /** Something that stands on the last label is different now. */
   labelOutdated?: boolean;
+  /** The purchase bill it was tagged from (D27); absent without the right to see costs. */
+  purchaseLineId?: number;
+  purchaseBillId?: number;
+  purchaseBillNo?: string;
 }
 
 /** The piece Ctrl+P prints: the stored one on the screen, else the one saved last (Save and next). */
@@ -95,10 +100,13 @@ const HEADER_INPUT = [
 export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   /** Route parameter (`stock/tag/:id`), bound by withComponentInputBinding(). Absent on `stock/tag/new`. */
   readonly id = input<string>();
+  /** `stock/tag/new?line=12`: the next piece of this purchase line (D27). */
+  readonly line = input<string>();
 
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly messages = inject(MessageService);
+  private readonly purchases = inject(PurchaseApi);
   private readonly labelApi = inject(LabelApi);
   private readonly labels = inject(LabelPrinting);
   private readonly location = inject(Location);
@@ -110,7 +118,21 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
   readonly canEdit = this.session.can(Permission.stockEdit);
   readonly canMove = this.session.can(Permission.stockMove);
   /** Cost is capped hidden (the field-state engine hides it) for users the API never sends it to. */
-  readonly entity = capEntityAccess(TAG_ENTITY, this.session.can(Permission.stockViewCost) ? {} : { costAmount: 'hidden' }, false);
+  private readonly costCap: Record<string, 'hidden'> = this.session.can(Permission.stockViewCost) ? {} : { costAmount: 'hidden' };
+  /** The purchase line the new piece belongs to, with what is left on it. */
+  readonly billLine = signal<PurchaseLineForTag | null>(null);
+  /** From a bill, stored or new: category, purity, supplier and cost are the bill's (the server refuses or replaces others). */
+  private readonly fromBill = computed(() => !!this.billLine() || !!this.tag()?.purchaseLineId);
+  readonly entity = computed(() => capEntityAccess(TAG_ENTITY,
+    this.fromBill() ? { categoryId: 'read', purityId: 'read', supplierId: 'read', costAmount: 'read', ...this.costCap } : this.costCap, false));
+  readonly fromBillText = computed(() => {
+    const l = this.billLine();
+    return l && this.messages.resolve('TAG_FROM_BILL', { no: l.billNo, line: l.lineNo, supplier: l.supplierName, left: l.piecesLeft, weight: formatNumber(l.netWtLeft, 3) }).text;
+  });
+  readonly billOf = computed(() => {
+    const [l, t] = [this.billLine(), this.tag()];
+    return l ? { id: l.billId, no: l.billNo } : t?.purchaseBillNo ? { id: t.purchaseBillId ?? null, no: t.purchaseBillNo } : null;
+  });
   readonly layout = TAG_LAYOUT;
   readonly stoneDef = STONE_GRID;
   readonly huidDef = HUID_GRID;
@@ -222,9 +244,15 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     // Load whenever the route id changes (a new tag, or another tag opened from the list).
     effect(() => {
       const id = this.id();
+      const line = Number(this.line());
       untracked(() => {
+        this.billLine.set(null);
         if (id) {
           void this.open(Number(id));
+          return;
+        }
+        if (line) {
+          void this.openLine(line, {});
           return;
         }
         this.startNew({});
@@ -283,8 +311,36 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     }
   }
 
+  /** A new piece of a purchase line: its own fields come from the bill, making from the category (or the piece before). */
+  private async openLine(lineId: number, keep: Row) {
+    this.loading.set(true);
+    try {
+      const l = await this.purchases.line(lineId);
+      if (l.piecesLeft <= 0) return void this.router.navigate(['/purchases', l.billId]); // nothing left: back to the bill
+      this.billLine.set(l);
+      this.startNew({
+        makingType: l.defaultMakingType, makingValue: l.defaultMakingValue, ...keep,
+        categoryId: l.categoryId, categoryName: l.categoryName, metalType: l.metalType, purityId: l.purityId, purityCode: l.purityCode,
+        touchPercent: l.touchPercent, supplierId: l.supplierId, supplierName: l.supplierName,
+      });
+      afterNextRender(() => this.header().focusField('grossWt'), { injector: this.injector });
+    } catch (error) {
+      this.billLine.set(null);
+      this.mode.set('Detail'); // never a piece without its bill by accident
+      const told = apiResponseOf(error)?.messages ?? [];
+      this.screenErrors.set(told.length ? told : [this.inline('id', 'TAG_BILL_NOT_LOADED')]);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  openBill(id: number) {
+    void this.router.navigate(['/purchases', id]);
+  }
+
   /** Show a stored tag: Edit while it is in stock and the user may edit, else read-only. */
   private show(tag: TagDto) {
+    this.billLine.set(null);
     this.tag.set(tag);
     this.saveKey = null; // a stored tag: its key stays with it on the server
     this.labelNotice.set(null);
@@ -334,7 +390,7 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
     const all = this.parts.saveObj();
     const value = all.header as Row;
     const body = {
-      header: { ...Object.fromEntries(HEADER_INPUT.map((f) => [f, value[f] ?? null])), saveKey: this.mode() === 'Add' ? this.saveKey : null },
+      header: { ...Object.fromEntries(HEADER_INPUT.map((f) => [f, value[f] ?? null])), saveKey: this.mode() === 'Add' ? this.saveKey : null, purchaseLineId: this.billLine()?.lineId ?? null },
       stones: all.stones,
       huids: all.huids,
     };
@@ -347,7 +403,10 @@ export class TagEntry implements CfScreenTemplate, CfDirtyAware {
       this.labelNotice.set(null);
       this.labelAsked = null;
       this.warnings.set(saved.warnings.map((code) => this.messages.resolve(code, { tagNo: saved.tag.tagNo }).text));
-      if (next) {
+      const line = this.billLine()?.lineId;
+      if (next && line) {
+        await this.openLine(line, Object.fromEntries(['makingType', 'makingValue', 'receivedOn'].map((f) => [f, value[f] ?? null])));
+      } else if (next) {
         this.location.replaceState('/stock/tag/new');
         this.startNew(Object.fromEntries(KEEP_ON_NEXT.map((f) => [f, value[f] ?? null])));
         // Next piece on the same tray: straight to the gross weight.

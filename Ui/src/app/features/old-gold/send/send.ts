@@ -13,7 +13,7 @@ import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { OldGoldApi, OldGoldSafe, OldGoldSafeLot, OldGoldSendRequest } from '../old-gold-api';
 import { SAFE_GRID, SEND_FORM, SEND_LAYOUT } from '../old-gold.defs';
-import { OneWrite } from '../one-write';
+import { OneWrite } from '../../../core/data/one-write';
 
 type Row = Record<string, unknown>;
 export const SEND_KEYS = { send: 'F9', all: 'Alt+A', retry: 'Alt+R' };

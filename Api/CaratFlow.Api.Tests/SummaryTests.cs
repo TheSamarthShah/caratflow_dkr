@@ -228,6 +228,57 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
         Assert.Single(Lines(page, "SUMMARY_OLD_GOLD_WAITING")); // the bar: nobody has weighed it
     }
 
+    /// <summary>Purchases (D27): bills entered, what was closed, what waits long for its tags, and pieces tagged without a bill.</summary>
+    [Fact]
+    public async Task Purchases_and_pieces_without_a_bill_are_told()
+    {
+        await RunAsync(); // the branch starts today
+        var manager = await ManagerAsync();
+        long supplier;
+        await using (var conn = Db.OpenClient(Client))
+            supplier = await conn.ExecuteScalarAsync<long>("INSERT INTO core.parties (party_code, name, is_supplier) VALUES (@Code, 'Secret Wholesale', TRUE) RETURNING id",
+                new { Code = $"SQ{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}" });
+        Task<HttpResponseMessage> BuyAsync(string no) => _shop.SendJsonAsync("/api/purchases", new
+        {
+            saveKey = Guid.NewGuid(), header = new { supplierId = supplier, supplierBillNo = no, supplierBillDate = "2027-06-01" },
+            lines = new { add = new[] { new { categoryId = _category, purityId = _purity, pieces = 2, grossWt = 10m, amount = 50000m } } }, totals = new { totalAmount = 50000m },
+        }, manager);
+        Task<HttpResponseMessage> TagAsync(string token, long? line) => _shop.SendJsonAsync("/api/stock/tags/save",
+            new { header = new { categoryId = _category, purityId = _purity, grossWt = 5m, makingType = "FIXED", makingValue = 1m, purchaseLineId = line } }, token);
+        var first = (await DataAsync(await BuyAsync("S-1")))["detail"]!;
+        var second = (await DataAsync(await BuyAsync("S-2")))["detail"]!;
+        var line = (long)first["lines"]![0]!["id"]!;
+        await DataAsync(await TagAsync(manager, line));
+        await DataAsync(await TagAsync(manager, null));
+        await DataAsync(await _shop.SendJsonAsync($"/api/purchases/lines/{line}/close", new { reason = "Meena has it" }, manager));
+        _clock.SetUtcNow(Ist(10, 23, 0));
+        await RunAsync();
+        var page = await PageAsync(new DateOnly(2027, 6, 10));
+        var bought = Line(page, "SUMMARY_PURCHASES");
+        Assert.Equal((2, Money(100000m)), ((int)bought["params"]!["bills"]!, (string)bought["params"]!["amount"]!));
+        var closed = Line(page, "SUMMARY_PURCHASE_LINE_CLOSED");
+        Assert.Equal(("ATTENTION", 1, "5.000", (long)first["bill"]!["id"]!), ((string)closed["section"]!, (int)closed["params"]!["pieces"]!,
+            (string)closed["params"]!["weight"]!, (long)closed["link"]!["id"]!));
+        Assert.Empty(Lines(page, "SUMMARY_PURCHASE_WAITING"));
+        Assert.Empty(Lines(page, "SUMMARY_TAGS_NO_BILL")); // the first summary only notes where it starts
+        await using (var conn = Db.OpenClient(Client))
+        {
+            var stored = await conn.ExecuteScalarAsync<string>("SELECT content::text FROM summary.day_summary WHERE branch_id = @_branch AND business_day = '2027-06-10'", new { _branch });
+            Assert.DoesNotContain("Secret Wholesale", stored);
+            Assert.DoesNotContain("Meena has it", stored);
+        }
+
+        _clock.SetUtcNow(Ist(17, 12, 0));
+        await RunAsync(); // the quiet days in between
+        await DataAsync(await TagAsync(await SignInAsync(RoleLogins.Manager, _branch), null));
+        _clock.SetUtcNow(Ist(17, 23, 0));
+        await RunAsync();
+        page = await PageAsync(new DateOnly(2027, 6, 17));
+        Assert.Equal((string)second["bill"]!["billNo"]!, (string)Line(page, "SUMMARY_PURCHASE_WAITING")["params"]!["no"]!);
+        Assert.Equal(1, (int)Line(page, "SUMMARY_TAGS_NO_BILL")["params"]!["count"]!);
+        Assert.Empty(Lines(page, "SUMMARY_PURCHASES"));
+    }
+
     [Fact]
     public async Task A_void_after_the_summary_is_late_in_the_next_one()
     {

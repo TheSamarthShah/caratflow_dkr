@@ -13,6 +13,11 @@
     <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="toList" (click)="registry.run('toList')">
       <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">inventory_2</mat-icon>{{ 'STOCK_TITLE' | msg }}
     </button>
+    @if (billOf(); as b) {
+      @if (b.id; as billId) {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="toBill" (click)="openBill(billId)">{{ b.no }}</button>
+      } @else { <span class="tag-saved" data-cf-field="billNo">{{ b.no }}</span> }
+    }
     @if (canEdit && labelTarget(); as t) {
       <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="printLabel" [disabled]="saving() || printingLabel()"
         (click)="registry.run('printLabel')">
@@ -45,6 +50,7 @@
   @for (text of warnings(); track $index) {
     <cf-banner kind="info" icon="warning" data-cf-field="warning">{{ text }}</cf-banner>
   }
+  @if (fromBillText(); as text) { <cf-banner kind="info" data-cf-field="fromBill">{{ text }}</cf-banner> }
   @if (labelNotice(); as n) { <cf-banner [kind]="n.kind" data-cf-field="labelNotice">{{ n.text }}</cf-banner> }
   @if (labelOutdated()) { <cf-banner kind="info" icon="warning" data-cf-field="labelOutdated">{{ 'LABEL_OUTDATED' | msg }}</cf-banner> }
   @if (summaryErrors().length || summaryMessages().length) {
@@ -54,7 +60,7 @@
   <section class="cf-panel" data-cf-part="header" [class.cf-panel--focused]="current() === 'header'"
     (focusin)="current.set('header')">
     <div class="cf-panel__body">
-      <cf-form #header [entity]="entity" [layout]="layout" [mode]="mode()" [initial]="initial()"
+      <cf-form #header [entity]="entity()" [layout]="layout" [mode]="mode()" [initial]="initial()"
         [(value)]="values" [messages]="headerMessages()" (exitEnd)="stones.focusFirst()" />
     </div>
   </section>

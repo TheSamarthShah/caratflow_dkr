@@ -9,7 +9,7 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
 
 /// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
-/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT.</param>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT, PURCHASE, PURCHASES, STOCK.</param>
 public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
 
 /// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
@@ -62,11 +62,17 @@ public static class SummaryLines
                     new("OLD_GOLD_OUT", day, day), []));
         }
 
+        if (c.PurchasesOpen is { Waiting: > 0 } open)
+            lines.Add(new(Attention, "SUMMARY_PURCHASE_WAITING", P(("count", open.Waiting), ("no", open.OldestNo ?? "?"), ("days", SummaryPurchasesOpen.WaitingDays)),
+                new("PURCHASES", day, day), []));
+
         if (c.Late is { } late)
             lines.AddRange(BlockLines(late).Where(l => l.Attention || !l.OnlyForDay).OrderByDescending(l => l.Attention)
                 .Select(l => l.Line with { Section = Late }));
 
         lines.AddRange(own.Where(l => !l.Attention).Select(l => l.Line));
+        if (c.PurchasesOpen is { TagsWithoutBill: > 0 } tagged)
+            lines.Add(new(OfDay, "SUMMARY_TAGS_NO_BILL", P(("count", tagged.TagsWithoutBill)), new("STOCK", day, day), []));
         if (c.Day.Closings.Count == 0 && !c.Cash.Moved && c.Cash.CountedDifference is null)
             lines.Add(new(OfDay, "SUMMARY_NOTHING_TO_CLOSE", P(), new("CASH_DAYS", day, day), []));
         return lines;
@@ -99,6 +105,9 @@ public static class SummaryLines
             if (m.Amount is { } amount) p["amount"] = Money(amount);
             yield return new(L($"SUMMARY_GOLD_{m.Kind}", p, Link(m.Kind == "USED" ? "OLD_GOLD" : "OLD_GOLD_BATCH", m.Id)), Attention: m.Kind is "MELTED" or "SOLD" or "USED");
         }
+        foreach (var e in b.Purchases?.Attention ?? [])
+            yield return new(L($"SUMMARY_PURCHASE_{e.Kind}", P(("no", e.No), ("pieces", e.Pieces), ("weight", Weight(e.Weight)), ("amount", Money(e.Amount)), ("by", e.By ?? "?")),
+                Link("PURCHASE", e.BillId)), Attention: true);
         foreach (var d in b.Discounts)
             yield return new(L("SUMMARY_DISCOUNT", P(("no", d.BillNo), ("amount", Money(d.Amount)), ("by", d.By ?? "?")), Link("BILL", d.BillId)), Attention: true);
         foreach (var r in b.Udhaar?.Attention ?? [])
@@ -131,6 +140,8 @@ public static class SummaryLines
         }
         if (b.OldGold.Count > 0)
             yield return new(L("SUMMARY_OLD_GOLD", P(("amount", Money(b.OldGold.Sum(o => o.Amount)))), Link("BILLS"), Metals(b.OldGold)));
+        if (b.Purchases is { Bills: > 0 } bought)
+            yield return new(L("SUMMARY_PURCHASES", P(("bills", bought.Bills), ("amount", Money(bought.Amount))), Link("PURCHASES")));
         if (b.Estimates > 0)
             yield return new(L("SUMMARY_ESTIMATES", P(("made", b.Estimates), ("open", b.EstimatesNeverBilled)), Link("ESTIMATES")), OnlyForDay: b.EstimatesNeverBilled == 0);
         foreach (var c in b.Closings.Where(c => c.Difference == 0 && c.Counts <= 1)) yield return new(Closing(c));

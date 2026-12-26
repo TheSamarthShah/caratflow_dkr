@@ -13,7 +13,7 @@ import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { OldGoldApi, OldGoldBatchDetail, OldGoldOutcome, OldGoldResultRequest } from '../old-gold-api';
 import { RESULT_FORM, RESULT_LAYOUT } from '../old-gold.defs';
-import { OneWrite } from '../one-write';
+import { OneWrite } from '../../../core/data/one-write';
 
 type Row = Record<string, unknown>;
 const PERCENT = Decimal.from('0.01')!;

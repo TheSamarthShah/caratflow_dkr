@@ -524,4 +524,37 @@ public static class MessageCodes
     public const string OldGoldPartyInvalid = "OLD_GOLD_PARTY_INVALID";
     /// <summary>Taken out of the safe with another reason already (HTTP 409).</summary>
     public const string OldGoldAlreadyUsed = "OLD_GOLD_ALREADY_USED";
+
+    // ---- purchases (D27, migration 132) ----
+    /// <summary>UPDATE, DELETE or TRUNCATE of a purchase table (CFB01).</summary>
+    public const string PurchaseAppendOnly = "PURCHASE_APPEND_ONLY";
+    /// <summary>Purchases by a role other than OWNER, ADMIN, MANAGER (CFB02).</summary>
+    public const string PurchaseRoleNotAllowed = "PURCHASE_ROLE_NOT_ALLOWED";
+    /// <summary>The database refused a bill that the API's own checks let through (CFB03).</summary>
+    public const string PurchaseBillInvalid = "PURCHASE_BILL_INVALID";
+    /// <summary>More pieces or weight tagged than the bill's line has (CFB04).</summary>
+    public const string PurchaseLineFull = "PURCHASE_LINE_FULL";
+    /// <summary>The line is closed, or its bill cancelled (CFB05); also a second close with another reason.</summary>
+    public const string PurchaseLineClosed = "PURCHASE_LINE_CLOSED";
+    /// <summary>A cancel of a bill from which a piece was tagged (CFB06).</summary>
+    public const string PurchaseHasTags = "PURCHASE_HAS_TAGS";
+    /// <summary>A piece of another branch, category or purity than its line, or a changed link (CFB07).</summary>
+    public const string PurchaseTagMismatch = "PURCHASE_TAG_MISMATCH";
+    /// <summary>The supplier's bill number is stored for that financial year (CFB08; field <c>header.supplierBillNo</c>; param no: our number).</summary>
+    public const string PurchaseBillExists = "PURCHASE_BILL_EXISTS";
+    /// <summary>Somebody cancelled this bill already, with another reason (HTTP 409).</summary>
+    public const string PurchaseCancelled = "PURCHASE_CANCELLED";
+    public const string PurchaseNoLines = "PURCHASE_NO_LINES";
+    /// <summary>The bill's date is after today (field <c>header.supplierBillDate</c>).</summary>
+    public const string PurchaseDateFuture = "PURCHASE_DATE_FUTURE";
+    /// <summary>A line's amount is not what its rate makes (param expected).</summary>
+    public const string PurchaseAmountMismatch = "PURCHASE_AMOUNT_MISMATCH";
+    /// <summary>The total typed from the paper is not what the lines make (params expected, difference).</summary>
+    public const string PurchaseTotalMismatch = "PURCHASE_TOTAL_MISMATCH";
+    /// <summary>Round-off above the limit (param max).</summary>
+    public const string PurchaseRoundOff = "PURCHASE_ROUND_OFF";
+    /// <summary>GST on the bill of a supplier without a GSTIN (field <c>totals.gstAmount</c>).</summary>
+    public const string PurchaseGstNoGstin = "PURCHASE_GST_NO_GSTIN";
+    /// <summary>The piece is heavier than what is left on the bill's line (field <c>header.grossWt</c>; param left).</summary>
+    public const string PurchaseWeightOver = "PURCHASE_WEIGHT_OVER";
 }

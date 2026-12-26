@@ -80,8 +80,10 @@ public sealed class TagQueries(IClientDb db)
         SELECT t.id, t.tag_no, t.branch_id, b.name AS branch_name, t.category_id, c.name AS category_name,
                t.purity_id, m.code AS purity_code, m.metal_type, t.touch_percent, t.gross_wt, t.stone_wt, t.net_wt,
                t.fine_wt, t.making_type, t.making_value, t.supplier_id, p.name AS supplier_name, t.cost_amount,
-               t.status, t.received_on, t.removed_reason, t.remarks, t.row_version
+               t.status, t.received_on, t.removed_reason, t.remarks, t.row_version, t.purchase_line_id,
+               pb.bill_no AS purchase_bill_no, CASE WHEN pb.branch_id = t.branch_id THEN pb.id END AS purchase_bill_id
         FROM {From} JOIN core.branches b ON b.id = t.branch_id
+        LEFT JOIN purchase.bill_line pl ON pl.id = t.purchase_line_id LEFT JOIN purchase.bill pb ON pb.id = pl.bill_id
         """;
 
     /// <summary>The head by id.</summary>
@@ -131,7 +133,8 @@ public sealed class TagQueries(IClientDb db)
             head.MakingType, head.MakingValue, head.SupplierId, head.SupplierName, withCost ? head.CostAmount : null,
             head.Status, head.ReceivedOn, head.RemovedReason, head.Remarks, head.RowVersion,
             stones.AsList(), huids.AsList(), movements.AsList(),
-            labels?.Select(l => new TagLabelCopy(l.CopyNo, l.PrintedAt, l.PrintedBy)).ToList(), labels is null ? null : labels is [{ Outdated: true }, ..]);
+            labels?.Select(l => new TagLabelCopy(l.CopyNo, l.PrintedAt, l.PrintedBy)).ToList(), labels is null ? null : labels is [{ Outdated: true }, ..],
+            withCost ? head.PurchaseLineId : null, withCost ? head.PurchaseBillId : null, withCost ? head.PurchaseBillNo : null);
     }
 
     /// <summary>
@@ -185,5 +188,8 @@ public sealed class TagQueries(IClientDb db)
         public string? RemovedReason { get; set; }
         public string? Remarks { get; set; }
         public int RowVersion { get; set; }
+        public long? PurchaseLineId { get; set; }
+        public long? PurchaseBillId { get; set; }
+        public string? PurchaseBillNo { get; set; }
     }
 }

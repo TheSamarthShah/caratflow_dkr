@@ -1,0 +1,27 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'PURCHASES_TITLE' | msg }}</h2>
+  @if (canEdit) {
+    <div class="cf-screenbar__actions">
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="newBill" (click)="registry.run('newBill')">
+        {{ 'PURCHASE_NEW' | msg }}<kbd class="cf-kbd">{{ cfKeys.newRecord[0] }}</kbd>
+      </button>
+    </div>
+  }
+</div>
+
+<div class="pbills-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [(value)]="filter" (exitEnd)="registry.run('search')" />
+      <p class="pbills-hint">{{ 'PURCHASES_HINT' | msg }}</p>
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="purchase.error">{{ text }}</cf-banner> }
+
+  <section class="cf-panel pbills-grid" data-cf-part="purchases">
+    <cf-grid label="PURCHASES_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="pbills-hint" data-cf-field="purchase.none">{{ 'PURCHASES_NONE' | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

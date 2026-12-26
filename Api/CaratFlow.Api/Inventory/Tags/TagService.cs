@@ -53,6 +53,7 @@ public sealed partial class TagService(
         var isAdd = h.Id is null;
         var user = await access.GetAsync(ct);
         var withCost = user.Has(Permissions.StockViewCost);
+        if (isAdd && h.PurchaseLineId is not null) await access.RequireAsync(Permissions.PurchaseEdit, field: "header.purchaseLineId", ct);
 
         // 1. Input checks that need no database: every error at once (FieldErrors), nothing rounded.
         var errors = new FieldErrors();
@@ -123,6 +124,18 @@ public sealed partial class TagService(
             storedHuids = await TagHuidRepository.ForTagAsync(stored.Id, scope, ct);
         }
 
+        // A new piece of a purchase bill (D27), or an edit of one: category, purity, supplier and cost are the bill's.
+        PurchaseLineRow? billLine = null;
+        if (isAdd && h.PurchaseLineId is { } lineId)
+        {
+            billLine = await TagRepository.PurchaseLineAsync(lineId, branchId, scope, ct);
+            if (billLine is null) AppErrors.NotFound(MessageCodes.NotFound, new { Id = lineId });
+            if (billLine.Closed) AppErrors.Conflict(MessageCodes.PurchaseLineClosed);
+            if (billLine.PiecesLeft <= 0) AppErrors.Conflict(MessageCodes.PurchaseLineFull);
+        }
+        var fromBill = billLine is not null || stored?.PurchaseLineId is not null;
+        var supplierId = billLine?.SupplierId ?? (fromBill ? stored!.SupplierId : h.SupplierId);
+
         // 3. Masters. FOR SHARE: a concurrent change of this purity's touch (or this category's metal) waits for our
         //    commit and then sees our tag, so migration 110's in-use guard refuses it; it can't slip in between.
         var errors = new FieldErrors();
@@ -133,8 +146,11 @@ public sealed partial class TagService(
             "SELECT metal_type, touch_percent, is_active FROM core.metal_purities WHERE id = @Id FOR SHARE",
             new { Id = h.PurityId }, tx, cancellationToken: ct));
         CheckMasters(errors, category, purity,
-            keepsCategory: stored is not null && stored.CategoryId == h.CategoryId, keepsPurity: stored is not null && stored.PurityId == h.PurityId);
-        if (h.SupplierId is { } supplierId && supplierId != stored?.SupplierId)
+            // Bought while it was active: a piece on the bill may still be tagged.
+            keepsCategory: (stored?.CategoryId ?? billLine?.CategoryId) == h.CategoryId, keepsPurity: (stored?.PurityId ?? billLine?.PurityId) == h.PurityId);
+        if (fromBill && ((stored?.CategoryId ?? billLine!.CategoryId) != h.CategoryId || (stored?.PurityId ?? billLine!.PurityId) != h.PurityId))
+            errors.Add(MessageCodes.PurchaseTagMismatch, "header.categoryId");
+        if (!fromBill && supplierId is not null && supplierId != stored?.SupplierId)
         {
             var supplierOk = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
                 $"SELECT EXISTS (SELECT 1 FROM core.parties WHERE id = @Id AND {TagRepository.SupplierRule})", new { Id = supplierId, Branch = branchId }, tx, cancellationToken: ct));
@@ -180,6 +196,9 @@ public sealed partial class TagService(
         var (stoneWt, netWt, fineWt) = CheckWeights(
             errors, h, finalStones.Values.Select(s => s.WeightG).Concat(added.Select(s => s.WeightG)), purity?.TouchPercent);
 
+        if (billLine is not null && netWt > billLine.NetWtLeft + billLine.Tolerance)
+            errors.Add(MessageCodes.PurchaseWeightOver, "header.grossWt", new { left = Math.Max(billLine.NetWtLeft, 0m) });
+
         // 6. HUIDs: the tag's set after this save; none of them on another IN_STOCK tag.
         var finalHuids = storedHuids.ToDictionary(x => x.Id);
         var huidSave = new SaveObj<TagHuid>();
@@ -223,13 +242,15 @@ public sealed partial class TagService(
             FineWt = fineWt,
             MakingType = makingType,
             MakingValue = h.MakingValue!.Value,
-            SupplierId = h.SupplierId,
+            SupplierId = supplierId,
             // Without stock.viewCost the user never saw the cost: keep the stored value, ignore what was sent.
-            CostAmount = withCost ? h.CostAmount : stored?.CostAmount,
+            // From a bill: its share of the line, worked out by trigger 132 under the line's lock.
+            CostAmount = withCost && !fromBill ? h.CostAmount : stored?.CostAmount,
             ReceivedOn = h.ReceivedOn ?? stored?.ReceivedOn ?? clock.TodayIst(),
             Remarks = FieldErrors.Clean(h.Remarks),
             RowVersion = h.RowVersion,
             SaveKey = saveKey,
+            PurchaseLineId = isAdd ? h.PurchaseLineId : stored!.PurchaseLineId,
         };
 
         if (isAdd)

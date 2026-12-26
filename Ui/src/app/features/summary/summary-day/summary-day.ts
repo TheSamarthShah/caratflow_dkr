@@ -147,5 +147,8 @@ function routeOf(link: SummaryLink): string[] {
     case 'OLD_GOLD': return link.id ? ['/old-gold', String(link.id)] : ['/old-gold'];
     case 'OLD_GOLD_BATCH': return ['/old-gold/batches', String(link.id)];
     case 'OLD_GOLD_OUT': return ['/old-gold/batches'];
+    case 'PURCHASE': return ['/purchases', String(link.id)];
+    case 'PURCHASES': return ['/purchases'];
+    case 'STOCK': return ['/stock'];
   }
 }

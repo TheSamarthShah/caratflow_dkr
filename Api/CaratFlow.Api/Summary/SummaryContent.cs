@@ -11,12 +11,13 @@ namespace CaratFlow.Api.Summary;
 /// <param name="Late">What is dated an earlier day but was in no summary yet. Null: nothing.</param>
 public sealed record SummaryContent(
     decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late,
-    SummaryOldGoldOpen? OldGoldOpen = null)
+    SummaryOldGoldOpen? OldGoldOpen = null, SummaryPurchasesOpen? PurchasesOpen = null)
 {
     /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
     /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.
-    /// 3: the old gold book (D22), null in rows before it. 4: old gold sent out, melted, sold or used.</remarks>
-    public const short Version = 4;
+    /// 3: the old gold book (D22), null in rows before it. 4: old gold sent out, melted, sold or used.
+    /// 5: purchases (D27).</remarks>
+    public const short Version = 5;
 }
 
 /// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
@@ -62,7 +63,25 @@ public sealed record SummaryBlock(
     // From version 3 (D22).
     IReadOnlyList<SummaryWeighing>? Weighings = null,
     // From version 4 (D22, step 2).
-    IReadOnlyList<SummaryGoldMove>? GoldMoves = null);
+    IReadOnlyList<SummaryGoldMove>? GoldMoves = null,
+    // From version 5 (D27).
+    SummaryPurchases? Purchases = null);
+
+/// <summary>Suppliers' bills entered. Never a supplier's name or a typed reason: the link leads to them.</summary>
+/// <param name="Bills">Without those cancelled in this same block.</param>
+public sealed record SummaryPurchases(int Bills, decimal Amount, IReadOnlyList<SummaryPurchaseEvent> Attention);
+
+/// <param name="Kind">CANCELLED, or LINE_CLOSED: pieces on the bill that never got a tag.</param>
+public sealed record SummaryPurchaseEvent(string Kind, long BillId, string No, int Pieces, decimal Weight, decimal Amount, string? By);
+
+/// <summary>Purchases at the moment of writing (D27).</summary>
+/// <param name="Waiting">Bills entered <see cref="WaitingDays"/> days ago or more that still have pieces without a tag.</param>
+/// <param name="TagsWithoutBill">Pieces tagged without a bill since the summary before; 0 for a branch that never entered one.</param>
+/// <param name="LastTagId">Where the next summary goes on counting: ids, because no clock is needed for them.</param>
+public sealed record SummaryPurchasesOpen(int Waiting, string? OldestNo, int TagsWithoutBill, long LastTagId)
+{
+    public const int WaitingDays = 7;
+}
 
 /// <summary>Customers' accounts. Never a customer's name: the receipt's number leads to it.</summary>
 /// <param name="Bills">Bills that are sales and put a rest on udhaar, and how much.</param>

@@ -49,6 +49,8 @@ public sealed class Tag : IHasRowVersion
     public string? Remarks { get; set; }
     /// <summary>The key of the save that made this tag (migration 121); never changed afterwards.</summary>
     public Guid? SaveKey { get; set; }
+    /// <summary>The purchase bill's line it was tagged from (migration 132); never changed afterwards.</summary>
+    public long? PurchaseLineId { get; set; }
     public int? RowVersion { get; set; }
 }
 
@@ -91,6 +93,7 @@ public sealed record TagSaveRequest(TagHeaderInput? Header, SaveObj<TagStoneInpu
 /// <c>Id</c> null = a new tag; the server assigns the tag number.
 /// <c>SaveKey</c>: the screen's random key for a NEW piece, the same on every repeat of its save; a repeat answers the
 /// tag already stored (migration 121). Ignored on an edit.
+/// <c>PurchaseLineId</c>: a NEW piece of this purchase line (D27). Supplier and cost then come from the bill, whatever is sent.
 /// </summary>
 public sealed record TagHeaderInput(
     long? Id,
@@ -107,7 +110,8 @@ public sealed record TagHeaderInput(
     decimal? CostAmount,
     DateOnly? ReceivedOn,
     string? Remarks,
-    Guid? SaveKey = null);
+    Guid? SaveKey = null,
+    long? PurchaseLineId = null);
 
 /// <summary>A stone line. <c>WeightG</c> and (with a rate) <c>Amount</c> are checked like the header weights.</summary>
 public sealed record TagStoneInput(
@@ -156,7 +160,11 @@ public sealed record TagDto(
     // Labels printed for it, newest first, and whether the last one is out of date (D26). Like the cost, left out of the
     // JSON for whoever may not see them (stock.countView): a cashier is not told what is noticed.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TagLabelCopy>? Labels,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LabelOutdated);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LabelOutdated,
+    // The purchase bill it was tagged from (D27), for who may see its cost. The id only when it is this branch's bill.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? PurchaseLineId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? PurchaseBillId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PurchaseBillNo);
 
 public sealed record TagStoneDto(
     long Id, short LineNo, long StoneTypeId, string StoneTypeName, int Pieces, decimal Weight, string WeightUnit,

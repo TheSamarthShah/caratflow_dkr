@@ -54,6 +54,10 @@ export const Permission = {
   oldGoldView: 'oldGold.view',
   /** Send packets out, record what came back, take one out of the safe: OWNER, ADMIN, MANAGER. */
   oldGoldSend: 'oldGold.send',
+  /** Suppliers' bills (D27): enter, cancel, close a line, tag from one: OWNER, ADMIN, MANAGER. */
+  purchaseEdit: 'purchase.edit',
+  /** Also AUDITOR. Not CASHIER: cost prices. */
+  purchaseView: 'purchase.view',
   /** The evening summaries of this branch (D23): OWNER, ADMIN. */
   summaryView: 'summary.view',
   /** Their time, sending and the owner's phone: OWNER. */

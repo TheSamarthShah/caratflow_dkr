@@ -1,0 +1,26 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'SUPPLIER_ACCOUNT_TITLE' | msg }}</h2>
+</div>
+
+<div class="pacc-work">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="supplier.error">{{ text }}</cf-banner> }
+  @if (notice(); as text) { <cf-banner kind="info" data-cf-field="supplier.notice">{{ text }}</cf-banner> }
+  <section class="cf-panel" data-cf-part="supplier">
+    <div class="cf-panel__body">
+      <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [initial]="initial()" [(value)]="picked" />
+      @if (view(); as v) {
+        <p class="pacc-balance" data-cf-field="supplier.balance">{{ 'SUPPLIER_WE_OWE' | msg: { amount: v.balance } }}</p>
+        <p class="pacc-hint" data-cf-field="supplier.noPayments">{{ 'SUPPLIER_NO_PAYMENTS' | msg }}</p>
+        @if (v.customer) { <p class="pacc-hint" data-cf-field="supplier.customer">{{ v.customer }}</p> }
+      }
+    </div>
+  </section>
+  @if (account()) {
+    <section class="cf-panel pacc-grid" data-cf-part="lines">
+      <cf-grid label="SUPPLIER_ACCOUNT_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
+      @if (!rows().length) { <p class="pacc-hint" data-cf-field="supplier.empty">{{ 'SUPPLIER_EMPTY' | msg }}</p> }
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

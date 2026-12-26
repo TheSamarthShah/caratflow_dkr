@@ -1,0 +1,88 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'PURCHASE_TITLE' | msg }}</h2>
+  <span class="cf-screenbar__doc" data-cf-field="purchase.no">{{ view()?.no }}</span>
+  <div class="cf-screenbar__actions">
+    @if (canTag()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="close" [disabled]="busy() || !!asking()" (click)="registry.run('close')">
+        {{ 'PURCHASE_CLOSE_LINE' | msg }}<kbd class="cf-kbd">{{ keys.close }}</kbd>
+      </button>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="tag" [disabled]="busy() || !!asking()" (click)="registry.run('tag')">
+        {{ 'PURCHASE_TAG_NEXT' | msg }}<kbd class="cf-kbd">{{ keys.tag }}</kbd>
+      </button>
+    }
+    @if (canCancel()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelBill" [disabled]="busy() || !!asking()" (click)="registry.run('cancelBill')">
+        {{ 'PURCHASE_CANCEL' | msg }}<kbd class="cf-kbd">{{ keys.cancelBill }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="pbill-work" [attr.aria-busy]="loading() || busy()">
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="purchase.error">{{ text }}</cf-banner> }
+  @if (view(); as v) {
+    @if (v.cancelled; as c) { <cf-banner kind="error" data-cf-field="purchase.cancelled">{{ 'PURCHASE_CANCELLED_BY' | msg: c }}</cf-banner> }
+    <section class="cf-panel" data-cf-part="bill">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title" data-cf-field="purchase.supplier">{{ v.supplier }}</h3>
+        <span class="pbill-hint">{{ v.gstin }}</span>
+        <button type="button" class="cf-btn cf-btn--secondary pbill-end" data-cf-action="account" (click)="openAccount()">{{ 'SUPPLIER_ACCOUNT_TITLE' | msg }}</button>
+      </header>
+      <div class="cf-panel__body pbill-facts">
+        <dl>
+          <dt>{{ 'PURCHASE_THEIR_NO' | msg }}</dt><dd>{{ v.their }}</dd>
+          <dt>{{ 'PURCHASE_ENTERED' | msg }}</dt><dd>{{ v.entered }}</dd>
+          @if (v.payBy) { <dt>{{ 'PURCHASE_PAY_BY' | msg }}</dt><dd>{{ v.payBy }}</dd> }
+          @if (v.note) { <dt>{{ 'CASH_NOTE' | msg }}</dt><dd>{{ v.note }}</dd> }
+        </dl>
+        <dl class="pbill-sums">
+          <dt>{{ 'PURCHASE_GOODS' | msg }}</dt><dd>{{ v.goods }}</dd>
+          @if (v.other) { <dt>{{ 'PURCHASE_OTHER' | msg }}</dt><dd>{{ v.other }}</dd> }
+          @if (v.gst; as g) { <dt>{{ g.kind | msg }}</dt><dd data-cf-field="purchase.gstAmount">{{ g.amount }}</dd> }
+          @if (v.round) { <dt>{{ 'PURCHASE_ROUND' | msg }}</dt><dd>{{ v.round }}</dd> }
+          <dt><strong>{{ 'PURCHASE_TOTAL' | msg }}</strong></dt><dd><strong data-cf-field="purchase.total">₹{{ v.total }}</strong></dd>
+        </dl>
+        <p class="pbill-left" data-cf-field="purchase.left" aria-live="polite">
+          @if (!v.cancelled) { {{ (v.left ? 'PURCHASE_LEFT_TO_TAG' : 'PURCHASE_ALL_TAGGED') | msg: { left: v.left, pieces: v.pieces } }} }
+        </p>
+      </div>
+    </section>
+
+    @if (asking(); as what) {
+      <section class="cf-panel" data-cf-part="reason" [attr.inert]="busy() ? '' : null">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ (what === 'close' ? 'PURCHASE_CLOSE_LINE' : 'PURCHASE_CANCEL') | msg }}</h3></header>
+        <div class="cf-panel__body">
+          <p class="pbill-hint">{{ (what === 'close' ? 'PURCHASE_CLOSE_HINT' : 'PURCHASE_CANCEL_HINT') | msg }}</p>
+          <cf-form #reasonForm [entity]="reasonEntity" [layout]="reasonLayout" mode="Add" [(value)]="reason" (exitEnd)="registry.run('saveReason')" />
+          <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveReason" (click)="registry.run('saveReason')">
+            {{ 'PURCHASE_REASON_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="back" (click)="registry.run('back')">{{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd></button>
+        </div>
+      </section>
+    }
+
+    <section class="cf-panel" data-cf-part="lines">
+      <cf-grid label="PURCHASE_LINES" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [(selected)]="selected" (rowActivated)="activate($event)" />
+      @for (m of marks(); track m.id) { <p class="pbill-mark" data-cf-field="purchase.mark">{{ m.text }}</p> }
+    </section>
+
+    @if (v.tags.length) {
+      <section class="cf-panel" data-cf-part="tags">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'PURCHASE_TAGS' | msg }}</h3></header>
+        <table class="cf-table pbill-tags">
+          <thead><tr><th>{{ 'TAG_NO' | msg }}</th><th>{{ 'PURCHASE_LINE' | msg }}</th><th class="num">{{ 'TAG_GROSS_WT' | msg }}</th><th class="num">{{ 'TAG_NET_WT' | msg }}</th>
+            <th class="num">{{ 'TAG_COST' | msg }}</th><th>{{ 'TAG_STATUS' | msg }}</th></tr></thead>
+          <tbody>
+            @for (t of v.tags; track t.id) {
+              <tr><td>@if (t.here) { <button type="button" class="pbill-link" (click)="openTag(t.id)">{{ t.tagNo }}</button> } @else { {{ t.tagNo }} }</td>
+                <td>{{ t.lineNo }}</td><td class="num">{{ t.gross }}</td><td class="num">{{ t.net }}</td><td class="num">{{ t.cost }}</td><td>{{ t.state }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

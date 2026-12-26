@@ -58,6 +58,12 @@ public static class AppRoleCheck
         ["oldgold.batch_lot"] = [Select, Insert],
         ["oldgold.batch_result"] = [Select, Insert],
         ["oldgold.lot_use"] = [Select, Insert],
+        ["purchase.bill"] = [Select, Insert],               // D27: append-only (client script 132)
+        ["purchase.bill_line"] = [Select, Insert],
+        ["purchase.bill_cancel"] = [Select, Insert],
+        ["purchase.line_close"] = [Select, Insert],
+        ["purchase.bill_number_series"] = [Select],         // D27: these two are written only by SECURITY DEFINER triggers
+        ["purchase.account_entry"] = [Select],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

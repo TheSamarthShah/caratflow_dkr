@@ -2,12 +2,13 @@ import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Permission, PermissionName } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
 import { ApiService } from '../../../core/services/api.service';
+import { PurchaseApi } from '../../purchases/purchase-api';
 import { provideCfUi } from '../../../cf-ui.providers';
 import { TagEntry } from './tag-entry';
 
@@ -15,6 +16,7 @@ type Row = Record<string, unknown>;
 
 const get = vi.fn();
 const post = vi.fn();
+const line = vi.fn();
 let permissions: Set<PermissionName>;
 
 const MANAGER: PermissionName[] = [Permission.stockView, Permission.stockEdit, Permission.stockMove, Permission.stockViewCost];
@@ -22,11 +24,13 @@ const MANAGER: PermissionName[] = [Permission.stockView, Permission.stockEdit, P
 beforeEach(() => {
   get.mockReset();
   post.mockReset();
+  line.mockReset();
   permissions = new Set(MANAGER);
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideCfUi(), provideRouter([]),
       { provide: ApiService, useValue: { get, post } },
+      { provide: PurchaseApi, useValue: { line } },
       { provide: SessionService, useValue: { can: (p: PermissionName) => permissions.has(p) } },
     ],
   });
@@ -219,4 +223,46 @@ it('a new piece sends the same save key on every try, "Save and next" starts a n
   post.mockReturnValueOnce(ok({ tag: storedTag({ id: 8, tagNo: 'RG00008', rowVersion: 2 }), warnings: [] }));
   await tag.registry.run('save');
   expect(keyOf(3)).toBeNull();
+});
+
+/** What GET api/purchases/lines/{id} answers (D27). */
+const billLine = (over: Row = {}) => ({
+  lineId: 11, lineNo: 1, billId: 4, billNo: 'MAIN/P2627/000001', supplierId: 9, supplierName: 'Shree', categoryId: 1, categoryName: 'Ring', purityId: 2,
+  purityCode: '22K', metalType: 'GOLD', touchPercent: 91.6, defaultMakingType: 'PER_GRAM', defaultMakingValue: 350, pieces: 10, piecesLeft: 2, netWtLeft: 9.9, ...over,
+});
+
+it('from a purchase bill: the bill\'s fields are locked, the line is sent, and "save and next" goes on until nothing is left', async () => {
+  line.mockResolvedValueOnce(billLine()).mockResolvedValueOnce(billLine({ piecesLeft: 1, netWtLeft: 4.9 })).mockResolvedValueOnce(billLine({ piecesLeft: 0 }));
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(TagEntry);
+  fixture.componentRef.setInput('line', '11');
+  const tag = fixture.componentInstance;
+  const settle = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r)); await fixture.whenStable(); } };
+  await settle();
+  expect(line).toHaveBeenCalledWith(11);
+  expect(tag.header().value()).toMatchObject({ categoryId: 1, purityId: 2, touchPercent: 91.6, supplierId: 9, makingValue: 350 });
+  const access = (name: string) => tag.entity().fields.find((f) => f.name === name)!.modes?.Add;
+  expect(['categoryId', 'purityId', 'supplierId', 'costAmount'].map(access)).toEqual(['read', 'read', 'read', 'read']);
+
+  post.mockReturnValue(ok({ tag: storedTag({ purchaseLineId: 11 }), warnings: [] }));
+  for (const gross of [5, 4.9]) {
+    tag.header().set({ grossWt: gross }, 'user');
+    await settle();
+    await tag.registry.run('saveAndNext');
+    await settle();
+  }
+  const sent = post.mock.calls.map((c) => (c[1] as { header: Row }).header);
+  expect(sent.map((h) => [h['purchaseLineId'], h['grossWt']])).toEqual([[11, 5], [11, 4.9]]);
+  expect(sent[0]['saveKey']).not.toBe(sent[1]['saveKey']);
+  expect(navigate).toHaveBeenCalledWith(['/purchases', 4]);
+});
+
+it('a bill that could not be read never becomes a piece without its bill', async () => {
+  line.mockRejectedValue({ success: false, data: null, messages: [], status: 0, traceId: 't', timestamp: '' });
+  const fixture = TestBed.createComponent(TagEntry);
+  fixture.componentRef.setInput('line', '11');
+  await new Promise((r) => setTimeout(r));
+  await fixture.whenStable();
+  expect(fixture.componentInstance.editable()).toBe(false);
+  expect(fixture.componentInstance.summaryMessages().join()).toContain('TAG_BILL_NOT_LOADED');
 });

@@ -30,6 +30,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D24 | Udhaar (customer accounts) | See **D24 in detail** below. A known customer may pay the rest of a bill later, up to `credit_limit_inr` (migration 124, schema `ledger`). The account is append-only rows and the balance is always their SUM; "still due" is worked out by one class, `AccountSettler`. Receipts have their own numbers and pay the oldest debt first unless the counter says otherwise; a mistake is corrected by an opposite row. One shared check for the cash limit of section 186, per day and per bill. A void refunds what was paid at the counter; later receipts stay as credit. One account across all branches. |
 | D25 | Stock import | See **D25 in detail** below. A new shop's stock comes from a CSV file in two steps (migration 125): CHECK writes nothing and names every problem at once, IMPORT repeats the whole check in its transaction and stores all rows or none. The rules are the tag screen's own methods. Old label numbers are kept and move our counter past them. The same rows are imported once per client. No undo. |
 | D26 | Tag labels | See **D26 in detail** below. The small label on a piece: shop name, tag number as text and as a QR code, purity, weights, HUID; never a cost, supplier or price (migration 126). Printed by the browser, one label per page, with our own QR encoder. Every opened print is stored and can't be removed; a stock count lists the found pieces whose label was printed again. |
+| D27 | Purchases | See **D27 in detail** below. A supplier's bill is stored as on the paper and counts down until every piece of it is tagged; what never gets a tag is closed with a reason (migration 132, schema `purchase`). A piece's cost is its share of the bill, worked out by the database under the line's lock. The supplier's account is append-only and separate from the customer's. Step 1 of 4: payments, returns and a fine gold balance come later |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -1099,3 +1100,45 @@ A stock count (D20) and the billing counter scan a tag number. This is the label
 - Shortcuts are matched on the physical key (`KeyboardEvent.code`), so Alt+letter and F-keys work with a Hindi or Gujarati layout.
 - The bill's scan box and the stock count's scan box turn a key typed with such a layout back into the Latin letter or digit of the same key (`latinForKey`), so a scanner or a cashier on a Hindi or Gujarati keyboard still types `RG00012`. Not covered: an input method (IME) that composes characters; its text goes in as composed (wrong script), and the tag is then not found.
 
+## D27 in detail: purchases, step 1 (migration 132)
+
+Until now a supplier's bill was stored nowhere: a tag had a supplier and a typed cost, and if 10 rings came and 9 were tagged, nobody noticed. Server: `Api/CaratFlow.Api/Purchases` (`api/purchases`), tags through the tag screen's own save (`purchaseLineId`). Screens: `Ui/src/app/features/purchases`, menu group Purchases. Plan agreed with the user on 2026-12-26: https://claude.ai/artifact/8G5MkBmayXgu75M5ZM4uYX
+
+### Tables (schema `purchase`)
+- `bill`: the paper's figures, supplier's name and GSTIN as they were, our number `MAIN/P2627/000001`. GST as on the paper, with its kind (NONE, INTRA, INTER) from the GSTIN's state and the branch's.
+- `bill_line`: pieces of one category and purity. Weights, what the supplier charges in % (wastage included) and its fine weight, rate, stones and making, amount. The charged fine weight is stored from day one for the fine gold balance of step 4.
+- `bill_cancel`, `line_close`: new rows with a reason, never an edit.
+- `account_entry`: + the shop owes more. The balance is always the sum. Written only by triggers, so no code path can forget it.
+- `inventory.tag.purchase_line_id`: NULL for every tag without a bill. It never changes.
+
+All append-only for everybody. Class `CFB` errors, listed in the migration.
+
+### Rules
+| Case | What happens |
+|---|---|
+| Lines, other charges, GST and round-off (at most ₹10) don't make the paper's total | Refused at the total, with the difference |
+| A line has a rate | Its amount must be round(charged fine × rate) + stones and making. If the paper differs, the rate stays empty and the amount is typed |
+| GST differs from the shop's rule by more than ₹1 | A warning. The paper's figure is stored: that is what the supplier reports |
+| GST, and the supplier has no GSTIN | Refused |
+| The supplier's bill number again in the same financial year, with other spaces, dashes or capitals | Refused, naming our number. A cancelled one does not count |
+| A piece too many | Refused under the line's row lock, also for two people at once |
+| Weight above what is left | Refused, but 0.010 g per piece of the line is allowed: a tray is weighed once, its pieces one by one. (The plan said "refused"; a strict rule would stop honest tagging at the last ring) |
+| All pieces tagged, together lighter than the bill by more than that | A note on the bill's page. No refusal: the pieces are what they are |
+| Category, purity, supplier or cost of a piece from a bill | The bill's. Locked on the screen, refused or replaced by the database |
+| Its weight is corrected | Counted and costed again |
+| Cancel | Only while nothing was ever tagged from it. The account gets the opposite row |
+| Tagged by mistake from the wrong line | Not repairable yet: a removed tag still counts as tagged |
+
+### Cost
+The share of the line by net weight, up to and including this piece, minus what was given out before; the last piece takes the rest. So the costs of a complete line are its amount to the paisa, whatever was rounded. GST and other charges (hallmarking, freight) are not in it. In a mixed tray a ring with costly stones gets too little: such pieces need a line of their own.
+
+### Rights
+`purchase.edit` (OWNER, ADMIN, MANAGER) and `purchase.view` (also AUDITOR). Never a CASHIER: the bill shows costs. The triggers check the roles too. An account shows the bills of all branches, as a customer's does (D24); another branch's bill can't be opened.
+
+### Evening summary (D23, content version 5)
+Bills entered (the day's part); a cancelled bill and a closed line (needs attention); bills of 7 days ago or more with pieces still untagged, every evening; pieces tagged without a bill since the last summary, only for a branch that enters purchases. "Since the last summary" goes by the newest tag's id, stored in the summary: ids need no clock.
+
+### Known limits and open questions
+- Payments are step 2. Until then the account's page says that what was paid is not in it, and cash for a supplier stays an expense in the day close. A supplier with a balance can be deactivated.
+- Loose stones and bullion by weight have no stock of their own, so they can't be received.
+- Jeweller: rupees or fine gold? Is wastage extra touch, grams, or inside making? Goods on approval? CA: may the cost leave GST out? TDS on purchases, a legal deadline for small suppliers, setting off against a sale?

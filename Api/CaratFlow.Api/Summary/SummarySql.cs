@@ -39,7 +39,7 @@ public static class SummarySql
     /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
     /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
     /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
-    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>.
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>, <c>idx_purchase_bill_day</c>, <c>idx_purchase_cancel_day</c>, <c>idx_purchase_close_day</c>.
     /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
     /// </summary>
     public static readonly string Uncounted = $"""
@@ -78,9 +78,20 @@ public static class SummarySql
         SELECT 'GOLD_USED', e.lot_id, e.business_day
         FROM oldgold.lot_use e JOIN oldgold.lot l ON l.id = e.lot_id
         WHERE l.branch_id = @cf_branch AND e.business_day BETWEEN @lo AND @day AND {NotCounted("GOLD_USED", "e.lot_id")}
+        UNION ALL
+        SELECT 'PURCHASE', pb.id, pb.business_day
+        FROM purchase.bill pb WHERE pb.branch_id = @cf_branch AND pb.business_day BETWEEN @lo AND @day AND {NotCounted("PURCHASE", "pb.id")}
+        UNION ALL
+        SELECT 'PURCHASE_CANCEL', pc.bill_id, pc.business_day
+        FROM purchase.bill_cancel pc JOIN purchase.bill pb ON pb.id = pc.bill_id
+        WHERE pb.branch_id = @cf_branch AND pc.business_day BETWEEN @lo AND @day AND {NotCounted("PURCHASE_CANCEL", "pc.bill_id")}
+        UNION ALL
+        SELECT 'LINE_CLOSED', lc.line_id, lc.business_day
+        FROM purchase.line_close lc JOIN purchase.bill_line pl ON pl.id = lc.line_id JOIN purchase.bill pb ON pb.id = pl.bill_id
+        WHERE pb.branch_id = @cf_branch AND lc.business_day BETWEEN @lo AND @day AND {NotCounted("LINE_CLOSED", "lc.line_id")}
         """;
 
-    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed ------------------------
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed, @purchases, @purchaseCancels, @linesClosed ------------------------
 
     public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
     public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
@@ -95,6 +106,45 @@ public static class SummarySql
     public const string OldGold = """
         SELECT o.metal_type AS "Metal", sum(o.net_wt) AS "Weight", sum(o.amount) AS "Amount"
         FROM sales.invoice_old_gold o WHERE o.invoice_id = ANY(@sold) GROUP BY o.metal_type ORDER BY 1
+        """;
+
+    // ---- purchases (D27). A supplier's name is never read here.
+
+    public const string Purchases = "SELECT count(*)::int, COALESCE(sum(b.total_amount), 0) FROM purchase.bill b WHERE b.id = ANY(@purchases)";
+
+    public const string PurchaseEvents = """
+        SELECT * FROM (
+            SELECT 'CANCELLED' AS "Kind", b.id AS "BillId", b.bill_no AS "No", 0 AS "Pieces", 0::numeric AS "Weight", b.total_amount AS "Amount",
+                   (SELECT u.full_name FROM core.users u WHERE u.id = c.cancelled_by) AS "By"
+            FROM purchase.bill_cancel c JOIN purchase.bill b ON b.id = c.bill_id WHERE c.bill_id = ANY(@purchaseCancels)
+            UNION ALL
+            SELECT 'LINE_CLOSED', b.id, b.bill_no, c.left_pieces, c.left_net_wt, 0, (SELECT u.full_name FROM core.users u WHERE u.id = c.closed_by)
+            FROM purchase.line_close c JOIN purchase.bill_line l ON l.id = c.line_id JOIN purchase.bill b ON b.id = l.bill_id
+            WHERE c.line_id = ANY(@linesClosed)) e
+        ORDER BY 1, 2
+        """;
+
+    /// <summary>
+    /// A reading of the moment, like <see cref="OldGoldOpen"/>: bills that have waited long for their tags, and pieces tagged without a
+    /// bill since the last summary (it stored the newest tag's id; the first summary only stores it). Imported stock has no bill by nature.
+    /// </summary>
+    public const string PurchasesOpen = """
+        WITH waiting AS (
+            SELECT b.id, b.bill_no, b.business_day FROM purchase.bill b
+            WHERE b.branch_id = @cf_branch AND b.business_day <= @day - @waiting
+              AND NOT EXISTS (SELECT 1 FROM purchase.bill_cancel c WHERE c.bill_id = b.id)
+              AND EXISTS (SELECT 1 FROM purchase.bill_line l WHERE l.bill_id = b.id
+                            AND NOT EXISTS (SELECT 1 FROM purchase.line_close c WHERE c.line_id = l.id)
+                            AND l.pieces > (SELECT count(*) FROM inventory.tag t WHERE t.purchase_line_id = l.id))),
+        last AS (
+            SELECT (d.content #>> '{purchasesOpen,lastTagId}')::bigint AS id FROM summary.day_summary d
+            WHERE d.branch_id = @cf_branch ORDER BY d.business_day DESC LIMIT 1)
+        SELECT (SELECT count(*)::int FROM waiting) AS "Waiting",
+               (SELECT w.bill_no FROM waiting w ORDER BY w.business_day, w.id LIMIT 1) AS "OldestNo",
+               (SELECT count(*)::int FROM inventory.tag t JOIN inventory.stock_movement m ON m.tag_id = t.id AND m.movement_type = 'ENTRY'
+                WHERE t.id > (SELECT id FROM last) AND t.purchase_line_id IS NULL AND m.ref_doc_type IS NULL AND m.to_branch_id = @cf_branch
+                  AND EXISTS (SELECT 1 FROM purchase.bill b WHERE b.branch_id = @cf_branch)) AS "TagsWithoutBill",
+               (SELECT COALESCE(max(t.id), 0) FROM inventory.tag t) AS "LastTagId"
         """;
 
     // ---- customers' accounts (D24). A receipt's customer is never read here.

@@ -53,9 +53,9 @@ describe('menuFor', () => {
       .toEqual(['/s/user']);
   });
 
-  it('orders the groups Sales, Cash, Stock, Reports, Masters, Setup (then Developer in dev builds)', () => {
-    expect(APP_MENU.map((g) => g.label).slice(0, 6))
-      .toEqual(['MENU_GROUP_SALES', 'MENU_GROUP_CASH', 'MENU_GROUP_STOCK', 'MENU_GROUP_REPORTS', 'MENU_GROUP_MASTERS', 'MENU_GROUP_SETUP']);
+  it('orders the groups Sales, Cash, Purchases, Stock, Reports, Masters, Setup (then Developer in dev builds)', () => {
+    expect(APP_MENU.map((g) => g.label).slice(0, 7))
+      .toEqual(['MENU_GROUP_SALES', 'MENU_GROUP_CASH', 'MENU_GROUP_PURCHASES', 'MENU_GROUP_STOCK', 'MENU_GROUP_REPORTS', 'MENU_GROUP_MASTERS', 'MENU_GROUP_SETUP']);
   });
 });
 

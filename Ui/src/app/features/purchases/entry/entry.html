@@ -1,0 +1,50 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'PURCHASE_NEW' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="save" [disabled]="write.locked()" (click)="registry.run('save')">
+      {{ 'PURCHASE_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="pentry-work">
+  @if (write.lost()) {
+    <cf-banner kind="error" data-cf-field="purchase.unknown" [heading]="'PURCHASE_UNKNOWN_TITLE' | msg">
+      {{ 'OLD_GOLD_UNKNOWN_AGAIN' | msg }} {{ write.error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="write.busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (write.error() || otherErrors()) {
+    <cf-banner kind="error" data-cf-field="purchase.error">{{ write.error() }} {{ otherErrors() }}</cf-banner>
+  }
+
+  <div class="pentry-parts" [attr.inert]="write.locked() ? '' : null" [attr.aria-busy]="write.busy()">
+    <section class="cf-panel" data-cf-part="header" [class.cf-panel--focused]="current() === 'header'" (focusin)="current.set('header')">
+      <div class="cf-panel__body">
+        <cf-form #header [entity]="headerEntity" [layout]="headerLayout" mode="Add" [(value)]="headerValue" [messages]="headerMessages()" (exitEnd)="lines.focusFirst()" />
+      </div>
+    </section>
+
+    <section class="cf-panel pentry-grid" data-cf-part="lines" [class.cf-panel--focused]="current() === 'lines'" (focusin)="current.set('lines')">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'PURCHASE_LINES' | msg }}</h3>
+        <span class="pentry-hint">{{ 'PURCHASE_LINES_HINT' | msg }}</span>
+      </header>
+      <cf-grid label="PURCHASE_LINES" #lines [def]="linesDef" mode="Edit" [rows]="[]" [serverErrors]="lineErrors()"
+        (exitStart)="header.focusLast()" (exitEnd)="totals.focusFirst()" />
+    </section>
+
+    <section class="cf-panel" data-cf-part="totals" [class.cf-panel--focused]="current() === 'totals'" (focusin)="current.set('totals')">
+      <div class="cf-panel__body">
+        <cf-form #totals [entity]="totalsEntity" [layout]="totalsLayout" mode="Add" [(value)]="totalsValue" [messages]="totalsMessages()" (exitEnd)="registry.run('save')" />
+      </div>
+    </section>
+    @if (difference(); as d) { <cf-banner kind="info" icon="warning" data-cf-field="purchase.difference">{{ 'PURCHASE_DIFFERENCE' | msg: { amount: d } }}</cf-banner> }
+    @if (gstWarning(); as g) { <cf-banner kind="info" icon="warning" data-cf-field="purchase.gst">{{ 'PURCHASE_GST_WARNING' | msg: g }}</cf-banner> }
+  </div>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

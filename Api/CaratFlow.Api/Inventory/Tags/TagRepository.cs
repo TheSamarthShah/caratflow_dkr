@@ -19,7 +19,7 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
     protected override IReadOnlyList<string> InsertColumns { get; } =
     [
         "tag_no", "branch_id", "category_id", "purity_id", "touch_percent", "gross_wt", "stone_wt", "net_wt", "fine_wt",
-        "making_type", "making_value", "supplier_id", "cost_amount", "status", "received_on", "remarks", "save_key",
+        "making_type", "making_value", "supplier_id", "cost_amount", "status", "received_on", "remarks", "save_key", "purchase_line_id",
     ];
 
     protected override IReadOnlyList<string> UpdateColumns { get; } =
@@ -53,7 +53,19 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
         received_on = t.ReceivedOn,
         remarks = t.Remarks,
         save_key = t.SaveKey,
+        purchase_line_id = t.PurchaseLineId,
     };
+
+    /// <summary>What a new piece takes from its purchase line (D27). Read without a lock: trigger 132 counts again under the line's lock.</summary>
+    public static Task<PurchaseLineRow?> PurchaseLineAsync(long lineId, long branchId, ClientWriteScope scope, CancellationToken ct) =>
+        scope.Connection.QuerySingleOrDefaultAsync<PurchaseLineRow>(new CommandDefinition("""
+            SELECT l.category_id AS "CategoryId", l.purity_id AS "PurityId", b.supplier_id AS "SupplierId", l.pieces - s.pieces AS "PiecesLeft",
+                   l.net_wt - s.net AS "NetWtLeft", 0.010 * l.pieces AS "Tolerance",
+                   EXISTS (SELECT 1 FROM purchase.bill_cancel x WHERE x.bill_id = b.id) OR EXISTS (SELECT 1 FROM purchase.line_close x WHERE x.line_id = l.id) AS "Closed"
+            FROM purchase.bill_line l JOIN purchase.bill b ON b.id = l.bill_id
+            CROSS JOIN LATERAL (SELECT count(*)::int AS pieces, COALESCE(sum(t.net_wt), 0) AS net FROM inventory.tag t WHERE t.purchase_line_id = l.id) s
+            WHERE l.id = @lineId AND b.branch_id = @branchId
+            """, new { lineId, branchId }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>The tag a save key made, if any (migration 121): its id and where it is now.</summary>
     public async Task<(long Id, long BranchId)?> FindBySaveKeyAsync(Guid saveKey, CancellationToken ct)
@@ -101,6 +113,10 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
             new { TagId = tagId, Type = type, From = fromBranch, To = toBranch, Gross = gross, Net = net, Fine = fine, Reason = reason, RefType = refDocType, RefId = refDocId },
             scope.Transaction, cancellationToken: ct));
 }
+
+/// <param name="Tolerance">Grams the pieces may weigh more together: a tray is weighed once, its pieces one by one.</param>
+public sealed record PurchaseLineRow(
+    long CategoryId, long PurityId, long SupplierId, int PiecesLeft, decimal NetWtLeft, decimal Tolerance, bool Closed);
 
 [Scoped]
 public sealed class TagStoneRepository(IClientDb db) : BaseRepository<TagStone, long>(db)

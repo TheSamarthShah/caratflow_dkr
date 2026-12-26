@@ -1,0 +1,16 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.pbill-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.pbill-hint { margin: 0 0 var(--cf-space-2); color: var(--cf-ink-muted); }
+.pbill-end { margin-left: auto; }
+.pbill-facts { display: flex; flex-wrap: wrap; gap: var(--cf-space-2) 48px; align-items: flex-start; }
+.pbill-facts dl { display: grid; grid-template-columns: auto auto; gap: 0 var(--cf-space-3); margin: 0; font: 400 13px/22px var(--font-sans); }
+.pbill-facts dt { color: var(--cf-ink-muted); }
+.pbill-facts dd { margin: 0; }
+.pbill-sums dd { text-align: end; font-variant-numeric: tabular-nums; }
+.pbill-left { margin: 0; font: 600 16px/22px var(--font-sans); }
+.pbill-tags { width: 100%; }
+.pbill-tags .num { text-align: end; font-variant-numeric: tabular-nums; }
+.pbill-link { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.pbill-mark { margin: var(--cf-space-1) var(--cf-space-3); }
+.cf-panel__head .pbill-hint { margin: 0 var(--cf-space-2); }

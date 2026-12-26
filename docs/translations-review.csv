@@ -1836,3 +1836,94 @@ OLD_GOLD_RESULT_UNKNOWN_TITLE,old gold,Was the result saved?,क्या नत
 OLD_GOLD_RESULT_UNKNOWN,old gold,"The result may already be saved. If you leave now, open this batch again and look.",नतीजा शायद सेव हो चुका है। अभी जाएँ तो यह खेप फिर से खोलकर देखें।,પરિણામ કદાચ સેવ થઈ ગયું છે. હમણાં જાઓ તો આ ખેપ ફરી ખોલીને જુઓ.
 OLD_GOLD_BAR_NEXT,old gold,Write {{no}} on the bar. Someone else must weigh it now: Weigh old gold.,सिल्ली पर {{no}} लिखें। अब इसे कोई और तौले: पुराना सोना तौलें।,લગડી પર {{no}} લખો. હવે તેને બીજું કોઈ તોલે: જૂનું સોનું તોલો.
 OLD_GOLD_BACK_NEXT,old gold,The packets are at the counter again. Weigh them before they go into the safe.,पैकेट फिर काउंटर पर हैं। तिजोरी में जाने से पहले इन्हें तौलें।,પેકેટ ફરી કાઉન્ટર પર છે. તિજોરીમાં જતાં પહેલાં તેમને તોલો.
+PURCHASE_APPEND_ONLY,purchases,A saved purchase bill never changes. Cancel it and enter it again.,सेव किया हुआ ख़रीद बिल कभी नहीं बदलता। उसे रद्द करके फिर से डालें।,સેવ કરેલું ખરીદી બિલ ક્યારેય બદલાતું નથી. તેને રદ કરીને ફરી નાખો.
+PURCHASE_ROLE_NOT_ALLOWED,purchases,"Only the owner, an admin or a manager may enter purchases.","ख़रीद सिर्फ़ मालिक, एडमिन या मैनेजर डाल सकते हैं।","ખરીદી ફક્ત માલિક, એડમિન કે મેનેજર નાખી શકે છે."
+PURCHASE_BILL_INVALID,purchases,This bill could not be saved. Check the supplier and the lines. Nothing was saved.,यह बिल सेव नहीं हो सका। सप्लायर और लाइनें जाँचें। कुछ सेव नहीं हुआ।,આ બિલ સેવ થઈ શક્યું નથી. સપ્લાયર અને લાઇનો તપાસો. કંઈ સેવ થયું નથી.
+PURCHASE_LINE_FULL,purchases,Nothing is left on this line of the bill: every piece or all its weight is tagged already.,बिल की इस लाइन पर कुछ बाक़ी नहीं है: हर पीस या पूरे वज़न का टैग पहले ही बन चुका है।,બિલની આ લાઇન પર કંઈ બાકી નથી: દરેક પીસ કે આખા વજનનો ટેગ પહેલેથી બની ગયો છે.
+PURCHASE_LINE_CLOSED,purchases,"This line of the bill is closed, or the bill was cancelled.","बिल की यह लाइन बंद है, या बिल रद्द हो चुका है।","બિલની આ લાઇન બંધ છે, અથવા બિલ રદ થઈ ગયું છે."
+PURCHASE_HAS_TAGS,purchases,"Pieces of this bill are tagged already, so it can't be cancelled.","इस बिल के पीस के टैग बन चुके हैं, इसलिए यह रद्द नहीं हो सकता।","આ બિલના પીસના ટેગ બની ગયા છે, તેથી તે રદ થઈ શકતું નથી."
+PURCHASE_TAG_MISMATCH,purchases,"This piece comes from a purchase bill: category, purity and supplier must stay as on the bill.","यह पीस ख़रीद बिल से है: कैटेगरी, प्योरिटी और सप्लायर बिल जैसे ही रहने चाहिए।","આ પીસ ખરીદી બિલમાંથી છે: કેટેગરી, પ્યોરિટી અને સપ્લાયર બિલ પ્રમાણે જ રહેવાં જોઈએ."
+PURCHASE_BILL_EXISTS,purchases,This bill of the supplier is already entered: {{no}}.,सप्लायर का यह बिल पहले से डाला हुआ है: {{no}}।,સપ્લાયરનું આ બિલ પહેલેથી નાખેલું છે: {{no}}.
+PURCHASE_CANCELLED,purchases,"Someone has already cancelled this bill, with another reason.",कोई इस बिल को किसी और कारण से पहले ही रद्द कर चुका है।,કોઈએ આ બિલ બીજા કારણસર પહેલેથી રદ કર્યું છે.
+PURCHASE_DATE_FUTURE,purchases,This date is after today.,यह तारीख आज के बाद की है।,આ તારીખ આજ પછીની છે.
+PURCHASE_AMOUNT_MISMATCH,purchases,"With this weight and rate the amount is ₹{{expected}}. If the bill says something else, leave the rate empty and type the amount.",इस वज़न और रेट से रकम ₹{{expected}} बनती है। बिल में कुछ और हो तो रेट खाली छोड़कर रकम लिखें।,આ વજન અને રેટથી રકમ ₹{{expected}} થાય છે. બિલમાં બીજું હોય તો રેટ ખાલી રાખીને રકમ લખો.
+PURCHASE_TOTAL_MISMATCH,purchases,The lines make ₹{{expected}}. Difference: ₹{{difference}}.,लाइनों से ₹{{expected}} बनता है। फ़र्क: ₹{{difference}}।,લાઇનોથી ₹{{expected}} થાય છે. ફરક: ₹{{difference}}.
+PURCHASE_ROUND_OFF,purchases,Round-off can be at most ₹{{max}}.,राउंड ऑफ़ ज़्यादा से ज़्यादा ₹{{max}} हो सकता है।,રાઉન્ડ ઑફ વધુમાં વધુ ₹{{max}} હોઈ શકે.
+PURCHASE_GST_NO_GSTIN,purchases,"This supplier has no GSTIN, so the bill can't have GST. Add the GSTIN under Parties first.","इस सप्लायर का GSTIN नहीं है, इसलिए बिल पर GST नहीं हो सकता। पहले पार्टी में GSTIN जोड़ें।","આ સપ્લાયરનો GSTIN નથી, તેથી બિલ પર GST ન હોઈ શકે. પહેલાં પાર્ટીમાં GSTIN ઉમેરો."
+PURCHASE_WEIGHT_OVER,purchases,Only {{left}} g net are left on this line of the bill.,बिल की इस लाइन पर सिर्फ़ {{left}} g नेट बाक़ी है।,બિલની આ લાઇન પર ફક્ત {{left}} g નેટ બાકી છે.
+PURCHASE_NO_LINES,purchases,Enter at least one line of the bill.,बिल की कम से कम एक लाइन डालें।,બિલની ઓછામાં ઓછી એક લાઇન નાખો.
+SUMMARY_PURCHASES,evening summary,"Purchase bills entered: {{bills}}, {{amount}}","ख़रीद बिल डाले: {{bills}}, {{amount}}","ખરીદી બિલ નાખ્યાં: {{bills}}, {{amount}}"
+SUMMARY_PURCHASE_CANCELLED,evening summary,"Purchase bill {{no}} cancelled, {{amount}}, by {{by}}","ख़रीद बिल {{no}} रद्द, {{amount}}, {{by}} ने","ખરીદી બિલ {{no}} રદ, {{amount}}, {{by}} એ"
+SUMMARY_PURCHASE_LINE_CLOSED,evening summary,Purchase bill {{no}}: pieces that never got a tag: {{pieces}} ({{weight}} g). Closed by {{by}},ख़रीद बिल {{no}}: बिना टैग रहे पीस: {{pieces}} ({{weight}} g)। बंद किया: {{by}},ખરીદી બિલ {{no}}: ટેગ વગર રહેલા પીસ: {{pieces}} ({{weight}} g). બંધ કર્યું: {{by}}
+SUMMARY_PURCHASE_WAITING,evening summary,"Purchase bills of {{days}} days ago or more with pieces still not tagged: {{count}}, the oldest {{no}}","{{days}} दिन या उससे पुराने ख़रीद बिल जिनके पीस के टैग बाक़ी हैं: {{count}}, सबसे पुराना {{no}}","{{days}} દિવસ કે તેથી જૂનાં ખરીદી બિલ જેમના પીસના ટેગ બાકી છે: {{count}}, સૌથી જૂનું {{no}}"
+SUMMARY_TAGS_NO_BILL,evening summary,Pieces tagged without a purchase bill: {{count}},ख़रीद बिल के बिना टैग किए पीस: {{count}},ખરીદી બિલ વગર ટેગ કરેલા પીસ: {{count}}
+MENU_GROUP_PURCHASES,menu,Purchases,ख़रीद,ખરીદી
+PURCHASE_NEW,purchases,New purchase bill,नया ख़रीद बिल,નવું ખરીદી બિલ
+MENU_PURCHASE_NEW_HINT,menu,"A supplier's bill, then tags from it","सप्लायर का बिल, फिर उससे टैग","સપ્લાયરનું બિલ, પછી તેમાંથી ટેગ"
+PURCHASES_TITLE,purchases,Purchase bills,ख़रीद बिल,ખરીદી બિલ
+MENU_PURCHASES_HINT,menu,"What still has to be tagged, and all bills","किसके टैग बाक़ी हैं, और सभी बिल","કોના ટેગ બાકી છે, અને બધાં બિલ"
+SUPPLIER_ACCOUNT_TITLE,purchases,Supplier's account,सप्लायर का खाता,સપ્લાયરનું ખાતું
+MENU_SUPPLIER_ACCOUNT_HINT,menu,What the shop owes a supplier,दुकान को सप्लायर का कितना देना है,દુકાને સપ્લાયરને કેટલું આપવાનું છે
+PURCHASE_TITLE,purchases,Purchase bill,ख़रीद बिल,ખરીદી બિલ
+PURCHASE_NO,purchases,Our no.,हमारा नं.,અમારો નં.
+PURCHASE_SUPPLIER_HINT,purchases,New supplier? Add them under Parties first.,नया सप्लायर? पहले पार्टी में जोड़ें।,નવો સપ્લાયર? પહેલાં પાર્ટીમાં ઉમેરો.
+PURCHASE_THEIR_NO,purchases,Supplier's bill no.,सप्लायर का बिल नं.,સપ્લાયરનો બિલ નં.
+PURCHASE_THEIR_DATE,purchases,Date on the bill,बिल की तारीख,બિલની તારીખ
+PURCHASE_PAY_BY,purchases,Pay by,कब तक देना है,ક્યાં સુધી આપવાનું
+PURCHASE_ENTERED,purchases,Entered on,कब डाला,ક્યારે નાખ્યું
+PURCHASE_LINE,purchases,Line,लाइन,લાઇન
+PURCHASE_LINES,purchases,Lines of the bill,बिल की लाइनें,બિલની લાઇનો
+PURCHASE_LINES_HINT,purchases,"One line per category and purity, as on the paper.","हर कैटेगरी और प्योरिटी की एक लाइन, काग़ज़ जैसी।","દરેક કેટેગરી અને પ્યોરિટીની એક લાઇન, કાગળ પ્રમાણે."
+PURCHASE_PIECES,purchases,Pieces,पीस,પીસ
+PURCHASE_CHARGED,purchases,Charged %,लगाया %,લગાવેલ %
+PURCHASE_CHARGED_FINE,purchases,Charged fine (g),लगाया फ़ाइन (g),લગાવેલ ફાઈન (g)
+PURCHASE_RATE,purchases,Rate per g fine,रेट प्रति g फ़ाइन,રેટ પ્રતિ g ફાઈન
+PURCHASE_EXTRA,purchases,Stones + making,नग + मेकिंग,નંગ + મેકિંગ
+PURCHASE_GOODS,purchases,Lines together,लाइनों का जोड़,લાઇનોનો સરવાળો
+PURCHASE_OTHER,purchases,Other charges,और चार्ज,બીજા ચાર્જ
+PURCHASE_OTHER_HINT,purchases,"Hallmarking, freight. Not part of a piece's cost.","हॉलमार्किंग, भाड़ा। पीस की लागत में नहीं।","હોલમાર્કિંગ, ભાડું. પીસની પડતરમાં નહીં."
+PURCHASE_GST,purchases,GST on the bill,बिल पर GST,બિલ પર GST
+PURCHASE_GST_HINT,purchases,"CGST and SGST together, or IGST.","CGST और SGST मिलाकर, या IGST।","CGST અને SGST મળીને, અથવા IGST."
+PURCHASE_GST_INTRA,purchases,CGST + SGST,CGST + SGST,CGST + SGST
+PURCHASE_GST_INTER,purchases,IGST,IGST,IGST
+PURCHASE_GST_WARNING,purchases,{{percent}} % GST would be ₹{{amount}}. Compare with the paper; what the paper says is saved.,{{percent}} % GST ₹{{amount}} होगा। काग़ज़ से मिलाएँ; काग़ज़ में जो है वही सेव होगा।,{{percent}} % GST ₹{{amount}} થાય. કાગળ સાથે સરખાવો; કાગળમાં જે છે તે જ સેવ થશે.
+PURCHASE_ROUND,purchases,Round-off,राउंड ऑफ़,રાઉન્ડ ઑફ
+PURCHASE_EXPECTED,purchases,This makes,इतना बनता है,આટલું થાય છે
+PURCHASE_TOTAL,purchases,Bill total,बिल का कुल,બિલનો કુલ
+PURCHASE_TOTAL_HINT,purchases,Type it from the paper.,काग़ज़ से देखकर लिखें।,કાગળમાંથી જોઈને લખો.
+PURCHASE_DIFFERENCE,purchases,The paper and the lines differ by ₹{{amount}}. Something is typed wrong or missing.,काग़ज़ और लाइनों में ₹{{amount}} का फ़र्क है। कुछ ग़लत लिखा है या छूट गया है।,કાગળ અને લાઇનોમાં ₹{{amount}} નો ફરક છે. કંઈક ખોટું લખાયું છે કે રહી ગયું છે.
+PURCHASE_SAVE,purchases,Save the bill,बिल सेव करें,બિલ સેવ કરો
+PURCHASE_UNKNOWN_TITLE,purchases,Was the bill saved?,क्या बिल सेव हुआ?,શું બિલ સેવ થયું?
+PURCHASE_UNKNOWN,purchases,"The bill may already be saved. If you leave now, look under Purchase bills before you enter it again.",बिल शायद सेव हो चुका है। अभी जाएँ तो दोबारा डालने से पहले ख़रीद बिल में देखें।,બિલ કદાચ સેવ થઈ ગયું છે. હમણાં જાઓ તો ફરી નાખતાં પહેલાં ખરીદી બિલમાં જુઓ.
+PURCHASES_OPEN,purchases,Pieces still to be tagged,जिनके टैग बाक़ी हैं,જેમના ટેગ બાકી છે
+PURCHASES_ALL,purchases,All bills,सभी बिल,બધાં બિલ
+PURCHASES_HINT,purchases,"Bills with pieces to be tagged are shown whatever their day. For all: the last 90 days, or the dates you give.","जिनके टैग बाक़ी हैं वे बिल हर तारीख के दिखते हैं। सभी के लिए: पिछले 90 दिन, या आपकी दी हुई तारीखें।","જેમના ટેગ બાકી છે તે બિલ કોઈ પણ તારીખનાં દેખાય છે. બધાં માટે: છેલ્લા 90 દિવસ, અથવા તમે આપેલી તારીખો."
+PURCHASES_NONE,purchases,Nothing here.,यहाँ कुछ नहीं।,અહીં કંઈ નથી.
+PURCHASE_LEFT,purchases,Not tagged,टैग बाक़ी,ટેગ બાકી
+PURCHASE_LEFT_WT,purchases,Not tagged (g),टैग बाक़ी (g),ટેગ બાકી (g)
+PURCHASE_TAGGED,purchases,Tagged,टैग बने,ટેગ બન્યા
+PURCHASE_CANCELLED_MARK,purchases,Cancelled,रद्द,રદ
+PURCHASE_CLOSED_MARK,purchases,Never tagged: {{pieces}},टैग नहीं बने: {{pieces}},ટેગ ન બન્યા: {{pieces}}
+PURCHASE_LINE_CLOSED_MARK,purchases,"Closed by {{by}}, not tagged: {{pieces}}. {{reason}}","{{by}} ने बंद किया, टैग नहीं बने: {{pieces}}। {{reason}}","{{by}} એ બંધ કર્યું, ટેગ ન બન્યા: {{pieces}}. {{reason}}"
+PURCHASE_LIGHTER,purchases,The pieces are {{weight}} g lighter than the bill,पीस बिल से {{weight}} g हल्के हैं,પીસ બિલ કરતાં {{weight}} g હલકા છે
+PURCHASE_LEFT_TO_TAG,purchases,Still to be tagged: {{left}} of {{pieces}},टैग बाक़ी: {{pieces}} में से {{left}},ટેગ બાકી: {{pieces}} માંથી {{left}}
+PURCHASE_ALL_TAGGED,purchases,Nothing left to tag. Pieces on the bill: {{pieces}},टैग करने को कुछ बाक़ी नहीं। बिल पर पीस: {{pieces}},ટેગ કરવાનું કંઈ બાકી નથી. બિલ પર પીસ: {{pieces}}
+PURCHASE_TAG_NEXT,purchases,Tag the next piece,अगले पीस का टैग,આગલા પીસનો ટેગ
+PURCHASE_CLOSE_LINE,purchases,Close the line,लाइन बंद करें,લાઇન બંધ કરો
+PURCHASE_CLOSE_HINT,purchases,"For pieces that will never get a tag, for example because one was missing in the tray. The owner sees it in the evening summary. This can't be changed.","उन पीस के लिए जिनका टैग कभी नहीं बनेगा, जैसे ट्रे में एक कम था। मालिक को शाम के सारांश में दिखता है। यह बदला नहीं जा सकता।","એવા પીસ માટે જેમનો ટેગ ક્યારેય નહીં બને, જેમ કે ટ્રેમાં એક ઓછો હતો. માલિકને સાંજના સારાંશમાં દેખાય છે. આ બદલી શકાતું નથી."
+PURCHASE_CANCEL,purchases,Cancel the bill,बिल रद्द करें,બિલ રદ કરો
+PURCHASE_CANCEL_HINT,purchases,"For a bill that was entered by mistake. It stays in the list as cancelled, and the shop no longer owes it. Then enter it again.",ग़लती से डाले गए बिल के लिए। यह सूची में रद्द दिखता रहेगा और दुकान पर इसका बक़ाया नहीं रहेगा। फिर इसे दोबारा डालें।,ભૂલથી નાખેલા બિલ માટે. તે યાદીમાં રદ તરીકે રહેશે અને દુકાને તેનું આપવાનું નહીં રહે. પછી તેને ફરી નાખો.
+PURCHASE_CANCELLED_BY,purchases,Cancelled on {{day}} by {{by}}: {{reason}},{{day}} को {{by}} ने रद्द किया: {{reason}},{{day}} ના રોજ {{by}} એ રદ કર્યું: {{reason}}
+PURCHASE_REASON,purchases,Reason,कारण,કારણ
+PURCHASE_REASON_SAVE,purchases,Save,सेव करें,સેવ કરો
+PURCHASE_TAGS,purchases,Pieces tagged from this bill,इस बिल से टैग किए पीस,આ બિલમાંથી ટેગ કરેલા પીસ
+PURCHASE_ACCOUNT_CANCEL,purchases,{{no}} cancelled,{{no}} रद्द,{{no}} રદ
+PURCHASE_WE_OWE,purchases,Shop owes (₹),दुकान को देना है (₹),દુકાને આપવાનું (₹)
+SUPPLIER_WE_OWE,purchases,The shop owes ₹{{amount}},दुकान को ₹{{amount}} देना है,દુકાને ₹{{amount}} આપવાનું છે
+SUPPLIER_NO_PAYMENTS,purchases,"Bills only. Payments to suppliers are not recorded in CaratFlow yet, so what was already paid is still in this sum.","सिर्फ़ बिल। सप्लायर को किए भुगतान अभी CaratFlow में दर्ज नहीं होते, इसलिए जो दे चुके हैं वह भी इस रकम में है।","ફક્ત બિલ. સપ્લાયરને કરેલી ચુકવણી હજી CaratFlow માં નોંધાતી નથી, તેથી જે અપાઈ ગયું છે તે પણ આ રકમમાં છે."
+SUPPLIER_OWES_US,purchases,As a customer they owe the shop ₹{{amount}}. This is not set off.,ग्राहक के रूप में उन्हें दुकान को ₹{{amount}} देना है। इसे घटाया नहीं गया है।,ગ્રાહક તરીકે તેમણે દુકાનને ₹{{amount}} આપવાના છે. આ બાદ કરેલું નથી.
+SUPPLIER_CREDIT,purchases,As a customer they have ₹{{amount}} credit. This is not added.,ग्राहक के रूप में उनका ₹{{amount}} जमा है। इसे जोड़ा नहीं गया है।,ગ્રાહક તરીકે તેમના ₹{{amount}} જમા છે. આ ઉમેરેલું નથી.
+SUPPLIER_EMPTY,purchases,No bills of this supplier yet.,इस सप्लायर का अभी कोई बिल नहीं है।,આ સપ્લાયરનું હજી કોઈ બિલ નથી.
+SUPPLIER_OTHER,purchases,Another supplier,दूसरा सप्लायर,બીજો સપ્લાયર
+TAG_FROM_BILL,purchases,"From bill {{no}}, line {{line}}, {{supplier}}. Left to tag: {{left}} ({{weight}} g net). The cost comes from the bill.","बिल {{no}}, लाइन {{line}} से, {{supplier}}। टैग बाक़ी: {{left}} ({{weight}} g नेट)। लागत बिल से आती है।","બિલ {{no}}, લાઇન {{line}} માંથી, {{supplier}}. ટેગ બાકી: {{left}} ({{weight}} g નેટ). પડતર બિલમાંથી આવે છે."
+TAG_BILL_NOT_LOADED,purchases,The purchase bill could not be loaded. Check the connection and open it again from the bill.,ख़रीद बिल लोड नहीं हो सका। कनेक्शन जाँचें और बिल से फिर खोलें।,ખરીદી બિલ લોડ થઈ શક્યું નથી. કનેક્શન તપાસો અને બિલમાંથી ફરી ખોલો.
