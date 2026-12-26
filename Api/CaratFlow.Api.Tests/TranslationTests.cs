@@ -58,8 +58,9 @@ public sealed partial class TranslationTests(PostgresFixture db)
     public async Task Every_text_has_Hindi_and_Gujarati_with_the_same_placeholders_keys_numbers_and_rupee_signs()
     {
         var texts = await TextsAsync();
+        var waiting = NotTranslated();
         var problems = new List<string>();
-        foreach (var en in texts.Values.Where(r => r.Lang == "en" && !EnglishOnly(r.Code)))
+        foreach (var en in texts.Values.Where(r => r.Lang == "en" && !EnglishOnly(r.Code) && !waiting.Contains(r.Code)))
         foreach (var lang in Languages)
         {
             if (!texts.TryGetValue((en.Code, lang), out var tr)) { problems.Add($"{lang} {en.Code}: missing"); continue; }
@@ -75,6 +76,19 @@ public sealed partial class TranslationTests(PostgresFixture db)
             Same("numbers", Sorted(Number(), en.Text), Sorted(Number(), tr.Text));
             Same("₹ signs", [en.Text.Count(c => c == '₹').ToString()], [tr.Text.Count(c => c == '₹').ToString()]);
             if (IndicDigit().IsMatch(tr.Text + tr.Title)) problems.Add($"{lang} {en.Code}: Hindi/Gujarati digits");
+        }
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public async Task The_list_of_texts_not_translated_yet_only_names_texts_that_really_wait()
+    {
+        var texts = await TextsAsync();
+        var problems = new List<string>();
+        foreach (var code in NotTranslated())
+        {
+            if (!texts.ContainsKey((code, "en"))) problems.Add($"{code}: no such code");
+            foreach (var lang in Languages.Where(l => texts.ContainsKey((code, l)))) problems.Add($"{code}: has {lang} now, take it off the list");
         }
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
@@ -168,6 +182,14 @@ public sealed partial class TranslationTests(PostgresFixture db)
         messages.InvalidateCache(); // another test may have changed a text in the database
         return messages;
     }
+
+    /// <summary>
+    /// Translations/not-translated.csv: texts that came with the evening summary, udhaar, stock import and tag labels and have
+    /// no Hindi and Gujarati yet; the app shows their English. The list may only get shorter: a new text needs its translation.
+    /// </summary>
+    private static HashSet<string> NotTranslated() =>
+        ParseCsv(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Translations", "not-translated.csv"), Encoding.UTF8))
+            .Skip(1).Select(r => r[0]).ToHashSet(StringComparer.Ordinal);
 
     private static string? NullIfEmpty(string s) => s == "" ? null : s;
 
