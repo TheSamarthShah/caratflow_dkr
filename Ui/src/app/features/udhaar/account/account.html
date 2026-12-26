@@ -68,29 +68,31 @@
 
   @if (view(); as v) {
     <!-- For paper only (never seen on the screen): a statement the customer can take home. -->
-    <article #paper class="uacc-paper" data-cf-part="accountPaper">
-      <h1>{{ 'ACCOUNT_PRINT_TITLE' | msg: { day: v.today } }}</h1>
+    @if (printed(); as p) {
+    <article #paper class="uacc-paper" lang="en" data-cf-part="accountPaper">
+      <h1>{{ 'ACCOUNT_PRINT_TITLE' | msgEn: { day: v.today } }}</h1>
       <p>{{ shop }}</p>
       <p><strong>{{ v.name }}</strong> ({{ v.code }}) @if (v.phone) { · {{ v.phone }} }</p>
-      <p class="uacc-paper__balance" data-cf-field="paper.balance">{{ v.balance }}</p>
+      <p class="uacc-paper__balance" data-cf-field="paper.balance">{{ p.balance }}</p>
       <table data-cf-field="paper.lines">
-        <thead><tr><th>{{ 'BILLS_DATE' | msg }}</th><th>{{ 'ACCOUNT_DOC' | msg }}</th><th>{{ 'ACCOUNT_BRANCH' | msg }}</th><th class="num">{{ 'ACCOUNT_OWED' | msg }}</th>
-          <th class="num">{{ 'ACCOUNT_PAID' | msg }}</th><th class="num">{{ 'ACCOUNT_BALANCE' | msg }}</th></tr></thead>
+        <thead><tr><th>{{ 'BILLS_DATE' | msgEn }}</th><th>{{ 'ACCOUNT_DOC' | msgEn }}</th><th>{{ 'ACCOUNT_BRANCH' | msgEn }}</th><th class="num">{{ 'ACCOUNT_OWED' | msgEn }}</th>
+          <th class="num">{{ 'ACCOUNT_PAID' | msgEn }}</th><th class="num">{{ 'ACCOUNT_BALANCE' | msgEn }}</th></tr></thead>
         <tbody>
-          @for (r of rows(); track r['id']) {
+          @for (r of p.rows; track r['id']) {
             <tr><td>{{ dayText(r['day']) }}</td><td>{{ r['doc'] }}</td><td>{{ r['branchName'] }}</td><td class="num">{{ r['owed'] === null ? '' : money(r['owed']) }}</td>
               <td class="num">{{ r['paid'] === null ? '' : money(r['paid']) }}</td><td class="num">{{ r['balanceText'] }}</td></tr>
           }
         </tbody>
       </table>
-      @if (v.open.length) {
-        <h2>{{ 'ACCOUNT_OPEN' | msg }}</h2>
+      @if (p.open.length) {
+        <h2>{{ 'ACCOUNT_OPEN' | msgEn }}</h2>
         <table data-cf-field="paper.open">
-          <thead><tr><th>{{ 'ACCOUNT_DOC' | msg }}</th><th>{{ 'ACCOUNT_BRANCH' | msg }}</th><th>{{ 'ACCOUNT_SINCE' | msg }}</th><th class="num">{{ 'ACCOUNT_DAYS' | msg }}</th><th class="num">{{ 'ACCOUNT_DUE' | msg }}</th></tr></thead>
-          <tbody>@for (d of v.open; track d.id) { <tr><td>{{ d.doc }}</td><td>{{ d.branch }}</td><td>{{ d.since }}</td><td class="num">{{ d.days }}</td><td class="num">{{ d.due }}</td></tr> }</tbody>
+          <thead><tr><th>{{ 'ACCOUNT_DOC' | msgEn }}</th><th>{{ 'ACCOUNT_BRANCH' | msgEn }}</th><th>{{ 'ACCOUNT_SINCE' | msgEn }}</th><th class="num">{{ 'ACCOUNT_DAYS' | msgEn }}</th><th class="num">{{ 'ACCOUNT_DUE' | msgEn }}</th></tr></thead>
+          <tbody>@for (d of p.open; track d.id) { <tr><td>{{ d.doc }}</td><td>{{ d.branch }}</td><td>{{ d.since }}</td><td class="num">{{ d.days }}</td><td class="num">{{ d.due }}</td></tr> }</tbody>
         </table>
       }
     </article>
+    }
   }
 </div>
 

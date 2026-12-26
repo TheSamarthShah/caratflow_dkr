@@ -1224,3 +1224,451 @@ TAG_TRANSFER,stock/tag-entry,Transfer,ट्रांसफ़र,ટ્રા�
 TAG_TRANSFER_TO,stock/tag-entry,To branch,किस ब्रांच में,કઈ બ્રાન્ચમાં
 TRANSFER_BRANCH_INVALID,stock/tag-entry,Pick another active branch.,कोई दूसरी चालू ब्रांच चुनें।,બીજી ચાલુ બ્રાન્ચ પસંદ કરો.
 WEIGHT_MISMATCH,stock/tag-entry,The server calculates {{expected}}. Reload the screen and try again.,सर्वर के हिसाब से {{expected}} है। स्क्रीन फिर से लोड करें और फिर से कोशिश करें।,સર્વરની ગણતરી પ્રમાણે {{expected}} છે. સ્ક્રીન ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.
+OPENING_CASH,udhaar/account,"Of that, in cash",इसमें से कैश,એમાંથી કેશ
+OPENING_CASH_HINT,udhaar/account,Type 0 if none of it was cash. It counts for the cash limit of the bill that uses the advance.,"कैश कुछ नहीं था तो 0 लिखें। जिस बिल में यह एडवांस लगेगा, उसकी कैश सीमा में यह गिना जाएगा।","કેશ કંઈ ન હોય તો 0 લખો. જે બિલમાં આ એડવાન્સ વપરાશે, તેની કેશ મર્યાદામાં એ ગણાશે."
+ACCOUNT_CASH_PART,udhaar/account,₹{{amount}} of it in cash,इसमें से ₹{{amount}} कैश,એમાંથી ₹{{amount}} કેશ
+OWING_SHOW,udhaar/who owes,Show,दिखाएँ,બતાવો
+OWING_SHOW_OWES,udhaar/who owes,Customers who owe,जिन पर उधार बाकी है,જેમની પાસે ઉધાર બાકી છે
+OWING_SHOW_CREDIT,udhaar/who owes,Customers with credit,जिनका पैसा दुकान में जमा है,જેમના પૈસા દુકાનમાં જમા છે
+OWING_AT_LEAST_DAYS,udhaar/who owes,For at least (days),कम से कम (दिन) से,ઓછામાં ઓછા (દિવસ) થી
+OWING_CREDIT,udhaar/who owes,Credit,जमा,જમા
+OWING_CREDIT_SUM,udhaar/who owes,Credit on {{day}}: ₹{{total}}. Customers: {{customers}},{{day}} को जमा: ₹{{total}}। ग्राहक: {{customers}},{{day}} ના રોજ જમા: ₹{{total}}. ગ્રાહકો: {{customers}}
+OWING_CREDIT_EMPTY,udhaar/who owes,No customer has credit.,किसी ग्राहक का पैसा जमा नहीं है।,કોઈ ગ્રાહકના પૈસા જમા નથી.
+MENU_OWING_CREDIT_HINT,"layout (menu, top bar)","Customers who owe money or have credit, oldest first","जिन ग्राहकों पर बाकी है या जिनका जमा है, सबसे पुराना पहले","જે ગ્રાહકોનું બાકી છે કે જમા છે, સૌથી જૂનું પહેલાં"
+RECEIPT_TIMES_PRINTED,udhaar/receipt,Times printed: {{n}},कितनी बार प्रिंट हुई: {{n}},કેટલી વાર પ્રિન્ટ થઈ: {{n}}
+RECEIPT_PRINT_USE_BUTTON,udhaar/receipt,"To print this receipt, press Print on the page (Ctrl+P).",यह रसीद प्रिंट करने के लिए पेज पर प्रिंट दबाएँ (Ctrl+P)।,આ રસીદ પ્રિન્ટ કરવા પેજ પર પ્રિન્ટ દબાવો (Ctrl+P).
+OPENING_CASH_TOO_MUCH,udhaar/account,The cash can't be more than the advance of ₹{{amount}}.,कैश ₹{{amount}} के एडवांस से ज़्यादा नहीं हो सकता।,કેશ ₹{{amount}} ના એડવાન્સથી વધારે ન હોઈ શકે.
+ACCOUNT_APPEND_ONLY,udhaar/account,Not allowed / Receipts and customer accounts are never changed or deleted. Correct a mistake with a correction.,अनुमति नहीं / रसीदें और ग्राहकों के खाते कभी बदले या हटाए नहीं जाते। गलती को सुधार की एंट्री से ठीक करें।,મંજૂરી નથી / રસીદો અને ગ્રાહકોનાં ખાતાં ક્યારેય બદલાતાં કે કાઢી નખાતાં નથી. ભૂલને સુધારાની એન્ટ્રીથી ઠીક કરો.
+ACCOUNT_BALANCE,udhaar/account,Balance,बैलेंस,બેલેન્સ
+ACCOUNT_BRANCH,udhaar/account,Branch,ब्रांच,બ્રાન્ચ
+ACCOUNT_CANCELLED,udhaar/account,cancelled,रद्द,રદ
+ACCOUNT_CORRECTED,udhaar/account,taken back by {{doc}},{{doc}} से वापस लिया गया,{{doc}} થી પાછું લેવાયું
+ACCOUNT_CORRECTION_INVALID,udhaar/account,"Not allowed / Only something that is not itself a correction can be corrected, by its exact opposite.","अनुमति नहीं / जो एंट्री खुद सुधार न हो, सिर्फ़ उसी को सुधारा जा सकता है, और ठीक उसकी उलटी एंट्री से।","મંજૂરી નથી / જે એન્ટ્રી પોતે સુધારો ન હોય, ફક્ત તેને જ સુધારી શકાય, અને બરાબર તેની ઊલટી એન્ટ્રીથી."
+ACCOUNT_CORRECTS,udhaar/account,takes back {{doc}},{{doc}} को वापस लेता है,{{doc}} ને પાછું લે છે
+ACCOUNT_CREDIT,udhaar/account,Credit ₹{{amount}},जमा ₹{{amount}},જમા ₹{{amount}}
+ACCOUNT_DAYS,udhaar/account,Days,दिन,દિવસ
+ACCOUNT_DOC,udhaar/account,Document,दस्तावेज़,દસ્તાવેજ
+ACCOUNT_DUE,udhaar/account,Still due,अभी बाकी,હજી બાકી
+ACCOUNT_EMPTY,udhaar/account,Nothing on this account yet.,इस खाते में अभी कुछ नहीं है।,આ ખાતામાં હજી કંઈ નથી.
+ACCOUNT_EVEN,udhaar/account,Nothing owed,कुछ बाकी नहीं,કંઈ બાકી નથી
+ACCOUNT_MOVED,udhaar/account,Not saved / This customer's account changed at the same moment. Try again.,सेव नहीं हुआ / इसी समय इस ग्राहक का खाता बदल गया। फिर से कोशिश करें।,સેવ થયું નથી / આ જ સમયે આ ગ્રાહકનું ખાતું બદલાયું. ફરી પ્રયત્ન કરો.
+ACCOUNT_OPEN,udhaar/account,Still due,अभी बाकी,હજી બાકી
+ACCOUNT_OPENING_NO_DOC,udhaar/account,An opening balance has no document.,ओपनिंग बैलेंस का कोई दस्तावेज़ नहीं होता।,ઓપનિંગ બેલેન્સનો કોઈ દસ્તાવેજ હોતો નથી.
+ACCOUNT_OTHER,udhaar/account,Another customer,दूसरा ग्राहक,બીજો ગ્રાહક
+ACCOUNT_OTHER_BRANCH_DOC,udhaar/account,This document belongs to {{branch}} and can only be opened there.,यह दस्तावेज़ {{branch}} का है और सिर्फ़ वहीं खुल सकता है।,આ દસ્તાવેજ {{branch}} નો છે અને ફક્ત ત્યાં જ ખૂલી શકે.
+ACCOUNT_OWED,udhaar/account,Owed,उधार,ઉધાર
+ACCOUNT_OWED_SINCE,udhaar/account,since {{day}},{{day}} से,{{day}} થી
+ACCOUNT_OWES,udhaar/account,Owes ₹{{amount}},बाकी ₹{{amount}},બાકી ₹{{amount}}
+ACCOUNT_PAID,udhaar/account,Paid or taken off,चुकाया या घटाया,ચૂકવ્યું કે ઘટાડ્યું
+ACCOUNT_PARTY_HINT,udhaar/account,"Name, phone or code","नाम, फ़ोन या कोड","નામ, ફોન કે કોડ"
+ACCOUNT_PRINT_TITLE,udhaar/account,Account on {{day}},{{day}} को खाता,{{day}} ના રોજ ખાતું
+ACCOUNT_RECEIPT_MISMATCH,udhaar/account,Not saved / The receipt does not fit this customer's open bills. Open the customer again.,सेव नहीं हुआ / यह रसीद इस ग्राहक के बाकी बिलों से मेल नहीं खाती। ग्राहक को फिर से खोलें।,સેવ થયું નથી / આ રસીદ આ ગ્રાહકનાં બાકી બિલ સાથે મેળ ખાતી નથી. ગ્રાહકને ફરી ખોલો.
+ACCOUNT_REST,udhaar/account,On udhaar,उधार पर,ઉધાર પર
+ACCOUNT_ROLE_NOT_ALLOWED,udhaar/account,Not allowed / Your role may not write this on a customer's account.,अनुमति नहीं / आपकी भूमिका को ग्राहक के खाते में यह लिखने की अनुमति नहीं है।,મંજૂરી નથી / તમારી ભૂમિકાને ગ્રાહકના ખાતામાં આ લખવાની મંજૂરી નથી.
+ACCOUNT_SAME_PHONE,udhaar/account,Same phone number: {{who}}. {{balance}}.,यही फ़ोन नंबर: {{who}}। {{balance}}।,આ જ ફોન નંબર: {{who}}. {{balance}}.
+ACCOUNT_SINCE,udhaar/account,Owed since,कब से बाकी,ક્યારથી બાકી
+ACCOUNT_TITLE,udhaar/account,Customer's account,ग्राहक का खाता,ગ્રાહકનું ખાતું
+APP_NEW_VERSION,app-wide,"A new version of CaratFlow was installed, so this screen can't be opened. Save your work, then press Reload.","CaratFlow का नया वर्शन आ गया है, इसलिए यह स्क्रीन नहीं खुल सकती। अपना काम सेव करें, फिर रीलोड दबाएँ।","CaratFlow નું નવું વર્ઝન આવ્યું છે, તેથી આ સ્ક્રીન ખૂલી શકતી નથી. તમારું કામ સેવ કરો, પછી રીલોડ દબાવો."
+AUDIT_TABLE_ACCOUNT_ENTRY,reports/change-history,Customers' accounts,ग्राहकों के खाते,ગ્રાહકોનાં ખાતાં
+AUDIT_TABLE_LABEL_SETTING,reports/change-history,Tag label settings,टैग लेबल की सेटिंग,ટેગ લેબલનાં સેટિંગ
+AUDIT_TABLE_RECEIPT,reports/change-history,Receipts,रसीदें,રસીદો
+AUDIT_TABLE_RECEIPT_BILL,reports/change-history,Receipts: what they paid,रसीदें: किसका भुगतान हुआ,રસીદો: શાનું ચુકવણું થયું
+AUDIT_TABLE_SUMMARY_SETTING,reports/change-history,Day summary settings,दिन के सारांश की सेटिंग,દિવસના સારાંશનાં સેટિંગ
+BILLS_DUE,sales/posted-bills,Still due,अभी बाकी,હજી બાકી
+BILLS_ON_UDHAAR,sales/posted-bills,On udhaar,उधार पर,ઉધાર પર
+BILLS_RECEIPTS,sales/posted-bills,Udhaar received,उधार के पैसे मिले,ઉધારના પૈસા મળ્યા
+BILLS_RECEIPTS_OUT,sales/posted-bills,(paid back ₹{{amount}}),(वापस दिए ₹{{amount}}),(પાછા આપ્યા ₹{{amount}})
+BILL_ACCOUNT_AFTER,sales/bill,Owes after this bill,इस बिल के बाद बाकी,આ બિલ પછી બાકી
+BILL_ACCOUNT_AFTER_CREDIT,sales/bill,Credit after this bill,इस बिल के बाद जमा,આ બિલ પછી જમા
+BILL_ACCOUNT_CREDIT,sales/bill,Has as credit,ग्राहक का जमा,ગ્રાહકનું જમા
+BILL_ACCOUNT_LIMIT,sales/bill,Udhaar limit,उधार की सीमा,ઉધારની મર્યાદા
+BILL_ACCOUNT_OVER,sales/bill,Above the limit by,सीमा से ज़्यादा,મર્યાદાથી વધારે
+BILL_ACCOUNT_OWES,sales/bill,Owes now,अभी बाकी,હાલ બાકી
+BILL_ACCOUNT_SINCE,sales/bill,since {{day}},{{day}} से,{{day}} થી
+BILL_ACCOUNT_UNKNOWN,sales/bill,The customer's account could not be read. The limit is checked when you post.,ग्राहक का खाता पढ़ा नहीं जा सका। बिल पक्का करते समय सीमा जाँची जाएगी।,ગ્રાહકનું ખાતું વાંચી શકાયું નહીં. બિલ પાકું કરતી વખતે મર્યાદા તપાસાશે.
+BILL_ASK_UDHAAR,sales/bill,On udhaar ₹{{rest}}. The customer then owes ₹{{after}} (limit ₹{{limit}}).,उधार पर ₹{{rest}}। इसके बाद ग्राहक पर ₹{{after}} बाकी होंगे (सीमा ₹{{limit}})।,ઉધાર પર ₹{{rest}}. પછી ગ્રાહક પાસે ₹{{after}} બાકી રહેશે (મર્યાદા ₹{{limit}}).
+BILL_ASK_UDHAAR_CREDIT,sales/bill,Paid from the customer's credit: ₹{{rest}}. Credit left: ₹{{after}}.,ग्राहक के जमा से लिए: ₹{{rest}}। बचा हुआ जमा: ₹{{after}}।,ગ્રાહકના જમામાંથી લીધા: ₹{{rest}}. બાકી રહેલું જમા: ₹{{after}}.
+BILL_ASK_UDHAAR_NO_ACCOUNT,sales/bill,On udhaar ₹{{rest}}. What the customer owes could not be read; the limit is checked now.,"उधार पर ₹{{rest}}। ग्राहक पर कितना बाकी है, यह पढ़ा नहीं जा सका; सीमा अब जाँची जाएगी।",ઉધાર પર ₹{{rest}}. ગ્રાહક પાસે કેટલું બાકી છે તે વાંચી શકાયું નહીં; મર્યાદા હવે તપાસાશે.
+BILL_ON_UDHAAR,sales/bill,On udhaar,उधार पर,ઉધાર પર
+BILL_STOP_OVER_LIMIT,sales/bill,The customer would owe ₹{{after}}. That is ₹{{over}} above their limit of ₹{{limit}}. Take more now.,ग्राहक पर ₹{{after}} बाकी हो जाएँगे। यह उनकी सीमा ₹{{limit}} से ₹{{over}} ज़्यादा है। अभी और पैसे लें।,ગ્રાહક પાસે ₹{{after}} બાકી થશે. આ તેમની મર્યાદા ₹{{limit}} થી ₹{{over}} વધારે છે. હમણાં વધુ પૈસા લો.
+BILL_UDHAAR,sales/bill,Rest on udhaar,बाकी रकम उधार पर,બાકીની રકમ ઉધાર પર
+BILL_UDHAAR_HINT,sales/bill,Or press {{key}} to put the rest on udhaar.,या बाकी रकम उधार पर रखने के लिए {{key}} दबाएँ।,અથવા બાકીની રકમ ઉધાર પર રાખવા {{key}} દબાવો.
+BILL_UDHAAR_OFF,sales/bill,"The customer changed, so the rest is no longer on udhaar.","ग्राहक बदल गया, इसलिए बाकी रकम अब उधार पर नहीं है।","ગ્રાહક બદલાયો, તેથી બાકીની રકમ હવે ઉધાર પર નથી."
+BILL_UDHAAR_TAKE_OFF,sales/bill,Not on udhaar,उधार पर नहीं,ઉધાર પર નહીં
+BILL_WAS_ON_UDHAAR,sales/bill,"Was on udhaar, taken off","उधार पर था, हटा दिया","ઉધાર પર હતું, કાઢી નાખ્યું"
+CASH_BILL_LIMIT_REACHED,cash,"Too much cash / Cash for one bill must stay below ₹{{limit}} in total, on all days together. For {{bill}} it would be ₹{{total}}. Take the money another way.",बहुत ज़्यादा कैश / एक बिल का कैश सब दिन मिलाकर ₹{{limit}} से कम रहना चाहिए। {{bill}} के लिए यह ₹{{total}} हो जाएगा। पैसे किसी और तरीके से लें।,કેશ બહુ વધારે / એક બિલની કેશ બધા દિવસ મળીને ₹{{limit}} થી ઓછી રહેવી જોઈએ. {{bill}} માટે તે ₹{{total}} થઈ જશે. પૈસા બીજી રીતે લો.
+CASH_DAY_SUM_ALL,cash,Bills and receipts,बिल और रसीदें,બિલ અને રસીદો
+CASH_MINUS_RECEIPTS,cash,"− Receipts taken back, credit paid back","− वापस ली गई रसीदें, लौटाया गया जमा","− પાછી લીધેલી રસીદો, પાછું આપેલું જમા"
+CASH_PLUS_RECEIPTS,cash,+ Udhaar received in cash,+ उधार के पैसे कैश में मिले,+ ઉધારના પૈસા કેશમાં મળ્યા
+CASH_RECEIPT_LIMIT_REACHED,cash,"Too much cash / Cash from one customer in a day must stay below ₹{{limit}}. Already taken today: ₹{{earlier}}; with this receipt: ₹{{cash}} more. Take the rest by card, UPI, bank or cheque.","बहुत ज़्यादा कैश / एक ग्राहक से एक दिन में कैश ₹{{limit}} से कम रहना चाहिए। आज पहले ही लिया: ₹{{earlier}}; इस रसीद से ₹{{cash}} और। बाकी कार्ड, UPI, बैंक या चेक से लें।","કેશ બહુ વધારે / એક ગ્રાહક પાસેથી એક દિવસમાં કેશ ₹{{limit}} થી ઓછી રહેવી જોઈએ. આજે પહેલેથી લીધી: ₹{{earlier}}; આ રસીદથી ₹{{cash}} વધુ. બાકીની રકમ કાર્ડ, UPI, બેંક કે ચેકથી લો."
+CASH_SINCE_COUNT_RECEIPTS,cash,Cash receipts since the count: {{receipts}}.,गिनने के बाद की कैश रसीदें: {{receipts}}।,ગણ્યા પછીની કેશ રસીદો: {{receipts}}.
+CASH_THIS_BILL_LIMIT_REACHED,cash,"Too much cash / Cash for one bill must stay below ₹{{limit}} in total. With cash the customer paid earlier and uses now, this bill would have ₹{{total}} in cash. Take the money another way.","बहुत ज़्यादा कैश / एक बिल का कैश कुल ₹{{limit}} से कम रहना चाहिए। ग्राहक ने जो कैश पहले दिया था और अब इस्तेमाल हो रहा है, उसे मिलाकर इस बिल का कैश ₹{{total}} हो जाएगा। पैसे किसी और तरीके से लें।",કેશ બહુ વધારે / એક બિલની કેશ કુલ ₹{{limit}} થી ઓછી રહેવી જોઈએ. ગ્રાહકે પહેલાં આપેલી અને હવે વપરાતી કેશ સાથે આ બિલની કેશ ₹{{total}} થશે. પૈસા બીજી રીતે લો.
+CASH_TODAYS_RECEIPTS_NOT_IN,cash,Udhaar received in cash today: {{count}} receipts. That money is not part of this count.,आज उधार के पैसे कैश में मिले: {{count}} रसीदें। वे पैसे इस गिनती में नहीं हैं।,આજે ઉધારના પૈસા કેશમાં મળ્યા: {{count}} રસીદો. તે પૈસા આ ગણતરીમાં નથી.
+CASH_TODAY_NOTE_ALL,cash,Bills and receipts after this are counted tomorrow.,इसके बाद के बिल और रसीदें कल गिनी जाएँगी।,આ પછીનાં બિલ અને રસીદો કાલે ગણાશે.
+CF_RELOAD,app-wide,Reload,रीलोड,રીલોડ
+COUNT_GROUP_RELABELLED,stock/count,"Found, label printed again","मिले, लेबल दोबारा प्रिंट हुआ","મળ્યા, લેબલ ફરી પ્રિન્ટ થયું"
+COUNT_LABELS,stock/count,"Labels printed: {{n}}, last {{at}} by {{by}}.","प्रिंट हुए लेबल: {{n}}, आख़िरी {{at}}, {{by}} ने।","પ્રિન્ટ થયેલાં લેબલ: {{n}}, છેલ્લું {{at}}, {{by}} એ."
+COUNT_RELABELLED_HINT,stock/count,Often a normal reason: a damaged label or a corrected weight. Look at the piece itself when in doubt. Only labels printed before the count ended.,अक्सर वजह मामूली होती है: खराब लेबल या सुधारा हुआ वज़न। शक हो तो पीस को खुद देखें। सिर्फ़ वे लेबल जो गिनती खत्म होने से पहले प्रिंट हुए।,ઘણી વાર કારણ સામાન્ય હોય છે: બગડેલું લેબલ કે સુધારેલું વજન. શંકા હોય તો પીસ જાતે જુઓ. ફક્ત ગણતરી પૂરી થયા પહેલાં પ્રિન્ટ થયેલાં લેબલ.
+IMPORTS_EMPTY,stock/import,Nothing was imported in this branch yet.,इस ब्रांच में अभी तक कुछ इम्पोर्ट नहीं हुआ।,આ બ્રાન્ચમાં હજી કંઈ ઇમ્પોર્ટ થયું નથી.
+IMPORTS_TITLE,stock/import,Past imports,पुराने इम्पोर्ट,અગાઉના ઇમ્પોર્ટ
+IMPORT_AT,stock/import,Imported,कब इम्पोर्ट हुआ,ક્યારે ઇમ્પોર્ટ થયું
+IMPORT_BACKUP,stock/import,Make a backup right before the import. An import can't be undone.,इम्पोर्ट से ठीक पहले बैकअप लें। इम्पोर्ट वापस नहीं हो सकता।,ઇમ્પોર્ટની બરાબર પહેલાં બેકઅપ લો. ઇમ્પોર્ટ પાછું ફેરવી શકાતું નથી.
+IMPORT_BY,stock/import,Imported by,किसने इम्पोर्ट किया,કોણે ઇમ્પોર્ટ કર્યું
+IMPORT_CATEGORIES,stock/import,Categories,कैटेगरी,કેટેગરી
+IMPORT_CHECK,stock/import,Check,जाँचें,તપાસો
+IMPORT_CHECKED_BAD,stock/import,"{{problems}} problems in {{rows}} rows. Correct the Excel workbook, never the CSV itself, save it as CSV UTF-8 again and choose it. Nothing is stored.","{{rows}} लाइनों में {{problems}} गलतियाँ। Excel वर्कबुक में सुधारें, CSV में कभी नहीं, फिर से CSV UTF-8 में सेव करें और फ़ाइल चुनें। कुछ भी सेव नहीं हुआ है।","{{rows}} લાઇનમાં {{problems}} ભૂલો. Excel વર્કબુકમાં સુધારો, CSV માં ક્યારેય નહીં, ફરી CSV UTF-8 માં સેવ કરો અને ફાઇલ પસંદ કરો. કંઈ સેવ થયું નથી."
+IMPORT_CHECKED_FILE_BAD,stock/import,This file can't be imported. Nothing is stored.,यह फ़ाइल इम्पोर्ट नहीं हो सकती। कुछ भी सेव नहीं हुआ है।,આ ફાઇલ ઇમ્પોર્ટ થઈ શકે નહીં. કંઈ સેવ થયું નથી.
+IMPORT_CHECKED_GOOD,stock/import,"{{rows}} pieces, no problems. Compare the sums with your old books, then import. Nothing is stored yet.","{{rows}} पीस, कोई गलती नहीं। जोड़ को अपनी पुरानी बही से मिलाएँ, फिर इम्पोर्ट करें। अभी कुछ सेव नहीं हुआ है।","{{rows}} પીસ, કોઈ ભૂલ નથી. સરવાળા તમારા જૂના ચોપડા સાથે મેળવો, પછી ઇમ્પોર્ટ કરો. હજી કંઈ સેવ થયું નથી."
+IMPORT_CHECKING,stock/import,Checking…,जाँच हो रही है…,તપાસ ચાલે છે…
+IMPORT_CHOOSE,stock/import,Choose file,फ़ाइल चुनें,ફાઇલ પસંદ કરો
+IMPORT_COLUMN,stock/import,Column,कॉलम,કૉલમ
+IMPORT_COLUMNS,stock/import,Columns and your codes,कॉलम और आपके कोड,કૉલમ અને તમારા કોડ
+IMPORT_COLUMNS_ALL,stock/import,All columns: {{columns}}.,सभी कॉलम: {{columns}}।,બધી કૉલમ: {{columns}}.
+IMPORT_COLUMNS_REQUIRED,stock/import,Must be filled: {{columns}}.,भरना ज़रूरी है: {{columns}}।,ભરવી જરૂરી છે: {{columns}}.
+IMPORT_COLUMNS_RULES,stock/import,"Numbers with a point and no comma (1234.5). Dates as day/month/year. stone_wt, net_wt and fine_wt are only compared with our own calculation. An empty tag_no gets a new number. making_type and making_value both empty: the category's making charge.","संख्या पॉइंट के साथ और बिना कॉमा (1234.5)। तारीख दिन/महीना/साल में। stone_wt, net_wt और fine_wt सिर्फ़ हमारे हिसाब से मिलाए जाते हैं। खाली tag_no को नया नंबर मिलता है। making_type और making_value दोनों खाली हों तो कैटेगरी का मेकिंग चार्ज लगता है।","સંખ્યા પોઇન્ટ સાથે અને કોમા વગર (1234.5). તારીખ દિવસ/મહિનો/વર્ષમાં. stone_wt, net_wt અને fine_wt ફક્ત અમારી ગણતરી સાથે સરખાવાય છે. ખાલી tag_no ને નવો નંબર મળે છે. making_type અને making_value બંને ખાલી હોય તો કેટેગરીનું ઘડામણ લાગે છે."
+IMPORT_COLUMNS_STONES,stock/import,Up to three kinds of stones per piece; the unit is CT or G. Several HUIDs of one piece go into one cell with a blank between them.,"हर पीस में ज़्यादा से ज़्यादा तीन तरह के नग; यूनिट CT या G है। एक पीस के कई HUID एक ही सेल में लिखें, बीच में खाली जगह देकर।","દરેક પીસમાં વધુમાં વધુ ત્રણ જાતના નંગ; યુનિટ CT કે G છે. એક પીસના એકથી વધુ HUID એક જ સેલમાં લખો, વચ્ચે ખાલી જગ્યા રાખીને."
+IMPORT_DATES,stock/import,Received between {{from}} and {{to}}.,{{from}} से {{to}} के बीच आए।,{{from}} થી {{to}} વચ્ચે આવ્યા.
+IMPORT_DONE,stock/import,Import {{no}}: {{n}} pieces are in stock.,इम्पोर्ट {{no}}: {{n}} पीस स्टॉक में आ गए।,ઇમ્પોર્ટ {{no}}: {{n}} પીસ સ્ટોકમાં આવી ગયા.
+IMPORT_DONE_EARLIER,stock/import,Import {{no}} was already stored by the first try: {{n}} pieces are in stock. Nothing was stored twice.,इम्पोर्ट {{no}} पहली कोशिश में ही सेव हो गया था: {{n}} पीस स्टॉक में हैं। कुछ भी दो बार सेव नहीं हुआ।,ઇમ્પોર્ટ {{no}} પહેલા પ્રયત્નમાં જ સેવ થઈ ગયું હતું: {{n}} પીસ સ્ટોકમાં છે. કંઈ બે વાર સેવ થયું નથી.
+IMPORT_DOWNLOAD,stock/import,Download problems,गलतियाँ डाउनलोड करें,ભૂલો ડાઉનલોડ કરો
+IMPORT_EMPTY_ROWS,stock/import,Empty rows left out: {{n}}.,छोड़ी गई खाली लाइनें: {{n}}।,છોડેલી ખાલી લાઇન: {{n}}.
+IMPORT_FILE,stock/import,File,फ़ाइल,ફાઇલ
+IMPORT_FILE_GONE,stock/import,"The file can't be read. Is it still open in Excel, or was it moved? Choose it again.","फ़ाइल पढ़ी नहीं जा सकी। क्या वह अभी Excel में खुली है, या उसकी जगह बदल गई है? उसे फिर से चुनें।","ફાઇલ વાંચી શકાઈ નહીં. શું તે હજી Excel માં ખુલ્લી છે, કે તેની જગ્યા બદલાઈ છે? તેને ફરી પસંદ કરો."
+IMPORT_HOW,stock/import,"Keep your list as an Excel workbook (.xlsx) with tag_no and huid set to Text, and save it as ""CSV UTF-8"" for the import. With the other CSV format Gujarati and Hindi become question marks.","अपनी लिस्ट Excel वर्कबुक (.xlsx) में रखें, जिसमें tag_no और huid को Text पर सेट करें, और इम्पोर्ट के लिए उसे ""CSV UTF-8"" में सेव करें। दूसरे CSV फ़ॉर्मेट में गुजराती और हिंदी अक्षर प्रश्नचिह्न बन जाते हैं।","તમારી યાદી Excel વર્કબુક (.xlsx) માં રાખો, જેમાં tag_no અને huid ને Text પર સેટ કરો, અને ઇમ્પોર્ટ માટે તેને ""CSV UTF-8"" માં સેવ કરો. બીજા CSV ફોર્મેટમાં ગુજરાતી અને હિન્દી અક્ષરો પ્રશ્નચિહ્ન બની જાય છે."
+IMPORT_LEAVE,stock/import,"It is not sure yet whether the pieces are stored. If you leave, look under Past imports.",अभी पक्का नहीं है कि पीस सेव हुए या नहीं। पेज छोड़ें तो पुराने इम्पोर्ट में देखें।,હજી ચોક્કસ નથી કે પીસ સેવ થયા કે નહીં. પેજ છોડો તો અગાઉના ઇમ્પોર્ટમાં જુઓ.
+IMPORT_LEAVE_TITLE,stock/import,Leave during the import?,इम्पोर्ट के बीच में पेज छोड़ें?,ઇમ્પોર્ટની વચ્ચે પેજ છોડવું છે?
+IMPORT_LIMITS,stock/import,At most {{rows}} rows and {{mb}} MB per file.,एक फ़ाइल में ज़्यादा से ज़्यादा {{rows}} लाइनें और {{mb}} MB।,એક ફાઇલમાં વધુમાં વધુ {{rows}} લાઇન અને {{mb}} MB.
+IMPORT_NEXT_NUMBERS,stock/import,"After the import, new tag numbers go on from: {{numbers}}.",इम्पोर्ट के बाद नए टैग नंबर यहाँ से आगे चलेंगे: {{numbers}}।,ઇમ્પોર્ટ પછી નવા ટેગ નંબર અહીંથી આગળ ચાલશે: {{numbers}}.
+IMPORT_NO,stock/import,No.,नंबर,નંબર
+IMPORT_NO_ANSWER,stock/import,No answer from the server. Press the key again: nothing is imported twice.,सर्वर से जवाब नहीं आया। वही की फिर से दबाएँ: कुछ भी दो बार इम्पोर्ट नहीं होता।,સર્વર તરફથી જવાબ આવ્યો નહીં. એ જ કી ફરી દબાવો: કંઈ બે વાર ઇમ્પોર્ટ થતું નથી.
+IMPORT_NO_FILE,stock/import,No file chosen yet.,अभी कोई फ़ाइल नहीं चुनी।,હજી કોઈ ફાઇલ પસંદ કરી નથી.
+IMPORT_PIECES,stock/import,Pieces,पीस,પીસ
+IMPORT_PIECES_HINT,stock/import,The weights are those of the import. Enter opens the piece.,वज़न इम्पोर्ट के समय के हैं। Enter से पीस खुलता है।,વજન ઇમ્પોર્ટ વખતનાં છે. Enter થી પીસ ખૂલે છે.
+IMPORT_PRACTICE,stock/import,First import into a separate practice client and compare the sums with your old books. Only then import into the real shop.,पहले एक अलग प्रैक्टिस क्लाइंट में इम्पोर्ट करें और जोड़ को अपनी पुरानी बही से मिलाएँ। उसके बाद ही असली दुकान में इम्पोर्ट करें।,પહેલાં એક અલગ પ્રેક્ટિસ ક્લાયન્ટમાં ઇમ્પોર્ટ કરો અને સરવાળા તમારા જૂના ચોપડા સાથે મેળવો. ત્યાર પછી જ અસલી દુકાનમાં ઇમ્પોર્ટ કરો.
+IMPORT_PROBLEM,stock/import,Problem,गलती,ભૂલ
+IMPORT_PROBLEMS,stock/import,Problems,गलतियाँ,ભૂલો
+IMPORT_PROBLEMS_FIRST,stock/import,The first {{shown}} of {{all}} problems.,{{all}} में से पहली {{shown}} गलतियाँ।,{{all}} માંથી પહેલી {{shown}} ભૂલો.
+IMPORT_PURITIES,stock/import,Purities,शुद्धता के कोड,શુદ્ધતાના કોડ
+IMPORT_PURITY,stock/import,Purity,शुद्धता,શુદ્ધતા
+IMPORT_ROW,stock/import,Row,लाइन,લાઇન
+IMPORT_RUN,stock/import,Import,इम्पोर्ट करें,ઇમ્પોર્ટ કરો
+IMPORT_RUNNING,stock/import,Importing… Don't close this page.,इम्पोर्ट हो रहा है… यह पेज बंद न करें।,ઇમ્પોર્ટ થાય છે… આ પેજ બંધ ન કરો.
+IMPORT_RUN_AGAIN,stock/import,Import now,अभी इम्पोर्ट करें,હમણાં ઇમ્પોર્ટ કરો
+IMPORT_RUN_ASK,stock/import,Import {{n}} pieces into {{branch}}? This can't be undone.,{{n}} पीस {{branch}} में इम्पोर्ट करें? यह वापस नहीं हो सकता।,{{n}} પીસ {{branch}} માં ઇમ્પોર્ટ કરવા છે? આ પાછું ફેરવી શકાતું નથી.
+IMPORT_STATUS_NOW,stock/import,Status now,अभी की स्थिति,હાલની સ્થિતિ
+IMPORT_STATUS_OTHER_BRANCH,stock/import,In another branch,दूसरी ब्रांच में,બીજી બ્રાન્ચમાં
+IMPORT_STONE_TYPES,stock/import,Stone types,नग के प्रकार,નંગના પ્રકાર
+IMPORT_SUMS,stock/import,Sums per purity,हर शुद्धता का जोड़,દરેક શુદ્ધતાનો સરવાળો
+IMPORT_SUMS_PARTLY,stock/import,"Sums per purity, without the {{n}} rows that have a problem","हर शुद्धता का जोड़, गलती वाली {{n}} लाइनों के बिना","દરેક શુદ્ધતાનો સરવાળો, ભૂલવાળી {{n}} લાઇન વગર"
+IMPORT_TEMPLATE,stock/import,Template,टेम्पलेट,ટેમ્પલેટ
+IMPORT_TITLE,stock/import,Import stock,स्टॉक इम्पोर्ट,સ્ટોક ઇમ્પોર્ટ
+IMPORT_TITLE_NO,stock/import,Import {{no}},इम्पोर्ट {{no}},ઇમ્પોર્ટ {{no}}
+IMPORT_TOO_BIG,stock/import,The file is larger than {{mb}} MB. Split it into several files.,फ़ाइल {{mb}} MB से बड़ी है। इसे कई फ़ाइलों में बाँटें।,ફાઇલ {{mb}} MB થી મોટી છે. તેને ઘણી ફાઇલોમાં વહેંચો.
+IMPORT_VALUE,stock/import,In the file,फ़ाइल में,ફાઇલમાં
+IMPORT_WARNINGS,stock/import,Please look at this,कृपया इसे देखें,કૃપા કરીને આ જુઓ
+IMPORT_WRONG_FILE,stock/import,"Wrong file imported? A few pieces: correct them one by one. Mostly wrong and nothing else entered since: restore the backup. Already sold from it: remove the wrong pieces one by one; their numbers can't be used again, so they need new labels.","गलत फ़ाइल इम्पोर्ट हो गई? कुछ ही पीस गलत हैं: एक-एक करके सुधारें। ज़्यादातर गलत हैं और उसके बाद कुछ और नहीं डाला: बैकअप वापस लाएँ। उसमें से कुछ बिक चुका है: गलत पीस एक-एक करके हटाएँ; उनके नंबर दोबारा काम नहीं आ सकते, इसलिए उन्हें नए लेबल चाहिए।","ખોટી ફાઇલ ઇમ્પોર્ટ થઈ? થોડા જ પીસ ખોટા છે: એક-એક કરીને સુધારો. મોટા ભાગના ખોટા છે અને ત્યાર પછી બીજું કંઈ નાખ્યું નથી: બેકઅપ પાછું લાવો. તેમાંથી કંઈક વેચાઈ ગયું છે: ખોટા પીસ એક-એક કરીને કાઢો; તેમના નંબર ફરી વાપરી શકાતા નથી, તેથી તેમને નવાં લેબલ જોઈશે."
+LABELS_COUNTING,stock/labels,Counting the pieces in this list…,इस लिस्ट के पीस गिने जा रहे हैं…,આ યાદીના પીસ ગણાય છે…
+LABELS_LATER,stock/labels,Still without a label: {{n}}. Press {{key}} for the next ones.,अभी बिना लेबल: {{n}}। अगले लेबल के लिए {{key}} दबाएँ।,હજી લેબલ વગર: {{n}}. પછીનાં લેબલ માટે {{key}} દબાવો.
+LABELS_MAX,stock/labels,At most {{max}} at once. Left for the next print: {{n}}.,एक बार में ज़्यादा से ज़्यादा {{max}}। अगले प्रिंट के लिए बचे: {{n}}।,એક વારમાં વધુમાં વધુ {{max}}. પછીની પ્રિન્ટ માટે બાકી: {{n}}.
+LABELS_NOT_IN_STOCK,stock/labels,"Left out, not in stock: {{n}}","छोड़े गए, स्टॉक में नहीं: {{n}}","છોડેલા, સ્ટોકમાં નથી: {{n}}"
+LABELS_NOW,stock/labels,Labels to print: {{n}},प्रिंट होने वाले लेबल: {{n}},પ્રિન્ટ થનારાં લેબલ: {{n}}
+LABELS_OPENED,stock/labels,Print window opened. Labels: {{n}}.,प्रिंट विंडो खुल गई। लेबल: {{n}}।,પ્રિન્ટ વિન્ડો ખૂલી. લેબલ: {{n}}.
+LABELS_PRINT,stock/labels,Print {{n}},{{n}} प्रिंट करें,{{n}} પ્રિન્ટ કરો
+LABELS_RANGE,stock/labels,"First {{first}}, last {{last}}. Labels missing, for example after a paper jam? Filter Tag no. ""Between"" the first missing number and {{last}}, then {{key}}, {{reprints}}, {{key}}.","पहला {{first}}, आख़िरी {{last}}। कुछ लेबल नहीं निकले, जैसे कागज़ फँसने से? टैग नंबर पर ""के बीच"" फ़िल्टर लगाएँ, पहले छूटे नंबर से {{last}} तक, फिर {{key}}, {{reprints}}, {{key}}।","પહેલું {{first}}, છેલ્લું {{last}}. અમુક લેબલ નીકળ્યાં નથી, જેમ કે કાગળ ફસાવાથી? ટેગ નંબર પર ""વચ્ચે"" ફિલ્ટર લગાવો, પહેલા છૂટેલા નંબરથી {{last}} સુધી, પછી {{key}}, {{reprints}}, {{key}}."
+LABELS_REPRINTS_IN,stock/labels,"Of the pieces in this list, these get one more label: {{n}}",इस लिस्ट के इतने पीस को एक और लेबल मिलेगा: {{n}},આ યાદીના આટલા પીસને એક વધુ લેબલ મળશે: {{n}}
+LABELS_REPRINTS_OUT,stock/labels,"Pieces that have a label already, not printed again: {{n}}","जिनका लेबल पहले से है, दोबारा प्रिंट नहीं होंगे: {{n}}","જેમનું લેબલ પહેલેથી છે, ફરી પ્રિન્ટ નહીં થાય: {{n}}"
+LABELS_TOO_MANY,stock/labels,Too many with reprints: at most {{max}} at once. Filter the list first.,दोबारा प्रिंट मिलाकर बहुत ज़्यादा: एक बार में ज़्यादा से ज़्यादा {{max}}। पहले लिस्ट फ़िल्टर करें।,ફરી પ્રિન્ટ સાથે બહુ વધારે: એક વારમાં વધુમાં વધુ {{max}}. પહેલાં યાદી ફિલ્ટર કરો.
+LABEL_ASK_AGAIN,stock/labels,"{{tagNo}} has a label already. Labels printed: {{n}}, last {{at}} by {{by}}. Press {{key}} again to print one more.","{{tagNo}} का लेबल पहले से है। प्रिंट हुए लेबल: {{n}}, आख़िरी {{at}}, {{by}} ने। एक और प्रिंट करने के लिए {{key}} फिर से दबाएँ।","{{tagNo}} નું લેબલ પહેલેથી છે. પ્રિન્ટ થયેલાં લેબલ: {{n}}, છેલ્લું {{at}}, {{by}} એ. એક વધુ પ્રિન્ટ કરવા {{key}} ફરી દબાવો."
+LABEL_AT,stock/labels,Printed,कब प्रिंट हुआ,ક્યારે પ્રિન્ટ થયું
+LABEL_BY,stock/labels,By,किसने,કોણે
+LABEL_CHECK_FAILED,stock/labels,The labels could not be counted. Try again.,लेबल गिने नहीं जा सके। फिर से कोशिश करें।,લેબલ ગણી શકાયાં નહીં. ફરી પ્રયત્ન કરો.
+LABEL_COPY,stock/labels,Label,लेबल,લેબલ
+LABEL_DPI,stock/labels,Printer resolution,प्रिंटर का रेज़ोल्यूशन,પ્રિન્ટરનું રિઝોલ્યુશન
+LABEL_DPI_203,stock/labels,203 dpi (8 dots per mm),203 dpi (हर mm में 8 डॉट),203 dpi (દર mm માં 8 ડૉટ)
+LABEL_DPI_300,stock/labels,300 dpi (12 dots per mm),300 dpi (हर mm में 12 डॉट),300 dpi (દર mm માં 12 ડૉટ)
+LABEL_DPI_HINT,stock/labels,On the printer's type plate. Wrong here means a code that scans badly.,प्रिंटर की प्लेट पर लिखा होता है। यह गलत हो तो कोड ठीक से स्कैन नहीं होता।,પ્રિન્ટરની પ્લેટ પર લખેલું હોય છે. આ ખોટું હોય તો કોડ બરાબર સ્કેન થતો નથી.
+LABEL_DRIVER_CHROME,stock/labels,"Chrome's print window, More settings: this printer and its paper size, margins None, scale 100, headers and footers off. Chrome remembers it.","Chrome की प्रिंट विंडो, More settings: यही प्रिंटर और उसका पेपर साइज़, margins None, scale 100, headers and footers बंद। Chrome इसे याद रखता है।","Chrome ની પ્રિન્ટ વિન્ડો, More settings: આ જ પ્રિન્ટર અને તેની પેપર સાઇઝ, margins None, scale 100, headers and footers બંધ. Chrome આ યાદ રાખે છે."
+LABEL_DRIVER_SCALE,stock/labels,"Printer driver: no scaling or ""fit to page"", direct thermal or ribbon as your roll needs, then let the printer measure the gap (calibrate).","प्रिंटर ड्राइवर: कोई scaling या ""fit to page"" नहीं, रोल के हिसाब से direct thermal या ribbon, फिर प्रिंटर को गैप नापने दें (calibrate)।","પ્રિન્ટર ડ્રાઇવર: કોઈ scaling કે ""fit to page"" નહીં, રોલ પ્રમાણે direct thermal કે ribbon, પછી પ્રિન્ટરને ગૅપ માપવા દો (calibrate)."
+LABEL_DRIVER_SCANNER,stock/labels,The code is a small QR code. It needs a 2D scanner; a laser scanner that reads only bars can't read it. The test code says TEST.,यह एक छोटा QR कोड है। इसके लिए 2D स्कैनर चाहिए; सिर्फ़ बार पढ़ने वाला लेज़र स्कैनर इसे नहीं पढ़ सकता। टेस्ट कोड में TEST लिखा है।,આ નાનો QR કોડ છે. તેના માટે 2D સ્કેનર જોઈએ; ફક્ત બાર વાંચતું લેસર સ્કેનર આ વાંચી શકતું નથી. ટેસ્ટ કોડમાં TEST લખેલું છે.
+LABEL_DRIVER_SIZE,stock/labels,"Printer driver: paper {{width}} × {{height}} mm, labels with gaps, gap {{gap}} mm, all margins 0.","प्रिंटर ड्राइवर: पेपर {{width}} × {{height}} mm, गैप वाले लेबल, गैप {{gap}} mm, सभी मार्जिन 0।","પ્રિન્ટર ડ્રાઇવર: પેપર {{width}} × {{height}} mm, ગૅપવાળાં લેબલ, ગૅપ {{gap}} mm, બધા માર્જિન 0."
+LABEL_DRIVER_TEST,stock/labels,"Print a test label and lay a ruler on it: 10 mm on the label must be 10 mm. If only the place is wrong, use Move right and Move down.","टेस्ट लेबल प्रिंट करके उस पर स्केल रखें: लेबल के 10 mm असल में 10 mm होने चाहिए। सिर्फ़ जगह गलत हो तो ""दाएँ खिसकाएँ"" और ""नीचे खिसकाएँ"" इस्तेमाल करें।","ટેસ્ટ લેબલ પ્રિન્ટ કરીને તેના પર ફૂટપટ્ટી મૂકો: લેબલના 10 mm ખરેખર 10 mm હોવા જોઈએ. ફક્ત જગ્યા ખોટી હોય તો ""જમણે ખસેડો"" અને ""નીચે ખસેડો"" વાપરો."
+LABEL_DRIVER_TITLE,stock/labels,Set these once on this PC,इस PC पर ये एक बार सेट करें,આ PC પર આ એક વાર સેટ કરો
+LABEL_GAP,stock/labels,Gap between labels,लेबल के बीच का गैप,લેબલ વચ્ચેનો ગૅપ
+LABEL_GAP_HINT,stock/labels,"Only a note for the printer driver, see below.","सिर्फ़ प्रिंटर ड्राइवर के लिए नोट, नीचे देखें।","ફક્ત પ્રિન્ટર ડ્રાઇવર માટેની નોંધ, નીચે જુઓ."
+LABEL_HEIGHT,stock/labels,Label height,लेबल की ऊँचाई,લેબલની ઊંચાઈ
+LABEL_HISTORY,stock/labels,Labels printed: {{n}},प्रिंट हुए लेबल: {{n}},પ્રિન્ટ થયેલાં લેબલ: {{n}}
+LABEL_HISTORY_HINT,stock/labels,"Counted when the print window opens, also if the print was then cancelled.","प्रिंट विंडो खुलते ही गिना जाता है, प्रिंट बाद में कैंसल हो तब भी।","પ્રિન્ટ વિન્ડો ખૂલતાં જ ગણાય છે, પછી પ્રિન્ટ કૅન્સલ થાય તો પણ."
+LABEL_LOAD_FAILED,stock/labels,The label settings could not be loaded. Open this page again.,लेबल की सेटिंग लोड नहीं हो सकी। यह पेज फिर से खोलें।,લેબલનાં સેટિંગ લોડ થઈ શક્યાં નહીં. આ પેજ ફરી ખોલો.
+LABEL_NOT_IN_STOCK,stock/labels,Nothing was printed. Not in stock any more: {{tags}}.,कुछ प्रिंट नहीं हुआ। अब स्टॉक में नहीं: {{tags}}।,કંઈ પ્રિન્ટ થયું નથી. હવે સ્ટોકમાં નથી: {{tags}}.
+LABEL_NO_ANSWER,stock/labels,No label was printed. The server may have counted one all the same. Try again.,कोई लेबल प्रिंट नहीं हुआ। हो सकता है सर्वर ने फिर भी एक गिन लिया हो। फिर से कोशिश करें।,કોઈ લેબલ પ્રિન્ટ થયું નથી. કદાચ સર્વરે તોય એક ગણી લીધું હોય. ફરી પ્રયત્ન કરો.
+LABEL_NO_PIECE,stock/labels,"Save the piece first, then print its label.","पहले पीस सेव करें, फिर उसका लेबल प्रिंट करें।","પહેલાં પીસ સેવ કરો, પછી તેનું લેબલ પ્રિન્ટ કરો."
+LABEL_ONLY_IN_STOCK,stock/labels,{{tagNo}} is not in stock. Labels are only for pieces in stock.,{{tagNo}} स्टॉक में नहीं है। लेबल सिर्फ़ स्टॉक वाले पीस के लिए हैं।,{{tagNo}} સ્ટોકમાં નથી. લેબલ ફક્ત સ્ટોકમાંના પીસ માટે છે.
+LABEL_ONLY_NEW,stock/labels,Only pieces without a label,सिर्फ़ बिना लेबल वाले पीस,ફક્ત લેબલ વગરના પીસ
+LABEL_OUTDATED,stock/labels,"Label out of date, print a new one: a weight, the purity or a HUID changed since the last label.","लेबल पुराना हो गया, नया प्रिंट करें: पिछले लेबल के बाद वज़न, शुद्धता या HUID बदला है।","લેબલ જૂનું થયું, નવું પ્રિન્ટ કરો: છેલ્લા લેબલ પછી વજન, શુદ્ધતા કે HUID બદલાયું છે."
+LABEL_PART1_H,stock/labels,Part 1 height,भाग 1 की ऊँचाई,ભાગ 1 ની ઊંચાઈ
+LABEL_PART1_W,stock/labels,Part 1 width,भाग 1 की चौड़ाई,ભાગ 1 ની પહોળાઈ
+LABEL_PART1_X,stock/labels,Part 1 from left,भाग 1 बाएँ से,ભાગ 1 ડાબેથી
+LABEL_PART1_Y,stock/labels,Part 1 from top,भाग 1 ऊपर से,ભાગ 1 ઉપરથી
+LABEL_PART2_H,stock/labels,Part 2 height,भाग 2 की ऊँचाई,ભાગ 2 ની ઊંચાઈ
+LABEL_PART2_TURNED,stock/labels,Turn part 2 upside down,भाग 2 को उलटा करें,ભાગ 2 ને ઊંધો કરો
+LABEL_PART2_W,stock/labels,Part 2 width,भाग 2 की चौड़ाई,ભાગ 2 ની પહોળાઈ
+LABEL_PART2_X,stock/labels,Part 2 from left,भाग 2 बाएँ से,ભાગ 2 ડાબેથી
+LABEL_PART2_Y,stock/labels,Part 2 from top,भाग 2 ऊपर से,ભાગ 2 ઉપરથી
+LABEL_PART_OUTSIDE,stock/labels,This part goes over the edge of the label or over the other part.,यह भाग लेबल के किनारे से बाहर या दूसरे भाग के ऊपर जा रहा है।,આ ભાગ લેબલની ધારથી બહાર કે બીજા ભાગ પર જાય છે.
+LABEL_PC_NOT_KEPT,stock/labels,"The label is saved for the shop, but this browser did not keep the printer settings.","लेबल दुकान के लिए सेव हो गया, पर इस ब्राउज़र ने प्रिंटर की सेटिंग नहीं रखी।","લેબલ દુકાન માટે સેવ થયું, પણ આ બ્રાઉઝરે પ્રિન્ટરનાં સેટિંગ રાખ્યાં નથી."
+LABEL_PC_PART,stock/labels,The printer at this PC,इस PC का प्रिंटर,આ PC નું પ્રિન્ટર
+LABEL_PRESET,stock/labels,Label size,लेबल का साइज़,લેબલની સાઇઝ
+LABEL_PRESET_100X15,stock/labels,100 × 15 mm (two parts of 30 mm),100 × 15 mm (30 mm के दो भाग),100 × 15 mm (30 mm ના બે ભાગ)
+LABEL_PRESET_66X10,stock/labels,66 × 10 mm (two parts of 20 mm),66 × 10 mm (20 mm के दो भाग),66 × 10 mm (20 mm ના બે ભાગ)
+LABEL_PRESET_81X12,stock/labels,81 × 12 mm (two parts of 27.5 mm),81 × 12 mm (27.5 mm के दो भाग),81 × 12 mm (27.5 mm ના બે ભાગ)
+LABEL_PRESET_OWN,stock/labels,Own size,अपना साइज़,પોતાની સાઇઝ
+LABEL_PREVIEW,stock/labels,Example,नमूना,નમૂનો
+LABEL_PRINT,stock/labels,Print label,लेबल प्रिंट करें,લેબલ પ્રિન્ટ કરો
+LABEL_PRINTED_MEANWHILE,stock/labels,Nothing was printed. A label was printed in the meantime for: {{tags}}.,कुछ प्रिंट नहीं हुआ। इस बीच इनका लेबल प्रिंट हो गया: {{tags}}।,કંઈ પ્રિન્ટ થયું નથી. આ દરમિયાન આનું લેબલ પ્રિન્ટ થઈ ગયું: {{tags}}.
+LABEL_PRINT_APPEND_ONLY,stock/labels,A printed label stays in the history. It can't be changed or removed.,प्रिंट हुआ लेबल रिकॉर्ड में रहता है। उसे बदला या हटाया नहीं जा सकता।,પ્રિન્ટ થયેલું લેબલ રેકોર્ડમાં રહે છે. તેને બદલી કે કાઢી શકાતું નથી.
+LABEL_PRINT_MANY,stock/labels,Print labels,लेबल प्रिंट करें,લેબલ પ્રિન્ટ કરો
+LABEL_PRINT_OF,stock/labels,Print label {{tagNo}},{{tagNo}} का लेबल प्रिंट करें,{{tagNo}} નું લેબલ પ્રિન્ટ કરો
+LABEL_SAVED,stock/labels,Saved.,सेव हो गया।,સેવ થયું.
+LABEL_SAVE_FIRST,stock/labels,"Save first: a label shows what is stored, not what is being typed.","पहले सेव करें: लेबल पर वही आता है जो सेव है, जो अभी टाइप हो रहा है वह नहीं।","પહેલાં સેવ કરો: લેબલ પર જે સેવ છે તે જ આવે છે, જે હમણાં ટાઇપ થાય છે તે નહીં."
+LABEL_SAVE_UNKNOWN,stock/labels,"No answer from the server, so it is not certain that this was saved. Open this page again to see it.","सर्वर से जवाब नहीं आया, इसलिए पक्का नहीं कि यह सेव हुआ। देखने के लिए यह पेज फिर से खोलें।","સર્વર તરફથી જવાબ આવ્યો નહીં, તેથી ચોક્કસ નથી કે આ સેવ થયું. જોવા માટે આ પેજ ફરી ખોલો."
+LABEL_SETUP_TITLE,stock/labels,Tag labels,टैग लेबल,ટેગ લેબલ
+LABEL_SHIFT_X,stock/labels,Move right,दाएँ खिसकाएँ,જમણે ખસેડો
+LABEL_SHIFT_X_HINT,stock/labels,Minus moves left.,माइनस से बाएँ खिसकता है।,માઇનસથી ડાબે ખસે છે.
+LABEL_SHIFT_Y,stock/labels,Move down,नीचे खिसकाएँ,નીચે ખસેડો
+LABEL_SHIFT_Y_HINT,stock/labels,Minus moves up.,माइनस से ऊपर खिसकता है।,માઇનસથી ઉપર ખસે છે.
+LABEL_SHOP_NAME,stock/labels,Shop name on the label,लेबल पर दुकान का नाम,લેબલ પર દુકાનનું નામ
+LABEL_SHOP_NAME_HINT,stock/labels,"Short, at most 24 letters. Empty: the branch name.","छोटा नाम, ज़्यादा से ज़्यादा 24 अक्षर। खाली हो तो ब्रांच का नाम।","ટૂંકું નામ, વધુમાં વધુ 24 અક્ષર. ખાલી હોય તો બ્રાન્ચનું નામ."
+LABEL_SHOP_PART,stock/labels,"The label, for all PCs of {{branch}}","लेबल, {{branch}} के सभी PC के लिए","લેબલ, {{branch}} નાં બધાં PC માટે"
+LABEL_SIZE_INVALID,stock/labels,"Enter a number from {{min}} to {{max}} mm, with at most one decimal.","{{min}} से {{max}} mm तक की संख्या लिखें, ज़्यादा से ज़्यादा एक दशमलव के साथ।","{{min}} થી {{max}} mm સુધીની સંખ્યા લખો, વધુમાં વધુ એક દશાંશ સાથે."
+LABEL_TEST,stock/labels,Test label,टेस्ट लेबल,ટેસ્ટ લેબલ
+LABEL_TOO_MANY,stock/labels,At most {{max}} labels can be printed at once.,एक बार में ज़्यादा से ज़्यादा {{max}} लेबल प्रिंट हो सकते हैं।,એક વારમાં વધુમાં વધુ {{max}} લેબલ પ્રિન્ટ થઈ શકે.
+LABEL_WIDTH,stock/labels,Label width,लेबल की चौड़ाई,લેબલની પહોળાઈ
+LABEL_WITH_REPRINTS,stock/labels,Also reprint,दोबारा भी प्रिंट करें,ફરી પણ પ્રિન્ટ કરો
+MENU_ACCOUNT_HINT,"layout (menu, top bar)","What one customer owes: bills, receipts and the balance after each","एक ग्राहक पर क्या बाकी है: बिल, रसीदें और हर एक के बाद का बैलेंस","એક ગ્રાહક પાસે શું બાકી છે: બિલ, રસીદો અને દરેક પછીનું બેલેન્સ"
+MENU_IMPORT_HINT,"layout (menu, top bar)",Bring in the shop's pieces from a CSV file,दुकान के पीस CSV फ़ाइल से लाएँ,દુકાનના પીસ CSV ફાઇલમાંથી લાવો
+MENU_LABEL_SETUP_HINT,"layout (menu, top bar)","Label size, shop name and printer, with a test label","लेबल का साइज़, दुकान का नाम और प्रिंटर, टेस्ट लेबल के साथ","લેબલની સાઇઝ, દુકાનનું નામ અને પ્રિન્ટર, ટેસ્ટ લેબલ સાથે"
+MENU_OWING_HINT,"layout (menu, top bar)","All customers who owe money, oldest first","सभी ग्राहक जिन पर पैसे बाकी हैं, सबसे पुराने पहले","બધા ગ્રાહકો જેમની પાસે પૈસા બાકી છે, સૌથી જૂના પહેલાં"
+MENU_RECEIPT_HINT,"layout (menu, top bar)",Take money a customer owes and print a receipt,ग्राहक से बाकी पैसे लें और रसीद प्रिंट करें,ગ્રાહક પાસેથી બાકી પૈસા લો અને રસીદ પ્રિન્ટ કરો
+MENU_SUMMARY_HINT,"layout (menu, top bar)","The day in a few lines, what needs attention first","दिन का हाल कुछ लाइनों में, ज़रूरी बात सबसे पहले","દિવસનો હાલ થોડી લાઇનમાં, જરૂરી વાત સૌથી પહેલાં"
+MENU_SUMMARY_SETTINGS_HINT,"layout (menu, top bar)","When the summary comes, and whether it is sent to your phone","सारांश कब आए, और आपके फ़ोन पर भेजा जाए या नहीं","સારાંશ ક્યારે આવે, અને તમારા ફોન પર મોકલવો કે નહીં"
+OPENING_ADVANCE,udhaar/account,has an advance,का एडवांस जमा है,નું એડવાન્સ જમા છે
+OPENING_CORRECT,udhaar/account,Take back opening balance,ओपनिंग बैलेंस वापस लें,ઓપનિંગ બેલેન્સ પાછું લો
+OPENING_EXISTS,udhaar/account,"Already entered / This customer already has an opening balance. Correct that one first, then enter the right amount.","पहले से डाला हुआ है / इस ग्राहक का ओपनिंग बैलेंस पहले से है। पहले उसे सुधारें, फिर सही रकम डालें।","પહેલેથી નાખેલું છે / આ ગ્રાહકનું ઓપનિંગ બેલેન્સ પહેલેથી છે. પહેલાં તેને સુધારો, પછી સાચી રકમ નાખો."
+OPENING_HINT,udhaar/account,"What the customer owed, or had as an advance, before CaratFlow. Once per customer.","CaratFlow से पहले ग्राहक पर क्या बाकी था, या कितना एडवांस जमा था। हर ग्राहक के लिए एक बार।","CaratFlow પહેલાં ગ્રાહક પાસે શું બાકી હતું, કે કેટલું એડવાન્સ જમા હતું. દરેક ગ્રાહક માટે એક વાર."
+OPENING_NOW,udhaar/account,"{{balance}} since {{since}}, entered by {{by}}. Take it back, then enter the right one.","{{since}} से {{balance}}, {{by}} ने डाला। इसे वापस लें, फिर सही रकम डालें।","{{since}} થી {{balance}}, {{by}} એ નાખ્યું. તેને પાછું લો, પછી સાચી રકમ નાખો."
+OPENING_OWES,udhaar/account,owes the shop,पर दुकान का बाकी है,પાસે દુકાનનું બાકી છે
+OPENING_SAVE,udhaar/account,Save opening balance,ओपनिंग बैलेंस सेव करें,ઓપનિંગ બેલેન્સ સેવ કરો
+OPENING_SIDE,udhaar/account,The customer,ग्राहक,ગ્રાહક
+OPENING_SINCE,udhaar/account,Since,कब से,ક્યારથી
+OPENING_SINCE_HINT,udhaar/account,"The day of the oldest unpaid bill, or of the advance.","सबसे पुराने बाकी बिल की, या एडवांस की तारीख।","સૌથી જૂના બાકી બિલની, કે એડવાન્સની તારીખ."
+OPENING_TITLE,udhaar/account,Opening balance,ओपनिंग बैलेंस,ઓપનિંગ બેલેન્સ
+OPENING_UNKNOWN,udhaar/account,No answer. Press {{key}} to send it again; it is never saved twice.,जवाब नहीं आया। फिर से भेजने के लिए {{key}} दबाएँ; यह कभी दो बार सेव नहीं होता।,જવાબ આવ્યો નહીં. ફરી મોકલવા {{key}} દબાવો; આ ક્યારેય બે વાર સેવ થતું નથી.
+OWING_CODE,udhaar/who owes,Code,कोड,કોડ
+OWING_EMPTY,udhaar/who owes,Nobody owes anything.,किसी पर कुछ बाकी नहीं है।,કોઈની પાસે કંઈ બાકી નથી.
+OWING_LAST_PAID,udhaar/who owes,Last paid,आख़िरी बार कब चुकाया,છેલ્લે ક્યારે ચૂકવ્યું
+OWING_MIN_DAYS,udhaar/who owes,Owed for at least (days),कम से कम इतने दिन से बाकी,ઓછામાં ઓછા આટલા દિવસથી બાકી
+OWING_OWES,udhaar/who owes,Owes,बाकी,બાકી
+OWING_SUM,udhaar/who owes,Owed on {{day}}: ₹{{total}}. Customers: {{customers}},{{day}} को बाकी: ₹{{total}}। ग्राहक: {{customers}},{{day}} ના રોજ બાકી: ₹{{total}}. ગ્રાહકો: {{customers}}
+OWING_TEXT,udhaar/who owes,Customer,ग्राहक,ગ્રાહક
+OWING_TEXT_HINT,udhaar/who owes,"Name, code or the whole phone number","नाम, कोड या पूरा फ़ोन नंबर","નામ, કોડ કે આખો ફોન નંબર"
+OWING_TITLE,udhaar/who owes,Who owes,किस पर बाकी है,કોની પાસે બાકી છે
+PARTY_HAS_BALANCE,udhaar/account,This customer's account is not even (₹{{balance}}). Settle it before deactivating.,इस ग्राहक का खाता बराबर नहीं है (₹{{balance}})। बंद करने से पहले हिसाब पूरा करें।,આ ગ્રાહકનું ખાતું સરભર નથી (₹{{balance}}). બંધ કરતાં પહેલાં હિસાબ પૂરો કરો.
+PAY_BACK_ASK,udhaar/receipt,Pay ₹{{amount}} by {{mode}} back to {{customer}}?,{{customer}} को ₹{{amount}} {{mode}} से वापस दें?,{{customer}} ને ₹{{amount}} {{mode}} થી પાછા આપવા છે?
+PAY_BACK_NEW,udhaar/receipt,Pay back credit,जमा वापस दें,જમા પાછું આપો
+PAY_BACK_ONLY_CREDIT,udhaar/receipt,The customer's credit is ₹{{credit}}. No more than that can be paid back.,ग्राहक का जमा ₹{{credit}} है। इससे ज़्यादा वापस नहीं दिया जा सकता।,ગ્રાહકનું જમા ₹{{credit}} છે. આનાથી વધારે પાછું આપી શકાય નહીં.
+PAY_BACK_PRINT_TITLE,udhaar/receipt,Credit paid back,जमा वापस दिया,જમા પાછું આપ્યું
+PAY_BACK_SAVE,udhaar/receipt,Pay back,वापस दें,પાછા આપો
+PAY_BACK_TOO_MUCH,udhaar/receipt,The customer's credit is ₹{{credit}}.,ग्राहक का जमा ₹{{credit}} है।,ગ્રાહકનું જમા ₹{{credit}} છે.
+RECEIPT_AFTER,udhaar/receipt,After this: {{balance}},इसके बाद: {{balance}},આ પછી: {{balance}}
+RECEIPT_ALREADY_CORRECTED,udhaar/receipt,Already corrected / This was already corrected. Nothing was changed now.,पहले ही सुधारा जा चुका है / इसे पहले ही सुधारा जा चुका था। अभी कुछ नहीं बदला।,પહેલેથી સુધારેલું છે / આ પહેલેથી સુધારાઈ ગયું હતું. હમણાં કંઈ બદલાયું નથી.
+RECEIPT_AMOUNT,udhaar/receipt,Amount,रकम,રકમ
+RECEIPT_ASK,udhaar/receipt,Receive ₹{{amount}} by {{mode}} from {{customer}}?,{{customer}} से ₹{{amount}} {{mode}} से लें?,{{customer}} પાસેથી ₹{{amount}} {{mode}} થી લેવા છે?
+RECEIPT_BALANCE_AFTER,udhaar/receipt,Balance after this receipt: {{balance}},इस रसीद के बाद बैलेंस: {{balance}},આ રસીદ પછી બેલેન્સ: {{balance}}
+RECEIPT_CORRECT,udhaar/receipt,Take back receipt,रसीद वापस लें,રસીદ પાછી લો
+RECEIPT_CORRECTED_BY,udhaar/receipt,NOT VALID: taken back by {{no}},मान्य नहीं: {{no}} से वापस ली गई,માન્ય નથી: {{no}} થી પાછી લેવાઈ
+RECEIPT_CORRECTION,udhaar/receipt,Correction,सुधार,સુધારો
+RECEIPT_CORRECTS,udhaar/receipt,Takes back receipt {{no}},रसीद {{no}} को वापस लेती है,રસીદ {{no}} ને પાછી લે છે
+RECEIPT_CORRECT_HINT,udhaar/receipt,"The whole receipt is taken back with its own number, dated today. Then write the right one. A cheque that bounced is taken back the same way.","पूरी रसीद अपने अलग नंबर से, आज की तारीख में वापस ली जाती है। उसके बाद सही रसीद बनाएँ। बाउंस हुआ चेक भी इसी तरह वापस लिया जाता है।","આખી રસીદ તેના અલગ નંબરથી, આજની તારીખમાં પાછી લેવાય છે. પછી સાચી રસીદ બનાવો. બાઉન્સ થયેલો ચેક પણ આ જ રીતે પાછો લેવાય છે."
+RECEIPT_CORRECT_UNKNOWN,udhaar/receipt,No answer. Press {{key}} to send it again; it is never done twice.,जवाब नहीं आया। फिर से भेजने के लिए {{key}} दबाएँ; यह कभी दो बार नहीं होता।,જવાબ આવ્યો નહીં. ફરી મોકલવા {{key}} દબાવો; આ ક્યારેય બે વાર થતું નથી.
+RECEIPT_CREDIT,udhaar/receipt,₹{{amount}} is more than is owed. It stays as the customer's credit.,₹{{amount}} बाकी से ज़्यादा है। यह ग्राहक के खाते में जमा रहेगा।,₹{{amount}} બાકી કરતાં વધારે છે. આ ગ્રાહકના ખાતામાં જમા રહેશે.
+RECEIPT_DIFFERENT,udhaar/receipt,"An earlier receipt was already saved, and it is not what you sent now. This is the saved one. Compare it with the money you took.","इससे पहले की एक रसीद सेव हो चुकी थी, और वह वैसी नहीं है जैसी आपने अभी भेजी। यह सेव हुई रसीद है। इसे अपने लिए हुए पैसों से मिलाएँ।","આની પહેલાંની એક રસીદ સેવ થઈ ગઈ હતી, અને તે તમે હમણાં મોકલી તેવી નથી. આ સેવ થયેલી રસીદ છે. તેને તમે લીધેલા પૈસા સાથે મેળવો."
+RECEIPT_DUE_CHANGED,udhaar/receipt,The account changed / ₹{{due}} is due on {{bill}} now. Check the amounts and save again.,खाता बदल गया / {{bill}} पर अब ₹{{due}} बाकी है। रकम जाँचें और फिर से सेव करें।,ખાતું બદલાયું / {{bill}} પર હવે ₹{{due}} બાકી છે. રકમ તપાસો અને ફરી સેવ કરો.
+RECEIPT_FOR,udhaar/receipt,For which bills,किन बिलों के लिए,કયાં બિલ માટે
+RECEIPT_FROM,udhaar/receipt,Received from,किससे मिले,કોની પાસેથી મળ્યા
+RECEIPT_KEY_OTHER_BRANCH,udhaar/receipt,Not saved / This receipt was started at another branch. Start a new one.,सेव नहीं हुआ / यह रसीद दूसरी ब्रांच में शुरू हुई थी। नई रसीद शुरू करें।,સેવ થયું નથી / આ રસીદ બીજી બ્રાન્ચમાં શરૂ થઈ હતી. નવી રસીદ શરૂ કરો.
+RECEIPT_LEAVE_TITLE,udhaar/receipt,Leave this receipt?,यह रसीद छोड़ें?,આ રસીદ છોડવી છે?
+RECEIPT_LEAVE_UNKNOWN,udhaar/receipt,"It is not known whether this receipt was saved. If you leave, look at the customer's account before writing another one.",पता नहीं कि यह रसीद सेव हुई या नहीं। छोड़ें तो दूसरी रसीद बनाने से पहले ग्राहक का खाता देखें।,ખબર નથી કે આ રસીદ સેવ થઈ કે નહીં. છોડો તો બીજી રસીદ બનાવતાં પહેલાં ગ્રાહકનું ખાતું જુઓ.
+RECEIPT_MORE_THAN_OWED,udhaar/receipt,More than is owed / The customer owes ₹{{owes}}. Keep ₹{{extra}} as their credit?,बाकी से ज़्यादा / ग्राहक पर ₹{{owes}} बाकी है। ₹{{extra}} उनके खाते में जमा रखें?,બાકી કરતાં વધારે / ગ્રાહક પાસે ₹{{owes}} બાકી છે. ₹{{extra}} તેમના ખાતામાં જમા રાખવા છે?
+RECEIPT_NEW,udhaar/receipt,Receive money,पैसे लें,પૈસા લો
+RECEIPT_NEXT,udhaar/receipt,Next receipt,अगली रसीद,આગળની રસીદ
+RECEIPT_NOTE,udhaar/receipt,Note,नोट,નોંધ
+RECEIPT_NOTHING_OPEN,udhaar/receipt,Nothing is due from this customer.,इस ग्राहक पर कुछ बाकी नहीं है।,આ ગ્રાહક પાસે કંઈ બાકી નથી.
+RECEIPT_NO_AMOUNT,udhaar/receipt,Enter the amount.,रकम लिखें।,રકમ લખો.
+RECEIPT_OLDEST_FIRST,udhaar/receipt,Oldest first,सबसे पुराना पहले,સૌથી જૂનું પહેલાં
+RECEIPT_ON_ACCOUNT,udhaar/receipt,On account (pays the oldest first): ₹{{amount}},खाते में (सबसे पुराना पहले चुकता): ₹{{amount}},ખાતામાં (સૌથી જૂનું પહેલાં ચૂકતે): ₹{{amount}}
+RECEIPT_PARTS_TOO_MUCH,udhaar/receipt,"The parts add up to ₹{{named}}, but the receipt is for ₹{{amount}}.","हिस्सों का जोड़ ₹{{named}} है, पर रसीद ₹{{amount}} की है।","ભાગોનો સરવાળો ₹{{named}} છે, પણ રસીદ ₹{{amount}} ની છે."
+RECEIPT_PART_OVER_DUE,udhaar/receipt,Only ₹{{due}} is due on {{bill}}.,{{bill}} पर सिर्फ़ ₹{{due}} बाकी है।,{{bill}} પર ફક્ત ₹{{due}} બાકી છે.
+RECEIPT_PAYS,udhaar/receipt,This receipt pays,यह रसीद चुकाती है,આ રસીદ ચૂકવે છે
+RECEIPT_PRINT_TITLE,udhaar/receipt,Receipt,रसीद,રસીદ
+RECEIPT_SAVE,udhaar/receipt,Save receipt,रसीद सेव करें,રસીદ સેવ કરો
+RECEIPT_SAVED_NO,udhaar/receipt,Saved as receipt {{no}}. Find it in the customer's account to print it.,रसीद {{no}} सेव हो गई। प्रिंट करने के लिए उसे ग्राहक के खाते में खोलें।,રસીદ {{no}} સેવ થઈ. પ્રિન્ટ કરવા તેને ગ્રાહકના ખાતામાં ખોલો.
+RECEIPT_SAVE_AGAIN,udhaar/receipt,"Yes, save","हाँ, सेव करें","હા, સેવ કરો"
+RECEIPT_SERIES_FULL,udhaar/receipt,Not saved / {{branch}} has used all its receipt numbers of this year.,सेव नहीं हुआ / {{branch}} के इस साल के सभी रसीद नंबर खत्म हो गए हैं।,સેવ થયું નથી / {{branch}} ના આ વર્ષના બધા રસીદ નંબર પૂરા થઈ ગયા છે.
+RECEIPT_SHOP_DETAILS_MISSING,udhaar/receipt,Not saved / {{branch}} can't give receipts yet. Missing: {{missing}}.,सेव नहीं हुआ / {{branch}} अभी रसीद नहीं दे सकती। यह जानकारी नहीं है: {{missing}}।,સેવ થયું નથી / {{branch}} હજી રસીદ આપી શકતી નથી. આ વિગત નથી: {{missing}}.
+RECEIPT_TITLE,udhaar/receipt,Receipt,रसीद,રસીદ
+RECEIPT_TO,udhaar/receipt,Paid to,किसे दिए,કોને આપ્યા
+RECEIPT_UNKNOWN,udhaar/receipt,Try again: it is never saved twice. Don't write another receipt and don't return the money until you see the answer.,"फिर से कोशिश करें: यह कभी दो बार सेव नहीं होती। जवाब दिखने तक न दूसरी रसीद बनाएँ, न पैसे वापस करें।",ફરી પ્રયત્ન કરો: આ ક્યારેય બે વાર સેવ થતી નથી. જવાબ દેખાય ત્યાં સુધી બીજી રસીદ ન બનાવો અને પૈસા પાછા ન આપો.
+RECEIPT_UNKNOWN_TITLE,udhaar/receipt,No answer. The receipt may be saved.,जवाब नहीं आया। रसीद शायद सेव हो चुकी है।,જવાબ આવ્યો નહીં. રસીદ કદાચ સેવ થઈ ગઈ છે.
+STOCK_IMPORT_ALREADY,stock/import,"Already imported / These rows were already imported: import {{no}}, {{at}}, by {{by}}, {{pieces}} pieces. Nothing was imported again.","पहले ही इम्पोर्ट हो चुका है / ये लाइनें पहले ही इम्पोर्ट हो चुकी हैं: इम्पोर्ट {{no}}, {{at}}, {{by}} ने, {{pieces}} पीस। दोबारा कुछ इम्पोर्ट नहीं हुआ।","પહેલેથી ઇમ્પોર્ટ થયેલું છે / આ લાઇન પહેલેથી ઇમ્પોર્ટ થઈ ગઈ છે: ઇમ્પોર્ટ {{no}}, {{at}}, {{by}} એ, {{pieces}} પીસ. ફરી કંઈ ઇમ્પોર્ટ થયું નથી."
+STOCK_IMPORT_ALREADY_ELSEWHERE,stock/import,Already imported / These rows were already imported in another branch. Nothing was imported again.,पहले ही इम्पोर्ट हो चुका है / ये लाइनें पहले ही दूसरी ब्रांच में इम्पोर्ट हो चुकी हैं। दोबारा कुछ इम्पोर्ट नहीं हुआ।,પહેલેથી ઇમ્પોર્ટ થયેલું છે / આ લાઇન પહેલેથી બીજી બ્રાન્ચમાં ઇમ્પોર્ટ થઈ ગઈ છે. ફરી કંઈ ઇમ્પોર્ટ થયું નથી.
+STOCK_IMPORT_APPEND_ONLY,stock/import,Not allowed / An import that is stored never changes and is never deleted.,अनुमति नहीं / सेव हुआ इम्पोर्ट कभी बदलता नहीं और कभी हटाया नहीं जाता।,મંજૂરી નથી / સેવ થયેલું ઇમ્પોર્ટ ક્યારેય બદલાતું નથી અને ક્યારેય કાઢી નખાતું નથી.
+STOCK_IMPORT_CATEGORY_AMBIGUOUS,stock/import,"More than one category is named ""{{value}}"". Write its code.","""{{value}}"" नाम की एक से ज़्यादा कैटेगरी हैं। उसका कोड लिखें।","""{{value}}"" નામની એકથી વધુ કેટેગરી છે. તેનો કોડ લખો."
+STOCK_IMPORT_CATEGORY_UNKNOWN,stock/import,"There is no active category ""{{value}}"". Add it under Categories first, or correct the cell.","""{{value}}"" नाम की कोई चालू कैटेगरी नहीं है। पहले उसे कैटेगरी में जोड़ें, या सेल सुधारें।","""{{value}}"" નામની કોઈ ચાલુ કેટેગરી નથી. પહેલાં તેને કેટેગરીમાં ઉમેરો, અથવા સેલ સુધારો."
+STOCK_IMPORT_CHECK_AGAIN,stock/import,"Check the file again / Something changed since the check, for example a category, a tag number or the date. Nothing was imported. Check the file again.","फ़ाइल फिर से जाँचें / जाँच के बाद कुछ बदल गया, जैसे कोई कैटेगरी, टैग नंबर या तारीख। कुछ इम्पोर्ट नहीं हुआ। फ़ाइल फिर से जाँचें।","ફાઇલ ફરી તપાસો / તપાસ પછી કંઈક બદલાયું, જેમ કે કેટેગરી, ટેગ નંબર કે તારીખ. કંઈ ઇમ્પોર્ટ થયું નથી. ફાઇલ ફરી તપાસો."
+STOCK_IMPORT_COLUMN_MISSING,stock/import,"The column ""{{column}}"" is missing.","""{{column}}"" कॉलम नहीं है।","""{{column}}"" કૉલમ નથી."
+STOCK_IMPORT_COLUMN_TWICE,stock/import,"The column ""{{column}}"" is there twice.","""{{column}}"" कॉलम दो बार है।","""{{column}}"" કૉલમ બે વાર છે."
+STOCK_IMPORT_COLUMN_UNKNOWN,stock/import,"There is no column ""{{column}}"". Use the names of the template, or delete this column.","""{{column}}"" नाम का कोई कॉलम नहीं होता। टेम्पलेट वाले नाम लिखें, या यह कॉलम हटाएँ।","""{{column}}"" નામની કોઈ કૉલમ હોતી નથી. ટેમ્પલેટનાં નામ લખો, અથવા આ કૉલમ કાઢી નાખો."
+STOCK_IMPORT_CONTROL_CHARACTER,stock/import,"This cell has a character that can't be seen, or a line break. Type the cell again.","इस सेल में ऐसा अक्षर है जो दिखता नहीं, या लाइन टूटी हुई है। सेल फिर से टाइप करें।","આ સેલમાં ન દેખાતો અક્ષર છે, અથવા લાઇન તૂટેલી છે. સેલ ફરી ટાઇપ કરો."
+STOCK_IMPORT_COST_NOT_ALLOWED,stock/import,"You may not enter cost prices. Delete the column ""cost"".","आपको लागत डालने की अनुमति नहीं है। ""cost"" कॉलम हटाएँ।","તમને પડતર કિંમત નાખવાની મંજૂરી નથી. ""cost"" કૉલમ કાઢી નાખો."
+STOCK_IMPORT_COUNT_OPEN,stock/import,"A stock count is open / Stock count {{no}} is open in this branch, started {{at}} by {{by}}. Close or cancel it first, then import.","स्टॉक गिनती खुली है / इस ब्रांच में स्टॉक गिनती {{no}} खुली है, {{by}} ने {{at}} शुरू की। पहले उसे बंद या कैंसल करें, फिर इम्पोर्ट करें।","સ્ટોક ગણતરી ખુલ્લી છે / આ બ્રાન્ચમાં સ્ટોક ગણતરી {{no}} ખુલ્લી છે, {{by}} એ {{at}} શરૂ કરી. પહેલાં તેને બંધ કે કૅન્સલ કરો, પછી ઇમ્પોર્ટ કરો."
+STOCK_IMPORT_DATE_FUTURE,stock/import,This date is in the future.,यह तारीख आगे की है।,આ તારીખ ભવિષ્યની છે.
+STOCK_IMPORT_DATE_INVALID,stock/import,"This is not a date. Write day/month/year with four digits for the year, for example 25/12/2025.","यह तारीख नहीं है। दिन/महीना/साल लिखें, साल चार अंकों में, जैसे 25/12/2025।","આ તારીખ નથી. દિવસ/મહિનો/વર્ષ લખો, વર્ષ ચાર આંકડામાં, જેમ કે 25/12/2025."
+STOCK_IMPORT_DATE_MONTH_FIRST,stock/import,This date has the month first. Then other dates in the file may be wrong too. Write every date as day/month/year.,इस तारीख में महीना पहले है। तब फ़ाइल की दूसरी तारीखें भी गलत हो सकती हैं। हर तारीख दिन/महीना/साल में लिखें।,આ તારીખમાં મહિનો પહેલો છે. તો ફાઇલની બીજી તારીખો પણ ખોટી હોઈ શકે. દરેક તારીખ દિવસ/મહિનો/વર્ષમાં લખો.
+STOCK_IMPORT_EMPTY,stock/import,The file has no pieces.,फ़ाइल में कोई पीस नहीं है।,ફાઇલમાં કોઈ પીસ નથી.
+STOCK_IMPORT_EXCEL_CHANGED,stock/import,"Excel changed this into a number or a date. Set the column to Text, type the value again and save the file.","Excel ने इसे संख्या या तारीख में बदल दिया। कॉलम को Text पर सेट करें, मान फिर से टाइप करें और फ़ाइल सेव करें।","Excel એ આને સંખ્યા કે તારીખમાં બદલી નાખ્યું. કૉલમને Text પર સેટ કરો, વિગત ફરી ટાઇપ કરો અને ફાઇલ સેવ કરો."
+STOCK_IMPORT_INCOMPLETE,stock/import,"Not imported / The import and its pieces don't agree, so nothing was stored. Check the file again.","इम्पोर्ट नहीं हुआ / इम्पोर्ट और उसके पीस आपस में मेल नहीं खाते, इसलिए कुछ सेव नहीं हुआ। फ़ाइल फिर से जाँचें।","ઇમ્પોર્ટ થયું નથી / ઇમ્પોર્ટ અને તેના પીસ એકબીજા સાથે મેળ ખાતા નથી, તેથી કંઈ સેવ થયું નથી. ફાઇલ ફરી તપાસો."
+STOCK_IMPORT_IS_EXCEL,stock/import,"This is an Excel file. In Excel choose Save as, then the format ""CSV UTF-8"".","यह Excel फ़ाइल है। Excel में Save as चुनें, फिर ""CSV UTF-8"" फ़ॉर्मेट।","આ Excel ફાઇલ છે. Excel માં Save as પસંદ કરો, પછી ""CSV UTF-8"" ફોર્મેટ."
+STOCK_IMPORT_LETTERS_LOST,stock/import,"Only question marks: the letters were lost when the file was saved. Open the original in Excel and save it as ""CSV UTF-8"".","सिर्फ़ प्रश्नचिह्न हैं: फ़ाइल सेव करते समय अक्षर खो गए। असली फ़ाइल Excel में खोलें और ""CSV UTF-8"" में सेव करें।","ફક્ત પ્રશ્નચિહ્ન છે: ફાઇલ સેવ કરતી વખતે અક્ષરો જતા રહ્યા. અસલ ફાઇલ Excel માં ખોલો અને ""CSV UTF-8"" માં સેવ કરો."
+STOCK_IMPORT_MAKING_UNKNOWN,stock/import,"Write PER_GRAM, PERCENT or FIXED.","PER_GRAM, PERCENT या FIXED लिखें।","PER_GRAM, PERCENT કે FIXED લખો."
+STOCK_IMPORT_NOT_FOUND,stock/import,Not found / This branch has no such import.,नहीं मिला / इस ब्रांच में ऐसा कोई इम्पोर्ट नहीं है।,મળ્યું નહીં / આ બ્રાન્ચમાં એવું કોઈ ઇમ્પોર્ટ નથી.
+STOCK_IMPORT_NOT_UTF8,stock/import,"The letters of this file can't be read safely. In Excel choose Save as, then the format ""CSV UTF-8"", not ""CSV"" or ""Unicode Text"".","इस फ़ाइल के अक्षर ठीक से पढ़े नहीं जा सकते। Excel में Save as चुनें, फिर ""CSV UTF-8"" फ़ॉर्मेट, ""CSV"" या ""Unicode Text"" नहीं।","આ ફાઇલના અક્ષરો બરાબર વાંચી શકાતા નથી. Excel માં Save as પસંદ કરો, પછી ""CSV UTF-8"" ફોર્મેટ, ""CSV"" કે ""Unicode Text"" નહીં."
+STOCK_IMPORT_NO_SEPARATOR,stock/import,"The first row must hold the column names of the template, separated by commas or by semicolons, never by both.","पहली लाइन में टेम्पलेट के कॉलम नाम होने चाहिए, कॉमा से या सेमीकोलन से अलग किए हुए, दोनों से कभी नहीं।","પહેલી લાઇનમાં ટેમ્પલેટની કૉલમનાં નામ હોવાં જોઈએ, કોમાથી કે સેમિકોલનથી અલગ કરેલાં, બંનેથી ક્યારેય નહીં."
+STOCK_IMPORT_NUMBER_COMMA,stock/import,A number with a comma can be read in two ways. Write 1234.5 with a point and no comma.,कॉमा वाली संख्या दो तरह से पढ़ी जा सकती है। 1234.5 पॉइंट के साथ और बिना कॉमा लिखें।,કોમાવાળી સંખ્યા બે રીતે વાંચી શકાય. 1234.5 પોઇન્ટ સાથે અને કોમા વગર લખો.
+STOCK_IMPORT_NUMBER_INVALID,stock/import,"This is not a number. Write only digits and one point, for example 12.345.","यह संख्या नहीं है। सिर्फ़ अंक और एक पॉइंट लिखें, जैसे 12.345।","આ સંખ્યા નથી. ફક્ત આંકડા અને એક પોઇન્ટ લખો, જેમ કે 12.345."
+STOCK_IMPORT_OPEN_QUOTE,stock/import,"A quote ("") is opened in this row and never closed. The rows after it can't be read.","इस लाइन में एक कोट ("") खुला है और बंद नहीं हुआ। इसके बाद की लाइनें पढ़ी नहीं जा सकतीं।","આ લાઇનમાં એક અવતરણચિહ્ન ("") ખૂલ્યું છે અને બંધ થયું નથી. તે પછીની લાઇન વાંચી શકાતી નથી."
+STOCK_IMPORT_PURITY_UNKNOWN,stock/import,"There is no active purity ""{{value}}"". Write its code, or add it under Purities first.","""{{value}}"" नाम की कोई चालू शुद्धता नहीं है। उसका कोड लिखें, या पहले उसे शुद्धता में जोड़ें।","""{{value}}"" નામની કોઈ ચાલુ શુદ્ધતા નથી. તેનો કોડ લખો, અથવા પહેલાં તેને શુદ્ધતામાં ઉમેરો."
+STOCK_IMPORT_STONE_TYPE_UNKNOWN,stock/import,"There is no active stone type ""{{value}}"". Write its code, or add it under Stone types first.","""{{value}}"" नाम का कोई चालू नग प्रकार नहीं है। उसका कोड लिखें, या पहले उसे नग के प्रकार में जोड़ें।","""{{value}}"" નામનો કોઈ ચાલુ નંગ પ્રકાર નથી. તેનો કોડ લખો, અથવા પહેલાં તેને નંગના પ્રકારમાં ઉમેરો."
+STOCK_IMPORT_STRAY_QUOTE,stock/import,"There is a quote ("") in the middle of a cell. A cell with a quote needs quotes around it, and the quote inside written twice. Excel does this by itself.","सेल के बीच में एक कोट ("") है। कोट वाली सेल के चारों ओर कोट चाहिए, और अंदर वाला कोट दो बार लिखा हो। Excel यह खुद कर देता है।","સેલની વચ્ચે એક અવતરણચિહ્ન ("") છે. એવી સેલની આસપાસ અવતરણચિહ્ન જોઈએ, અને અંદરનું બે વાર લખેલું હોવું જોઈએ. Excel આ જાતે કરે છે."
+STOCK_IMPORT_SUPPLIER_UNKNOWN,stock/import,"There is no active supplier with the code ""{{value}}"" for this branch.","इस ब्रांच के लिए ""{{value}}"" कोड वाला कोई चालू सप्लायर नहीं है।","આ બ્રાન્ચ માટે ""{{value}}"" કોડવાળો કોઈ ચાલુ સપ્લાયર નથી."
+STOCK_IMPORT_TAG_NO_INVALID,stock/import,"A tag number has 1 to 20 characters: letters A to Z, digits, and - / . but no blanks.","टैग नंबर में 1 से 20 अक्षर होते हैं: A से Z, अंक, और - / . पर खाली जगह नहीं।","ટેગ નંબરમાં 1 થી 20 અક્ષર હોય છે: A થી Z, આંકડા, અને - / . પણ ખાલી જગ્યા નહીં."
+STOCK_IMPORT_TAG_NO_TEST,stock/import,"TEST is the code on the printer's test label, so no piece may have it. Give this piece another number, or leave the cell empty for a new one.","TEST प्रिंटर के टेस्ट लेबल का कोड है, इसलिए यह किसी पीस का नहीं हो सकता। इस पीस को दूसरा नंबर दें, या नए नंबर के लिए सेल खाली छोड़ें।","TEST પ્રિન્ટરના ટેસ્ટ લેબલનો કોડ છે, તેથી તે કોઈ પીસનો હોઈ શકે નહીં. આ પીસને બીજો નંબર આપો, અથવા નવા નંબર માટે સેલ ખાલી રાખો."
+STOCK_IMPORT_TAG_NO_TOO_LARGE,stock/import,This tag number has too many digits. New numbers would have to go on after it.,इस टैग नंबर में बहुत ज़्यादा अंक हैं। नए नंबर इसी के आगे से चलाने पड़ेंगे।,આ ટેગ નંબરમાં બહુ વધારે આંકડા છે. નવા નંબર આના પછીથી ચલાવવા પડે.
+STOCK_IMPORT_TAG_NO_USED,stock/import,This tag number already belongs to a piece. Small and capital letters are the same.,यह टैग नंबर पहले से किसी पीस का है। छोटे और बड़े अक्षर एक ही माने जाते हैं।,આ ટેગ નંબર પહેલેથી કોઈ પીસનો છે. નાના અને મોટા અક્ષર એકસરખા ગણાય છે.
+STOCK_IMPORT_TOO_BIG,stock/import,The file is larger than {{mb}} MB. Split it into several files.,फ़ाइल {{mb}} MB से बड़ी है। इसे कई फ़ाइलों में बाँटें।,ફાઇલ {{mb}} MB થી મોટી છે. તેને ઘણી ફાઇલોમાં વહેંચો.
+STOCK_IMPORT_TOO_MANY_CELLS,stock/import,"This row has {{cells}} cells, but there are only {{columns}} columns. A comma inside a text needs quotes around the text.","इस लाइन में {{cells}} सेल हैं, पर कॉलम सिर्फ़ {{columns}} हैं। टेक्स्ट के अंदर कॉमा हो तो पूरे टेक्स्ट को कोट में रखें।","આ લાઇનમાં {{cells}} સેલ છે, પણ કૉલમ ફક્ત {{columns}} છે. લખાણની અંદર કોમા હોય તો આખું લખાણ અવતરણચિહ્નમાં મૂકો."
+STOCK_IMPORT_TOO_MANY_ROWS,stock/import,The file has more than {{max}} rows. Split it into several files.,फ़ाइल में {{max}} से ज़्यादा लाइनें हैं। इसे कई फ़ाइलों में बाँटें।,ફાઇલમાં {{max}} થી વધુ લાઇન છે. તેને ઘણી ફાઇલોમાં વહેંચો.
+STOCK_IMPORT_TWICE,stock/import,The same value is also in row {{row}}.,यही चीज़ लाइन {{row}} में भी है।,આ જ વિગત લાઇન {{row}} માં પણ છે.
+STOCK_IMPORT_UNIT_UNKNOWN,stock/import,Write CT or G.,CT या G लिखें।,CT કે G લખો.
+STOCK_IMPORT_WARN_JUMP,stock/import,"Row {{row}}, tag number {{tagNo}}: your {{prefix}} numbers now stand at {{last}}. After this import new pieces go on from {{next}}, for ever. If this is a typing mistake, correct the file.","लाइन {{row}}, टैग नंबर {{tagNo}}: आपके {{prefix}} नंबर अभी {{last}} पर हैं। इस इम्पोर्ट के बाद नए पीस हमेशा के लिए {{next}} से आगे चलेंगे। अगर यह टाइपिंग की गलती है, तो फ़ाइल सुधारें।","લાઇન {{row}}, ટેગ નંબર {{tagNo}}: તમારા {{prefix}} નંબર હાલ {{last}} પર છે. આ ઇમ્પોર્ટ પછી નવા પીસ કાયમ માટે {{next}} થી આગળ ચાલશે. જો આ ટાઇપિંગની ભૂલ હોય, તો ફાઇલ સુધારો."
+STOCK_IMPORT_WARN_LOOKALIKE,stock/import,"Rows without a tag number and HUID that look like a piece already in stock (same category, purity and weights): {{n}}. Were they entered before?","बिना टैग नंबर और HUID वाली लाइनें, जो स्टॉक के किसी पीस जैसी दिखती हैं (वही कैटेगरी, शुद्धता और वज़न): {{n}}। क्या ये पहले डाली जा चुकी हैं?","ટેગ નંબર અને HUID વગરની લાઇન, જે સ્ટોકમાંના કોઈ પીસ જેવી દેખાય છે (એ જ કેટેગરી, શુદ્ધતા અને વજન): {{n}}. શું આ પહેલાં નાખેલી છે?"
+STOCK_IMPORT_WARN_MAKING_DEFAULT,stock/import,Pieces that get the making charge of their category: {{n}}.,जिन पीस पर उनकी कैटेगरी का मेकिंग चार्ज लगेगा: {{n}}।,જે પીસ પર તેમની કેટેગરીનું ઘડામણ લાગશે: {{n}}.
+STOCK_IMPORT_WARN_MORE_JUMPS,stock/import,{{n}} more tag numbers jump like this.,{{n}} और टैग नंबर ऐसे ही आगे कूदते हैं।,{{n}} બીજા ટેગ નંબર આમ જ આગળ કૂદે છે.
+STOCK_IMPORT_WARN_NO_DATE,stock/import,"Pieces without a date, received today: {{n}}.","बिना तारीख वाले पीस, आज आए माने गए: {{n}}।","તારીખ વગરના પીસ, આજે આવેલા ગણાયા: {{n}}."
+STOCK_IMPORT_WARN_NO_HUID,stock/import,Pieces without a HUID: {{n}}.,बिना HUID वाले पीस: {{n}}।,HUID વગરના પીસ: {{n}}.
+STOCK_IMPORT_WARN_NO_PRICE,stock/import,Stones without a rate or an amount: {{n}}. They add nothing to a bill.,बिना भाव या रकम वाले नग: {{n}}। इनसे बिल में कुछ नहीं जुड़ता।,ભાવ કે રકમ વગરના નંગ: {{n}}. તેનાથી બિલમાં કંઈ ઉમેરાતું નથી.
+STOCK_IMPORT_WARN_ZEROS_LOST,stock/import,"Tag numbers with digits only: {{n}}, for example {{tagNo}}. If your labels have zeros in front, they were lost in the spreadsheet.","सिर्फ़ अंकों वाले टैग नंबर: {{n}}, जैसे {{tagNo}}। अगर आपके लेबल पर आगे शून्य हैं, तो वे स्प्रेडशीट में खो गए।","ફક્ત આંકડાવાળા ટેગ નંબર: {{n}}, જેમ કે {{tagNo}}. જો તમારાં લેબલ પર આગળ શૂન્ય હોય, તો તે સ્પ્રેડશીટમાં જતાં રહ્યાં."
+STOCK_IMPORT_WEIGHT_DIFFERS,stock/import,We calculate {{expected}} from the other weights of this row. Correct the row.,इस लाइन के बाकी वज़न से हमारे हिसाब में {{expected}} आता है। लाइन सुधारें।,આ લાઇનનાં બીજાં વજન પરથી અમારી ગણતરીમાં {{expected}} આવે છે. લાઇન સુધારો.
+SUMMARY_CANNOT_SEND,reports/day summary,"This server can't send messages yet, so sending can't be switched on. The summary is on the page every evening.","यह सर्वर अभी मैसेज नहीं भेज सकता, इसलिए भेजना चालू नहीं हो सकता। सारांश हर शाम पेज पर मिलेगा।","આ સર્વર હજી મેસેજ મોકલી શકતું નથી, તેથી મોકલવાનું ચાલુ થઈ શકે નહીં. સારાંશ દરરોજ સાંજે પેજ પર મળશે."
+SUMMARY_CANNOT_SEND_YET,reports/day summary,This server can't send messages yet. The summary is on the page every evening.,यह सर्वर अभी मैसेज नहीं भेज सकता। सारांश हर शाम पेज पर मिलेगा।,આ સર્વર હજી મેસેજ મોકલી શકતું નથી. સારાંશ દરરોજ સાંજે પેજ પર મળશે.
+SUMMARY_CLOSED_EVEN,reports/day summary,Cash at closing: no difference{{more}},दिन बंद करते समय कैश: कोई फ़र्क नहीं{{more}},દિવસ બંધ કરતી વખતે કેશ: કોઈ ફરક નથી{{more}}
+SUMMARY_CLOSED_OVER,reports/day summary,Cash at closing: {{amount}} TOO MUCH{{more}},दिन बंद करते समय कैश: {{amount}} ज़्यादा{{more}},દિવસ બંધ કરતી વખતે કેશ: {{amount}} વધારે{{more}}
+SUMMARY_CLOSED_SHORT,reports/day summary,Cash at closing: {{amount}} MISSING{{more}},दिन बंद करते समय कैश: {{amount}} कम{{more}},દિવસ બંધ કરતી વખતે કેશ: {{amount}} ઓછા{{more}}
+SUMMARY_COUNTED_NOT_CLOSED,reports/day summary,"The day is NOT closed. The cash was counted, difference {{amount}}.","दिन बंद नहीं हुआ है। कैश गिना गया, फ़र्क {{amount}}।","દિવસ બંધ થયો નથી. કેશ ગણાઈ, ફરક {{amount}}."
+SUMMARY_COUNT_CANCELLED,reports/day summary,Stock count {{no}} was cancelled by {{by}},स्टॉक गिनती {{no}} {{by}} ने कैंसल की,સ્ટોક ગણતરી {{no}} {{by}} એ કૅન્સલ કરી
+SUMMARY_COUNT_COMPLETE,reports/day summary,Stock count {{no}}: nothing missing.,स्टॉक गिनती {{no}}: कुछ गायब नहीं।,સ્ટોક ગણતરી {{no}}: કંઈ ગુમ નથી.
+SUMMARY_COUNT_MISSING,reports/day summary,Stock count {{no}}: pieces missing: {{pieces}} ({{weight}} g),स्टॉक गिनती {{no}}: गायब पीस: {{pieces}} ({{weight}} g),સ્ટોક ગણતરી {{no}}: ગુમ પીસ: {{pieces}} ({{weight}} g)
+SUMMARY_DISCOUNT,reports/day summary,"Discount: {{amount}} on bill {{no}}, by {{by}}","डिस्काउंट: बिल {{no}} पर {{amount}}, {{by}} ने दिया","ડિસ્કાઉન્ટ: બિલ {{no}} પર {{amount}}, {{by}} એ આપ્યું"
+SUMMARY_DISCOUNT_LIMIT,reports/day summary,Show discounts above (₹ per bill),इससे ज़्यादा डिस्काउंट दिखाएँ (हर बिल पर ₹),આનાથી વધારે ડિસ્કાઉન્ટ બતાવો (બિલ દીઠ ₹)
+SUMMARY_ESTIMATES,reports/day summary,"Estimates: {{made}}, never billed: {{open}}","एस्टिमेट: {{made}}, जिनका बिल नहीं बना: {{open}}","એસ્ટિમેટ: {{made}}, જેનું બિલ બન્યું નથી: {{open}}"
+SUMMARY_FINAL,reports/day summary,A day summary never changes. What comes later is in the next one.,दिन का सारांश कभी नहीं बदलता। बाद की बातें अगले सारांश में आती हैं।,દિવસનો સારાંશ ક્યારેય બદલાતો નથી. પછીની વાતો આગળના સારાંશમાં આવે છે.
+SUMMARY_HEAD,reports/day summary,"{{branch}}, {{day}}, up to {{at}}","{{branch}}, {{day}}, {{at}} तक","{{branch}}, {{day}}, {{at}} સુધી"
+SUMMARY_LATE_LINE,reports/day summary,Late ({{days}}): {{line}},देर से ({{days}}): {{line}},મોડેથી ({{days}}): {{line}}
+SUMMARY_LOAD_FAILED,reports/day summary,The summary could not be loaded. Check the connection and try again.,सारांश लोड नहीं हो सका। कनेक्शन जाँचें और फिर से कोशिश करें।,સારાંશ લોડ થઈ શક્યો નહીં. કનેક્શન તપાસો અને ફરી પ્રયત્ન કરો.
+SUMMARY_MESSAGE,reports/day summary,Message to the owner,मालिक को मैसेज,માલિકને મેસેજ
+SUMMARY_MESSAGE_GIVEN_UP,reports/day summary,NOT SENT. Given up {{at}} after a day of trying. Tries: {{tries}}.,नहीं भेजा गया। एक दिन कोशिश करने के बाद {{at}} छोड़ दिया। कोशिशें: {{tries}}।,મોકલાયો નથી. એક દિવસ પ્રયત્ન કર્યા પછી {{at}} છોડી દીધું. પ્રયત્નો: {{tries}}.
+SUMMARY_MESSAGE_NONE,reports/day summary,No message was made for this day.,इस दिन के लिए कोई मैसेज नहीं बना।,આ દિવસ માટે કોઈ મેસેજ બન્યો નથી.
+SUMMARY_MESSAGE_OFF,reports/day summary,Sending is switched off. The summary is only on this page.,भेजना बंद है। सारांश सिर्फ़ इस पेज पर है।,મોકલવાનું બંધ છે. સારાંશ ફક્ત આ પેજ પર છે.
+SUMMARY_MESSAGE_SENDING,reports/day summary,Being sent now.,अभी भेजा जा रहा है।,હમણાં મોકલાય છે.
+SUMMARY_MESSAGE_SENT,reports/day summary,Sent {{at}}.,{{at}} भेजा गया।,{{at}} મોકલાયો.
+SUMMARY_MESSAGE_TEXT,reports/day summary,Show the text,मैसेज दिखाएँ,મેસેજ બતાવો
+SUMMARY_MESSAGE_UNKNOWN,reports/day summary,"Not certain whether it arrived. It is not repeated, so that you never get it twice.","पक्का नहीं कि यह पहुँचा या नहीं। इसे दोबारा नहीं भेजा जाता, ताकि आपको कभी दो बार न मिले।","ચોક્કસ નથી કે આ પહોંચ્યો કે નહીં. તે ફરી મોકલાતો નથી, જેથી તમને ક્યારેય બે વાર ન મળે."
+SUMMARY_MESSAGE_WAITING,reports/day summary,"Not sent yet. Tries: {{tries}}, next one {{at}}.","अभी नहीं भेजा गया। कोशिशें: {{tries}}, अगली {{at}}।","હજી મોકલાયો નથી. પ્રયત્નો: {{tries}}, આગળનો {{at}}."
+SUMMARY_MORE,reports/day summary,More on the summary page: {{count}},सारांश पेज पर और भी: {{count}},સારાંશ પેજ પર હજી વધુ: {{count}}
+SUMMARY_NEXT_DAY,reports/day summary,Next day,अगला दिन,આગળનો દિવસ
+SUMMARY_NONE,reports/day summary,There is no summary for this day.,इस दिन का कोई सारांश नहीं है।,આ દિવસનો કોઈ સારાંશ નથી.
+SUMMARY_NOTHING_TO_CLOSE,reports/day summary,Cash: nothing to close.,कैश: बंद करने को कुछ नहीं।,કેશ: બંધ કરવા જેવું કંઈ નથી.
+SUMMARY_NOT_CLOSED,reports/day summary,The day is NOT closed: cash moved and nobody counted it.,दिन बंद नहीं हुआ है: कैश आया-गया और किसी ने गिना नहीं।,દિવસ બંધ થયો નથી: કેશની આવ-જા થઈ અને કોઈએ ગણી નથી.
+SUMMARY_NOT_YET,reports/day summary,"This summary is not written yet. It comes when the day is closed, or at {{at}} if nobody closes it.","यह सारांश अभी नहीं बना है। यह दिन बंद होने पर बनता है, और कोई बंद न करे तो {{at}} पर।","આ સારાંશ હજી બન્યો નથી. તે દિવસ બંધ થાય ત્યારે બને છે, અને કોઈ બંધ ન કરે તો {{at}} વાગ્યે."
+SUMMARY_NO_SALES,reports/day summary,No sales.,कोई बिक्री नहीं।,કોઈ વેચાણ નથી.
+SUMMARY_OLD_GOLD,reports/day summary,Old metal taken in: {{amount}}{{more}},पुराना सोना-चाँदी लिया: {{amount}}{{more}},જૂનું સોનું-ચાંદી લીધું: {{amount}}{{more}}
+SUMMARY_ON_UDHAAR,reports/day summary,"New udhaar: {{amount}}, bills: {{bills}}","नया उधार: {{amount}}, बिल: {{bills}}","નવું ઉધાર: {{amount}}, બિલ: {{bills}}"
+SUMMARY_OPENINGS,reports/day summary,"Opening balances entered: {{count}}. Owed {{owed}}, advances {{advances}}","डाले गए ओपनिंग बैलेंस: {{count}}। बाकी {{owed}}, एडवांस {{advances}}","નાખેલાં ઓપનિંગ બેલેન્સ: {{count}}. બાકી {{owed}}, એડવાન્સ {{advances}}"
+SUMMARY_OPENING_CORRECTED,reports/day summary,Opening balance of {{amount}} was taken back by {{by}},{{amount}} का ओपनिंग बैलेंस {{by}} ने वापस लिया,{{amount}} નું ઓપનિંગ બેલેન્સ {{by}} એ પાછું લીધું
+SUMMARY_OVERDUE,reports/day summary,"This summary should be here already. If it is still missing in a few minutes, something is wrong with the server.",यह सारांश अब तक आ जाना चाहिए था। कुछ मिनट में भी न आए तो सर्वर में कुछ गड़बड़ है।,આ સારાંશ અત્યાર સુધીમાં આવી જવો જોઈતો હતો. થોડી મિનિટમાં પણ ન આવે તો સર્વરમાં કંઈક ગરબડ છે.
+SUMMARY_PAID_BACK,reports/day summary,Customer's credit paid back by {{by}}: {{list}} ({{no}}),ग्राहक का जमा {{by}} ने वापस दिया: {{list}} ({{no}}),ગ્રાહકનું જમા {{by}} એ પાછું આપ્યું: {{list}} ({{no}})
+SUMMARY_PART_BANK,reports/day summary,bank {{amount}},बैंक {{amount}},બેંક {{amount}}
+SUMMARY_PART_CARD,reports/day summary,card {{amount}},कार्ड {{amount}},કાર્ડ {{amount}}
+SUMMARY_PART_CASH,reports/day summary,cash {{amount}},कैश {{amount}},કેશ {{amount}}
+SUMMARY_PART_CHEQUE,reports/day summary,cheque {{amount}},चेक {{amount}},ચેક {{amount}}
+SUMMARY_PART_COUNTED,reports/day summary,"counted {{times}} times, first difference {{first}}","{{times}} बार गिना, पहला फ़र्क {{first}}","{{times}} વાર ગણ્યું, પહેલો ફરક {{first}}"
+SUMMARY_PART_GOLD,reports/day summary,gold {{weight}} g,सोना {{weight}} g,સોનું {{weight}} g
+SUMMARY_PART_LATE_CASH,reports/day summary,{{amount}} came after the closing before,{{amount}} पिछली बार दिन बंद होने के बाद आए,{{amount}} છેલ્લે દિવસ બંધ થયા પછી આવ્યા
+SUMMARY_PART_PLATINUM,reports/day summary,platinum {{weight}} g,प्लैटिनम {{weight}} g,પ્લેટિનમ {{weight}} g
+SUMMARY_PART_SILVER,reports/day summary,silver {{weight}} g,चाँदी {{weight}} g,ચાંદી {{weight}} g
+SUMMARY_PART_SINCE,reports/day summary,covers the days from {{day}},इसमें {{day}} से अब तक के दिन हैं,આમાં {{day}} થી અત્યાર સુધીના દિવસો છે
+SUMMARY_PART_UPI,reports/day summary,UPI {{amount}},UPI {{amount}},UPI {{amount}}
+SUMMARY_PHONE,reports/day summary,My mobile number,मेरा मोबाइल नंबर,મારો મોબાઇલ નંબર
+SUMMARY_PHONE_AGAIN,reports/day summary,My mobile number again,मेरा मोबाइल नंबर दोबारा,મારો મોબાઇલ નંબર ફરીથી
+SUMMARY_PHONE_AGAIN_HINT,reports/day summary,Only when you change the number.,सिर्फ़ नंबर बदलते समय।,ફક્ત નંબર બદલતી વખતે.
+SUMMARY_PHONE_HINT,reports/day summary,"Your own number, never a staff member's: this message shows the shop's figures.","आपका अपना नंबर, स्टाफ़ में से किसी का नहीं: इस मैसेज में दुकान के आँकड़े होते हैं।","તમારો પોતાનો નંબર, સ્ટાફમાંથી કોઈનો નહીં: આ મેસેજમાં દુકાનના આંકડા હોય છે."
+SUMMARY_PHONE_INVALID,reports/day summary,Enter an Indian mobile number with 10 digits.,10 अंकों का भारतीय मोबाइल नंबर लिखें।,10 આંકડાનો ભારતીય મોબાઇલ નંબર લખો.
+SUMMARY_PHONE_MISMATCH,reports/day summary,The two numbers are not the same. Type your number again.,दोनों नंबर एक जैसे नहीं हैं। अपना नंबर फिर से टाइप करें।,બંને નંબર સરખા નથી. તમારો નંબર ફરી ટાઇપ કરો.
+SUMMARY_PREVIOUS_DAY,reports/day summary,Previous day,पिछला दिन,આગલો દિવસ
+SUMMARY_PREV_GIVEN_UP,reports/day summary,The message for {{day}} could not be sent. That summary is on the page.,{{day}} का मैसेज नहीं भेजा जा सका। वह सारांश पेज पर है।,{{day}} નો મેસેજ મોકલી શકાયો નહીં. તે સારાંશ પેજ પર છે.
+SUMMARY_PREV_MISSED,reports/day summary,There was no message for {{day}}: the server was off. That summary is on the page.,{{day}} का कोई मैसेज नहीं गया: सर्वर बंद था। वह सारांश पेज पर है।,{{day}} નો કોઈ મેસેજ ગયો નથી: સર્વર બંધ હતું. તે સારાંશ પેજ પર છે.
+SUMMARY_PREV_UNKNOWN,reports/day summary,It is not certain that the message for {{day}} arrived. That summary is on the page.,पक्का नहीं कि {{day}} का मैसेज पहुँचा। वह सारांश पेज पर है।,ચોક્કસ નથી કે {{day}} નો મેસેજ પહોંચ્યો. તે સારાંશ પેજ પર છે.
+SUMMARY_PREV_WAITING,reports/day summary,The message for {{day}} has not been sent yet. That summary is on the page.,{{day}} का मैसेज अभी तक नहीं भेजा गया। वह सारांश पेज पर है।,{{day}} નો મેસેજ હજી મોકલાયો નથી. તે સારાંશ પેજ પર છે.
+SUMMARY_PRIVACY,reports/day summary,"If you switch this on, the shop's figures and the names of your staff leave this server and go to WhatsApp (the company Meta). Customers' names, phone numbers and PAN are never sent.","इसे चालू करने पर दुकान के आँकड़े और आपके स्टाफ़ के नाम इस सर्वर से निकलकर WhatsApp (Meta कंपनी) के पास जाते हैं। ग्राहकों के नाम, फ़ोन नंबर और PAN कभी नहीं भेजे जाते।","આ ચાલુ કરવાથી દુકાનના આંકડા અને તમારા સ્ટાફનાં નામ આ સર્વરમાંથી બહાર WhatsApp (Meta કંપની) પાસે જાય છે. ગ્રાહકોનાં નામ, ફોન નંબર અને PAN ક્યારેય મોકલાતાં નથી."
+SUMMARY_RECEIPT_CORRECTED,reports/day summary,Receipt {{first}} was taken back by {{by}}: {{list}} (correction {{no}}),रसीद {{first}} {{by}} ने वापस ली: {{list}} (सुधार {{no}}),રસીદ {{first}} {{by}} એ પાછી લીધી: {{list}} (સુધારો {{no}})
+SUMMARY_RECEIVED,reports/day summary,Received: {{list}},मिले: {{list}},મળ્યા: {{list}}
+SUMMARY_REFUNDED,reports/day summary,Paid back for voids: {{list}},रद्द बिलों पर वापस दिए: {{list}},રદ બિલ પર પાછા આપ્યા: {{list}}
+SUMMARY_SALES,reports/day summary,"Sales: {{amount}}, bills: {{bills}}{{more}}","बिक्री: {{amount}}, बिल: {{bills}}{{more}}","વેચાણ: {{amount}}, બિલ: {{bills}}{{more}}"
+SUMMARY_SAVED,reports/day summary,Settings saved.,सेटिंग सेव हो गई।,સેટિંગ સેવ થયાં.
+SUMMARY_SAVE_UNKNOWN,reports/day summary,"No answer from the server, so it is not certain that the settings were saved. Open this page again to see them.","सर्वर से जवाब नहीं आया, इसलिए पक्का नहीं कि सेटिंग सेव हुई। देखने के लिए यह पेज फिर से खोलें।","સર્વર તરફથી જવાબ આવ્યો નહીં, તેથી ચોક્કસ નથી કે સેટિંગ સેવ થયાં. જોવા માટે આ પેજ ફરી ખોલો."
+SUMMARY_SECTION_ATTENTION,reports/day summary,Needs attention,इस पर ध्यान दें,આના પર ધ્યાન આપો
+SUMMARY_SECTION_DAY,reports/day summary,The day,आज का दिन,આ દિવસ
+SUMMARY_SECTION_LATE,reports/day summary,Came after its own summary ({{days}}),अपने सारांश के बाद आया ({{days}}),પોતાના સારાંશ પછી આવ્યું ({{days}})
+SUMMARY_SEND_AT,reports/day summary,Latest time,ज़्यादा से ज़्यादा कितने बजे तक,મોડામાં મોડું કેટલા વાગ્યે
+SUMMARY_SEND_AT_HINT,reports/day summary,"If nobody has closed the day by then, the summary is written anyway. 12:00 to 23:55.","तब तक किसी ने दिन बंद न किया हो, तो भी सारांश बन जाता है। 12:00 से 23:55।","ત્યાં સુધી કોઈએ દિવસ બંધ ન કર્યો હોય, તો પણ સારાંશ બની જાય છે. 12:00 થી 23:55."
+SUMMARY_SEND_ON,reports/day summary,Send the summary to my phone every evening,हर शाम सारांश मेरे फ़ोन पर भेजें,દરરોજ સાંજે સારાંશ મારા ફોન પર મોકલો
+SUMMARY_SETTINGS_BRANCH,reports/day summary,These settings are for this branch only.,यह सेटिंग सिर्फ़ इस ब्रांच के लिए है।,આ સેટિંગ ફક્ત આ બ્રાન્ચ માટે છે.
+SUMMARY_SETTINGS_OWNER_ONLY,reports/day summary,Only the owner can change the summary settings.,सारांश की सेटिंग सिर्फ़ मालिक बदल सकते हैं।,સારાંશનાં સેટિંગ ફક્ત માલિક બદલી શકે.
+SUMMARY_SETTINGS_TITLE,reports/day summary,Day summary settings,दिन के सारांश की सेटिंग,દિવસના સારાંશનાં સેટિંગ
+SUMMARY_SILENCE,reports/day summary,"A message comes every evening, also after a day without sales. If none comes, something is wrong: the server is off, has no internet, or the message failed. Then open the day summary, or call the shop.","मैसेज हर शाम आता है, बिना बिक्री वाले दिन भी। न आए तो कुछ गड़बड़ है: सर्वर बंद है, इंटरनेट नहीं है, या मैसेज नहीं जा सका। तब दिन का सारांश खोलें, या दुकान पर फ़ोन करें।","મેસેજ દરરોજ સાંજે આવે છે, વેચાણ વગરના દિવસે પણ. ન આવે તો કંઈક ગરબડ છે: સર્વર બંધ છે, ઇન્ટરનેટ નથી, કે મેસેજ જઈ શક્યો નથી. ત્યારે દિવસનો સારાંશ ખોલો, અથવા દુકાને ફોન કરો."
+SUMMARY_TIME_INVALID,reports/day summary,Choose a time between 12:00 and 23:55.,12:00 से 23:55 के बीच का समय चुनें।,12:00 થી 23:55 વચ્ચેનો સમય પસંદ કરો.
+SUMMARY_TITLE,reports/day summary,Day summary,दिन का सारांश,દિવસનો સારાંશ
+SUMMARY_UDHAAR_RECEIVED,reports/day summary,Udhaar received: {{list}},उधार के पैसे मिले: {{list}},ઉધારના પૈસા મળ્યા: {{list}}
+SUMMARY_VOID,reports/day summary,"Voided: bill {{no}} of {{date}}, {{amount}}, by {{by}}","रद्द: {{date}} का बिल {{no}}, {{amount}}, {{by}} ने","રદ: {{date}} નું બિલ {{no}}, {{amount}}, {{by}} એ"
+SUMMARY_VOID_REASON,reports/day summary,Reason: {{reason}},कारण: {{reason}},કારણ: {{reason}}
+SUMMARY_WRITTEN_CLOSED,reports/day summary,"Written {{at}}, when the day was closed. What came later is in the next summary.","{{at}} बना, जब दिन बंद हुआ। उसके बाद की बातें अगले सारांश में हैं।","{{at}} બન્યો, જ્યારે દિવસ બંધ થયો. ત્યાર પછીની વાતો આગળના સારાંશમાં છે."
+SUMMARY_WRITTEN_LATER,reports/day summary,"Written {{at}}, after the day was over: the server was not running that evening.","{{at}} बना, दिन बीत जाने के बाद: उस शाम सर्वर नहीं चल रहा था।","{{at}} બન્યો, દિવસ પૂરો થયા પછી: તે સાંજે સર્વર ચાલતું ન હતું."
+SUMMARY_WRITTEN_TIME,reports/day summary,Written {{at}}: nobody had closed the day by then. What came later is in the next summary.,{{at}} बना: तब तक किसी ने दिन बंद नहीं किया था। उसके बाद की बातें अगले सारांश में हैं।,{{at}} બન્યો: ત્યાં સુધી કોઈએ દિવસ બંધ કર્યો ન હતો. ત્યાર પછીની વાતો આગળના સારાંશમાં છે.
+TAG_SAVE_KEY_OTHER_BRANCH,stock/tag-entry,This piece was already saved and is now at another branch. Start a new piece and enter it again.,यह पीस पहले ही सेव हो चुका था और अब दूसरी ब्रांच में है। नया पीस शुरू करें और फिर से डालें।,આ પીસ પહેલેથી સેવ થઈ ગયો હતો અને હવે બીજી બ્રાન્ચમાં છે. નવો પીસ શરૂ કરો અને ફરી નાખો.
+UDHAAR_KIND_BILL,udhaar/account,Bill,बिल,બિલ
+UDHAAR_KIND_BILL_VOID,udhaar/account,Bill cancelled,बिल रद्द,બિલ રદ
+UDHAAR_KIND_OPENING,udhaar/account,Opening balance,ओपनिंग बैलेंस,ઓપનિંગ બેલેન્સ
+UDHAAR_KIND_PAID_BACK,udhaar/account,Credit paid back,जमा वापस दिया,જમા પાછું આપ્યું
+UDHAAR_KIND_RECEIPT,udhaar/account,Receipt,रसीद,રસીદ
+UDHAAR_NEEDS_PARTY,udhaar/account,"Udhaar is only for a saved customer. Pick the customer, or take the full amount.","उधार सिर्फ़ सेव किए हुए ग्राहक के लिए है। ग्राहक चुनें, या पूरी रकम लें।","ઉધાર ફક્ત સેવ કરેલા ગ્રાહક માટે છે. ગ્રાહક પસંદ કરો, અથવા પૂરી રકમ લો."
+UDHAAR_OTHER_BRANCH_CUSTOMER,udhaar/account,A customer of another branch,दूसरी ब्रांच का ग्राहक,બીજી બ્રાન્ચનો ગ્રાહક
+UDHAAR_OVER_LIMIT,udhaar/account,Over the limit / The customer owes ₹{{owes}}. With ₹{{rest}} from this bill it would be ₹{{after}}: ₹{{over}} above the limit of ₹{{limit}}.,सीमा से ज़्यादा / ग्राहक पर ₹{{owes}} बाकी है। इस बिल के ₹{{rest}} मिलाकर ₹{{after}} हो जाएँगे: सीमा ₹{{limit}} से ₹{{over}} ज़्यादा।,મર્યાદાથી વધારે / ગ્રાહક પાસે ₹{{owes}} બાકી છે. આ બિલના ₹{{rest}} સાથે ₹{{after}} થશે: મર્યાદા ₹{{limit}} થી ₹{{over}} વધારે.
+UDHAAR_SAME_PHONE,udhaar/account,{{who}} has the same phone number and owes ₹{{amount}}. Each record has its own limit. Is it the same person?,{{who}} का फ़ोन नंबर भी यही है और उन पर ₹{{amount}} बाकी है। हर रिकॉर्ड की अपनी सीमा होती है। क्या यह एक ही व्यक्ति है?,{{who}} નો ફોન નંબર પણ આ જ છે અને તેમની પાસે ₹{{amount}} બાકી છે. દરેક રેકોર્ડની પોતાની મર્યાદા હોય છે. શું આ એક જ વ્યક્તિ છે?
+UDHAAR_SAME_PHONE_CREDIT,udhaar/account,{{who}} has the same phone number and has ₹{{amount}} as credit. Is it the same person?,{{who}} का फ़ोन नंबर भी यही है और उनका ₹{{amount}} जमा है। क्या यह एक ही व्यक्ति है?,{{who}} નો ફોન નંબર પણ આ જ છે અને તેમનું ₹{{amount}} જમા છે. શું આ એક જ વ્યક્તિ છે?
+UNIT_MM,app-wide,mm,mm,mm
+USER_SYSTEM_FIXED,app-wide,This is not a person but a part of CaratFlow. It can't be changed and nobody can sign in with it.,"यह कोई व्यक्ति नहीं, CaratFlow का एक हिस्सा है। इसे बदला नहीं जा सकता और इससे कोई लॉग इन नहीं कर सकता।","આ કોઈ વ્યક્તિ નથી, CaratFlow નો એક ભાગ છે. તેને બદલી શકાતો નથી અને તેનાથી કોઈ લૉગ ઇન કરી શકતું નથી."
+VOID_UDHAAR_CREDIT,sales/bill,"After that the customer has ₹{{amount}} as credit. Don't hand it back here: use ""Pay back credit"".","इसके बाद ग्राहक का ₹{{amount}} जमा रहेगा। वह यहाँ वापस न दें: ""जमा वापस दें"" इस्तेमाल करें।","આ પછી ગ્રાહકનું ₹{{amount}} જમા રહેશે. તે અહીં પાછું ન આપો: ""જમા પાછું આપો"" વાપરો."
+VOID_UDHAAR_EVEN,sales/bill,After that the customer owes nothing.,इसके बाद ग्राहक पर कुछ बाकी नहीं रहेगा।,આ પછી ગ્રાહક પાસે કંઈ બાકી નહીં રહે.
+VOID_UDHAAR_OWES,sales/bill,After that the customer owes ₹{{amount}}.,इसके बाद ग्राहक पर ₹{{amount}} बाकी रहेगा।,આ પછી ગ્રાહક પાસે ₹{{amount}} બાકી રહેશે.
+VOID_UDHAAR_RECEIVED,sales/bill,"₹{{rest}} of this bill went on udhaar, and ₹{{received}} of it is paid. The bill goes off the account; the money received stays on it.","इस बिल के ₹{{rest}} उधार पर गए थे, और उनमें से ₹{{received}} चुका दिए गए हैं। बिल खाते से हट जाएगा; मिले हुए पैसे खाते में रहेंगे।","આ બિલના ₹{{rest}} ઉધાર પર ગયા હતા, અને તેમાંથી ₹{{received}} ચૂકવાઈ ગયા છે. બિલ ખાતામાંથી નીકળી જશે; મળેલા પૈસા ખાતામાં રહેશે."
+VOID_UDHAAR_REST,sales/bill,₹{{rest}} of this bill went on udhaar. It goes off the customer's account.,इस बिल के ₹{{rest}} उधार पर गए थे। वे ग्राहक के खाते से हट जाएँगे।,આ બિલના ₹{{rest}} ઉધાર પર ગયા હતા. તે ગ્રાહકના ખાતામાંથી નીકળી જશે.
+VOID_UDHAAR_UNKNOWN,sales/bill,Part of this bill went on udhaar. The account could not be read now; the void takes it off all the same.,इस बिल का एक हिस्सा उधार पर गया था। खाता अभी पढ़ा नहीं जा सका; बिल रद्द करने पर वह फिर भी हट जाएगा।,આ બિલનો એક ભાગ ઉધાર પર ગયો હતો. ખાતું હમણાં વાંચી શકાયું નહીં; બિલ રદ કરવાથી તે તોય નીકળી જશે.

@@ -12,6 +12,7 @@ import { Permission } from '../../../core/auth/permissions';
 import { SessionService } from '../../../core/auth/session.service';
 import { failureOf, serverErrorText } from '../../../core/data/api-failure';
 import { MessageService } from '../../../core/services/message.service';
+import { MsgEnPipe } from '../../../shared/pipes/msg-en.pipe';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { printNode } from '../../../shared/print-node';
 import { Account, AccountLine, UdhaarApi } from '../udhaar-api';
@@ -19,6 +20,8 @@ import { ACCOUNT_CUSTOMER, ACCOUNT_CUSTOMER_LAYOUT, ACCOUNT_LINES, CORRECT_FORM,
 import { balanceText, dec, docText, money } from '../udhaar-text';
 
 type Row = Record<string, unknown>;
+/** A text by its code: in the screen's language, or in English for the paper. */
+type Resolve = (code: string, params?: Record<string, unknown>) => string;
 
 /** Not Alt+M and Alt+H: they are the app's menu and home. */
 export const ACCOUNT_KEYS = { receive: 'Alt+J', payBack: 'Alt+K', opening: 'Alt+O', print: 'Ctrl+P', save: 'F9', reload: 'Alt+R' };
@@ -32,7 +35,7 @@ export const ACCOUNT_KEYS = { receive: 'Alt+J', payBack: 'Alt+K', opening: 'Alt+
  */
 @Component({
   selector: 'app-account',
-  imports: [CfBanner, CfForm, CfGrid, CfStatusBar, MatIcon, MsgPipe],
+  imports: [CfBanner, CfForm, CfGrid, CfStatusBar, MatIcon, MsgEnPipe, MsgPipe],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
@@ -78,7 +81,16 @@ export class AccountPage {
     return o ? this.text('OPENING_NOW', { balance: balanceText(dec(o.amount), this.text), since: formatDateOnly(o.owedSince ?? o.day), by: o.createdBy }) : '';
   });
 
-  readonly rows = computed<readonly Row[]>(() => (this.account()?.lines ?? []).map((l) => this.row(l)));
+  readonly rows = computed<readonly Row[]>(() => (this.account()?.lines ?? []).map((l) => this.row(l, this.text)));
+  /** The printed statement: the same rows in English, like every paper this app prints (D9). */
+  readonly printed = computed(() => {
+    const a = this.account();
+    return a && {
+      balance: balanceText(dec(a.balance), this.english),
+      rows: a.lines.map((l) => this.row(l, this.english)),
+      open: a.open.map((d) => this.openRow(d, this.english)),
+    };
+  });
   readonly view = computed(() => {
     const a = this.account();
     if (!a) return null;
@@ -87,7 +99,7 @@ export class AccountPage {
       name: a.name, code: a.partyCode, phone: a.phone, address: a.address, today: formatDateOnly(a.today),
       balance: balanceText(balance, this.text), owes: balance.compare(Decimal.ZERO) > 0, credit: balance.compare(Decimal.ZERO) < 0,
       limit: money(a.creditLimit),
-      open: a.open.map((d) => ({ id: d.id, doc: docText(d, this.text), branch: d.branchName, since: formatDateOnly(d.since), days: d.days, due: money(d.due) })),
+      open: a.open.map((d) => this.openRow(d, this.text)),
       samePhone: a.samePhone.map((s) => this.text('ACCOUNT_SAME_PHONE', {
         who: s.name ? `${s.name} (${s.partyCode})` : this.text('UDHAAR_OTHER_BRANCH_CUSTOMER'), balance: balanceText(dec(s.balance), this.text),
       })),
@@ -214,31 +226,37 @@ export class AccountPage {
     }
   }
 
-  private row(l: AccountLine): Row {
+  private row(l: AccountLine, text: Resolve): Row {
     const amount = dec(l.amount);
     const owed = amount.compare(Decimal.ZERO) > 0;
     const docOf = (id: number | null) => {
       const other = this.account()!.lines.find((x) => x.id === id);
-      return other ? docText(other, this.text) : '';
+      return other ? docText(other, text) : '';
     };
     return {
       id: l.id, day: l.day, branchName: l.branchName, createdBy: l.createdBy,
-      doc: [docText(l, this.text), l.mode && this.text(`PAY_MODE_${l.mode}`)].filter(Boolean).join(' · '),
+      doc: [docText(l, text), l.mode && text(`PAY_MODE_${l.mode}`)].filter(Boolean).join(' · '),
       owed: owed ? amount.toNumber() : null, paid: owed ? null : amount.abs().toNumber(),
-      balanceText: balanceText(dec(l.balance), this.text),
+      balanceText: balanceText(dec(l.balance), text),
       marks: [
-        l.correctsId && l.kind !== 'BILL_VOID' ? this.text('ACCOUNT_CORRECTS', { doc: docOf(l.correctsId) }) : null,
-        l.correctedById ? this.text(l.kind === 'BILL' ? 'ACCOUNT_CANCELLED' : 'ACCOUNT_CORRECTED', { doc: docOf(l.correctedById) }) : null,
-        l.owedSince ? this.text('ACCOUNT_OWED_SINCE', { day: formatDateOnly(l.owedSince) }) : null,
-        l.cashPart ? this.text('ACCOUNT_CASH_PART', { amount: money(l.cashPart) }) : null,
+        l.correctsId && l.kind !== 'BILL_VOID' ? text('ACCOUNT_CORRECTS', { doc: docOf(l.correctsId) }) : null,
+        l.correctedById ? text(l.kind === 'BILL' ? 'ACCOUNT_CANCELLED' : 'ACCOUNT_CORRECTED', { doc: docOf(l.correctedById) }) : null,
+        l.owedSince ? text('ACCOUNT_OWED_SINCE', { day: formatDateOnly(l.owedSince) }) : null,
+        l.cashPart ? text('ACCOUNT_CASH_PART', { amount: money(l.cashPart) }) : null,
         l.note,
       ].filter(Boolean).join(' · '),
     };
   }
 
+  private openRow(d: Account['open'][number], text: Resolve) {
+    return { id: d.id, doc: docText(d, text), branch: d.branchName, since: formatDateOnly(d.since), days: d.days, due: money(d.due) };
+  }
+
   readonly money = money;
   readonly dayText = (day: unknown): string => formatDateOnly(day as string);
   private readonly text = (code: string, params?: Record<string, unknown>): string => this.messages.resolve(code, params).text;
+
+  private readonly english: Resolve = (code, params) => this.messages.resolveEnglish(code, params);
 
   private failureText(error: unknown): string {
     const failure = failureOf(error);
