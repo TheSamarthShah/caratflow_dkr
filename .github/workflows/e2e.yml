@@ -5,7 +5,7 @@ name: Browser tests
 
 on:
   push:
-    branches: [main, 'e2e/**', ci-solid]
+    branches: [main, 'e2e/**']
   workflow_dispatch:
 
 permissions:
