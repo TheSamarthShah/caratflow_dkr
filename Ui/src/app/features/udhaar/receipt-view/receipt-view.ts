@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
@@ -13,6 +14,7 @@ import { failureOf, serverErrorText } from '../../../core/data/api-failure';
 import { istTime } from '../../../core/data/ist-time';
 import { newUuid } from '../../../core/data/uuid';
 import { MessageService } from '../../../core/services/message.service';
+import { MsgEnPipe } from '../../../shared/pipes/msg-en.pipe';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { printNode } from '../../../shared/print-node';
 import { amountInWords } from '../../sales/bill-print/amount-in-words';
@@ -27,14 +29,17 @@ export const RECEIPT_VIEW_KEYS = { print: 'Ctrl+P', correct: 'Alt+X', send: 'F9'
 
 /**
  * One receipt as stored (D24): what the shop gives the customer, printed on A5 with Ctrl+P. Everything on it, the balance
- * too, is what was true when it was written, so a print in a year says the same.
+ * too, is what was true when it was written, so a print in a year says the same. The paper is English in every language (D9).
+ *
+ * The server counts every print BEFORE it opens (migration 129): the first says "Original", later ones "Reprint, copy N", so an
+ * old receipt can't be handed out for new money. The browser's own print menu gives one line instead of the receipt.
  *
  * A receipt is never changed. Alt+X takes the whole one back with its exact opposite, which has its own number; only the
  * reason is asked. A bounced cheque is corrected the same way.
  */
 @Component({
   selector: 'app-receipt-view',
-  imports: [CfBanner, CfForm, CfStatusBar, MatIcon, MsgPipe, RouterLink],
+  imports: [CfBanner, CfForm, CfStatusBar, MatIcon, MsgEnPipe, MsgPipe, RouterLink],
   templateUrl: './receipt-view.html',
   styleUrl: './receipt-view.scss',
 })
@@ -59,6 +64,8 @@ export class ReceiptView {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly printing = signal(false);
+  /** The copy on the paper, only while it prints. */
+  readonly copy = signal<{ n: number; at: string; by: string } | null>(null);
   readonly busy = signal(false);
   readonly correcting = signal(false);
   /** A correction without an answer: F9 sends the same one again, with the same key. */
@@ -79,13 +86,13 @@ export class ReceiptView {
       line: r.direction === 'IN' ? 'RECEIPT_FROM' : 'RECEIPT_TO',
       correctsNo: r.correctsNo, correctedByNo: r.correctedByNo,
       amount: money(r.amount), words: amountInWords(moneyText(r.amount)), mode: `PAY_MODE_${r.mode}`, reference: r.reference, note: r.note,
-      parts: r.parts.map((p) => ({ id: p.entryId, doc: docText(p, this.text), since: formatDateOnly(p.since), amount: money(p.amount) })),
-      balance: balanceText(dec(r.balanceAfter), this.text), by: r.createdBy, at: istTime(r.createdAt),
+      parts: r.parts.map((p) => ({ id: p.entryId, doc: docText(p, this.english), since: formatDateOnly(p.since), amount: money(p.amount) })),
+      balance: balanceText(dec(r.balanceAfter), this.english), by: r.createdBy, at: istTime(r.createdAt),
     };
   });
 
   readonly statusKeys = computed(() => keyHints(this.registry.actions(),
-    this.correcting() ? ['sendCorrection', 'cancelCorrection'] : ['print', 'nextReceipt', 'account', ...(this.canCorrect() ? ['correct'] : [])]));
+    this.correcting() ? ['sendCorrection', 'cancelCorrection'] : [...(this.mayReceive ? ['print'] : []), 'nextReceipt', 'account', ...(this.canCorrect() ? ['correct'] : [])]));
 
   private receiptKey = newUuid();
   private request = 0;
@@ -96,7 +103,7 @@ export class ReceiptView {
     const destroyRef = inject(DestroyRef);
     const calm = computed(() => !this.correcting() && !this.busy());
     this.registry.register([
-      { id: 'print', label: 'BILL_PRINT', shortcut: this.keys.print, enabled: computed(() => !!this.receipt() && !this.printing()), run: () => this.print() },
+      { id: 'print', label: 'BILL_PRINT', shortcut: this.keys.print, enabled: computed(() => this.mayReceive && !!this.receipt() && !this.printing()), run: () => this.print() },
       { id: 'nextReceipt', label: 'RECEIPT_NEXT', shortcut: this.cfKeys.newRecord, enabled: computed(() => this.mayReceive && calm()),
         run: () => { void this.router.navigate(['/udhaar/receipt/new']); } },
       { id: 'account', label: 'ACCOUNT_TITLE', shortcut: this.keys.account, enabled: computed(() => !!this.receipt() && calm()),
@@ -107,7 +114,15 @@ export class ReceiptView {
       { id: 'cancelCorrection', label: 'BILL_BACK', shortcut: this.cfKeys.cancel,
         enabled: computed(() => this.correcting() && !this.busy() && !this.lost()), run: () => this.correcting.set(false) },
     ], { destroyRef });
-    destroyRef.onDestroy(() => this.request++);
+    // The browser's own print menu gives one line, never the receipt: that print would not be counted (styles.scss).
+    const body = inject(DOCUMENT).body;
+    body.classList.add('cf-bill-screen');
+    effect(() => body.style.setProperty('--cf-print-fallback', JSON.stringify(this.text('RECEIPT_PRINT_USE_BUTTON'))));
+    destroyRef.onDestroy(() => {
+      this.request++;
+      body.classList.remove('cf-bill-screen');
+      body.style.removeProperty('--cf-print-fallback');
+    });
     effect(() => {
       const id = Number(this.id());
       untracked(() => void this.load(id));
@@ -132,12 +147,29 @@ export class ReceiptView {
   }
 
   async print(): Promise<void> {
-    const paper = this.paper();
-    if (!paper || this.printing()) return;
+    const receipt = this.receipt();
+    if (!receipt || this.printing()) return;
+    const mine = this.request; // another receipt, or another page, makes it move
     this.printing.set(true);
+    this.error.set(null);
     try {
-      await printNode(paper.nativeElement);
+      const print = await this.api.print(receipt.id);
+      if (mine !== this.request) return; // never a dialog over another receipt; the copy stays counted
+      this.receipt.set(print.receipt); // as it is now: it may have been taken back meanwhile
+      this.copy.set({ n: print.copyNo, at: istTime(print.printedAt), by: print.printedBy });
+      // The paper needs its copy number before it is cloned for the printer: wait for Angular to draw it.
+      await new Promise<void>((drawn) => afterNextRender(() => drawn(), { injector: this.injector }));
+      try {
+        await printNode(this.paper()!.nativeElement);
+      } catch {
+        this.error.set(this.text('BILL_PRINT_FAILED', { n: print.copyNo }));
+      }
+    } catch (error) {
+      if (mine !== this.request) return;
+      // No answer: nothing was printed. The copy may be counted, then the next one says "Reprint": never the other way round.
+      this.error.set(failureOf(error).unknown ? this.text('BILL_PRINT_NO_ANSWER') : this.failureText(error));
     } finally {
+      this.copy.set(null);
       this.printing.set(false);
     }
   }
@@ -178,6 +210,8 @@ export class ReceiptView {
   }
 
   private readonly text = (code: string, params?: Record<string, unknown>): string => this.messages.resolve(code, params).text;
+
+  private readonly english = (code: string, params?: Record<string, unknown>): string => this.messages.resolveEnglish(code, params);
 
   private failureText(error: unknown): string {
     const failure = failureOf(error);

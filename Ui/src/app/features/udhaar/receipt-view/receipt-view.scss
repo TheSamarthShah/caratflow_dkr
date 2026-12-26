@@ -9,6 +9,8 @@
 .urec-address { white-space: pre-line; }
 .urec-meta { text-align: end; }
 .urec-title { font-size: 15px; font-weight: 700; text-transform: uppercase; }
+.urec-copy { display: inline-block; border: 2px solid currentColor; padding: 0 6px; text-transform: uppercase; }
+.urec-printed { margin: 6px 0 0; text-align: end; font-size: 11px; }
 .urec-band { border: 2px solid currentColor; padding: 2px 8px; font-weight: 700; text-align: center; }
 .urec-amount { display: flex; align-items: baseline; gap: 12px; strong { font-size: 20px; line-height: 28px; font-variant-numeric: tabular-nums; } }
 .urec-parts {

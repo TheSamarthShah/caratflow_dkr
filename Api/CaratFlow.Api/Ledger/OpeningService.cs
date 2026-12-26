@@ -27,8 +27,14 @@ public sealed class OpeningService(AccountService accounts, TransactionRunner tr
         else errors.Decimal("amount", request.Amount, 14, 2);
         if (request.Since is null) errors.Add(MessageCodes.FieldRequired, "since");
         else if (request.Since > today || request.Since < today.AddYears(-30)) errors.Add(MessageCodes.ValidationError, "since");
+        // An advance: how much of it was cash must be said, 0 included, because it counts for the cash limit (section 186).
+        if (request.Owes == false && request.Cash is null) errors.Add(MessageCodes.FieldRequired, "cash");
+        else if (request.Cash < 0 || (request.Owes == true && request.Cash > 0)) errors.Add(MessageCodes.ValidationError, "cash");
+        else if (request.Cash > request.Amount) errors.Add(MessageCodes.OpeningCashTooMuch, "cash", new { amount = request.Amount });
+        else errors.Decimal("cash", request.Cash, 14, 2);
         errors.MaxLength("note", note, 200);
         errors.ThrowIfAny();
+        var cash = request.Cash ?? 0m;
         var amount = request.Owes == true ? request.Amount!.Value : -request.Amount!.Value;
 
         await transactions.ExecuteAsync(async (scope, token) =>
@@ -39,13 +45,13 @@ public sealed class OpeningService(AccountService accounts, TransactionRunner tr
             var rows = (await AccountRepository.ReadOneAsync(partyId, withCash: false, scope.Connection, scope.Transaction, token)).Rows;
             if (rows.FirstOrDefault(r => r is { Kind: EntryKinds.Opening, CorrectsId: null } && rows.All(c => c.CorrectsId != r.Id)) is { } valid)
             {
-                if (valid.Amount == amount && valid.OwedSince == request.Since && valid.Note == note && valid.CreatedBy == context.UserId) return;
+                if (valid.Amount == amount && valid.CashPart == cash && valid.OwedSince == request.Since && valid.Note == note && valid.CreatedBy == context.UserId) return;
                 AppErrors.Conflict(MessageCodes.OpeningExists);
             }
             await AccountRepository.InsertAsync(new EntryRow
             {
                 PartyId = partyId, BranchId = context.BranchId, BusinessDay = today, Kind = EntryKinds.Opening, Amount = amount,
-                OwedSince = request.Since, Note = note,
+                OwedSince = request.Since, Note = note, CashPart = cash,
             }, scope, token);
         }, ct);
         return await accounts.GetAsync(partyId, ct);

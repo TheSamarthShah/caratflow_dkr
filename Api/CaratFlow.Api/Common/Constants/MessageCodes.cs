@@ -456,6 +456,8 @@ public static class MessageCodes
     public const string AccountCorrectionInvalid = "ACCOUNT_CORRECTION_INVALID";
     /// <summary>The customer has a valid opening balance: correct that one first (CFL04 → 409).</summary>
     public const string OpeningExists = "OPENING_EXISTS";
+    /// <summary>More cash than the opening advance itself (field <c>cash</c>, param <c>amount</c>).</summary>
+    public const string OpeningCashTooMuch = "OPENING_CASH_TOO_MUCH";
     /// <summary>A receipt and its account row differ, or it names what is no open debt of this customer (CFL05 → 409).</summary>
     public const string AccountReceiptMismatch = "ACCOUNT_RECEIPT_MISMATCH";
     /// <summary>The account moved meanwhile: over the limit, or more paid back than there is (backstop CFL06 → 409).</summary>

@@ -34,7 +34,7 @@ export const APP_MENU: readonly AppMenuGroup[] = [
       // Udhaar (D24).
       { label: 'RECEIPT_NEW', hint: 'MENU_RECEIPT_HINT', icon: 'payments', link: '/udhaar/receipt/new', permission: Permission.udhaarReceive },
       { label: 'ACCOUNT_TITLE', hint: 'MENU_ACCOUNT_HINT', icon: 'person', link: '/udhaar/account', permission: Permission.udhaarView },
-      { label: 'OWING_TITLE', hint: 'MENU_OWING_HINT', icon: 'account_balance', link: '/udhaar/owing', permission: Permission.udhaarList },
+      { label: 'OWING_TITLE', hint: 'MENU_OWING_CREDIT_HINT', icon: 'account_balance', link: '/udhaar/owing', permission: Permission.udhaarList },
     ],
   },
   {

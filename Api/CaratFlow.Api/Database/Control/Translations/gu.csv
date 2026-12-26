@@ -1224,3 +1224,17 @@ VOID_WARN_EARLIER_MONTH,,This bill is from an earlier month: its GST may already
 VOID_WARN_MORE_CASH,,More cash back (₹{{refunded}}) than was paid in cash (₹{{paid}}).,,કેશમાં ચૂકવેલા (₹{{paid}}) કરતાં વધારે કેશ પાછી (₹{{refunded}}).
 WEIGHT_MISMATCH,,The server calculates {{expected}}. Reload the screen and try again.,,સર્વરની ગણતરી પ્રમાણે {{expected}} છે. સ્ક્રીન ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.
 view,,View,,જુઓ
+OPENING_CASH,,"Of that, in cash",,એમાંથી કૅશ
+OPENING_CASH_HINT,,Type 0 if none of it was cash. It counts for the cash limit of the bill that uses the advance.,,"કૅશ કંઈ ન હોય તો 0 લખો. જે બિલમાં આ એડવાન્સ વપરાશે, તેની કૅશ મર્યાદામાં એ ગણાશે."
+ACCOUNT_CASH_PART,,₹{{amount}} of it in cash,,એમાંથી ₹{{amount}} કૅશ
+OWING_SHOW,,Show,,બતાવો
+OWING_SHOW_OWES,,Customers who owe,,જેમની પાસે ઉધાર બાકી છે
+OWING_SHOW_CREDIT,,Customers with credit,,જેમના પૈસા દુકાનમાં જમા છે
+OWING_AT_LEAST_DAYS,,For at least (days),,ઓછામાં ઓછા (દિવસ) થી
+OWING_CREDIT,,Credit,,જમા
+OWING_CREDIT_SUM,,Credit on {{day}}: ₹{{total}}. Customers: {{customers}},,{{day}} ના રોજ જમા: ₹{{total}}. ગ્રાહકો: {{customers}}
+OWING_CREDIT_EMPTY,,No customer has credit.,,કોઈ ગ્રાહકના પૈસા જમા નથી.
+MENU_OWING_CREDIT_HINT,,"Customers who owe money or have credit, oldest first",,"જે ગ્રાહકોનું બાકી છે કે જમા છે, સૌથી જૂનું પહેલાં"
+RECEIPT_TIMES_PRINTED,,Times printed: {{n}},,કેટલી વાર પ્રિન્ટ થઈ: {{n}}
+RECEIPT_PRINT_USE_BUTTON,,"To print this receipt, press Print on the page (Ctrl+P).",,આ રસીદ પ્રિન્ટ કરવા પેજ પર પ્રિન્ટ દબાવો (Ctrl+P).
+OPENING_CASH_TOO_MUCH,,The cash can't be more than the advance of ₹{{amount}}.,,કૅશ ₹{{amount}} ના એડવાન્સથી વધારે ન હોઈ શકે.

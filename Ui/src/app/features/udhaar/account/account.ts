@@ -198,7 +198,7 @@ export class AccountPage {
     this.openingMessages.set([]);
     try {
       const account = this.opening() === 'correct' ? await this.api.correctOpening(id, note!)
-        : await this.api.saveOpening(id, { owes: v['side'] === 'OWES', amount: dec(v['amount']).toString(2), since: String(v['since']), note });
+        : await this.api.saveOpening(id, { owes: v['side'] === 'OWES', amount: dec(v['amount']).toString(2), since: String(v['since']), note, cash: v['side'] === 'ADVANCE' ? dec(v['cash']).toString(2) : null });
       this.account.set(account);
       this.opening.set(null);
       afterNextRender(() => this.grid()?.focusFirst(), { injector: this.injector });
@@ -230,6 +230,7 @@ export class AccountPage {
         l.correctsId && l.kind !== 'BILL_VOID' ? this.text('ACCOUNT_CORRECTS', { doc: docOf(l.correctsId) }) : null,
         l.correctedById ? this.text(l.kind === 'BILL' ? 'ACCOUNT_CANCELLED' : 'ACCOUNT_CORRECTED', { doc: docOf(l.correctedById) }) : null,
         l.owedSince ? this.text('ACCOUNT_OWED_SINCE', { day: formatDateOnly(l.owedSince) }) : null,
+        l.cashPart ? this.text('ACCOUNT_CASH_PART', { amount: money(l.cashPart) }) : null,
         l.note,
       ].filter(Boolean).join(' · '),
     };

@@ -34,6 +34,8 @@ export interface AccountLine {
   note: string | null;
   createdAt: string;
   createdBy: string;
+  /** An opening advance: how much of it came in cash. */
+  cashPart: number;
 }
 
 /** `id`: the account row, which is what a receipt names. */
@@ -90,10 +92,15 @@ export interface Receipt {
   seller: InvoiceSeller;
   createdAt: string;
   createdBy: string;
+  /** How often its print was opened. */
+  copies: number;
 }
+/** `copyNo` 1 is the original; later ones are reprints, and the paper says so. */
+export interface ReceiptPrint { copyNo: number; printedAt: string; printedBy: string; receipt: Receipt }
 /** `different`: this key was saved before with other content, and `receipt` is that one. */
 export interface ReceiptAnswer { receipt: Receipt; alreadySaved: boolean; different: boolean }
 
+/** `owes`: in the list of credits, what the shop holds for the customer. Always above 0. */
 export interface OwingRow {
   partyId: number; partyCode: string; name: string; phone: string | null; owes: number; since: string; days: number; lastPaid: string | null;
 }
@@ -117,7 +124,7 @@ export class UdhaarApi {
   }
 
   /** Sent again after a lost answer it answers the account as it is: there is one opening balance per customer. */
-  saveOpening(partyId: number, body: { owes: boolean; amount: string; since: string; note: string | null }): Promise<Account> {
+  saveOpening(partyId: number, body: { owes: boolean; amount: string; since: string; note: string | null; cash: string | null }): Promise<Account> {
     return this.data(this.http.post<ApiResponse<Account>>(`${this.accounts}/${partyId}/opening`, body, this.options()));
   }
 
@@ -125,7 +132,7 @@ export class UdhaarApi {
     return this.data(this.http.post<ApiResponse<Account>>(`${this.accounts}/${partyId}/opening/correct`, { note }, this.options()));
   }
 
-  owing(body: { text: string | null; minDays: number | null; page: { index: number; size: number } }): Promise<OwingAnswer> {
+  owing(body: { credit: boolean; text: string | null; minDays: number | null; page: { index: number; size: number } }): Promise<OwingAnswer> {
     return this.data(this.http.post<ApiResponse<OwingAnswer>>(`${this.accounts}/owing`, body, this.options()));
   }
 
@@ -140,6 +147,11 @@ export class UdhaarApi {
 
   correct(id: number, body: { receiptKey: string; note: string }): Promise<ReceiptAnswer> {
     return this.data(this.http.post<ApiResponse<ReceiptAnswer>>(`${this.receipts}/${id}/correct`, body, this.options()));
+  }
+
+  /** Counts one more copy each time: never sent again by itself. */
+  print(id: number): Promise<ReceiptPrint> {
+    return this.data(this.http.post<ApiResponse<ReceiptPrint>>(`${this.receipts}/${id}/print`, {}, this.options()));
   }
 
   receipt(id: number): Promise<Receipt> {

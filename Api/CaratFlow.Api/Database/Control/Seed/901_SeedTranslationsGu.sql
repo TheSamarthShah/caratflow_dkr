@@ -1235,7 +1235,21 @@ FROM (VALUES
     ('VOID_WARN_EARLIER_MONTH', NULL, 'આ બિલ પાછલા મહિનાનું છે: તેનો GST કદાચ ભરાઈ ગયો છે. તમારા CA ને પૂછો.'),
     ('VOID_WARN_MORE_CASH', NULL, 'કેશમાં ચૂકવેલા (₹{{paid}}) કરતાં વધારે કેશ પાછી (₹{{refunded}}).'),
     ('WEIGHT_MISMATCH', NULL, 'સર્વરની ગણતરી પ્રમાણે {{expected}} છે. સ્ક્રીન ફરી લોડ કરો અને ફરી પ્રયત્ન કરો.'),
-    ('view', NULL, 'જુઓ')
+    ('view', NULL, 'જુઓ'),
+    ('OPENING_CASH', NULL, 'એમાંથી કૅશ'),
+    ('OPENING_CASH_HINT', NULL, 'કૅશ કંઈ ન હોય તો 0 લખો. જે બિલમાં આ એડવાન્સ વપરાશે, તેની કૅશ મર્યાદામાં એ ગણાશે.'),
+    ('ACCOUNT_CASH_PART', NULL, 'એમાંથી ₹{{amount}} કૅશ'),
+    ('OWING_SHOW', NULL, 'બતાવો'),
+    ('OWING_SHOW_OWES', NULL, 'જેમની પાસે ઉધાર બાકી છે'),
+    ('OWING_SHOW_CREDIT', NULL, 'જેમના પૈસા દુકાનમાં જમા છે'),
+    ('OWING_AT_LEAST_DAYS', NULL, 'ઓછામાં ઓછા (દિવસ) થી'),
+    ('OWING_CREDIT', NULL, 'જમા'),
+    ('OWING_CREDIT_SUM', NULL, '{{day}} ના રોજ જમા: ₹{{total}}. ગ્રાહકો: {{customers}}'),
+    ('OWING_CREDIT_EMPTY', NULL, 'કોઈ ગ્રાહકના પૈસા જમા નથી.'),
+    ('MENU_OWING_CREDIT_HINT', NULL, 'જે ગ્રાહકોનું બાકી છે કે જમા છે, સૌથી જૂનું પહેલાં'),
+    ('RECEIPT_TIMES_PRINTED', NULL, 'કેટલી વાર પ્રિન્ટ થઈ: {{n}}'),
+    ('RECEIPT_PRINT_USE_BUTTON', NULL, 'આ રસીદ પ્રિન્ટ કરવા પેજ પર પ્રિન્ટ દબાવો (Ctrl+P).'),
+    ('OPENING_CASH_TOO_MUCH', NULL, 'કૅશ ₹{{amount}} ના એડવાન્સથી વધારે ન હોઈ શકે.')
 ) AS v(code, title, text)
 JOIN core.app_messages m ON m.code = v.code
 ON CONFLICT (message_code, lang_code) DO UPDATE

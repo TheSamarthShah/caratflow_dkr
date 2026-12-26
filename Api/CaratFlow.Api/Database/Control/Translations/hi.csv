@@ -1224,3 +1224,17 @@ VOID_WARN_EARLIER_MONTH,,This bill is from an earlier month: its GST may already
 VOID_WARN_MORE_CASH,,More cash back (₹{{refunded}}) than was paid in cash (₹{{paid}}).,,कैश में दिए गए (₹{{paid}}) से ज़्यादा कैश वापस (₹{{refunded}})।
 WEIGHT_MISMATCH,,The server calculates {{expected}}. Reload the screen and try again.,,सर्वर के हिसाब से {{expected}} है। स्क्रीन फिर से लोड करें और फिर से कोशिश करें।
 view,,View,,देखें
+OPENING_CASH,,"Of that, in cash",,इसमें से कैश
+OPENING_CASH_HINT,,Type 0 if none of it was cash. It counts for the cash limit of the bill that uses the advance.,,"कैश कुछ नहीं था तो 0 लिखें। जिस बिल में यह एडवांस लगेगा, उसकी कैश सीमा में यह गिना जाएगा।"
+ACCOUNT_CASH_PART,,₹{{amount}} of it in cash,,इसमें से ₹{{amount}} कैश
+OWING_SHOW,,Show,,दिखाएँ
+OWING_SHOW_OWES,,Customers who owe,,जिन पर उधार बाकी है
+OWING_SHOW_CREDIT,,Customers with credit,,जिनका पैसा दुकान में जमा है
+OWING_AT_LEAST_DAYS,,For at least (days),,कम से कम (दिन) से
+OWING_CREDIT,,Credit,,जमा
+OWING_CREDIT_SUM,,Credit on {{day}}: ₹{{total}}. Customers: {{customers}},,{{day}} को जमा: ₹{{total}}। ग्राहक: {{customers}}
+OWING_CREDIT_EMPTY,,No customer has credit.,,किसी ग्राहक का पैसा जमा नहीं है।
+MENU_OWING_CREDIT_HINT,,"Customers who owe money or have credit, oldest first",,"जिन ग्राहकों पर बाकी है या जिनका जमा है, सबसे पुराना पहले"
+RECEIPT_TIMES_PRINTED,,Times printed: {{n}},,कितनी बार प्रिंट हुई: {{n}}
+RECEIPT_PRINT_USE_BUTTON,,"To print this receipt, press Print on the page (Ctrl+P).",,यह रसीद प्रिंट करने के लिए पेज पर प्रिंट दबाएँ (Ctrl+P)।
+OPENING_CASH_TOO_MUCH,,The cash can't be more than the advance of ₹{{amount}}.,,कैश ₹{{amount}} के एडवांस से ज़्यादा नहीं हो सकता।

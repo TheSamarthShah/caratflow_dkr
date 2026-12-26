@@ -12,7 +12,7 @@ import { failureOf, serverErrorText } from '../../../core/data/api-failure';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { OwingAnswer, UdhaarApi } from '../udhaar-api';
-import { OWING_FILTER_LAYOUT, OWING_FILTERS, OWING_GRID } from '../udhaar.defs';
+import { CREDIT_GRID, OWING_FILTER_LAYOUT, OWING_FILTERS, OWING_GRID } from '../udhaar.defs';
 import { money } from '../udhaar-text';
 import { OwingState } from './owing.state';
 
@@ -20,7 +20,7 @@ type Row = Record<string, unknown>;
 const FIRST_PAGE: GridQuery = { sort: [], filters: {}, match: 'all', page: { index: 0, size: 50 } };
 
 /**
- * Everyone who owes the shop money, oldest debt first (D24): for OWNER, ADMIN, MANAGER and AUDITOR, because it is the shop's
+ * Everyone who owes the shop money, or whose credit the shop holds, oldest first (D24): for OWNER, ADMIN, MANAGER and AUDITOR, because it is the shop's
  * whole customer list with phone numbers. Enter opens the account; the list keeps its place for the way back.
  */
 @Component({
@@ -41,7 +41,6 @@ export class Owing {
 
   readonly filterEntity = OWING_FILTERS;
   readonly filterLayout = OWING_FILTER_LAYOUT;
-  readonly def = OWING_GRID;
 
   private readonly saved = this.state.restore();
   readonly filterInitial = signal<Row>(this.saved?.filters ?? {});
@@ -49,6 +48,9 @@ export class Owing {
   readonly applied = signal<Row>(this.saved?.filters ?? {});
   readonly query = signal<GridQuery>(this.saved?.query ?? FIRST_PAGE);
   readonly answer = signal<OwingAnswer | null>(null);
+  /** Which list the answer on the screen is, so its headings never change before its rows do. */
+  readonly credit = signal(this.saved?.filters['side'] === 'CREDIT');
+  readonly def = computed(() => (this.credit() ? CREDIT_GRID : OWING_GRID));
   readonly rows = computed<readonly Row[]>(() => (this.answer()?.rows ?? []).map((r) => ({ ...r })));
   readonly sum = computed(() => {
     const a = this.answer();
@@ -117,10 +119,12 @@ export class Owing {
     this.loading.set(true);
     try {
       const text = typeof filters['text'] === 'string' && filters['text'].trim() ? filters['text'].trim() : null;
+      const credit = filters['side'] === 'CREDIT';
       const answer = await this.api.owing({
-        text, minDays: (filters['minDays'] as number | null | undefined) ?? null, page: { index: query.page?.index ?? 0, size: query.page?.size ?? 50 },
+        credit, text, minDays: (filters['minDays'] as number | null | undefined) ?? null, page: { index: query.page?.index ?? 0, size: query.page?.size ?? 50 },
       });
       if (mine !== this.request) return;
+      this.credit.set(credit);
       this.answer.set(answer);
       this.error.set(null);
       const id = this.reselect;

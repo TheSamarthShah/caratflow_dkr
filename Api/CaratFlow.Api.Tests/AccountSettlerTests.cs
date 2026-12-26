@@ -136,4 +136,29 @@ public sealed class AccountSettlerTests
     public void One_bill_stays_below_the_limit(decimal before, decimal after, bool refused) =>
         Assert.Equal(refused ? MessageCodes.CashBillLimitReached : null,
             CashLimitCheck.OneBill(before, after, "MAIN/2627/000001", new BillComplianceSettings())?.MessageCode);
+
+    [Fact]
+    public void The_cash_part_of_an_opening_advance_pays_first_and_counts_as_cash()
+    {
+        Add(EntryKinds.Opening, -50000m, 1, since: Dec(1));
+        _rows[0].CashPart = 30000m;
+        var a = Bill(20000m, 10);
+        var b = Bill(40000m, 11);
+        Assert.Equal((20000m, 10000m, 10000m), (Cash(a), Cash(b), Due(b)));
+    }
+
+    [Fact]
+    public void Credit_is_as_old_as_the_row_that_began_it()
+    {
+        Assert.Null(AccountSettler.CreditSince(_rows));
+        Receipt(1000m, 2);
+        Receipt(1000m, 5);
+        Assert.Equal(Dec(2), AccountSettler.CreditSince(_rows));
+        Bill(2000m, 6);
+        Assert.Null(AccountSettler.CreditSince(_rows)); // used up
+        var wrong = Receipt(300m, 7);
+        TakeBack(wrong, 8);
+        Receipt(400m, 9);
+        Assert.Equal(Dec(9), AccountSettler.CreditSince(_rows)); // the one taken back never counted
+    }
 }

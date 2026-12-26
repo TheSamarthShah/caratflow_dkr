@@ -751,7 +751,7 @@ In `SummaryJob.WriteAsync`, between storing the summary and creating the message
 - A void is dated by the database's clock, which the tests can't move: around midnight only bills are tested.
 - Texts are English until the languages branch is merged; the message is written in English (`SummaryMessageText.Language`).
 
-## D24 in detail: udhaar, the customer's account (migration 124)
+## D24 in detail: udhaar, the customer's account (migrations 124, 129)
 
 A known customer pays part of a bill now and the rest later, and the shop always knows who owes what. Rupees only. Code: `Ledger/`, `Sales/Billing/CashLimitCheck.cs`; schema `ledger`; screens `features/udhaar` and the bill.
 
@@ -792,6 +792,7 @@ A known customer pays part of a bill now and the rest later, and the shop always
 - The date is always today. A bounced cheque is a correction of its receipt.
 - Only the branch that wrote a receipt corrects it: the money went into that drawer.
 - **A typed address** for which the role has no right (`/udhaar/owing` for a cashier) shows "This page doesn't exist" and asks the server for nothing (`permitted`, a `canMatch` guard on every `/udhaar` route). The API answers 403 all the same.
+- **Prints are counted** (`ledger.receipt_print`, migration 129), as a bill's: the server counts the copy BEFORE the dialog opens. The first paper says "Original", later ones "Reprint, copy N", when and by whom, so an old receipt can't pass as the receipt for new money. The database sets number, user and time itself and queues two counters on the customer's row. A lost answer prints nothing; the copy may be counted, so the next one says "Reprint", never the other way round. The browser's own print menu gives one line instead of the receipt. Only who may take money may print (AUDITOR sees how often it was printed). The paper is English (D9).
 - The paper (A5): more than 6 bills stand in two columns, and the balance, number and signatures stay together, so a signature is never alone on a second page.
 
 ### Cash limit (section 186)
@@ -806,7 +807,7 @@ One shared check, `CashLimitCheck`: cash stays below ₹2,00,000 per person and 
 **Assumptions for the CA:**
 1. One transaction is one bill, and an opening balance is one transaction.
 2. When a bill is voided, cash received for it counts for the bill it pays next.
-3. How an opening ADVANCE was paid is not known, so it counts as **no cash**. A shop that took such an advance in cash must watch the limit itself.
+3. An opening ADVANCE: the owner enters how much of it was cash (`account_entry.cash_part`, required, 0 included). That part counts for the bill that uses the advance, and it is used first, so a mixed advance never hides cash. Advances entered before migration 129 count as no cash.
 4. Taking an advance in cash and paying credit back in cash are allowed (other limits may apply to advances and repayments).
 5. One branch may take money for a bill of a branch with another GSTIN.
 
@@ -828,7 +829,7 @@ Bill ₹1,00,000, paid ₹40,000, on udhaar ₹60,000, unless the row says other
 | Receipt and void at the same moment | 40,000 | receipt first: it becomes credit; void first: a receipt naming the bill is refused |
 
 ### Opening balances
-One valid row per customer, by OWNER or ADMIN: what they owe or their advance, since when, a note. A wrong one is taken back by its opposite, with a reason, and entered again. It may be above the limit, because the debt exists.
+One valid row per customer, by OWNER or ADMIN: what they owe or their advance (and how much of it was cash), since when, a note. A wrong one is taken back by its opposite, with a reason, and entered again. It may be above the limit, because the debt exists.
 
 ### Every place that counts money
 | Place | What changed |
@@ -845,12 +846,13 @@ One valid row per customer, by OWNER or ADMIN: what they owe or their advance, s
 **Hidden cash (D21).** While cash is hidden from a cashier, the CASH receipts are left out too, and no total over the modes is sent or shown: total minus UPI and card would be the cash. "On udhaar" stays: net payable is hidden, so it gives nothing away. The closing screen names only how MANY cash receipts came later.
 
 ### Rights
-Table in D14. **An account is one customer's across all branches** (a deliberate exception to D2, else the limit would hold per branch only): every branch sees day, number, branch name and amount of all its rows. Another branch's bill or receipt can't be opened, and a customer that belongs to one branch is seen only there. The list of ALL who owe, with phones, is its own permission without CASHIER; a cashier sees the one customer they looked up.
+Table in D14. **An account is one customer's across all branches** (a deliberate exception to D2, else the limit would hold per branch only): every branch sees day, number, branch name and amount of all its rows. Another branch's bill or receipt can't be opened, and a customer that belongs to one branch is seen only there. The list of ALL who owe, or have credit (a filter of the same page, oldest first), with phones, is its own permission without CASHIER; a cashier sees the one customer they looked up.
 
 ### What a dishonest cashier could still do
 | Trick | What makes it visible |
 |---|---|
 | **Take cash and write no receipt** | Nothing in the software: the drawer balances, because CaratFlow never heard of the money. The debt stays, so it shows when the customer hears their balance: on the next bill, receipt or printed account, or when the owner calls the oldest debts in "Who owes". What helps: a sign at the counter, **"No printed receipt, not paid"**, somebody other than the cashier calling about old debts, and printed accounts for customers |
+| **Hand out an old receipt, printed again, for new money** | The paper says "Reprint, copy N" with today's time and the name; the receipt's page shows how often it was printed |
 | Write a smaller amount than was taken | The printed receipt shows amount and balance. The same calls |
 | Cover it with the next customer's money (lapping) | Debts that stay old although the customer "has paid"; the receipt's name and number |
 | Give udhaar to friends | Only up to the limit, which a cashier can't change; new udhaar in the evening summary |
@@ -880,7 +882,6 @@ Measured through the endpoints as `caratflow_app` (Release build, PostgreSQL 18 
 - **A previous API version on the new schema**: its void of a bill with a balance is refused (`CFV07`), never half done. Its day count knows no receipts and stores 0 for them, so the next closing shows that cash as late. Close the day with the new version.
 
 ### Known limits
-- No list of customers who have CREDIT; it shows on the customer's account.
 - No message to a customer about their debt, and no interest.
 - Texts are English until the languages branch is merged.
 

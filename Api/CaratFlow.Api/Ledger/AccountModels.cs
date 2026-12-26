@@ -35,6 +35,8 @@ public sealed class EntryRow
     public string? DocNo { get; set; }
     /// <summary>A receipt's payment mode.</summary>
     public string? Mode { get; set; }
+    /// <summary>An opening ADVANCE: how much of it the shop took in cash (migration 129). 0 on every other row.</summary>
+    public decimal CashPart { get; set; }
     /// <summary>BILL: cash paid at the counter when it was posted. 0 where the reader did not ask for it.</summary>
     public decimal CounterCash { get; set; }
 
@@ -77,12 +79,13 @@ public sealed record AccountDto(
     IReadOnlyList<AccountLine> Lines, IReadOnlyList<OpenDebt> Open, IReadOnlyList<SamePhoneParty> SamePhone);
 
 /// <param name="Balance">The running balance after this row.</param>
+/// <param name="CashPart">An opening advance: how much of it came in cash. 0 on every other row.</param>
 /// <param name="InvoiceId">Only of the signed-in branch: another branch's bill can't be opened (D2).</param>
 /// <param name="ReceiptId">Only of the signed-in branch, as <paramref name="InvoiceId"/>.</param>
 public sealed record AccountLine(
     long Id, DateOnly Day, string Kind, string? DocNo, string? Mode, string BranchName, decimal Amount, decimal Balance,
     long? InvoiceId, long? ReceiptId, long? CorrectsId, long? CorrectedById, DateOnly? OwedSince, string? Note,
-    DateTimeOffset CreatedAt, string CreatedBy);
+    DateTimeOffset CreatedAt, string CreatedBy, decimal CashPart);
 
 /// <param name="Id">The account row: what a receipt names.</param>
 public sealed record OpenDebt(long Id, string Kind, string? DocNo, string BranchName, DateOnly Since, int Days, decimal Amount, decimal Due);

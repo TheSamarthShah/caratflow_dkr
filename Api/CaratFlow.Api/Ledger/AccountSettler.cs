@@ -35,20 +35,44 @@ public static class AccountSettler
                 continue;
             }
 
-            // The mode of an opening advance is not known, so it counts as no cash (D24, a question for the CA).
-            var received = new Money(row.Kind == EntryKinds.Receipt && row.Mode == Sales.Billing.PaymentModes.Cash) { Left = -row.Amount };
+            // A receipt has one mode. An opening advance may be part cash: that part pays first, so it can't escape section 186
+            // by "using the other money" (D24, a question for the CA).
+            var allCash = row.Kind == EntryKinds.Receipt && row.Mode == Sales.Billing.PaymentModes.Cash;
+            Money[] received = row.CashPart > 0
+                ? [new Money(isCash: true) { Left = row.CashPart }, new Money(isCash: false) { Left = -row.Amount - row.CashPart }]
+                : [new Money(allCash) { Left = -row.Amount }];
             if (row.ReceiptId is { } receipt)
             {
                 foreach (var part in namedBy[receipt])
-                    debts.Find(d => d.Row.Id == part.EntryId)?.Pay(received, part.Amount); // a bill voided since: on account
+                    debts.Find(d => d.Row.Id == part.EntryId)?.Pay(received[0], part.Amount); // a bill voided since: on account
             }
-            foreach (var debt in debts.Where(d => d.Due > 0).OrderBy(d => d.Row.Since).ThenBy(d => d.Row.Id))
-                debt.Pay(received, received.Left);
-            if (received.Left > 0) credit.Add(received);
+            foreach (var money in received)
+            {
+                foreach (var debt in debts.Where(d => d.Due > 0).OrderBy(d => d.Row.Since).ThenBy(d => d.Row.Id))
+                    debt.Pay(money, money.Left);
+                if (money.Left > 0) credit.Add(money);
+            }
         }
 
         return new AccountState(rows.Sum(r => r.Amount),
             debts.OrderBy(d => d.Row.Since).ThenBy(d => d.Row.Id).Select(d => new DebtState(d.Row, d.Due, d.Cash)).ToList());
+    }
+
+    /// <summary>
+    /// Since when the customer has had credit without a break: the day of the row that took the balance below 0 for the last time.
+    /// Rows that were taken back count as never written, as above. Null: there is no credit.
+    /// </summary>
+    public static DateOnly? CreditSince(IReadOnlyCollection<EntryRow> rows)
+    {
+        var takenBack = rows.Where(r => r.CorrectsId is not null).Select(r => r.CorrectsId!.Value).ToHashSet();
+        var balance = 0m;
+        DateOnly? since = null;
+        foreach (var row in rows.Where(r => r.CorrectsId is null && !takenBack.Contains(r.Id)).OrderBy(r => r.Id))
+        {
+            balance += row.Amount;
+            since = balance >= 0 ? null : since ?? row.Since;
+        }
+        return since;
     }
 
     private sealed class Money(bool isCash)

@@ -118,6 +118,26 @@ public sealed partial class UdhaarTests
         Assert.Equal(0, (int)(await OwingAsync(new { text = code, minDays = 168 }, manager))["customers"]!);
     }
 
+    /// <summary>The other side: credit the shop holds, the oldest first, and nobody who owes.</summary>
+    [Fact]
+    public async Task Customers_with_credit_have_their_own_list()
+    {
+        var admin = await SignInAsync(RoleLogins.Admin, _branch);
+        var owing = await CustomerAsync(0m);
+        await DataAsync(await OpeningAsync(owing, 7000m, admin));
+        var old = await CustomerAsync(0m);
+        await DataAsync(await OpeningAsync(old, 5000m, admin, owes: false, since: "2027-01-31"));
+        var recent = await CustomerAsync(0m);
+        await DataAsync(await ReceiveAsync(recent, 900m, keep: true));
+        await DataAsync(await PayBackAsync(recent, 200m, await SignInAsync(RoleLogins.Manager, _branch), "CASH"));
+
+        var manager = await SignInAsync(RoleLogins.Manager, _branch);
+        var rows = (await OwingAsync(new { credit = true, page = new { index = 0, size = 500 } }, manager))["rows"]!.AsArray();
+        long[] ours = [owing, old, recent];
+        Assert.Equal([(old, 5000m, "2027-01-31"), (recent, 700m, "2027-06-14")],
+            rows.Where(r => ours.Contains((long)r!["partyId"]!)).Select(r => ((long)r!["partyId"]!, (decimal)r["owes"]!, (string)r["since"]!)));
+    }
+
     /// <summary>Another branch's own customer is in nobody else's list (D2).</summary>
     [Fact]
     public async Task Who_owes_leaves_out_another_branchs_own_customers()

@@ -99,7 +99,7 @@ public sealed class AccountService(PartyRepository parties, IClientDb db, IClien
             var ours = r.BranchId == context.BranchId;
             return new AccountLine(r.Id, r.BusinessDay, r.Kind, r.DocNo, r.Mode, r.BranchName, r.Amount, balance,
                 ours ? r.InvoiceId : null, ours ? r.ReceiptId : null, r.CorrectsId,
-                correctedBy.TryGetValue(r.Id, out var by) ? by : null, r.OwedSince, r.Note, r.CreatedAt, r.CreatedBy);
+                correctedBy.TryGetValue(r.Id, out var by) ? by : null, r.OwedSince, r.Note, r.CreatedAt, r.CreatedBy, r.CashPart);
         }).ToList();
 
         return new AccountDto(party.Id, party.PartyCode, party.Name, party.Phone, party.Address, party.CreditLimitInr, state.Balance, today,

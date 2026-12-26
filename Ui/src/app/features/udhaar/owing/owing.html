@@ -17,11 +17,11 @@
     </div>
   </section>
   @if (error(); as text) { <cf-banner kind="error" data-cf-field="owing.error">{{ text }}</cf-banner> }
-  @if (sum(); as s) { <p class="uowing-sum" data-cf-field="owing.sum" aria-live="polite">{{ 'OWING_SUM' | msg: s }}</p> }
+  @if (sum(); as s) { <p class="uowing-sum" data-cf-field="owing.sum" aria-live="polite">{{ (credit() ? 'OWING_CREDIT_SUM' : 'OWING_SUM') | msg: s }}</p> }
   <section class="cf-panel uowing-grid" data-cf-part="owing">
-    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="answer()?.customers ?? 0" [loading]="loading()" [(query)]="query"
+    <cf-grid #grid [def]="def()" mode="Detail" [rows]="rows()" [total]="answer()?.customers ?? 0" [loading]="loading()" [(query)]="query"
       (rowActivated)="open($event)" (exitStart)="filters.focusLast()" />
-    @if (!loading() && !rows().length && !error()) { <p class="uowing-hint">{{ 'OWING_EMPTY' | msg }}</p> }
+    @if (!loading() && !rows().length && !error()) { <p class="uowing-hint">{{ (credit() ? 'OWING_CREDIT_EMPTY' : 'OWING_EMPTY') | msg }}</p> }
   </section>
 </div>
 

@@ -18,7 +18,7 @@ import { UDHAAR_ROUTES } from './udhaar.routes';
 
 const line = (id: number, over: Partial<AccountLine>): AccountLine => ({
   id, day: '2026-12-01', kind: 'BILL', docNo: `MAIN/2627/00000${id}`, mode: null, branchName: 'Main', amount: 60000, balance: 60000, invoiceId: null,
-  receiptId: null, correctsId: null, correctedById: null, owedSince: null, note: null, createdAt: '2026-12-01T06:00:00Z', createdBy: 'Ravi', ...over,
+  receiptId: null, correctsId: null, correctedById: null, owedSince: null, note: null, createdAt: '2026-12-01T06:00:00Z', createdBy: 'Ravi', cashPart: 0, ...over,
 });
 const ACCOUNT: Account = {
   partyId: 5, partyCode: 'P001', name: 'Meena Shah', phone: '9876543210', address: null, creditLimit: 100000, balance: 35000, today: '2026-12-25',
@@ -30,11 +30,11 @@ const RECEIPT: Receipt = {
   partyPhone: '9876543210', mode: 'CASH', amount: 25000, reference: null, note: null, correctsId: null, correctsNo: null, correctedById: null,
   correctedByNo: null, balanceAfter: 35000, parts: [{ entryId: 1, kind: 'BILL', docNo: 'MAIN/2627/000001', since: '2026-12-01', amount: 25000 }],
   seller: { name: 'Shree Jewellers', legalName: null, address: '1 MG Road', phone: null, stateCode: '24', gstin: null, bisNo: null },
-  createdAt: '2026-12-25T06:30:00Z', createdBy: 'Ravi',
+  createdAt: '2026-12-25T06:30:00Z', createdBy: 'Ravi', copies: 0,
 };
 const LOST = { success: false, data: null, traceId: 't', timestamp: '', status: 0, messages: [] };
 
-const api = { account: vi.fn(), saveOpening: vi.fn(), correctOpening: vi.fn(), receipt: vi.fn(), correct: vi.fn(), owing: vi.fn() };
+const api = { account: vi.fn(), saveOpening: vi.fn(), correctOpening: vi.fn(), receipt: vi.fn(), print: vi.fn(), correct: vi.fn(), owing: vi.fn() };
 let permissions: Set<PermissionName>;
 let signedIn = true;
 let navigate: ReturnType<typeof vi.spyOn>;
@@ -121,7 +121,7 @@ describe('AccountPage (D24)', () => {
     const { page, run, settle: calm } = await open(AccountPage, '5');
     await run('opening');
     expect(page.opening()).toBe('enter');
-    page.openingValue.set({ side: 'ADVANCE', amount: 5000, since: '2026-04-01', note: ' old book ' });
+    page.openingValue.set({ side: 'ADVANCE', amount: 5000, cash: 2000, since: '2026-04-01', note: ' old book ' });
     await calm();
     api.saveOpening.mockRejectedValueOnce(LOST).mockResolvedValueOnce(ACCOUNT);
     await run('saveOpening');
@@ -129,8 +129,24 @@ describe('AccountPage (D24)', () => {
     expect(page.error()).toContain('OPENING_UNKNOWN');
     await run('saveOpening');
     expect(api.saveOpening.mock.calls[1]).toEqual(api.saveOpening.mock.calls[0]);
-    expect(api.saveOpening.mock.calls[0]).toEqual([5, { owes: false, amount: '5000.00', since: '2026-04-01', note: 'old book' }]);
+    expect(api.saveOpening.mock.calls[0]).toEqual([5, { owes: false, amount: '5000.00', since: '2026-04-01', note: 'old book', cash: '2000.00' }]);
     expect(page.opening()).toBeNull();
+  });
+
+  it('an advance is not saved until its cash part is typed; a debt has none', async () => {
+    const { page, run, root, settle: calm } = await open(AccountPage, '5');
+    await run('opening');
+    expect(root.querySelector('[data-cf-part="opening"] [data-cf-field="cash"]')).toBeNull();
+    page.openingValue.set({ side: 'ADVANCE', amount: 5000, since: '2026-04-01' });
+    await calm();
+    expect(root.querySelector('[data-cf-part="opening"] [data-cf-field="cash"]')).not.toBeNull();
+    await run('saveOpening');
+    expect(api.saveOpening).not.toHaveBeenCalled();
+    page.openingValue.set({ side: 'OWES', amount: 5000, since: '2026-04-01', cash: 2000 });
+    await calm();
+    api.saveOpening.mockResolvedValue(ACCOUNT);
+    await run('saveOpening');
+    expect(api.saveOpening.mock.calls[0][1]).toMatchObject({ owes: true, cash: null });
   });
 
   it('with a valid opening balance the same key takes it back, with a reason', async () => {
@@ -200,14 +216,87 @@ describe('ReceiptView (D24)', () => {
   });
 });
 
+describe('ReceiptView: printing (migration 129)', () => {
+  /** What was on the paper each time the browser's print dialog opened. */
+  let papers: string[];
+  beforeEach(() => {
+    papers = [];
+    vi.spyOn(window, 'print').mockImplementation(() => {
+      papers.push(document.querySelector('.cf-print-host')!.textContent!.replace(/\s+/g, ' '));
+      window.dispatchEvent(new Event('afterprint'));
+    });
+  });
+  const copy = (n: number, over: Partial<Receipt> = {}) => ({ copyNo: n, printedAt: '2026-12-26T09:00:00Z', printedBy: 'Meena', receipt: { ...RECEIPT, copies: n, ...over } });
+
+  it('the first print says "Original"; a later one "Reprint", when and by whom; the screen shows neither', async () => {
+    api.print.mockResolvedValueOnce(copy(1)).mockResolvedValueOnce(copy(2));
+    const { run, text } = await open(ReceiptView, '9');
+    await run('print');
+    expect(papers[0]).toContain('PRINT_RECEIPT_ORIGINAL');
+    expect(papers[0]).not.toContain('PRINT_REPRINT');
+    await run('print');
+    expect(papers[1]).toContain('PRINT_REPRINT');
+    expect(papers[1]).toContain('PRINT_PRINTED_AT');
+    expect(papers[1]).not.toContain('PRINT_RECEIPT_ORIGINAL');
+    expect(text('receipt.copy')).toBeUndefined();
+    expect(api.print).toHaveBeenCalledTimes(2);
+  });
+
+  it('no answer: nothing is printed, and it says so', async () => {
+    api.print.mockRejectedValue(LOST);
+    const { page, run, enabled } = await open(ReceiptView, '9');
+    await run('print');
+    expect(papers).toEqual([]);
+    expect(page.error()).toContain('BILL_PRINT_NO_ANSWER');
+    expect(enabled('print')).toBe(true);
+  });
+
+  it('taken back meanwhile: the paper says NOT VALID', async () => {
+    api.print.mockResolvedValue(copy(2, { correctedById: 10, correctedByNo: 'MAIN/R/2627/000002' }));
+    const { run } = await open(ReceiptView, '9');
+    await run('print');
+    expect(papers[0]).toContain('RECEIPT_CORRECTED_BY');
+  });
+
+  it('who may not take money may not print a receipt', async () => {
+    permissions.delete(Permission.udhaarReceive);
+    const { enabled, root } = await open(ReceiptView, '9');
+    expect(enabled('print')).toBe(false);
+    expect(root.querySelector('[data-cf-action="print"]')).toBeNull();
+  });
+
+  it('the browser\'s own print menu gets one line, until the page is left', async () => {
+    const { fixture } = await open(ReceiptView, '9');
+    expect(document.body.classList.contains('cf-bill-screen')).toBe(true);
+    expect(document.body.style.getPropertyValue('--cf-print-fallback')).toContain('RECEIPT_PRINT_USE_BUTTON');
+    fixture.destroy();
+    expect(document.body.classList.contains('cf-bill-screen')).toBe(false);
+  });
+});
+
 describe('Owing (D24)', () => {
+  it('customers with credit: asked for by the filter, with their own headings', async () => {
+    api.owing.mockResolvedValue({
+      rows: [{ partyId: 6, partyCode: 'P002', name: 'Asha', phone: null, owes: 700, since: '2026-12-01', days: 25, lastPaid: null }],
+      customers: 1, total: 700, today: '2026-12-26',
+    });
+    const { page, root, settle: calm, run, text } = await open(Owing);
+    expect(root.textContent).toContain('OWING_OWES');
+    page.filterValue.set({ side: 'CREDIT' });
+    await calm();
+    await run('search');
+    expect(api.owing).toHaveBeenLastCalledWith({ credit: true, text: null, minDays: null, page: { index: 0, size: 50 } });
+    expect(text('owing.sum')).toContain('OWING_CREDIT_SUM');
+    expect(root.querySelector('[data-cf-part="owing"]')!.textContent).toContain('OWING_CREDIT');
+  });
+
   it('asks the server for one page, shows the sum of everyone, and Enter opens the account', async () => {
     api.owing.mockResolvedValue({
       rows: [{ partyId: 5, partyCode: 'P001', name: 'Meena Shah', phone: '9876543210', owes: 35000, since: '2026-11-01', days: 54, lastPaid: null }],
       customers: 120, total: 4500000, today: '2026-12-25',
     });
     const { page, root, text } = await open(Owing);
-    expect(api.owing).toHaveBeenCalledExactlyOnceWith({ text: null, minDays: null, page: { index: 0, size: 50 } });
+    expect(api.owing).toHaveBeenCalledExactlyOnceWith({ credit: false, text: null, minDays: null, page: { index: 0, size: 50 } });
     expect(page.sum()).toEqual({ customers: 120, total: '45,00,000.00', day: '25/12/2026' });
     expect(text('owing.sum')).toBeDefined();
     expect(root.textContent).toContain('Meena Shah');

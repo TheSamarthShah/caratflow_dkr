@@ -310,18 +310,47 @@ public sealed class ReceiptService(
 
     // ---- reading: this branch's receipts (D2) --------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The next copy of a receipt's print. Its number, user and time are set by the database (migration 129), which queues two
+    /// counters on the customer's lock. The receipt is read after that on the same connection, so a correction made meanwhile is
+    /// on the paper.
+    /// </summary>
+    public Task<ReceiptPrintResponse> PrintAsync(long id, CancellationToken ct) => transactions.ExecuteAsync(async (scope, token) =>
+    {
+        // INSERT ... SELECT: no row for another branch's receipt (D2), so no copy is counted for it.
+        var copy = await scope.Connection.QuerySingleOrDefaultAsync<Copy>(new CommandDefinition("""
+            INSERT INTO ledger.receipt_print (receipt_id) SELECT id FROM ledger.receipt WHERE id = @id AND branch_id = @Branch
+            RETURNING copy_no AS "No", printed_at AS "At", printed_by AS "By"
+            """, new { id, Branch = context.BranchId }, scope.Transaction, cancellationToken: token));
+        if (copy is null) AppErrors.NotFound(MessageCodes.NotFound, new { Id = id });
+        return new ReceiptPrintResponse(copy.No, copy.At, copy.By, await ReadAsync(id, scope.Connection, scope.Transaction, token));
+    }, ct);
+
+    private sealed class Copy
+    {
+        public int No { get; set; }
+        public DateTimeOffset At { get; set; }
+        public string By { get; set; } = "";
+    }
+
     public async Task<ReceiptDto> GetAsync(long id, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
+        return await ReadAsync(id, conn, null, ct);
+    }
+
+    private async Task<ReceiptDto> ReadAsync(long id, NpgsqlConnection conn, NpgsqlTransaction? tx, CancellationToken ct)
+    {
         var r = await conn.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("""
             SELECT r.*, e.kind, first.receipt_no AS corrects_no, second.id AS corrected_by_id, second.receipt_no AS corrected_by_no,
-                   (SELECT sum(b.amount) FROM ledger.account_entry b WHERE b.party_id = r.party_id AND b.id <= e.id) AS balance_after
+                   (SELECT sum(b.amount) FROM ledger.account_entry b WHERE b.party_id = r.party_id AND b.id <= e.id) AS balance_after,
+                   (SELECT count(*)::int FROM ledger.receipt_print p WHERE p.receipt_id = r.id) AS copies
             FROM ledger.receipt r
             JOIN ledger.account_entry e ON e.receipt_id = r.id
             LEFT JOIN ledger.receipt first ON first.id = r.corrects_id
             LEFT JOIN ledger.receipt second ON second.corrects_id = r.id
             WHERE r.id = @Id AND r.branch_id = @Branch
-            """, new { Id = id, Branch = context.BranchId }, cancellationToken: ct));
+            """, new { Id = id, Branch = context.BranchId }, tx, cancellationToken: ct));
         if (r is null) AppErrors.NotFound(MessageCodes.NotFound, new { Id = id });
         var parts = (await conn.QueryAsync<ReceiptPart>(new CommandDefinition("""
             SELECT rb.entry_id AS "EntryId", e.kind AS "Kind", i.invoice_no AS "DocNo", COALESCE(e.owed_since, e.business_day) AS "Since",
@@ -330,12 +359,12 @@ public sealed class ReceiptService(
             JOIN ledger.account_entry e ON e.id = rb.entry_id
             LEFT JOIN sales.invoice i ON i.id = e.invoice_id
             WHERE rb.receipt_id = @Id ORDER BY 4, 1
-            """, new { Id = id }, cancellationToken: ct))).AsList();
+            """, new { Id = id }, tx, cancellationToken: ct))).AsList();
 
         return new ReceiptDto(r.Id, r.ReceiptNo, r.ReceiptDate, r.Kind, r.Direction, r.PartyId, r.PartyName, r.PartyPhone, r.Mode, r.Amount,
             r.Reference, r.Note, r.CorrectsId, r.CorrectsNo, r.CorrectedById, r.CorrectedByNo, r.BalanceAfter, parts,
             new InvoiceSeller(r.SellerName, r.SellerLegalName, r.SellerAddress, r.SellerPhone, StateCode: null, r.SellerGstin, BisNo: null),
-            r.CreatedAt, r.CreatedBy);
+            r.CreatedAt, r.CreatedBy, r.Copies);
     }
 
     private sealed class Row
@@ -364,5 +393,6 @@ public sealed class ReceiptService(
         public string? SellerGstin { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public string CreatedBy { get; set; } = "";
+        public int Copies { get; set; }
     }
 }

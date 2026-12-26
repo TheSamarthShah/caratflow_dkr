@@ -43,7 +43,7 @@ public static class AccountRepository
                    e.kind AS "Kind", e.amount AS "Amount", e.invoice_id AS "InvoiceId", e.receipt_id AS "ReceiptId",
                    e.corrects_id AS "CorrectsId", e.owed_since AS "OwedSince", COALESCE(e.note, r.note) AS "Note",
                    e.created_at AS "CreatedAt", e.created_by AS "CreatedBy", COALESCE(i.invoice_no, r.receipt_no) AS "DocNo",
-                   r.mode AS "Mode", {cash} AS "CounterCash"
+                   r.mode AS "Mode", e.cash_part AS "CashPart", {cash} AS "CounterCash"
             FROM ledger.account_entry e
             JOIN core.branches b ON b.id = e.branch_id
             LEFT JOIN sales.invoice i ON i.id = e.invoice_id
@@ -67,12 +67,12 @@ public static class AccountRepository
     /// <summary>One row, in the transaction that writes its document. Who and when are set by the database (migration 124).</summary>
     public static Task<long> InsertAsync(EntryRow e, ClientWriteScope scope, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<long>(new CommandDefinition("""
-            INSERT INTO ledger.account_entry (party_id, branch_id, business_day, kind, amount, invoice_id, receipt_id, corrects_id, owed_since, note)
-            VALUES (@PartyId, @BranchId, @BusinessDay, @Kind, @Amount, @InvoiceId, @ReceiptId, @CorrectsId, @OwedSince, @Note)
+            INSERT INTO ledger.account_entry (party_id, branch_id, business_day, kind, amount, invoice_id, receipt_id, corrects_id, owed_since, note, cash_part)
+            VALUES (@PartyId, @BranchId, @BusinessDay, @Kind, @Amount, @InvoiceId, @ReceiptId, @CorrectsId, @OwedSince, @Note, @CashPart)
             RETURNING id
             """, new
         {
-            e.PartyId, e.BranchId, e.BusinessDay, e.Kind, e.Amount, e.InvoiceId, e.ReceiptId, e.CorrectsId, e.OwedSince, e.Note,
+            e.PartyId, e.BranchId, e.BusinessDay, e.Kind, e.Amount, e.InvoiceId, e.ReceiptId, e.CorrectsId, e.OwedSince, e.Note, e.CashPart,
         }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>

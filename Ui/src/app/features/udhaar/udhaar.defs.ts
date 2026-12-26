@@ -104,21 +104,30 @@ export const OPENING_FORM: EntityDef = {
       options: [{ code: 'OWES', label: 'OPENING_OWES' }, { code: 'ADVANCE', label: 'OPENING_ADVANCE' }],
     },
     { name: 'amount', label: 'RECEIPT_AMOUNT', type: 'number', scale: 2, min: 0, required: true, prefix: 'UNIT_INR' },
+    {
+      // Asked only for an advance, and 0 must be typed: cash counts for the limit of section 186, so it is never just left out.
+      name: 'cash', label: 'OPENING_CASH', type: 'number', scale: 2, min: 0, prefix: 'UNIT_INR', hint: 'OPENING_CASH_HINT', access: 'hidden',
+      rules: [{ when: { field: 'side', in: ['ADVANCE'] }, then: { access: 'edit', required: true } }],
+    },
     { name: 'since', label: 'OPENING_SINCE', type: 'date', required: true, hint: 'OPENING_SINCE_HINT' },
     { name: 'note', label: 'CASH_NOTE', type: 'text', maxLength: 200 },
   ],
 };
-export const OPENING_LAYOUT: FormLayout = { sections: [{ columns: 4, fields: ['side', 'amount', 'since', 'note'] }] };
+export const OPENING_LAYOUT: FormLayout = { sections: [{ columns: 5, fields: ['side', 'amount', 'cash', 'since', 'note'] }] };
 
 export const OWING_FILTERS: EntityDef = {
   name: 'udhaarOwingFilter',
   rowKey: 'text',
   fields: [
+    {
+      name: 'side', label: 'OWING_SHOW', type: 'select', required: true, defaults: { add: 'OWES' },
+      options: [{ code: 'OWES', label: 'OWING_SHOW_OWES' }, { code: 'CREDIT', label: 'OWING_SHOW_CREDIT' }],
+    },
     { name: 'text', label: 'OWING_TEXT', type: 'text', maxLength: 100, hint: 'OWING_TEXT_HINT' },
-    { name: 'minDays', label: 'OWING_MIN_DAYS', type: 'number', scale: 0, min: 0, max: 36500 },
+    { name: 'minDays', label: 'OWING_AT_LEAST_DAYS', type: 'number', scale: 0, min: 0, max: 36500 },
   ],
 };
-export const OWING_FILTER_LAYOUT: FormLayout = { sections: [{ columns: 4, fields: [{ name: 'text', span: 2 }, 'minDays'] }] };
+export const OWING_FILTER_LAYOUT: FormLayout = { sections: [{ columns: 4, fields: ['side', { name: 'text', span: 2 }, 'minDays'] }] };
 
 export const OWING_GRID: GridDef = {
   entity: {
@@ -142,4 +151,10 @@ export const OWING_GRID: GridDef = {
     { field: 'name', width: 240, frozen: 'start' }, { field: 'partyCode', width: 110 }, { field: 'phone', width: 140 }, { field: 'owes', width: 140 },
     { field: 'since', width: 110 }, { field: 'days', width: 80 }, { field: 'lastPaid', width: 120 },
   ]),
+};
+
+/** The same list for customers with credit: only the amount's heading differs. */
+export const CREDIT_GRID: GridDef = {
+  ...OWING_GRID,
+  entity: { ...OWING_GRID.entity, fields: OWING_GRID.entity.fields.map((f) => (f.name === 'owes' ? { ...f, label: 'OWING_CREDIT' } : f)) },
 };

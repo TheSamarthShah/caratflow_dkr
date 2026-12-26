@@ -45,6 +45,7 @@ public static class AppRoleCheck
         ["ledger.account_entry"] = [Select, Insert],        // D24: append-only (client script 124)
         ["ledger.receipt"] = [Select, Insert],
         ["ledger.receipt_bill"] = [Select, Insert],
+        ["ledger.receipt_print"] = [Select, Insert],        // D24: append-only copy count (client script 129)
         ["ledger.receipt_number_series"] = [Select, Insert, Update],
         ["inventory.stock_import"] = [Select, Insert],      // D25: append-only (client script 125)
         ["inventory.tag_label_print"] = [Select, Insert],   // D26: append-only (client script 126)

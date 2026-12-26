@@ -1235,7 +1235,21 @@ FROM (VALUES
     ('VOID_WARN_EARLIER_MONTH', NULL, 'यह बिल पिछले महीने का है: इसका GST शायद भरा जा चुका है। अपने CA से पूछें।'),
     ('VOID_WARN_MORE_CASH', NULL, 'कैश में दिए गए (₹{{paid}}) से ज़्यादा कैश वापस (₹{{refunded}})।'),
     ('WEIGHT_MISMATCH', NULL, 'सर्वर के हिसाब से {{expected}} है। स्क्रीन फिर से लोड करें और फिर से कोशिश करें।'),
-    ('view', NULL, 'देखें')
+    ('view', NULL, 'देखें'),
+    ('OPENING_CASH', NULL, 'इसमें से कैश'),
+    ('OPENING_CASH_HINT', NULL, 'कैश कुछ नहीं था तो 0 लिखें। जिस बिल में यह एडवांस लगेगा, उसकी कैश सीमा में यह गिना जाएगा।'),
+    ('ACCOUNT_CASH_PART', NULL, 'इसमें से ₹{{amount}} कैश'),
+    ('OWING_SHOW', NULL, 'दिखाएँ'),
+    ('OWING_SHOW_OWES', NULL, 'जिन पर उधार बाकी है'),
+    ('OWING_SHOW_CREDIT', NULL, 'जिनका पैसा दुकान में जमा है'),
+    ('OWING_AT_LEAST_DAYS', NULL, 'कम से कम (दिन) से'),
+    ('OWING_CREDIT', NULL, 'जमा'),
+    ('OWING_CREDIT_SUM', NULL, '{{day}} को जमा: ₹{{total}}। ग्राहक: {{customers}}'),
+    ('OWING_CREDIT_EMPTY', NULL, 'किसी ग्राहक का पैसा जमा नहीं है।'),
+    ('MENU_OWING_CREDIT_HINT', NULL, 'जिन ग्राहकों पर बाकी है या जिनका जमा है, सबसे पुराना पहले'),
+    ('RECEIPT_TIMES_PRINTED', NULL, 'कितनी बार प्रिंट हुई: {{n}}'),
+    ('RECEIPT_PRINT_USE_BUTTON', NULL, 'यह रसीद प्रिंट करने के लिए पेज पर प्रिंट दबाएँ (Ctrl+P)।'),
+    ('OPENING_CASH_TOO_MUCH', NULL, 'कैश ₹{{amount}} के एडवांस से ज़्यादा नहीं हो सकता।')
 ) AS v(code, title, text)
 JOIN core.app_messages m ON m.code = v.code
 ON CONFLICT (message_code, lang_code) DO UPDATE

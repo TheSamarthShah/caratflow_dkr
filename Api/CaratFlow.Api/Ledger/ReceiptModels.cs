@@ -21,7 +21,8 @@ public sealed record PayBackRequest(Guid? ReceiptKey, long? PartyId, string? Mod
 public sealed record CorrectReceiptRequest(Guid? ReceiptKey, string? Note);
 
 /// <param name="Owes">True: the customer owes this; false: the shop holds an advance of theirs.</param>
-public sealed record OpeningRequest(bool? Owes, decimal? Amount, DateOnly? Since, string? Note);
+/// <param name="Cash">An advance: how much of it the shop took in cash, 0 included. Nothing for a debt.</param>
+public sealed record OpeningRequest(bool? Owes, decimal? Amount, DateOnly? Since, string? Note, decimal? Cash = null);
 
 public sealed record CorrectOpeningRequest(string? Note);
 
@@ -30,11 +31,16 @@ public sealed record CorrectOpeningRequest(string? Note);
 /// <param name="CorrectedByNo">Set: this receipt was taken back by that one.</param>
 /// <param name="BalanceAfter">The customer's balance right after this receipt: what it prints, today and in a year.</param>
 /// <param name="Seller">The shop as it was then.</param>
+/// <param name="Copies">How often its print was opened (migration 129).</param>
 public sealed record ReceiptDto(
     long Id, string ReceiptNo, DateOnly ReceiptDate, string Kind, string Direction, long PartyId, string PartyName, string? PartyPhone,
     string Mode, decimal Amount, string? Reference, string? Note, long? CorrectsId, string? CorrectsNo, long? CorrectedById,
     string? CorrectedByNo, decimal BalanceAfter, IReadOnlyList<ReceiptPart> Parts, InvoiceSeller Seller,
-    DateTimeOffset CreatedAt, string CreatedBy);
+    DateTimeOffset CreatedAt, string CreatedBy, int Copies);
+
+/// <summary>Answer of <c>POST api/receipts/{id}/print</c>.</summary>
+/// <param name="CopyNo">1 = the original; 2 and up = reprints, and the paper says so.</param>
+public sealed record ReceiptPrintResponse(int CopyNo, DateTimeOffset PrintedAt, string PrintedBy, ReceiptDto Receipt);
 
 /// <param name="DocNo">The bill's number; null for an opening balance.</param>
 public sealed record ReceiptPart(long EntryId, string Kind, string? DocNo, DateOnly Since, decimal Amount);

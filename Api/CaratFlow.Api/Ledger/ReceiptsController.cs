@@ -24,7 +24,16 @@ public sealed class ReceiptsController(ReceiptService receipts) : ControllerBase
     public async Task<ActionResult<ApiResponse<ReceiptResponse>>> Correct(long id, [FromBody] CorrectReceiptRequest request, CancellationToken ct) =>
         Ok(ApiResponse<ReceiptResponse>.Ok(await receipts.CorrectAsync(id, request, ct), HttpContext.TraceIdentifier));
 
-    /// <summary>For the screen and the print, which is the same today and in a year.</summary>
+    /// <summary>
+    /// Opens the print: counts the next copy and answers it with the receipt as stored. Not safe to send again: every call is
+    /// one more copy ("print opened", as a bill's, D18 "Printing"). For who may take money, as the bill's is for who may bill.
+    /// </summary>
+    [HttpPost("{id:long}/print")]
+    [RequirePermission(Permissions.UdhaarReceive)]
+    public async Task<ActionResult<ApiResponse<ReceiptPrintResponse>>> Print(long id, CancellationToken ct) =>
+        Ok(ApiResponse<ReceiptPrintResponse>.Ok(await receipts.PrintAsync(id, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>For the screen: the same today and in a year.</summary>
     [HttpGet("{id:long}")]
     [RequirePermission(Permissions.UdhaarView)]
     public async Task<ActionResult<ApiResponse<ReceiptDto>>> Get(long id, CancellationToken ct) =>

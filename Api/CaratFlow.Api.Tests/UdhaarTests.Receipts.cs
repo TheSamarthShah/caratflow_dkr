@@ -331,10 +331,79 @@ public sealed partial class UdhaarTests
         await RefusedAsync(await OpeningAsync(await CustomerAsync(0m), 1m, admin, since: "2027-06-15"), HttpStatusCode.UnprocessableEntity, MessageCodes.ValidationError);
     }
 
+    [Theory]
+    [InlineData(null, MessageCodes.FieldRequired)]        // an advance: it must be said, 0 included
+    [InlineData(5000.01, MessageCodes.OpeningCashTooMuch)]
+    [InlineData(-1.0, MessageCodes.ValidationError)]
+    public async Task The_cash_of_an_opening_advance_must_be_said_and_make_sense(double? cash, string code)
+    {
+        var party = await CustomerAsync(0m);
+        var response = await OpeningAsync(party, 5000m, await SignInAsync(RoleLogins.Admin, _branch), owes: false, cash: cash is { } c ? Paise((decimal)c) : null);
+        Assert.Equal("cash", (await RefusedAsync(response, HttpStatusCode.UnprocessableEntity, code)).Field);
+        Assert.Equal(0m, await BalanceAsync(party));
+    }
+
+    /// <summary>Section 186: the cash in an old advance counts for the bill that uses it, the rest of the advance doesn't.</summary>
+    [Theory]
+    [InlineData(50000, false)]      // 1,50,000 cash of the advance + 50,000 = the limit
+    [InlineData(49999.99, true)]
+    public async Task Cash_in_an_opening_advance_counts_for_the_bill_that_uses_it(decimal cashNow, bool allowed)
+    {
+        cashNow = Paise(cashNow);
+        var party = await CustomerAsync(100000m, pan: true);
+        var account = await DataAsync(await OpeningAsync(party, 180000m, await SignInAsync(RoleLogins.Admin, _branch), owes: false, cash: 150000m));
+        Assert.Equal(150000m, (decimal)account["lines"]![0]!["cashPart"]!);
+
+        var response = await PostAsync(await DraftAsync(party, 250000m, 250000m - cashNow, mode: "CASH"));
+        if (allowed) await DataAsync(response);
+        else Assert.Equal(200000m, Param(await RefusedAsync(response, HttpStatusCode.UnprocessableEntity, MessageCodes.CashThisBillLimitReached), "total"));
+    }
+
+    [Fact]
+    public async Task Every_print_of_a_receipt_is_counted_and_nobody_can_count_it_wrong()
+    {
+        var party = await CustomerAsync(0m);
+        var receipt = (await DataAsync(await ReceiveAsync(party, 500m, keep: true)))["receipt"]!;
+        Assert.Equal(0, (int)receipt["copies"]!);
+        var id = Id(receipt);
+
+        var first = await DataAsync(await PrintReceiptAsync(id));
+        Assert.Equal((1, Client.UserId, 1), ((int)first["copyNo"]!, (string)first["printedBy"]!, (int)first["receipt"]!["copies"]!));
+
+        // Two counters at once: each waits for the customer's row, and they get different numbers.
+        var two = await WhilePartyLockedAsync(party, () => PrintReceiptAsync(id), () => PrintReceiptAsync(id));
+        Assert.Equal([2, 3], new[] { (int)(await DataAsync(two[0]))["copyNo"]!, (int)(await DataAsync(two[1]))["copyNo"]! });
+
+        // Another branch gets nothing and counts nothing; an auditor only looks.
+        Assert.Equal(HttpStatusCode.NotFound, (await PrintReceiptAsync(id, await SignInAsync(RoleLogins.Cashier, Client.HomeBranchId))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PrintReceiptAsync(id, await SignInAsync(RoleLogins.Auditor, _branch))).StatusCode);
+
+        // Taken back meanwhile: the next paper says so.
+        await CorrectAsync(receipt);
+        var last = await DataAsync(await PrintReceiptAsync(id));
+        Assert.Equal(4, (int)last["copyNo"]!);
+        Assert.NotNull((string?)last["receipt"]!["correctedByNo"]);
+
+        await DbRefusesAsync("42501", "DELETE FROM ledger.receipt_print");
+        await DbRefusesAsync("CFL01", "UPDATE ledger.receipt_print SET copy_no = 9", owner: true);
+        await DbRefusesAsync("CFL02", $"INSERT INTO ledger.receipt_print (receipt_id) VALUES ({id})", user: "");
+        // The app's own login can't write a second "copy 1" or another name: the database sets both.
+        await using var conn = Db.OpenAppClient(Client);
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        await ActAsync(conn, tx);
+        var (no, by) = await conn.QuerySingleAsync<(int No, string By)>(
+            "INSERT INTO ledger.receipt_print (receipt_id, copy_no, printed_by, printed_at) VALUES (@id, 1, @Owner, '2020-01-01') RETURNING copy_no, printed_by", new { id, Owner }, tx);
+        Assert.Equal((5, Client.UserId), (no, by));
+    }
+
+    private Task<HttpResponseMessage> PrintReceiptAsync(long id, string? token = null) =>
+        _shop.SendJsonAsync($"/api/receipts/{id}/print", new { }, token ?? _token);
+
     // ---- helpers ----------------------------------------------------------------------------------------------------------------------------
 
-    private Task<HttpResponseMessage> OpeningAsync(long party, decimal amount, string token, bool owes = true, string since = "2027-01-31") =>
-        _shop.SendJsonAsync($"/api/accounts/{party}/opening", new { owes, amount, since, note = "From the old book" }, token);
+    private Task<HttpResponseMessage> OpeningAsync(long party, decimal amount, string token, bool owes = true, string since = "2027-01-31", decimal? cash = 0m) =>
+        _shop.SendJsonAsync($"/api/accounts/{party}/opening", new { owes, amount, since, note = "From the old book", cash }, token);
 
     /// <summary>A customer with 30,000 due on A (14 June) and 50,000 on B (15 June); today is the 16th. The ids are account rows.</summary>
     private async Task<(long Party, long A, long B)> TwoBillsAsync()
