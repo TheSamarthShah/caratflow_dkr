@@ -3,7 +3,7 @@
   <cf-banner kind="error" data-cf-field="heldError">{{ text }}</cf-banner>
 }
 <div class="held-grid">
-  <cf-grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
+  <cf-grid label="HELD_TITLE" [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
     (rowActivated)="open($event)" />
 </div>
 <div class="held-foot">

@@ -1,5 +1,6 @@
 import { Counter, Desk, expect, readStrip, test } from './support/fixtures';
 import { Dec, dec, inr, parseInr } from './support/money';
+import { switchTo } from './support/language';
 import { field } from './support/screen';
 import { billIdOf, prepare } from './support/setup';
 
@@ -11,6 +12,9 @@ import { billIdOf, prepare } from './support/setup';
  *
  * Not tested: the bill after the closing turning up as late cash on the NEXT closing. That count is tomorrow's, and the
  * stack runs on the real clock (TimeProvider.System); CashDayTests covers it with a fake clock.
+ *
+ * The owner closes the day in Hindi (D9, spec 145 voids in Hindi before): the checks here read data-cf-field markers and
+ * amounts, not words, so they hold in any language. Back in English before "After the closing" is read.
  *
  * Runs after every other spec (one worker, file order) and closes today: a later spec would see today closed.
  */
@@ -124,7 +128,8 @@ test('a day close: opening money, cash and UPI bills, a void, an expense; counte
   await expect(k.page.locator('[data-cf-field="cash.firstDifference"]')).toContainText('500.00');
   await k.watch.visit('day close: counted right');
 
-  // The owner sees the latest count with the first one's difference, and closes (F9).
+  // The owner sees the latest count with the first one's difference, and closes (F9), in Hindi.
+  await switchTo(owner, 'hi');
   await owner.page.goto('/cash/close');
   await expect(owner.page.locator('[data-cf-field="cash.difference"]')).toBeVisible();
   await expect(owner.page.locator('[data-cf-field="cash.firstDifference"]')).toContainText('500.00');
@@ -140,6 +145,7 @@ test('a day close: opening money, cash and UPI bills, a void, an expense; counte
   await expect(counts.nth(1)).toContainText(inr(expected));
   await expect(owner.page.locator('[data-cf-field="day.closing"]')).toBeVisible();
   await owner.watch.visit('closed day');
+  await switchTo(owner, 'en');
 
   // After the closing: a cash bill still posts, and an entry still goes in, marked "After the closing".
   await c.ready([latePiece.tagNo]);

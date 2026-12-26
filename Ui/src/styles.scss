@@ -26,6 +26,17 @@ html {
   @include cf.material-bridge;
 }
 
+// Hindi and Gujarati (D9). Windows draws both with Nirmala UI (already in --font-sans after Segoe UI, which has no
+// Indic letters). Their vowel signs sit above and below the letter, so a line needs a little more height than Latin
+// at the same size; 20px cuts the matras of a 14px line. Only under <html lang="hi|gu"> (MessageService sets it): the
+// English layout stays exactly as it is, and every printed page carries lang="en" so it prints the same in any language.
+html:lang(hi) .cf-root,
+html:lang(gu) .cf-root {
+  line-height: 22px;
+
+  [lang='en'] { line-height: 20px; } // the papers: English, laid out as in English
+}
+
 body {
   margin: 0;
   // The page ground, font and text colour come from .cf-root (class on <body> in index.html).

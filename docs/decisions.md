@@ -12,7 +12,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D6 | Posted documents | Append-only: no delete or edit, enforced by `BaseRepository` and a database trigger. Void with a reason, only by the `OWNER` role (the provisioned owner, distinct from `ADMIN`). One exception: a sales bill is voided through its own endpoint by `sales.void` (OWNER, ADMIN, MANAGER, CASHIER; migration 116), which also records the refunds and puts the pieces back in stock (D18 "Void"). Corrections by credit note. |
 | D7 | Personal data | PAN encrypted (AES-GCM) plus an HMAC for lookup, keys derived per client (HKDF) from master keys kept outside the repo. `aadhaar_last4` dropped. |
 | D8 | Screens | Billing counter is hand-built. JSON templates only for masters, lists and reports. No `cf-document-screen`; `DocumentTemplate` stays in the design system as the layout reference for the billing screen. |
-| D9 | UI text | Static JSON per language (`en`, `hi`, `gu`), generated from the DB message seed at build time. The DB keeps only owner-editable texts and print templates. A code the server sends WITHOUT its text (a warning code, a stored value the screen shows through a prefix such as `TAG_STATUS_`) needs scope CLIENT or BOTH, else the browser shows the bare code; `ClientTextTests` lists every such code. |
+| D9 | UI text | Static JSON per language (`en`, `hi`, `gu`), generated from the DB message seed at build time. The DB keeps only owner-editable texts and print templates. A code the server sends WITHOUT its text (a warning code, a stored value the screen shows through a prefix such as `TAG_STATUS_`) needs scope CLIENT or BOTH, else the browser shows the bare code; `ClientTextTests` lists every such code. Languages: see **D9 in detail** below; what is printed, logged or typed stays English. |
 | D10 | Library | Keep `projects/cf-ui` and its lint rule. No packaging. |
 | D11 | Forms | Keep our `FormEngine`. Do not adopt Angular Signal Forms. |
 | D12 | Masters & reports | Screen configs (master, report) are `.json` files today and move to the DB later: plain data, checked at runtime by `validateScreenConfig` (also run over every file in a spec) and in the editor by a JSON Schema. Masters are never hard-deleted: an `isActive` flag deactivates them. Daily rates are add-only (a correction is a newer entry, so rate history never changes). New parties are shared across branches (`branch_id` NULL); new rates belong to the current branch unless marked "all branches". |
@@ -1007,3 +1007,25 @@ A stock count (D20) and the billing counter scan a tag number. This is the label
 - A label written with another program, or a photocopy, is not seen by CaratFlow.
 - A PDF page is rounded to 1/72 inch, so up to 0.2 mm off the label's size; the drawing itself is not scaled.
 - Cutting off the old label is up to the shop: CaratFlow can't know whether it still exists.
+
+## D9 in detail: languages (English, Hindi, Gujarati)
+
+### What is translated
+- Every text of scope CLIENT, SERVER and BOTH: captions, hints, column names, options, validation and server messages, titles. Hindi and Gujarati come from one CSV per language, `Api/CaratFlow.Api/Database/Control/Translations/{hi,gu}.csv` (`code, english_title, english, title, text`). `node Api/CaratFlow.Api/Database/Control/Translations/make-seeds.mjs` checks them and writes the control seeds `900_SeedTranslationsHi.sql` / `901_SeedTranslationsGu.sql`. Those seeds run on every migration (RunAlways) and **update** a text that differs (`ON CONFLICT ... DO UPDATE ... WHERE IS DISTINCT FROM`), so a corrected CSV reaches existing databases. A code dropped from a CSV is not deleted from the DB: it then still shows its old translation, so correct it rather than removing it.
+- Trade words follow `docs/glossary-languages.csv` (words marked UNSURE need a shop's check). English words a counter uses as they are (bill, tag, cash, GST, HUID, making in Hindi) stay English in the script of the language.
+- Kept identical in all three: `{{placeholders}}`, key names (F9, Alt+Q, Enter, Esc), digits 0-9 (never Devanagari or Gujarati digits), the rupee sign, and how amounts and dates are written (`en-IN` grouping, dd/MM/yyyy). `TranslationTests` checks every code: both languages present and non-empty, same placeholders, same key names, same numbers and rupee signs, CSV = DB = current English (a changed English text makes the test fail until its translations are revised).
+- Unknown language → English. A missing translation shows the English text, never the code (server: `MessageService` falls back to `en`; browser: the English dictionary is loaded next to the chosen one).
+
+### What stays English
+- Everything printed or meant for paper: bills (`PRINT_*` codes have no Hindi or Gujarati row; the print page reads them with `msgEn` and is marked `lang="en"`), estimates, the stock count result's print, the day-close page (it is the paper, so it is English on screen too), amount in words, the SAMPLE band. A later printed report follows the same rule.
+- Logs, the CLI, docs, code, stored codes (`IN_STOCK`, `CASH`, `POSTED`) and anything a user typed (names, addresses, remarks): never translated.
+
+### The choice
+- On the sign-in page (buttons) and in the top bar (a list), each language named in its own script (English, हिन्दी, ગુજરાતી). Remembered per browser (`localStorage cf_lang`); a switch changes the texts in place, without a reload, so a half-made bill stays. The page's `<html lang>` follows, so the browser picks the font (Nirmala UI on Windows); lines are 2 px taller in Hindi and Gujarati only.
+- API requests carry `Accept-Language` with the chosen language (set by `api.interceptor.ts`), so server messages come back in it.
+- Today the browser fetches its language's texts from `GET api/common/messages?lang=` at start and on a switch, and caches them per browser; the static JSON per language built at build time (the decision above) is not built yet.
+
+### Keyboards
+- Shortcuts are matched on the physical key (`KeyboardEvent.code`), so Alt+letter and F-keys work with a Hindi or Gujarati layout.
+- The bill's scan box and the stock count's scan box turn a key typed with such a layout back into the Latin letter or digit of the same key (`latinForKey`), so a scanner or a cashier on a Hindi or Gujarati keyboard still types `RG00012`. Not covered: an input method (IME) that composes characters; its text goes in as composed (wrong script), and the tag is then not found.
+

@@ -7,6 +7,7 @@ import { apiResponseOf } from '../../core/data/api-error';
 import { MessageService } from '../../core/services/message.service';
 import { menuFor } from '../../layout/app-menu';
 import { AppMenuOpener } from '../../layout/app-menu-panel/app-menu-opener';
+import { LanguagePicker } from '../../layout/language-picker/language-picker';
 import { MsgPipe } from '../../shared/pipes/msg.pipe';
 
 /**
@@ -15,7 +16,7 @@ import { MsgPipe } from '../../shared/pipes/msg.pipe';
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatIcon, MsgPipe],
+  imports: [RouterLink, MatIcon, MsgPipe, LanguagePicker],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

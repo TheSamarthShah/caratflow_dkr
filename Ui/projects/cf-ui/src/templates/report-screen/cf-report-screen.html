@@ -22,7 +22,7 @@
       <cf-error-summary [messages]="messages()" />
     }
     @if (hasRun()) {
-      <cf-grid #grid class="cf-report__grid" [def]="gridDef()" mode="Detail" [rows]="rows()" [total]="total()"
+      <cf-grid #grid [label]="config().title" class="cf-report__grid" [def]="gridDef()" mode="Detail" [rows]="rows()" [total]="total()"
         [totals]="totals()" [loading]="loading()" [(query)]="query" (exitStart)="filters.focusLast()" />
     } @else {
       <p class="cf-report__hint">{{ 'CF_REPORT_HINT' | cfText: { key: keymap.run[0] } }}</p>

@@ -58,3 +58,17 @@ describe('menuFor', () => {
       .toEqual(['MENU_GROUP_SALES', 'MENU_GROUP_CASH', 'MENU_GROUP_STOCK', 'MENU_GROUP_REPORTS', 'MENU_GROUP_MASTERS', 'MENU_GROUP_SETUP']);
   });
 });
+
+describe('searchMenu on a Hindi or Gujarati screen', () => {
+  const hindi: Record<string, string> = { PARTY: 'पार्टी', PARTY_HINT: 'ग्राहक, सप्लायर', RATE: 'रोज़ के भाव', RATE_HINT: 'आज के भाव', RATE_HISTORY: 'पुराने भाव', RATE_HISTORY_HINT: 'एक शुद्धता' };
+  const hi = (code: string) => hindi[code] ?? code;
+
+  it('finds a screen by its Hindi name, typed with a Hindi keyboard', () => {
+    expect(searchMenu(groups, 'पार्', hi, resolve)?.map((h) => h.item.link)).toEqual(['/party']);
+  });
+
+  it('also by its English name, typed with an English keyboard', () => {
+    expect(searchMenu(groups, 'part', hi, resolve)?.map((h) => h.item.link)).toEqual(['/party']);
+    expect(searchMenu(groups, 'rate h', hi, resolve)?.map((h) => h.item.link)).toEqual(['/rate-history']);
+  });
+});

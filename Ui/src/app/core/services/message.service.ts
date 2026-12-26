@@ -12,14 +12,44 @@ export interface ToastItem extends ApiMessage {
   id: number;
 }
 
+/**
+ * The languages of the screen (D9), each named in its own script: the same in every language, so a person who can't
+ * read the current one still finds theirs. Printed pages, logs and the command line stay English whatever is chosen.
+ */
+export const LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'hi', name: 'हिन्दी' },
+  { code: 'gu', name: 'ગુજરાતી' },
+] as const;
+export type LanguageCode = (typeof LANGUAGES)[number]['code'];
+
+/**
+ * A text of the browser's own (D9), in the chosen language. Before any texts ever arrived (first start, no connection)
+ * resolve() has only the bare code: then this English sentence is shown instead, never the code.
+ */
+export function orEnglish(resolved: ApiMessage, english: Omit<ApiMessage, 'code'>): ApiMessage {
+  return resolved.text === resolved.code ? { ...english, code: resolved.code } : resolved;
+}
+
+const LANG_KEY = 'cf_lang';
+/** A stored or asked-for language we don't have (an old value, a typo) is English. */
+export const knownLanguage = (lang: string | null | undefined): LanguageCode =>
+  LANGUAGES.find((l) => l.code === lang)?.code ?? 'en';
+
 @Injectable({ providedIn: 'root' })
 export class MessageService {
   private readonly http = inject(HttpClient);
   private readonly storagePrefix = 'cf_msgs_';
   private nextToastId = 1;
 
-  readonly currentLang = signal<string>(localStorage.getItem('cf_lang') ?? 'en');
+  /** Remembered per browser (localStorage), not per user: the counter PC has one language for everyone at it. */
+  readonly currentLang = signal<LanguageCode>(knownLanguage(readStorage(LANG_KEY)));
   readonly dictionary = signal<Record<string, ClientMessageItem>>({});
+  /**
+   * The English texts, always: printed bills, estimates and reports are English in every language (D9). Equal to
+   * `dictionary` while the screen is English.
+   */
+  private readonly english = signal<Record<string, ClientMessageItem>>({});
   readonly toasts = signal<ToastItem[]>([]);
   /** The dialog on the screen (MessageHost shows it). Others wait: a second error must not replace an unread one. */
   readonly activeDialog = signal<ApiMessage | null>(null);
@@ -30,42 +60,70 @@ export class MessageService {
    * an entry disappears with its object.
    */
   private readonly shown = new WeakSet<object>();
+  /** Only the latest language switch may set the dictionary: answers can come back out of order. */
+  private loadNo = 0;
 
-  async init(lang = this.currentLang()): Promise<void> {
-    const cachedRaw = localStorage.getItem(`${this.storagePrefix}${lang}`);
-    if (cachedRaw) {
-      try {
-        const cached = JSON.parse(cachedRaw) as ClientMessageBundle;
-        this.dictionary.set(cached.messages);
-      } catch {
-        localStorage.removeItem(`${this.storagePrefix}${lang}`);
-      }
-    }
+  async init(lang: LanguageCode = this.currentLang()): Promise<void> {
+    const no = ++this.loadNo;
+    setDocumentLang(lang);
+    const cached = this.cached(lang);
+    if (cached && no === this.loadNo) this.apply(lang, cached);
+    // The server sends English under every missing translation already; English itself is fetched only for the prints.
+    const [bundle, english] = await Promise.all([this.fetch(lang), lang === 'en' ? null : this.fetch('en')]);
+    if (english) this.english.set(english);
+    else if (lang !== 'en' && !Object.keys(this.english()).length) this.english.set(this.cached('en') ?? {});
+    if (bundle && no === this.loadNo) this.apply(lang, bundle);
+  }
 
+  /**
+   * Changes the language in place: no reload, so a half-made bill, the focus and every open form stay as they are. The
+   * texts swap when the new ones are there; until then the old language stays on screen (never a bare code).
+   */
+  async setLanguage(lang: string): Promise<void> {
+    const code = knownLanguage(lang);
+    this.currentLang.set(code);
+    writeStorage(LANG_KEY, code);
+    await this.init(code);
+  }
+
+  /** A text that is English whatever the screen shows: printed pages (D9). Falls back to the screen text, then the code. */
+  resolveEnglish(code: string, params?: Record<string, unknown>): string {
+    const entry = this.english()[code] ?? (this.currentLang() === 'en' ? this.dictionary()[code] : undefined);
+    return entry ? this.format(entry.text, params) : this.resolve(code, params).text;
+  }
+
+  private apply(lang: LanguageCode, messages: Record<string, ClientMessageItem>): void {
+    this.dictionary.set(messages);
+    if (lang === 'en') this.english.set(messages);
+  }
+
+  private cached(lang: string): Record<string, ClientMessageItem> | null {
+    const raw = readStorage(`${this.storagePrefix}${lang}`);
+    if (!raw) return null;
     try {
-      const res = await firstValueFrom(
-        this.http.get<ApiResponseWrapper<ClientMessageBundle>>(
-          `${environment.apiBaseUrl}/common/messages`,
-          { params: { lang } }
-        )
-      );
-      if (res.success && res.data) {
-        this.dictionary.set(res.data.messages);
-        localStorage.setItem(`${this.storagePrefix}${lang}`, JSON.stringify(res.data));
-      }
+      return (JSON.parse(raw) as ClientMessageBundle).messages;
     } catch {
-      // Falls back to cached dictionary if offline during boot
+      removeStorage(`${this.storagePrefix}${lang}`);
+      return null;
     }
   }
 
-  async setLanguage(lang: string): Promise<void> {
-    this.currentLang.set(lang);
-    localStorage.setItem('cf_lang', lang);
-    await this.init(lang);
+  private async fetch(lang: string): Promise<Record<string, ClientMessageItem> | null> {
+    try {
+      const res = await firstValueFrom(
+        this.http.get<ApiResponseWrapper<ClientMessageBundle>>(`${environment.apiBaseUrl}/common/messages`, { params: { lang } }),
+      );
+      if (!res.success || !res.data) return null;
+      writeStorage(`${this.storagePrefix}${lang}`, JSON.stringify(res.data));
+      return res.data.messages;
+    } catch {
+      return null; // offline at start: the cached texts stay
+    }
   }
 
   resolve(code: string, params?: Record<string, unknown>, field?: string): ApiMessage {
-    const entry = this.dictionary()[code];
+    // The server already puts English under every missing translation; this covers an older cached dictionary.
+    const entry = this.dictionary()[code] ?? this.english()[code];
     if (!entry) {
       return {
         code,
@@ -149,6 +207,22 @@ export class MessageService {
 
 const sameMessage = (a: ApiMessage, b: ApiMessage) =>
   a.code === b.code && a.severity === b.severity && (a.title ?? null) === (b.title ?? null) && a.text === b.text;
+
+/** <html lang>: screen readers read the right language, and CSS gives Indic scripts their line height (styles.scss). */
+function setDocumentLang(lang: string): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = lang;
+}
+
+// localStorage can be blocked or full (private window, quota): the app works without it, only nothing is remembered.
+function readStorage(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStorage(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* not remembered */ }
+}
+function removeStorage(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* nothing to remove */ }
+}
 
 interface ApiResponseWrapper<T> {
   success: boolean;

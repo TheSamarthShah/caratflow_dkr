@@ -33,7 +33,7 @@
   </section>
 
   <section class="cf-panel centries-grid" data-cf-part="entries">
-    <cf-grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="correct($event)" />
+    <cf-grid label="CASH_ENTRIES_TITLE" [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="correct($event)" />
     @if (!loading() && !rows().length && !error()) { <p class="centries-hint">{{ 'CASH_ENTRIES_EMPTY' | msg }}</p> }
     <p class="centries-hint">{{ 'CASH_ENTRIES_HINT' | msg }}</p>
   </section>

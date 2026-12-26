@@ -1,0 +1,102 @@
+english,hindi,gujarati,note
+bill,बिल,બિલ,English word kept; every counter says it
+tax invoice,टैक्स इनवॉइस,ટેક્સ ઇન્વૉઇસ,only where the law's word matters; otherwise "bill"
+tag,टैग,ટેગ,English word kept
+tag number,टैग नंबर,ટેગ નંબર,
+estimate,एस्टिमेट,એસ્ટિમેટ,English word kept; UNSURE: some shops say "अंदाज़ा"/"અંદાજ"
+held bill,होल्ड बिल,હોલ્ડ બિલ,UNSURE: "रुका बिल" was the other choice; kept the key's word (Hold)
+hold (a bill),होल्ड करें,હોલ્ડ કરો,
+draft,ड्राफ़्ट,ડ્રાફ્ટ,a bill not yet posted
+post (a bill),बिल पक्का करें,બિલ પાકું કરો,UNSURE: "post" is software talk; "पक्का बिल" is what a counter would say
+posted,पक्का,પાકું,UNSURE (see post)
+void (a bill),रद्द करें,રદ કરો,kept apart from Cancel on purpose
+voided,रद्द,રદ,
+cancel (a button),कैंसल,કૅન્સલ,never "रद्द": that word is Void
+reason,कारण,કારણ,
+day close,दिन बंद,દિવસ બંધ,UNSURE: also "हिसाब बंद"/"હિસાબ બંધ"
+close the day,दिन बंद करें,દિવસ બંધ કરો,
+drawer (cash),गल्ला,ગલ્લો,UNSURE: counter word; "कैश ड्रॉअर" also heard
+cash,कैश,કેશ,English word kept; UNSURE Gujarati: "રોકડ" is very common too
+opening money,ओपनिंग कैश,ઓપનિંગ કેશ,
+expense (small),खर्च,ખર્ચ,
+taken to bank,बैंक में जमा,બેંકમાં જમા,
+taken by owner,मालिक ने लिए,માલિકે લીધા,
+difference,फ़र्क,ફરક,
+short (cash),कम,ઓછા,
+excess (cash),ज़्यादा,વધારે,
+count (the drawer),गिनें,ગણો,
+stock count,स्टॉक गिनती,સ્ટોક ગણતરી,
+scan,स्कैन,સ્કેન,English word kept
+missing,गायब,ગુમ,
+found,मिला,મળ્યું,
+sold,बिका,વેચાયું,
+in stock,स्टॉक में,સ્ટોકમાં,
+stock,स्टॉक,સ્ટોક,
+stock movement,स्टॉक मूवमेंट,સ્ટોક મૂવમેન્ટ,UNSURE
+piece,पीस,પીસ,Gujarati "નંગ" avoided: it also means stone
+gross weight,ग्रॉस वज़न,ગ્રોસ વજન,
+net weight,नेट वज़न,નેટ વજન,
+stone weight,नग वज़न,નંગ વજન,
+stone,नग,નંગ,
+weight,वज़न,વજન,
+gram,ग्राम,ગ્રામ,unit g stays "g"
+fine (fine weight),फ़ाइन,ફાઈન,
+touch,टंच,ટચ,UNSURE: north India says "टंच"; Gujarat says "ટચ"
+purity,शुद्धता,શુદ્ધતા,UNSURE: counters often just say the karat (22K)
+karat,कैरेट,કેરેટ,22K / 18K stay as they are
+hallmark,हॉलमार्क,હૉલમાર્ક,
+HUID,HUID,HUID,kept in Latin letters, as on the piece
+BIS,BIS,BIS,
+old gold,पुराना सोना,જૂનું સોનું,
+less (old gold deduction),कटौती,કપાત,UNSURE: shops use "कट"/"ઘટ" too
+gold,सोना,સોનું,
+silver,चाँदी,ચાંદી,
+diamond,हीरा,હીરા,
+making charge,मेकिंग चार्ज,ઘડામણ,UNSURE Hindi: "घड़ाई"/"मजूरी" also used; Gujarati "ઘડામણ" is the usual word
+making per gram,प्रति ग्राम मेकिंग,પ્રતિ ગ્રામ ઘડામણ,
+wastage,वेस्टेज,ઘટ,UNSURE
+karigar,कारीगर,કારીગર,
+rate (gold rate),भाव,ભાવ,"भाव" not "दर": the counter word
+rate per gram,प्रति ग्राम भाव,પ્રતિ ગ્રામ ભાવ,
+metal value,धातु मूल्य,ધાતુ કિંમત,UNSURE
+stone amount,नग रकम,નંગ રકમ,
+discount,डिस्काउंट,ડિસ્કાઉન્ટ,English word kept
+amount,रकम,રકમ,
+total,कुल,કુલ,
+taxable value,कर योग्य मूल्य,કરપાત્ર કિંમત,the GST word
+round off,राउंड ऑफ़,રાઉન્ડ ઑફ,
+net payable,कुल देय,ચૂકવવાની રકમ,money: checked twice
+paid,जमा,જમા,
+balance due,बाकी,બાકી,
+payment,पेमेंट,પેમેન્ટ,
+refund (money given back),वापस दिए,પાછા આપ્યા,UNSURE: "रिफ़ंड"/"રિફંડ" also understood
+card,कार्ड,કાર્ડ,
+UPI,UPI,UPI,
+cheque,चेक,ચેક,
+GST,GST,GST,
+GSTIN,GSTIN,GSTIN,
+CGST / SGST / IGST,CGST / SGST / IGST,CGST / SGST / IGST,
+HSN,HSN,HSN,
+PAN,PAN,PAN,
+customer,ग्राहक,ગ્રાહક,
+walk-in customer,काउंटर ग्राहक,કાઉન્ટર ગ્રાહક,UNSURE
+party,पार्टी,પાર્ટી,
+supplier,सप्लायर,સપ્લાયર,
+branch,ब्रांच,બ્રાન્ચ,
+owner,मालिक,માલિક,
+cashier,कैशियर,કેશિયર,
+manager,मैनेजर,મેનેજર,
+auditor,ऑडिटर,ઑડિટર,
+staff user,स्टाफ़,સ્ટાફ,
+item,आइटम,આઇટમ,
+category,कैटेगरी,કેટેગરી,
+sign in,लॉग इन,લૉગ ઇન,
+sign out,लॉग आउट,લૉગ આઉટ,
+password,पासवर्ड,પાસવર્ડ,
+save,सेव करें,સેવ કરો,
+delete,हटाएँ,કાઢી નાખો,
+print,प्रिंट,પ્રિન્ટ,
+search,खोजें,શોધો,
+change history,बदलाव का रिकॉर्ड,ફેરફારનો રેકોર્ડ,
+mobile number,मोबाइल नंबर,મોબાઇલ નંબર,
+date,तारीख,તારીખ,

@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, ViewEncapsulation } from '@angular/core';
 import { Decimal, formatNumber } from '@cf/ui/core';
-import { MsgPipe } from '../../../shared/pipes/msg.pipe';
+import { MsgEnPipe } from '../../../shared/pipes/msg-en.pipe';
 import { amountInWords } from './amount-in-words';
 import { InvoicePrint, isSample, moneyText, PaperSize } from './print-model';
 
@@ -18,7 +18,7 @@ import { InvoicePrint, isSample, moneyText, PaperSize } from './print-model';
  */
 @Component({
   selector: 'app-bill-print',
-  imports: [MsgPipe, NgTemplateOutlet],
+  imports: [MsgEnPipe, NgTemplateOutlet],
   templateUrl: './bill-print.html',
   styleUrl: './bill-print.scss',
   encapsulation: ViewEncapsulation.None,

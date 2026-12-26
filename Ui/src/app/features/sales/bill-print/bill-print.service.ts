@@ -97,7 +97,7 @@ export class BillPrintService {
 
     // The page-margin boxes read these (see bill-print.scss): a CSS string, so JSON.stringify quotes and escapes it.
     root.style.setProperty('--cf-print-doc', JSON.stringify(data.estimate?.no ?? data.bill.invoiceNo ?? ''));
-    root.style.setProperty('--cf-print-page', JSON.stringify(this.messages.resolve('PRINT_PAGE').text));
+    root.style.setProperty('--cf-print-page', JSON.stringify(this.messages.resolveEnglish('PRINT_PAGE')));
     await doc.fonts?.ready; // a font still loading would print in the fallback font
     doc.body.classList.add('cf-printing');
 

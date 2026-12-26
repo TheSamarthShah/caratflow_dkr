@@ -4,7 +4,7 @@ import { environment } from '../../../environments/environment';
 import { isServerAnswer } from '../data/api-error';
 import { SKIP_GLOBAL_ERROR } from '../interceptors/skip-global-error';
 import { ApiResponse } from '../models/api.model';
-import { MessageService } from './message.service';
+import { MessageService, orEnglish } from './message.service';
 
 const MESSAGE_MAX = 1000;
 const STACK_MAX = 4000;
@@ -99,8 +99,11 @@ export class ClientLogService {
       .subscribe({ error: () => { /* Drop silently if server is unreachable */ } });
 
     if (notifyUser) {
-      // Text from the message seed; the reference is always in it, even before the texts have loaded.
-      const message = this.messageService.resolve('CLIENT_ERROR', { ref: clientTraceId });
+      // Text from the message seed (English before any text has loaded); the reference is always in it.
+      const message = orEnglish(this.messageService.resolve('CLIENT_ERROR', { ref: clientTraceId }), {
+        severity: 'ERROR', displayType: 'DIALOG', title: 'Something went wrong',
+        text: `Something went wrong on this screen. Tell support this number: ${clientTraceId}`,
+      });
       const text = message.text.includes(clientTraceId) ? message.text : `${message.text} (${clientTraceId})`;
       this.messageService.dispatch({ ...message, text, severity: 'ERROR', displayType: 'DIALOG' });
     }

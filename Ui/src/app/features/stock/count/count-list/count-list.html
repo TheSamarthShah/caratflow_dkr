@@ -33,7 +33,7 @@
     <cf-banner kind="error" data-cf-field="listError">{{ text }}</cf-banner>
   }
   <section class="cf-panel counts-grid" data-cf-part="counts">
-    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query" (rowActivated)="open($event)" />
+    <cf-grid label="COUNTS_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query" (rowActivated)="open($event)" />
     @if (!loading() && !rows().length && !error()) { <p class="counts-hint">{{ 'COUNTS_EMPTY' | msg }}</p> }
   </section>
 </div>

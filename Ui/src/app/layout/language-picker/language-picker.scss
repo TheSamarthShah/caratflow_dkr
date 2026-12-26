@@ -1,0 +1,23 @@
+:host { display: inline-flex; }
+
+.lang-buttons {
+  display: flex;
+  gap: var(--cf-space-2);
+  width: 100%;
+
+  &__btn { flex: 1 1 0; }
+  &__btn--on { border-color: var(--cf-primary); background: var(--cf-primary-soft); font-weight: 600; }
+}
+
+// Sized like the top bar's buttons, on the dark bar. The font stack already holds Nirmala UI (Devanagari, Gujarati).
+.lang-select {
+  height: 30px;
+  padding: 0 var(--cf-space-1);
+  font: inherit;
+  color: var(--cf-on-shell);
+  background: var(--cf-shell);
+  border: 1px solid var(--cf-shell-raised);
+  border-radius: var(--cf-radius-sm);
+
+  &:hover, &:focus-visible { background: var(--cf-shell-raised); }
+}

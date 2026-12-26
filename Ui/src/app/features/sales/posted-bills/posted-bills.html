@@ -96,7 +96,7 @@
   }
 
   <section class="cf-panel bills-grid" data-cf-part="bills">
-    <cf-grid #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
+    <cf-grid label="BILLS_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="total()" [loading]="loading()" [(query)]="query"
       (rowActivated)="open($event)" (exitStart)="form().focusLast()" />
     @if (!loading() && !rows().length && !error()) {
       <p class="bills-hint">{{ 'BILLS_EMPTY' | msg }}</p>

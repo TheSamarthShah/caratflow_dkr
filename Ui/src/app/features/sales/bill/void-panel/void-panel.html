@@ -16,10 +16,10 @@
 
   <h4 class="void-panel__sub">{{ 'VOID_REFUNDS' | msg }}</h4>
   @if (hasPayments()) {
-    <cf-grid #refunds [def]="refundDef" mode="Edit" [rows]="noRows" [serverErrors]="refundErrors()" />
+    <cf-grid label="VOID_REFUNDS" #refunds [def]="refundDef" mode="Edit" [rows]="noRows" [serverErrors]="refundErrors()" />
   } @else {
     <!-- Nothing was paid (old gold covered the bill exactly): nothing goes back but the old gold. -->
-    <cf-grid #refunds [def]="refundDef" mode="Detail" [rows]="[]" />
+    <cf-grid label="VOID_REFUNDS" #refunds [def]="refundDef" mode="Detail" [rows]="[]" />
     <p class="void-panel__none" data-cf-field="voidNoRefund">{{ 'VOID_NO_REFUND' | msg }}</p>
   }
 

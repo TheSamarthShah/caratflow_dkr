@@ -113,16 +113,20 @@ export interface AppMenuHit {
  * `resolve` turns a message key into the text the user reads, so the search works in every language.
  * An empty text returns null: the panel then shows the groups as columns.
  */
-export function searchMenu(groups: readonly AppMenuGroup[], text: string, resolve: (code: string) => string): AppMenuHit[] | null {
+export function searchMenu(
+  groups: readonly AppMenuGroup[], text: string, resolve: (code: string) => string, english?: (code: string) => string,
+): AppMenuHit[] | null {
   const needle = text.trim().toLocaleLowerCase();
   if (!needle) return null;
+  // Hindi or Gujarati screen: the English names match too, so "bill" typed on an English keyboard still finds बिल.
+  const names = (code: string) => [...new Set([resolve(code), english?.(code) ?? ''])].filter(Boolean).map((t) => t.toLocaleLowerCase());
   const starts: AppMenuHit[] = [];
   const contains: AppMenuHit[] = [];
   for (const group of groups) {
     for (const item of group.items) {
-      const label = resolve(item.label).toLocaleLowerCase();
-      if (label.startsWith(needle)) starts.push({ item, group: group.label });
-      else if (label.includes(needle) || resolve(item.hint).toLocaleLowerCase().includes(needle)) contains.push({ item, group: group.label });
+      const labels = names(item.label);
+      if (labels.some((l) => l.startsWith(needle))) starts.push({ item, group: group.label });
+      else if (labels.some((l) => l.includes(needle)) || names(item.hint).some((h) => h.includes(needle))) contains.push({ item, group: group.label });
     }
   }
   return [...starts, ...contains];
