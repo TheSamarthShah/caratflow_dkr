@@ -20,11 +20,23 @@
     <section class="cf-panel" data-cf-part="detail">
       <header class="cf-panel__head">
         <h3 class="cf-panel__title">{{ d.no }} · {{ d.description }}</h3>
-        <button type="button" class="cf-btn cf-btn--secondary ogbook-bill" data-cf-action="bill" (click)="registry.run('bill')">
-          {{ 'OLD_GOLD_OPEN_BILL' | msg }}<kbd class="cf-kbd">{{ keys.bill }}</kbd>
+        @if (canUse()) {
+          <button type="button" class="cf-btn cf-btn--secondary ogbook-bill" data-cf-action="use" (click)="registry.run('use')">
+            {{ 'OLD_GOLD_USE' | msg }}<kbd class="cf-kbd">{{ keys.use }}</kbd>
+          </button>
+        }
+        <button type="button" class="cf-btn cf-btn--secondary" [class.ogbook-bill]="!canUse()" data-cf-action="bill" (click)="registry.run('bill')">
+          {{ originLabel() | msg }}<kbd class="cf-kbd">{{ keys.bill }}</kbd>
         </button>
       </header>
       <div class="cf-panel__body ogbook-detail">
+        @if (using()) {
+          <div class="ogbook-use" data-cf-part="use">
+            <p class="ogbook-hint">{{ 'OLD_GOLD_USE_HINT' | msg }}</p>
+            <cf-form #use [entity]="reasonEntity" [layout]="reasonLayout" mode="Add" [(value)]="useValue" (exitEnd)="registry.run('search')" />
+          </div>
+        }
+        @if (d.useReason) { <p data-cf-field="oldGold.useReason">{{ 'OLD_GOLD_PLACE_USED' | msg }}: {{ d.useReason }}</p> }
         <table class="ogbook-table" data-cf-field="oldGold.checks">
           <thead>
             <tr><th></th><th class="ogbook-text">{{ 'CASH_BY' | msg }}</th><th>{{ 'OLD_GOLD_GROSS' | msg }}</th><th>{{ 'BILL_NET_WT' | msg }}</th><th>{{ 'BILL_TOUCH' | msg }}</th>
@@ -37,6 +49,9 @@
             }
           </tbody>
         </table>
+        @if (d.batch && !d.bar) {
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="batch" (click)="openBatch(d.batch)">{{ 'OLD_GOLD_OPEN_BATCH' | msg }}</button>
+        }
         <ul class="ogbook-moves" data-cf-field="oldGold.moves">@for (m of d.moves; track $index) { <li>{{ m }}</li> }</ul>
       </div>
     </section>

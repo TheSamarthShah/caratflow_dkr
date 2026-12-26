@@ -52,6 +52,8 @@ export const Permission = {
   oldGoldCheck: 'oldGold.check',
   /** The old gold book with its figures and differences: OWNER, ADMIN, MANAGER, AUDITOR. */
   oldGoldView: 'oldGold.view',
+  /** Send packets out, record what came back, take one out of the safe: OWNER, ADMIN, MANAGER. */
+  oldGoldSend: 'oldGold.send',
   /** The evening summaries of this branch (D23): OWNER, ADMIN. */
   summaryView: 'summary.view',
   /** Their time, sending and the owner's phone: OWNER. */

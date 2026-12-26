@@ -6,13 +6,15 @@ namespace CaratFlow.Api.OldGold;
 public static class OldGoldPlaces
 {
     public const string Counter = "COUNTER", Safe = "SAFE", Missing = "MISSING", Returned = "RETURNED";
+    /// <summary>Migration 131: with a refiner or buyer, and what became of it.</summary>
+    public const string Sent = "SENT", Melted = "MELTED", Sold = "SOLD", Used = "USED";
 }
 
-/// <summary>What the book lists. <c>OPEN</c>: still at the counter or missing, whatever the day.</summary>
+/// <summary>What the book lists. <c>OPEN</c>: still at the counter or missing, whatever the day. <c>GONE</c>: melted, sold or used.</summary>
 public static class OldGoldShow
 {
-    public const string Open = "OPEN", Difference = "DIFFERENCE", Safe = "SAFE", Returned = "RETURNED", All = "ALL";
-    public static readonly IReadOnlySet<string> Values = new HashSet<string>(StringComparer.Ordinal) { Open, Difference, Safe, Returned, All };
+    public const string Open = "OPEN", Difference = "DIFFERENCE", Safe = "SAFE", Returned = "RETURNED", Sent = "SENT", Gone = "GONE", All = "ALL";
+    public static readonly IReadOnlySet<string> Values = new HashSet<string>(StringComparer.Ordinal) { Open, Difference, Safe, Returned, Sent, Gone, All };
 }
 
 public static class OldGoldSettings
@@ -86,7 +88,13 @@ public sealed class OldGoldLotDto
 {
     public long Id { get; set; }
     public string LotNo { get; set; } = "";
-    public long InvoiceId { get; set; }
+    /// <summary>The bill it came with; null: a bar, melted from <see cref="FromBatchId"/>.</summary>
+    public long? InvoiceId { get; set; }
+    public long? FromBatchId { get; set; }
+    /// <summary>The batch it was last sent out with.</summary>
+    public long? SentBatchId { get; set; }
+    /// <summary>Why it was taken out of the safe (place USED).</summary>
+    public string? UseReason { get; set; }
     public DateOnly TakenOn { get; set; }
     public string? TakenBy { get; set; }
     public string Description { get; set; } = "";

@@ -189,7 +189,7 @@ public sealed partial class UdhaarTests
         {
             var stored = await conn.QuerySingleAsync<(short Version, string Content)>(
                 "SELECT content_version, content::text FROM summary.day_summary WHERE branch_id = @_branch AND business_day = '2027-06-14'", new { _branch });
-            Assert.Equal(3, stored.Version); // 3: the old gold book (D22)
+            Assert.Equal(4, stored.Version); // 4: old gold sent out and melted (D22)
             Assert.DoesNotContain((string)first["partyName"]!, stored.Content);
             Assert.DoesNotContain("Cheque bounced", stored.Content);
         }

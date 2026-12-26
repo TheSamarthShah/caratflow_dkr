@@ -9,7 +9,7 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
 
 /// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
-/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD.</param>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT.</param>
 public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
 
 /// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
@@ -57,6 +57,9 @@ public static class SummaryLines
                 lines.Add(new(Attention, "SUMMARY_OLD_GOLD_WAITING", P(("count", gold.Waiting), ("no", gold.OldestNo ?? "?"),
                     ("day", gold.OldestDay is { } d ? Date(d) : "?")), link, []));
             if (gold.StillMissing > 0) lines.Add(new(Attention, "SUMMARY_OLD_GOLD_MISSING", P(("count", gold.StillMissing)), link, []));
+            if (gold.LongOut > 0)
+                lines.Add(new(Attention, "SUMMARY_OLD_GOLD_LONG_OUT", P(("count", gold.LongOut), ("no", gold.LongOutNo ?? "?"), ("days", SummaryOldGoldOpen.LongOutDays)),
+                    new("OLD_GOLD_OUT", day, day), []));
         }
 
         if (c.Late is { } late)
@@ -84,6 +87,18 @@ public static class SummaryLines
         foreach (var w in b.Weighings ?? [])
             yield return new(L(w.Found ? "SUMMARY_OLD_GOLD_DIFFERS" : "SUMMARY_OLD_GOLD_NOT_FOUND",
                 P(("no", w.No), ("amount", Money(w.Difference)), ("taken", w.TakenBy ?? "?"), ("by", w.By ?? "?")), Link("OLD_GOLD", w.LotId)), Attention: true);
+        foreach (var m in b.GoldMoves ?? [])
+        {
+            var p = P(("no", m.No), ("count", m.Packets), ("weight", Weight(m.Fine)), ("by", m.By ?? "?"));
+            if (m.Back is { } back)
+            {
+                // Nobody told us yet what a normal loss is, so every melting is shown and the owner judges (D22).
+                (p["back"], p["loss"]) = (Weight(back), Weight(m.Fine - back));
+                p["percent"] = (m.Fine == 0 ? 0 : Math.Round((m.Fine - back) * 100 / m.Fine, 2, MidpointRounding.AwayFromZero)).ToString("N2", Indian);
+            }
+            if (m.Amount is { } amount) p["amount"] = Money(amount);
+            yield return new(L($"SUMMARY_GOLD_{m.Kind}", p, Link(m.Kind == "USED" ? "OLD_GOLD" : "OLD_GOLD_BATCH", m.Id)), Attention: m.Kind is "MELTED" or "SOLD" or "USED");
+        }
         foreach (var d in b.Discounts)
             yield return new(L("SUMMARY_DISCOUNT", P(("no", d.BillNo), ("amount", Money(d.Amount)), ("by", d.By ?? "?")), Link("BILL", d.BillId)), Attention: true);
         foreach (var r in b.Udhaar?.Attention ?? [])

@@ -15,7 +15,7 @@ namespace CaratFlow.Api.Tests;
 /// it is 7.688 g, ₹1,00,712.80, so ₹22,283.10 less.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
-public sealed class OldGoldTests(PostgresFixture db) : InvoiceTestBase(db), IAsyncLifetime
+public sealed partial class OldGoldTests(PostgresFixture db) : InvoiceTestBase(db), IAsyncLifetime
 {
     private const string Url = "/api/old-gold";
     private string _manager = "", _owner = "";

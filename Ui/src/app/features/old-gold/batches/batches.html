@@ -1,0 +1,37 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'OLD_GOLD_BATCHES_TITLE' | msg }}</h2>
+</div>
+
+<div class="ogbatches-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [(value)]="filter" (exitEnd)="registry.run('search')" />
+      <p class="ogbatches-hint">{{ 'OLD_GOLD_BATCHES_HINT' | msg }}</p>
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="oldGold.error">{{ text }}</cf-banner> }
+
+  <section class="cf-panel ogbatches-grid" data-cf-part="batches">
+    <cf-grid label="OLD_GOLD_BATCHES_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="ogbatches-hint" data-cf-field="oldGold.none">{{ 'OLD_GOLD_BATCHES_EMPTY' | msg }}</p> }
+  </section>
+
+  @if (receivers().length) {
+    <section class="cf-panel" data-cf-part="receivers">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'OLD_GOLD_BY_RECEIVER' | msg }}</h3></header>
+      <div class="cf-panel__body ogbatches-receivers">
+        <table class="ogbatches-table" data-cf-field="oldGold.receivers">
+          <thead><tr><th>{{ 'OLD_GOLD_SEND_TO' | msg }}</th><th>{{ 'OLD_GOLD_MELTINGS' | msg }}</th><th>{{ 'OLD_GOLD_EXPECTED' | msg }}</th><th>{{ 'OLD_GOLD_CAME_BACK' | msg }}</th>
+            <th>{{ 'OLD_GOLD_LOSS' | msg }}</th><th>{{ 'OLD_GOLD_LOSS_PERCENT' | msg }}</th></tr></thead>
+          <tbody>
+            @for (r of receivers(); track $index) {
+              <tr><th>{{ r.name }}</th><td>{{ r.batches }}</td><td>{{ r.expected }}</td><td>{{ r.back }}</td><td>{{ r.loss }}</td><td>{{ r.percent }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

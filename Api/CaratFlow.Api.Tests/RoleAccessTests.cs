@@ -37,7 +37,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         CashDay, CashCount, CashClose, CashMovementAdd, CashMovements, CashDays, CashDayReport,
         UdhaarBrief, UdhaarAccount, UdhaarOwing, UdhaarReceive, UdhaarReceiptGet, UdhaarCorrect, UdhaarPayBack, UdhaarOpening, UdhaarOpeningCorrect,
         UdhaarOfBill, UdhaarReceiptPrint,
-        OldGoldWaiting, OldGoldCheck, OldGoldReason, OldGoldList, OldGoldGet,
+        OldGoldWaiting, OldGoldCheck, OldGoldReason, OldGoldList, OldGoldGet, OldGoldSafe, OldGoldSend, OldGoldBatches, OldGoldBatchGet, OldGoldResult, OldGoldUse,
     }
 
     /// <summary>
@@ -132,6 +132,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.OldGoldReason] = "POST api/old-gold/checks/{id:long}/reason",
         [Act.OldGoldList] = "POST api/old-gold/list",
         [Act.OldGoldGet] = "GET api/old-gold/{id:long}",
+        [Act.OldGoldSafe] = "GET api/old-gold/safe",
+        [Act.OldGoldSend] = "POST api/old-gold/batches",
+        [Act.OldGoldBatches] = "POST api/old-gold/batches/list",
+        [Act.OldGoldBatchGet] = "GET api/old-gold/batches/{id:long}",
+        [Act.OldGoldResult] = "POST api/old-gold/batches/{id:long}/result",
+        [Act.OldGoldUse] = "POST api/old-gold/{id:long}/use",
         [Act.ImportSetup] = "GET api/stock/import/setup",
         [Act.ImportCheck] = "POST api/stock/import/check",
         [Act.ImportRun] = "POST api/stock/import",
@@ -202,7 +208,9 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
 
     /// <summary>Old gold (D22): everyone who bills weighs, blind; the book tells what was noticed, so it is not for a cashier.</summary>
     private static readonly Act[] OldGoldWeighing = [Act.OldGoldWaiting, Act.OldGoldCheck, Act.OldGoldReason];
-    private static readonly Act[] OldGoldLooking = [Act.OldGoldList, Act.OldGoldGet];
+    private static readonly Act[] OldGoldLooking = [Act.OldGoldList, Act.OldGoldGet, Act.OldGoldBatches, Act.OldGoldBatchGet];
+    /// <summary>Out of the safe (step 2): whoever runs the shop, never a cashier.</summary>
+    private static readonly Act[] OldGoldSending = [Act.OldGoldSafe, Act.OldGoldSend, Act.OldGoldResult, Act.OldGoldUse];
 
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
@@ -212,11 +220,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     {
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
             .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting, .. UdhaarAll,
-            .. OldGoldWeighing, .. OldGoldLooking],
+            .. OldGoldWeighing, .. OldGoldLooking, .. OldGoldSending],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. UdhaarAll, .. OldGoldWeighing, .. OldGoldLooking],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. UdhaarAll, .. OldGoldWeighing, .. OldGoldLooking,
+            .. OldGoldSending],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling, .. UdhaarManaging,
-            .. OldGoldWeighing, .. OldGoldLooking],
+            .. OldGoldWeighing, .. OldGoldLooking, .. OldGoldSending],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting,
             .. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarReceiptPrint, .. OldGoldWeighing],
         [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking, .. UdhaarLooking, Act.UdhaarOwing, .. OldGoldLooking],
@@ -294,8 +303,8 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.UdhaarReceiptGet or Act.UdhaarCorrect or Act.UdhaarOfBill or Act.UdhaarReceiptPrint => HttpStatusCode.NotFound,
                 Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 // No packet has id 0; an empty weighing or reason is refused by its checks.
-                Act.OldGoldGet => HttpStatusCode.NotFound,
-                Act.OldGoldCheck or Act.OldGoldReason => HttpStatusCode.UnprocessableEntity,
+                Act.OldGoldGet or Act.OldGoldBatchGet => HttpStatusCode.NotFound,
+                Act.OldGoldCheck or Act.OldGoldReason or Act.OldGoldSend or Act.OldGoldResult or Act.OldGoldUse => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
                 // Row 0 / a name that does not exist: looked up after the permission.
@@ -468,6 +477,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.OldGoldReason => _http.SendJsonAsync("/api/old-gold/checks/0/reason", new { }, token),
             Act.OldGoldList => _http.SendJsonAsync("/api/old-gold/list", new { }, token),
             Act.OldGoldGet => _http.SendJsonAsync("/api/old-gold/0", null, token, HttpMethod.Get),
+            Act.OldGoldSafe => _http.SendJsonAsync("/api/old-gold/safe", null, token, HttpMethod.Get),
+            Act.OldGoldSend => _http.SendJsonAsync("/api/old-gold/batches", new { }, token),
+            Act.OldGoldBatches => _http.SendJsonAsync("/api/old-gold/batches/list", new { }, token),
+            Act.OldGoldBatchGet => _http.SendJsonAsync("/api/old-gold/batches/0", null, token, HttpMethod.Get),
+            Act.OldGoldResult => _http.SendJsonAsync("/api/old-gold/batches/0/result", new { }, token),
+            Act.OldGoldUse => _http.SendJsonAsync("/api/old-gold/0/use", new { }, token),
             Act.CashDay => _http.SendJsonAsync("/api/cash/day?day=2001-01-01", null, token, HttpMethod.Get),
             Act.CashCount => _http.SendJsonAsync("/api/cash/counts", new { }, token),
             Act.CashClose => _http.SendJsonAsync("/api/cash/closings", new { }, token),

@@ -15,8 +15,8 @@ public sealed record SummaryContent(
 {
     /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
     /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.
-    /// 3: the old gold book (D22), null in rows before it.</remarks>
-    public const short Version = 3;
+    /// 3: the old gold book (D22), null in rows before it. 4: old gold sent out, melted, sold or used.</remarks>
+    public const short Version = 4;
 }
 
 /// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
@@ -25,7 +25,19 @@ public sealed record SummaryPrevious(DateOnly Day, string State);
 /// <summary>The old gold book at the moment of writing (D22).</summary>
 /// <param name="Waiting">Packets nobody has weighed a second time yet.</param>
 /// <param name="StillMissing">Marked missing on an earlier day and not found since.</param>
-public sealed record SummaryOldGoldOpen(int Waiting, string? OldestNo, DateOnly? OldestDay, int StillMissing);
+/// <param name="LongOut">Batches sent out <see cref="LongOutDays"/> days ago or more, with no result yet (from version 4).</param>
+public sealed record SummaryOldGoldOpen(int Waiting, string? OldestNo, DateOnly? OldestDay, int StillMissing, int LongOut = 0, string? LongOutNo = null)
+{
+    public const int LongOutDays = 7;
+}
+
+/// <summary>Old gold that left the safe, or what became of it.</summary>
+/// <param name="Kind">SENT, MELTED, SOLD, BACK, USED.</param>
+/// <param name="Id">The batch; for USED the packet.</param>
+/// <param name="Fine">Fine grams by the second weighings.</param>
+/// <param name="Back">MELTED: fine grams in the bar.</param>
+/// <param name="Amount">SOLD: the price. USED: what the shop gave for it.</param>
+public sealed record SummaryGoldMove(string Kind, long Id, string No, int Packets, decimal Fine, decimal? Back, decimal? Amount, string? By);
 
 /// <summary>A second weighing above the shop's limit, or a packet not found.</summary>
 /// <param name="Difference">Weighed minus bill, in rupees: below 0 the shop paid for more than it got.</param>
@@ -48,7 +60,9 @@ public sealed record SummaryBlock(
     // From version 2 (D24): null in a row of version 1. System.Text.Json leaves a missing constructor parameter at its default.
     SummaryUdhaar? Udhaar = null,
     // From version 3 (D22).
-    IReadOnlyList<SummaryWeighing>? Weighings = null);
+    IReadOnlyList<SummaryWeighing>? Weighings = null,
+    // From version 4 (D22, step 2).
+    IReadOnlyList<SummaryGoldMove>? GoldMoves = null);
 
 /// <summary>Customers' accounts. Never a customer's name: the receipt's number leads to it.</summary>
 /// <param name="Bills">Bills that are sales and put a rest on udhaar, and how much.</param>

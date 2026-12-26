@@ -1,0 +1,7 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ogsend-work { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.ogsend-parts { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--cf-space-2); }
+.ogsend-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ogsend-hint { margin: 0 var(--cf-space-2); color: var(--cf-ink-muted); }
+.ogsend-sums { margin: 0 var(--cf-space-2); font: 600 16px/22px var(--font-sans); font-variant-numeric: tabular-nums; }

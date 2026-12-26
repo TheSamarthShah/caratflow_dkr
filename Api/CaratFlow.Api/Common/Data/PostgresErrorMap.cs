@@ -128,6 +128,16 @@ public static class PostgresErrorMap
     public const string OldGoldVoidSafe = "CFG06";
     /// <summary>A cashier weighing a packet that is in the safe already: somebody was first (migration 130, D22).</summary>
     public const string OldGoldInSafe = "CFG07";
+    /// <summary>A weighing of a packet that was sent out, melted, sold or used (migration 131, D22).</summary>
+    public const string OldGoldGone = "CFG08";
+    /// <summary>A void of a bill whose packet is no longer in the shop (migration 131, D22).</summary>
+    public const string OldGoldVoidGone = "CFG09";
+    /// <summary>Sending or using a packet that is not in the safe (migration 131, D22).</summary>
+    public const string OldGoldNotInSafe = "CFG10";
+    /// <summary>A batch without packets, with two metals, another branch's packet, or a packet added later (migration 131, D22).</summary>
+    public const string OldGoldBatchInvalid = "CFG11";
+    /// <summary>A second result for one batch (migration 131, D22).</summary>
+    public const string OldGoldBatchDone = "CFG12";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -185,6 +195,11 @@ public static class PostgresErrorMap
         OldGoldVoidMissing => new AppException(MessageCodes.OldGoldVoidMissing, StatusCodes.Status409Conflict, innerException: ex),
         OldGoldVoidSafe => new AppException(MessageCodes.OldGoldVoidSafe, StatusCodes.Status403Forbidden, innerException: ex),
         OldGoldInSafe => new AppException(MessageCodes.OldGoldInSafe, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldGone => new AppException(MessageCodes.OldGoldGone, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldVoidGone => new AppException(MessageCodes.OldGoldVoidGone, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldNotInSafe => new AppException(MessageCodes.OldGoldNotInSafe, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldBatchInvalid => new AppException(MessageCodes.OldGoldBatchInvalid, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldBatchDone => new AppException(MessageCodes.OldGoldBatchDone, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

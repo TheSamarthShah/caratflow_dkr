@@ -737,9 +737,33 @@ Locks: a post or a void holds the bill and then its packets by id; a weighing ho
 Needs attention: packets not handed over (how many, the oldest) and packets still missing, every evening until somebody acts; each weighing above the limit and each packet not found, once, with who took it and who weighed it. The typed reason is not stored in the summary.
 
 ### Known limits
-- It works only if the second weighing is done. Two people together can still cheat; melting (a later step) would show it as too little fine gold.
+- It works only if the second weighing is done. Two people together can still cheat; melting shows it as too little fine gold (step 2, below).
 - A packet taken out of the safe is noticed only when somebody looks for it. Counting the safe is not built.
 - Bills posted before migration 130 get packets too, at the counter.
+
+### Step 2: out of the safe (migration 131)
+Screens: Send old gold out, Old gold sent out, one batch with its result, and "Take out of the safe" in the book. Permission `oldGold.send`: OWNER, ADMIN, MANAGER. AUDITOR looks. The triggers check the same roles again.
+
+- `batch`: packets of ONE metal that go to one party together, number `MAIN/OG/0001`. All or none; nothing can be added after its transaction.
+- `batch_lot`: the weights of the packet's LAST weighing, copied by the trigger. What must come back is what the shop weighed, not what the bill says.
+- `batch_result`, once per batch, never changed: MELTED (bar weight and touch), SOLD (amount before tax), BACK (as it was). The database works out expected fine, fine in the bar and the loss.
+- `lot_use`: one packet or bar taken out for something else (new jewellery, sold over the counter), with a reason.
+- New places: SENT, MELTED, SOLD, USED.
+
+| Case | What happens |
+|---|---|
+| A bar comes back | It becomes a packet, `MAIN/OG/0001-BAR`, at the COUNTER: somebody other than the one who recorded it weighs it blind. Its value is what the shop gave for its packets |
+| Came back as it was | At the counter again, weighed again |
+| Void of a bill whose gold is out, melted, sold or used | Refused (CFG09). Agreed with the user: gold that is gone can't be given back. After BACK it can be voided again |
+| A packet younger than 7 days | A warning before sending, for that reason; never a refusal |
+| Batch and void, or two batches, at the same moment | The packet's row lock, always in id order: one wins, the other is refused |
+| Lost answer | Same key, same answer, as with weighings. Taking out: the same reason again is no error |
+
+**No limit for the loss.** What is normal differs per refiner and we have no jeweller's figure yet, so every melting is in the evening summary with its loss, and the list shows the loss per receiver as a percentage of the sums (never an average of percentages).
+
+Summary, content version 4: sent out (the day's part); melted, sold and taken out (needs attention); batches out for 7 days or more, every evening until there is a result. Never the receiver's name or the typed note.
+
+Known limits: no money is booked here. A sale needs its own tax invoice and a refiner's charge its own payment; the fields only note them. Which paper goes along (delivery challan, ITC-04) is a question for the CA. A wrong result can't be corrected yet. A bar used for new jewellery isn't linked to the new tag.
 
 ## D23 in detail: the owner's evening summary (migration 123)
 

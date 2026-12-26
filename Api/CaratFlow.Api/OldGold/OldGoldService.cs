@@ -13,7 +13,7 @@ namespace CaratFlow.Api.OldGold;
 /// <summary>
 /// The old gold book (D22), this branch only (D2). Thin on purpose: migration 130 decides who may weigh which packet, works out
 /// the differences and moves the packet, all under the packet's lock. The API's login may only add weighings and reasons, so
-/// this class can't get a difference wrong or lose a packet. Refusals come back as CFG02..CFG07 (PostgresErrorMap).
+/// this class can't get a difference wrong or lose a packet. Refusals come back as CFG02..CFG12 (PostgresErrorMap).
 /// </summary>
 [Scoped]
 public sealed class OldGoldService(IClientDb db, TransactionRunner transactions, IClientContext context, TimeProvider clock)
@@ -21,7 +21,7 @@ public sealed class OldGoldService(IClientDb db, TransactionRunner transactions,
     private const int MaxReason = 500, MaxDays = 366, DefaultDays = 30;
 
     private const string LotColumns = """
-        l.id AS "Id", l.lot_no AS "LotNo", l.invoice_id AS "InvoiceId", l.taken_on AS "TakenOn",
+        l.id AS "Id", l.lot_no AS "LotNo", l.invoice_id AS "InvoiceId", l.batch_id AS "FromBatchId", l.taken_on AS "TakenOn",
         (SELECT u.full_name FROM core.users u WHERE u.id = l.taken_by) AS "TakenBy", l.description AS "Description",
         l.metal_type AS "MetalType", l.gross_wt AS "GrossWt", l.less_wt AS "LessWt", l.net_wt AS "NetWt",
         l.touch_percent AS "TouchPercent", l.fine_wt AS "FineWt", l.amount AS "Amount", l.place AS "Place",
@@ -29,7 +29,9 @@ public sealed class OldGoldService(IClientDb db, TransactionRunner transactions,
         k.fine_diff_wt AS "FineDiffWt", k.diff_amount AS "DiffAmount",
         CASE WHEN k.check_no > 1 THEN (SELECT f.diff_amount FROM oldgold.lot_check f WHERE f.lot_id = l.id AND f.check_no = 1) END AS "FirstDiffAmount",
         COALESCE(k.needs_reason AND NOT EXISTS (SELECT 1 FROM oldgold.lot_note n WHERE n.check_id = k.id), FALSE) AS "ReasonMissing",
-        COALESCE(k.same_person, FALSE) AS "SamePerson"
+        COALESCE(k.same_person, FALSE) AS "SamePerson",
+        (SELECT max(x.batch_id) FROM oldgold.batch_lot x WHERE x.lot_id = l.id) AS "SentBatchId",
+        (SELECT e.reason FROM oldgold.lot_use e WHERE e.lot_id = l.id) AS "UseReason"
         """;
 
     // LATERAL: a subquery that may use the row before it. Here: the latest weighing of each packet, from ux_lot_check_no.
@@ -182,18 +184,20 @@ public sealed class OldGoldService(IClientDb db, TransactionRunner transactions,
             OldGoldShow.Open => "l.place IN ('COUNTER', 'MISSING')",
             OldGoldShow.Difference => "l.taken_on BETWEEN @from AND @to AND k.needs_reason",
             OldGoldShow.All => "l.taken_on BETWEEN @from AND @to",
-            _ => "l.taken_on BETWEEN @from AND @to AND l.place = @show", // SAFE, RETURNED: the values are the places
+            OldGoldShow.Gone => "l.taken_on BETWEEN @from AND @to AND l.place IN ('MELTED', 'SOLD', 'USED')",
+            _ => "l.taken_on BETWEEN @from AND @to AND l.place = @show", // SAFE, RETURNED, SENT: the values are the places
         };
         await using var conn = await db.OpenAsync(ct);
         var p = new { Branch = context.BranchId, from, to, show };
         var lots = (await conn.QueryAsync<OldGoldLotDto>(new CommandDefinition(
             $"SELECT {LotColumns} {LotFrom} WHERE l.branch_id = @Branch AND {where} ORDER BY l.taken_on DESC, l.id DESC", p, cancellationToken: ct))).AsList();
-        // Per person over the days asked for, whatever the filter: a share of all they took, not of what is shown.
+        // Per person over the days asked for, whatever the filter: a share of all they took, not of what is shown. Without bars:
+        // their value is that of the packets in them, which are counted already.
         var people = (await conn.QueryAsync<OldGoldPerson>(new CommandDefinition($"""
             SELECT (SELECT u.full_name FROM core.users u WHERE u.id = l.taken_by) AS "Name", count(*)::int AS "Packets", sum(l.amount) AS "Amount",
                    (count(*) FILTER (WHERE l.place IN ('COUNTER', 'MISSING')))::int AS "Open", COALESCE(sum(k.diff_amount), 0) AS "DiffAmount"
             {LotFrom}
-            WHERE l.branch_id = @Branch AND l.taken_on BETWEEN @from AND @to AND l.place <> 'RETURNED'
+            WHERE l.branch_id = @Branch AND l.taken_on BETWEEN @from AND @to AND l.place <> 'RETURNED' AND l.invoice_id IS NOT NULL
             GROUP BY l.taken_by ORDER BY COALESCE(sum(k.diff_amount), 0), 1
             """, p, cancellationToken: ct))).AsList();
         return new OldGoldList(lots, people);

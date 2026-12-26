@@ -107,6 +107,8 @@ public static class Permissions
     public const string OldGoldCheck = "oldGold.check";
     /// <summary>The old gold book: figures, differences, who took what (D22). Not CASHIER: it tells what was noticed.</summary>
     public const string OldGoldView = "oldGold.view";
+    /// <summary>Send packets out, record what came back, take a packet out of the safe (D22): OWNER, ADMIN, MANAGER. The database checks the role too.</summary>
+    public const string OldGoldSend = "oldGold.send";
 }
 
 /// <summary>
@@ -131,7 +133,7 @@ public static class RolePermissions
     private static readonly string[] UdhaarWork = [.. UdhaarCounter, Permissions.UdhaarList, Permissions.UdhaarCorrect];
 
     /// <summary>Old gold book of OWNER, ADMIN and MANAGER (D22). A CASHIER only weighs; an AUDITOR only looks.</summary>
-    private static readonly string[] OldGoldWork = [Permissions.OldGoldCheck, Permissions.OldGoldView];
+    private static readonly string[] OldGoldWork = [Permissions.OldGoldCheck, Permissions.OldGoldView, Permissions.OldGoldSend];
 
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>

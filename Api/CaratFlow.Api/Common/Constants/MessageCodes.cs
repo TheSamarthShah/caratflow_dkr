@@ -508,4 +508,20 @@ public static class MessageCodes
     public const string OldGoldInSafe = "OLD_GOLD_IN_SAFE";
     /// <summary>This weighing has another reason already (HTTP 409).</summary>
     public const string OldGoldNoted = "OLD_GOLD_NOTED";
+    /// <summary>A weighing of a packet that was sent out, melted, sold or used (CFG08).</summary>
+    public const string OldGoldGone = "OLD_GOLD_GONE";
+    /// <summary>A void of a bill whose packet is no longer in the shop (CFG09).</summary>
+    public const string OldGoldVoidGone = "OLD_GOLD_VOID_GONE";
+    /// <summary>Sending or using a packet that is not in the safe (CFG10).</summary>
+    public const string OldGoldNotInSafe = "OLD_GOLD_NOT_IN_SAFE";
+    /// <summary>A batch without packets, with two metals, another branch's packet, or a packet added later (CFG11).</summary>
+    public const string OldGoldBatchInvalid = "OLD_GOLD_BATCH_INVALID";
+    /// <summary>A second result for one batch (CFG12).</summary>
+    public const string OldGoldBatchDone = "OLD_GOLD_BATCH_DONE";
+    /// <summary>Gold and silver in one batch (field <c>lotIds</c>).</summary>
+    public const string OldGoldOneMetal = "OLD_GOLD_ONE_METAL";
+    /// <summary>The receiver is not an active party of this branch (field <c>partyId</c>).</summary>
+    public const string OldGoldPartyInvalid = "OLD_GOLD_PARTY_INVALID";
+    /// <summary>Taken out of the safe with another reason already (HTTP 409).</summary>
+    public const string OldGoldAlreadyUsed = "OLD_GOLD_ALREADY_USED";
 }

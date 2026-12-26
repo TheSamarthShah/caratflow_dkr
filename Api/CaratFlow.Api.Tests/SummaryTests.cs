@@ -188,6 +188,46 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
         Assert.Empty(Lines(page, "SUMMARY_OLD_GOLD_DIFFERS"));
     }
 
+    /// <summary>Old gold that leaves the safe (D22, step 2): sent out, long out, and what came back, each on its own day.</summary>
+    [Fact]
+    public async Task Old_gold_sent_out_and_melted_is_told_with_its_loss()
+    {
+        await NewRateAsync(_purity, 6000m, 5900m, Ist(9, 10, 0));
+        await NewRateAsync(await FineGoldAsync(), 6000m, 5900m, Ist(9, 10, 0));
+        await RunAsync(); // the branch starts today
+        await BillAsync(5m, "UPI", oldGold: 1m);
+        var manager = await ManagerAsync();
+        var lot = (long)(await DataAsync(await _shop.SendJsonAsync("/api/old-gold/waiting", null, manager, HttpMethod.Get))).AsArray().Single()!["id"]!;
+        await DataAsync(await _shop.SendJsonAsync("/api/old-gold/checks", new { checkKey = Guid.NewGuid(), lotId = lot, found = true, grossWt = 1m, touchPercent = 91.6m }, manager));
+        var party = await NewPartyAsync("24", null);
+        var batch = (await DataAsync(await _shop.SendJsonAsync("/api/old-gold/batches",
+            new { batchKey = Guid.NewGuid(), partyId = party, lotIds = new[] { lot }, note = "Not for the summary" }, manager)))["detail"]!["batch"]!;
+        _clock.SetUtcNow(Ist(10, 23, 0));
+        await RunAsync();
+        var page = await PageAsync(new DateOnly(2027, 6, 10));
+        var sent = Line(page, "SUMMARY_GOLD_SENT");
+        Assert.Equal(("DAY", (string)batch["batchNo"]!, 1, "0.916", (long)batch["id"]!), ((string)sent["section"]!, (string)sent["params"]!["no"]!,
+            (int)sent["params"]!["count"]!, (string)sent["params"]!["weight"]!, (long)sent["link"]!["id"]!));
+        Assert.Empty(Lines(page, "SUMMARY_OLD_GOLD_LONG_OUT"));
+
+        // Seven days later nothing is back: said every evening until somebody records what became of it.
+        _clock.SetUtcNow(Ist(17, 23, 0));
+        await RunAsync();
+        Assert.Equal((string)batch["batchNo"]!, (string)Line(await PageAsync(new DateOnly(2027, 6, 17)), "SUMMARY_OLD_GOLD_LONG_OUT")["params"]!["no"]!);
+
+        _clock.SetUtcNow(Ist(18, 12, 0));
+        await DataAsync(await _shop.SendJsonAsync($"/api/old-gold/batches/{batch["id"]}/result",
+            new { resultKey = Guid.NewGuid(), outcome = "MELTED", barWt = 0.9m, touchPercent = 99.5m }, await SignInAsync(RoleLogins.Manager, _branch)));
+        _clock.SetUtcNow(Ist(18, 23, 0));
+        await RunAsync();
+        page = await PageAsync(new DateOnly(2027, 6, 18));
+        var melted = Line(page, "SUMMARY_GOLD_MELTED"); // 0.900 g at 99.5 % is 0.896 g (0.8955)
+        Assert.Equal(("ATTENTION", "0.916", "0.896", "0.020", "2.18"), ((string)melted["section"]!, (string)melted["params"]!["weight"]!,
+            (string)melted["params"]!["back"]!, (string)melted["params"]!["loss"]!, (string)melted["params"]!["percent"]!));
+        Assert.Empty(Lines(page, "SUMMARY_OLD_GOLD_LONG_OUT"));
+        Assert.Single(Lines(page, "SUMMARY_OLD_GOLD_WAITING")); // the bar: nobody has weighed it
+    }
+
     [Fact]
     public async Task A_void_after_the_summary_is_late_in_the_next_one()
     {

@@ -1747,3 +1747,92 @@ OLD_GOLD_OPEN_BILL,old gold,Open the bill,बिल खोलें,બિલ �
 OLD_GOLD_CLOSE_DETAIL,old gold,Close the packet,पैकेट बंद करें,પેકેટ બંધ કરો
 CASH_OLD_GOLD_WAITING,cash close,Old gold nobody has weighed a second time yet: {{count}} ({{list}}). Hand it over for the safe before you go.,पुराना सोना जिसे अभी किसी ने दूसरी बार नहीं तौला: {{count}} ({{list}})। जाने से पहले तिजोरी के लिए सौंप दें।,જૂનું સોનું જે હજી કોઈએ બીજી વાર તોલ્યું નથી: {{count}} ({{list}}). જતાં પહેલાં તિજોરી માટે સોંપી દો.
 BILL_OLD_GOLD_PACKETS,bill,Write on the old gold packet: {{numbers}},पुराने सोने के पैकेट पर लिखें: {{numbers}},જૂના સોનાના પેકેટ પર લખો: {{numbers}}
+OLD_GOLD_GONE,old gold,"This packet is no longer in the shop: it was sent out, melted, sold or used. It can't be weighed.","यह पैकेट अब दुकान में नहीं है: भेजा, गलाया, बेचा या इस्तेमाल किया जा चुका है। इसे तौला नहीं जा सकता।","આ પેકેટ હવે દુકાનમાં નથી: મોકલાયું, ગાળાયું, વેચાયું કે વપરાયું છે. તેને તોલી શકાતું નથી."
+OLD_GOLD_VOID_GONE,old gold,"The old gold of this bill has left the safe (sent out, melted, sold or used), so it can't be given back and the bill can't be voided. Look in the old gold book, and ask your CA what to do.","इस बिल का पुराना सोना तिजोरी से जा चुका है (भेजा, गलाया, बेचा या इस्तेमाल किया), इसलिए वापस नहीं दिया जा सकता और बिल रद्द नहीं हो सकता। पुराने सोने की बही देखें और अपने CA से पूछें कि क्या करें।","આ બિલનું જૂનું સોનું તિજોરીમાંથી ગયું છે (મોકલાયું, ગાળાયું, વેચાયું કે વપરાયું), તેથી પાછું આપી શકાતું નથી અને બિલ રદ થઈ શકતું નથી. જૂના સોનાની વહી જુઓ અને તમારા CA ને પૂછો કે શું કરવું."
+OLD_GOLD_NOT_IN_SAFE,old gold,One of these packets is not in the safe any more. Nothing was saved. Look at the list again.,इनमें से एक पैकेट अब तिजोरी में नहीं है। कुछ सेव नहीं हुआ। सूची फिर से देखें।,આમાંથી એક પેકેટ હવે તિજોરીમાં નથી. કંઈ સેવ થયું નથી. યાદી ફરી જુઓ.
+OLD_GOLD_BATCH_INVALID,old gold,These packets can't be sent together. Nothing was saved.,ये पैकेट एक साथ नहीं भेजे जा सकते। कुछ सेव नहीं हुआ।,આ પેકેટ એકસાથે મોકલી શકાતાં નથી. કંઈ સેવ થયું નથી.
+OLD_GOLD_BATCH_DONE,old gold,Someone has already recorded what became of this batch. It can't be changed.,"इस खेप का क्या हुआ, यह कोई पहले ही दर्ज कर चुका है। यह बदला नहीं जा सकता।",આ ખેપનું શું થયું તે કોઈએ પહેલેથી નોંધ્યું છે. તે બદલી શકાતું નથી.
+OLD_GOLD_ONE_METAL,old gold,Gold and silver can't go in one batch. Send them separately.,सोना और चाँदी एक ही खेप में नहीं जा सकते। अलग-अलग भेजें।,સોનું અને ચાંદી એક જ ખેપમાં ન જઈ શકે. અલગ અલગ મોકલો.
+OLD_GOLD_PARTY_INVALID,old gold,Choose who gets it from the list.,"किसे देना है, सूची में से चुनें।",કોને આપવું છે તે યાદીમાંથી પસંદ કરો.
+OLD_GOLD_ALREADY_USED,old gold,"This packet was already taken out of the safe, with another reason.",यह पैकेट पहले ही किसी और कारण से तिजोरी से निकाला जा चुका है।,આ પેકેટ પહેલેથી બીજા કારણસર તિજોરીમાંથી કઢાયું છે.
+SUMMARY_OLD_GOLD_LONG_OUT,evening summary,"Old gold sent out {{days}} days ago or more, nothing back yet: batches {{count}}, the oldest {{no}}","{{days}} दिन या उससे पहले भेजा पुराना सोना, अब तक कुछ वापस नहीं: खेप {{count}}, सबसे पुरानी {{no}}","{{days}} દિવસ કે તે પહેલાં મોકલેલું જૂનું સોનું, હજી કંઈ પાછું નથી: ખેપ {{count}}, સૌથી જૂની {{no}}"
+SUMMARY_GOLD_SENT,evening summary,"Old gold sent out: {{no}}, packets {{count}}, {{weight}} g fine, by {{by}}","पुराना सोना भेजा: {{no}}, पैकेट {{count}}, {{weight}} g फ़ाइन, {{by}} ने","જૂનું સોનું મોકલ્યું: {{no}}, પેકેટ {{count}}, {{weight}} g ફાઈન, {{by}} એ"
+SUMMARY_GOLD_MELTED,evening summary,"Melted {{no}}: {{weight}} g fine expected, {{back}} g came back, loss {{loss}} g ({{percent}} %). Recorded by {{by}}","गलाया {{no}}: {{weight}} g फ़ाइन की उम्मीद थी, {{back}} g वापस आया, घाटा {{loss}} g ({{percent}} %)। दर्ज किया: {{by}}","ગાળ્યું {{no}}: {{weight}} g ફાઈનની અપેક્ષા હતી, {{back}} g પાછું આવ્યું, ઘટ {{loss}} g ({{percent}} %). નોંધ્યું: {{by}}"
+SUMMARY_GOLD_SOLD,evening summary,Old gold sold {{no}}: {{weight}} g fine for {{amount}}. Recorded by {{by}},"पुराना सोना बेचा {{no}}: {{weight}} g फ़ाइन, {{amount}} में। दर्ज किया: {{by}}","જૂનું સોનું વેચ્યું {{no}}: {{weight}} g ફાઈન, {{amount}} માં. નોંધ્યું: {{by}}"
+SUMMARY_GOLD_BACK,evening summary,"Old gold came back as it was: {{no}}, {{weight}} g fine. Recorded by {{by}}","पुराना सोना जैसा था वैसा वापस आया: {{no}}, {{weight}} g फ़ाइन। दर्ज किया: {{by}}","જૂનું સોનું હતું તેવું પાછું આવ્યું: {{no}}, {{weight}} g ફાઈન. નોંધ્યું: {{by}}"
+SUMMARY_GOLD_USED,evening summary,"Taken out of the safe: {{no}}, {{weight}} g fine, by {{by}}","तिजोरी से निकाला: {{no}}, {{weight}} g फ़ाइन, {{by}} ने","તિજોરીમાંથી કાઢ્યું: {{no}}, {{weight}} g ફાઈન, {{by}} એ"
+OLD_GOLD_PLACE_SENT,old gold,Sent out,भेजा हुआ,મોકલેલું
+OLD_GOLD_PLACE_MELTED,old gold,Melted,गलाया,ગાળ્યું
+OLD_GOLD_PLACE_SOLD,old gold,Sold,बेचा,વેચ્યું
+OLD_GOLD_PLACE_USED,old gold,Taken out of the safe,तिजोरी से निकाला,તિજોરીમાંથી કાઢ્યું
+OLD_GOLD_SHOW_SENT,old gold,Sent out,भेजे हुए,મોકલેલાં
+OLD_GOLD_SHOW_GONE,old gold,"Melted, sold or used","गलाए, बेचे या इस्तेमाल किए","ગાળેલાં, વેચેલાં કે વાપરેલાં"
+OLD_GOLD_BAR,old gold,Bar from melting,गलाने से बनी सिल्ली,ગાળવાથી બનેલી લગડી
+OLD_GOLD_RECORDED,old gold,As recorded,जैसा दर्ज है,નોંધ્યા મુજબ
+OLD_GOLD_OPEN_BATCH,old gold,Open the batch,खेप खोलें,ખેપ ખોલો
+OLD_GOLD_USE,old gold,Take out of the safe,तिजोरी से निकालें,તિજોરીમાંથી કાઢો
+OLD_GOLD_USE_HINT,old gold,"For anything but sending it out: for example new jewellery, or sold over the counter. The owner sees the reason.","भेजने के अलावा किसी भी काम के लिए: जैसे नया गहना, या काउंटर पर बेचा। कारण मालिक को दिखता है।","મોકલવા સિવાયના કોઈ પણ કામ માટે: જેમ કે નવું ઘરેણું, અથવા કાઉન્ટર પર વેચ્યું. કારણ માલિકને દેખાય છે."
+OLD_GOLD_USE_TITLE,old gold,Take this out of the safe?,इसे तिजोरी से निकालें?,આને તિજોરીમાંથી કાઢવું?
+OLD_GOLD_USE_MESSAGE,old gold,"It leaves the old gold book for good, and its bill can't be voided any more. This can't be changed.",यह पुराने सोने की बही से हमेशा के लिए निकल जाएगा और इसका बिल फिर रद्द नहीं हो सकेगा। यह बदला नहीं जा सकता।,આ જૂના સોનાની વહીમાંથી કાયમ માટે નીકળી જશે અને તેનું બિલ પછી રદ થઈ શકશે નહીં. આ બદલી શકાતું નથી.
+OLD_GOLD_SEND_TITLE,old gold,Send old gold out,पुराना सोना भेजें,જૂનું સોનું મોકલો
+MENU_OLD_GOLD_SEND_HINT,menu,"From the safe to a refiner, karigar or buyer","तिजोरी से रिफ़ाइनर, कारीगर या ख़रीदार को","તિજોરીમાંથી રિફાઇનર, કારીગર કે ખરીદનારને"
+OLD_GOLD_SEND,old gold,Send out,भेजें,મોકલો
+OLD_GOLD_SEND_TO,old gold,Given to,किसे दिया,કોને આપ્યું
+OLD_GOLD_SEND_TO_HINT,old gold,"The refiner, karigar or buyer. Add them under Parties first.","रिफ़ाइनर, कारीगर या ख़रीदार। पहले उन्हें पार्टी में जोड़ें।","રિફાઇનર, કારીગર કે ખરીદનાર. પહેલાં તેમને પાર્ટીમાં ઉમેરો."
+OLD_GOLD_PAPER_NO,old gold,Challan or paper no.,चालान या काग़ज़ नं.,ચલણ કે કાગળ નં.
+OLD_GOLD_PAPER_HINT,old gold,The paper that goes along. Ask your CA which one is needed.,"जो काग़ज़ साथ जाता है। कौन सा ज़रूरी है, अपने CA से पूछें।",જે કાગળ સાથે જાય છે. કયો જરૂરી છે તે તમારા CA ને પૂછો.
+OLD_GOLD_TICK_HINT,old gold,Tick with Space what goes out.,जो भेजना है उस पर Space से निशान लगाएँ।,જે મોકલવું હોય તેના પર Space થી નિશાન કરો.
+OLD_GOLD_TICK_ALL,old gold,Tick all,सब पर निशान,બધા પર નિશાન
+OLD_GOLD_TICK_SOME,old gold,Tick at least one packet.,कम से कम एक पैकेट पर निशान लगाएँ।,ઓછામાં ઓછા એક પેકેટ પર નિશાન કરો.
+OLD_GOLD_SAFE_EMPTY,old gold,No old gold is in the safe.,तिजोरी में कोई पुराना सोना नहीं है।,તિજોરીમાં કોઈ જૂનું સોનું નથી.
+OLD_GOLD_SEND_SUMS,old gold,Ticked: {{count}} · gross {{gross}} g · fine {{fine}} g · ₹{{amount}},निशान लगे: {{count}} · ग्रॉस {{gross}} g · फ़ाइन {{fine}} g · ₹{{amount}},નિશાન કરેલાં: {{count}} · ગ્રોસ {{gross}} g · ફાઈન {{fine}} g · ₹{{amount}}
+OLD_GOLD_YOUNG,old gold,Taken in only lately,हाल ही में लिया,હમણાં જ લીધું
+OLD_GOLD_YOUNG_WARNING,old gold,"Packets younger than {{days}} days: {{count}}. Once they have left the shop, their bills can't be voided.",{{days}} दिन से नए पैकेट: {{count}}। दुकान से जाने के बाद उनके बिल रद्द नहीं हो सकते।,{{days}} દિવસથી નવાં પેકેટ: {{count}}. દુકાનમાંથી ગયા પછી તેમનાં બિલ રદ થઈ શકતાં નથી.
+OLD_GOLD_SEND_ASK,old gold,Send these packets out?,ये पैकेट भेजें?,આ પેકેટ મોકલવાં?
+OLD_GOLD_SEND_ASK_LINE,old gold,They leave the safe now. Check the packets and the name once more.,ये अभी तिजोरी से निकल जाएँगे। पैकेट और नाम एक बार फिर जाँच लें।,આ હમણાં તિજોરીમાંથી નીકળશે. પેકેટ અને નામ ફરી એક વાર તપાસો.
+OLD_GOLD_SEND_ASK_YOUNG,old gold,"They leave the safe now, and some were taken in only a few days ago. Their bills can't be voided after this.","ये अभी तिजोरी से निकल जाएँगे, और कुछ कुछ ही दिन पहले लिए गए थे। इसके बाद उनके बिल रद्द नहीं हो सकते।","આ હમણાં તિજોરીમાંથી નીકળશે, અને કેટલાંક થોડા દિવસ પહેલાં જ લીધેલાં છે. આ પછી તેમનાં બિલ રદ થઈ શકશે નહીં."
+OLD_GOLD_UNKNOWN_AGAIN,old gold,"No answer came, so it is not known whether this was saved. Send it again: it is never saved twice.","कोई जवाब नहीं आया, इसलिए पता नहीं कि यह सेव हुआ या नहीं। दोबारा भेजें: यह कभी दो बार सेव नहीं होता।","કોઈ જવાબ આવ્યો નથી, તેથી આ સેવ થયું કે નહીં તે ખબર નથી. ફરી મોકલો: તે ક્યારેય બે વાર સેવ થતું નથી."
+OLD_GOLD_SENT_UNKNOWN_TITLE,old gold,Was the batch saved?,क्या खेप सेव हुई?,શું ખેપ સેવ થઈ?
+OLD_GOLD_SENT_UNKNOWN,old gold,"The batch may already be saved. If you leave now, look under Sent out before you send again.",खेप शायद सेव हो चुकी है। अभी जाएँ तो दोबारा भेजने से पहले भेजे हुए में देखें।,ખેપ કદાચ સેવ થઈ ગઈ છે. હમણાં જાઓ તો ફરી મોકલતાં પહેલાં મોકલેલાંમાં જુઓ.
+OLD_GOLD_BATCHES_TITLE,old gold,Old gold sent out,भेजा हुआ पुराना सोना,મોકલેલું જૂનું સોનું
+MENU_OLD_GOLD_BATCHES_HINT,menu,"What is still out, what came back, and each refiner's loss","क्या अब भी बाहर है, क्या वापस आया, और हर रिफ़ाइनर का घाटा","શું હજી બહાર છે, શું પાછું આવ્યું, અને દરેક રિફાઇનરની ઘટ"
+OLD_GOLD_BATCHES_HINT,old gold,"What is still out is shown whatever its day. For all: the last 90 days, or the dates you give.","जो अब भी बाहर है वह हर तारीख़ का दिखता है। सब के लिए: पिछले 90 दिन, या आपकी दी हुई तारीख़ें।","જે હજી બહાર છે તે કોઈ પણ તારીખનું દેખાય છે. બધા માટે: છેલ્લા 90 દિવસ, અથવા તમે આપેલી તારીખો."
+OLD_GOLD_BATCHES_OUT,old gold,Still out,अब भी बाहर,હજી બહાર
+OLD_GOLD_BATCHES_ALL,old gold,All,सभी,બધાં
+OLD_GOLD_BATCHES_EMPTY,old gold,Nothing here.,यहाँ कुछ नहीं।,અહીં કંઈ નથી.
+OLD_GOLD_BATCH,old gold,Batch,खेप,ખેપ
+OLD_GOLD_BATCH_TITLE,old gold,Batch of old gold,पुराने सोने की खेप,જૂના સોનાની ખેપ
+OLD_GOLD_BATCH_NOT_LOADED,old gold,This batch could not be loaded. Check the connection and open it again.,यह खेप लोड नहीं हो सकी। कनेक्शन जाँचें और फिर से खोलें।,આ ખેપ લોડ થઈ શકી નથી. કનેક્શન તપાસો અને ફરી ખોલો.
+OLD_GOLD_SENT_ON,old gold,Sent on,भेजने की तारीख़,મોકલ્યાની તારીખ
+OLD_GOLD_SENT_BY,old gold,Sent by,किसने भेजा,કોણે મોકલ્યું
+OLD_GOLD_STILL_OUT,old gold,Still out,अब भी बाहर,હજી બહાર
+OLD_GOLD_OUTCOME,old gold,What happened,क्या हुआ,શું થયું
+OLD_GOLD_OUTCOME_MELTED,old gold,"Melted, a bar came back","गलाया, सिल्ली वापस आई","ગાળ્યું, લગડી પાછી આવી"
+OLD_GOLD_OUTCOME_SOLD,old gold,Sold,बेचा,વેચ્યું
+OLD_GOLD_OUTCOME_BACK,old gold,Came back as it was,जैसा था वैसा वापस आया,હતું તેવું પાછું આવ્યું
+OLD_GOLD_EXPECTED,old gold,Expected fine (g),अपेक्षित फ़ाइन (g),અપેક્ષિત ફાઈન (g)
+OLD_GOLD_CAME_BACK,old gold,Came back (g),वापस आया (g),પાછું આવ્યું (g)
+OLD_GOLD_LOSS,old gold,Loss (g),घाटा (g),ઘટ (g)
+OLD_GOLD_LOSS_PERCENT,old gold,Loss %,घाटा %,ઘટ %
+OLD_GOLD_GIVEN,old gold,Shop gave (₹),दुकान ने दिया (₹),દુકાને આપ્યું (₹)
+OLD_GOLD_TOTAL,old gold,Total,कुल,કુલ
+OLD_GOLD_BY_RECEIVER,old gold,Melting loss by receiver,लेने वाले के हिसाब से गलाई का घाटा,લેનારના હિસાબે ગાળવાની ઘટ
+OLD_GOLD_MELTINGS,old gold,Meltings,गलाई,ગાળણી
+OLD_GOLD_WHAT_CAME_BACK,old gold,What became of it,इसका क्या हुआ,તેનું શું થયું
+OLD_GOLD_BAR_WT,old gold,Weight of the bar,सिल्ली का वज़न,લગડીનું વજન
+OLD_GOLD_BAR_TOUCH,old gold,Touch of the bar %,सिल्ली का टंच %,લગડીનો ટચ %
+OLD_GOLD_SALE_AMOUNT,old gold,Sold for,कितने में बेचा,કેટલામાં વેચ્યું
+OLD_GOLD_SALE_HINT,old gold,Before tax. This book only follows the gold: make the tax invoice for the sale separately.,टैक्स से पहले। यह बही सिर्फ़ सोने का हिसाब रखती है: बिक्री का टैक्स इनवॉइस अलग से बनाएँ।,ટેક્સ પહેલાં. આ વહી ફક્ત સોનાનો હિસાબ રાખે છે: વેચાણનું ટેક્સ ઇન્વૉઇસ અલગથી બનાવો.
+OLD_GOLD_CHARGES,old gold,Refiner's charge,रिफ़ाइनर का चार्ज,રિફાઇનરનો ચાર્જ
+OLD_GOLD_CHARGES_HINT,old gold,Only noted here. Pay it as you always do.,यहाँ सिर्फ़ नोट होता है। भुगतान जैसे करते हैं वैसे ही करें।,અહીં ફક્ત નોંધાય છે. ચુકવણી હંમેશની જેમ કરો.
+OLD_GOLD_RESULT_PAPER,old gold,Their bill or paper no.,उनका बिल या काग़ज़ नं.,તેમનું બિલ કે કાગળ નં.
+OLD_GOLD_PREVIEW,old gold,Fine weight in the bar: {{back}} g · loss {{loss}} g,सिल्ली में फ़ाइन: {{back}} g · घाटा {{loss}} g,લગડીમાં ફાઈન: {{back}} g · ઘટ {{loss}} g
+OLD_GOLD_SAVE_RESULT,old gold,Save the result,नतीजा सेव करें,પરિણામ સેવ કરો
+OLD_GOLD_RESULT_ASK,old gold,Save what became of this batch?,"इस खेप का क्या हुआ, सेव करें?",આ ખેપનું શું થયું તે સેવ કરવું?
+OLD_GOLD_RESULT_ASK_MELTED,old gold,This can't be changed later. The bar then waits at the counter: someone else must weigh it before it goes into the safe.,यह बाद में बदला नहीं जा सकता। फिर सिल्ली काउंटर पर रहेगी: तिजोरी में जाने से पहले उसे कोई और तौलेगा।,આ પછીથી બદલી શકાતું નથી. પછી લગડી કાઉન્ટર પર રહેશે: તિજોરીમાં જતાં પહેલાં તેને બીજું કોઈ તોલશે.
+OLD_GOLD_RESULT_ASK_SOLD,old gold,This can't be changed later. The packets leave the book as sold.,यह बाद में बदला नहीं जा सकता। पैकेट बही में बेचे हुए दर्ज होंगे।,આ પછીથી બદલી શકાતું નથી. પેકેટ વહીમાં વેચેલાં નોંધાશે.
+OLD_GOLD_RESULT_ASK_BACK,old gold,This can't be changed later. The packets then wait at the counter: they must be weighed again before they go into the safe.,यह बाद में बदला नहीं जा सकता। फिर पैकेट काउंटर पर रहेंगे: तिजोरी में जाने से पहले उन्हें फिर तौलना होगा।,આ પછીથી બદલી શકાતું નથી. પછી પેકેટ કાઉન્ટર પર રહેશે: તિજોરીમાં જતાં પહેલાં તેમને ફરી તોલવાં પડશે.
+OLD_GOLD_RESULT_UNKNOWN_TITLE,old gold,Was the result saved?,क्या नतीजा सेव हुआ?,શું પરિણામ સેવ થયું?
+OLD_GOLD_RESULT_UNKNOWN,old gold,"The result may already be saved. If you leave now, open this batch again and look.",नतीजा शायद सेव हो चुका है। अभी जाएँ तो यह खेप फिर से खोलकर देखें।,પરિણામ કદાચ સેવ થઈ ગયું છે. હમણાં જાઓ તો આ ખેપ ફરી ખોલીને જુઓ.
+OLD_GOLD_BAR_NEXT,old gold,Write {{no}} on the bar. Someone else must weigh it now: Weigh old gold.,सिल्ली पर {{no}} लिखें। अब इसे कोई और तौले: पुराना सोना तौलें।,લગડી પર {{no}} લખો. હવે તેને બીજું કોઈ તોલે: જૂનું સોનું તોલો.
+OLD_GOLD_BACK_NEXT,old gold,The packets are at the counter again. Weigh them before they go into the safe.,पैकेट फिर काउंटर पर हैं। तिजोरी में जाने से पहले इन्हें तौलें।,પેકેટ ફરી કાઉન્ટર પર છે. તિજોરીમાં જતાં પહેલાં તેમને તોલો.

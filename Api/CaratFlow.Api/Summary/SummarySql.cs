@@ -39,7 +39,7 @@ public static class SummarySql
     /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
     /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
     /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
-    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>.
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>.
     /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
     /// </summary>
     public static readonly string Uncounted = $"""
@@ -67,9 +67,20 @@ public static class SummarySql
         SELECT 'WEIGHING', k.id, k.business_day
         FROM oldgold.lot_check k JOIN oldgold.lot l ON l.id = k.lot_id
         WHERE l.branch_id = @cf_branch AND k.business_day BETWEEN @lo AND @day AND {NotCounted("WEIGHING", "k.id")}
+        UNION ALL
+        SELECT 'SENT_OUT', g.id, g.business_day
+        FROM oldgold.batch g WHERE g.branch_id = @cf_branch AND g.business_day BETWEEN @lo AND @day AND {NotCounted("SENT_OUT", "g.id")}
+        UNION ALL
+        SELECT 'GOLD_BACK', w.batch_id, w.business_day
+        FROM oldgold.batch_result w JOIN oldgold.batch g ON g.id = w.batch_id
+        WHERE g.branch_id = @cf_branch AND w.business_day BETWEEN @lo AND @day AND {NotCounted("GOLD_BACK", "w.batch_id")}
+        UNION ALL
+        SELECT 'GOLD_USED', e.lot_id, e.business_day
+        FROM oldgold.lot_use e JOIN oldgold.lot l ON l.id = e.lot_id
+        WHERE l.branch_id = @cf_branch AND e.business_day BETWEEN @lo AND @day AND {NotCounted("GOLD_USED", "e.lot_id")}
         """;
 
-    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings ------------------------
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed ------------------------
 
     public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
     public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
@@ -123,7 +134,11 @@ public static class SummarySql
                (array_agg(l.lot_no ORDER BY l.taken_on, l.id) FILTER (WHERE l.place = 'COUNTER'))[1] AS "OldestNo",
                min(l.taken_on) FILTER (WHERE l.place = 'COUNTER') AS "OldestDay",
                (count(*) FILTER (WHERE l.place = 'MISSING' AND NOT EXISTS (
-                    SELECT 1 FROM oldgold.lot_check k WHERE k.lot_id = l.id AND NOT k.found AND k.business_day = @day)))::int AS "StillMissing"
+                    SELECT 1 FROM oldgold.lot_check k WHERE k.lot_id = l.id AND NOT k.found AND k.business_day = @day)))::int AS "StillMissing",
+               (SELECT count(*)::int FROM oldgold.batch g WHERE g.branch_id = @cf_branch AND g.business_day <= @day - @longOut
+                  AND NOT EXISTS (SELECT 1 FROM oldgold.batch_result w WHERE w.batch_id = g.id)) AS "LongOut",
+               (SELECT g.batch_no FROM oldgold.batch g WHERE g.branch_id = @cf_branch AND g.business_day <= @day - @longOut
+                  AND NOT EXISTS (SELECT 1 FROM oldgold.batch_result w WHERE w.batch_id = g.id) ORDER BY g.business_day, g.id LIMIT 1) AS "LongOutNo"
         FROM oldgold.lot l WHERE l.branch_id = @cf_branch AND l.place IN ('COUNTER', 'MISSING') AND l.taken_on <= @day
         """;
 
@@ -134,6 +149,26 @@ public static class SummarySql
                (SELECT u.full_name FROM core.users u WHERE u.id = k.checked_by) AS "By"
         FROM oldgold.lot_check k JOIN oldgold.lot l ON l.id = k.lot_id
         WHERE k.id = ANY(@weighings) AND k.needs_reason ORDER BY k.diff_amount, k.id
+        """;
+
+    /// <summary>
+    /// Old gold that left the safe, and what became of it. Fine weights: what the second weighings promised, and what came back.
+    /// Never the refiner's name or a typed reason: the link leads to them.
+    /// </summary>
+    public const string GoldMoves = """
+        SELECT * FROM (
+            SELECT 'SENT' AS "Kind", g.id AS "Id", g.batch_no AS "No", s.packets AS "Packets", s.fine AS "Fine", NULL::numeric AS "Back",
+                   NULL::numeric AS "Amount", (SELECT u.full_name FROM core.users u WHERE u.id = g.sent_by) AS "By"
+            FROM oldgold.batch g
+            CROSS JOIN LATERAL (SELECT count(*)::int AS packets, sum(x.fine_wt) AS fine FROM oldgold.batch_lot x WHERE x.batch_id = g.id) s
+            WHERE g.id = ANY(@sentOut)
+            UNION ALL
+            SELECT w.outcome, g.id, g.batch_no, 0, w.expected_fine_wt, w.fine_wt, w.sale_amount, (SELECT u.full_name FROM core.users u WHERE u.id = w.done_by)
+            FROM oldgold.batch_result w JOIN oldgold.batch g ON g.id = w.batch_id WHERE w.batch_id = ANY(@goldBack)
+            UNION ALL
+            SELECT 'USED', l.id, l.lot_no, 1, l.fine_wt, NULL, l.amount, (SELECT u.full_name FROM core.users u WHERE u.id = e.used_by)
+            FROM oldgold.lot_use e JOIN oldgold.lot l ON l.id = e.lot_id WHERE e.lot_id = ANY(@goldUsed)) m
+        ORDER BY m."No", m."Kind"
         """;
 
     public const string Discounts = """

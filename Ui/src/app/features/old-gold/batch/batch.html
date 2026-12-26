@@ -1,0 +1,78 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'OLD_GOLD_BATCH_TITLE' | msg }}</h2>
+  <span class="ogbatch-no" data-cf-field="oldGold.batchNo">{{ view()?.no }}</span>
+</div>
+
+<div class="ogbatch-work">
+  @if (write.lost()) {
+    <cf-banner kind="error" data-cf-field="oldGold.unknown" [heading]="'OLD_GOLD_RESULT_UNKNOWN_TITLE' | msg">
+      {{ 'OLD_GOLD_UNKNOWN_AGAIN' | msg }} {{ write.error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="write.busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (write.error()) {
+    <cf-banner kind="error" data-cf-field="oldGold.error">{{ write.error() }}</cf-banner>
+  }
+
+  @if (view(); as v) {
+    <section class="cf-panel" data-cf-part="batch">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ v.to }} · {{ v.metal }}</h3><span class="ogbatch-hint">{{ v.sent }}</span></header>
+      <div class="cf-panel__body">
+        @if (v.paper) { <p class="ogbatch-line">{{ 'OLD_GOLD_PAPER_NO' | msg }}: {{ v.paper }}</p> }
+        @if (v.note) { <p class="ogbatch-line">{{ 'CASH_NOTE' | msg }}: {{ v.note }}</p> }
+        <div class="ogbatch-lots">
+          <table class="ogbatch-table" data-cf-field="oldGold.lots">
+            <thead><tr><th>{{ 'OLD_GOLD_PACKET' | msg }}</th><th>{{ 'OLD_GOLD_TAKEN_ON' | msg }}</th><th>{{ 'OLD_GOLD_GROSS' | msg }}</th><th>{{ 'OLD_GOLD_FINE' | msg }}</th><th>{{ 'OLD_GOLD_GIVEN' | msg }}</th></tr></thead>
+            <tbody>
+              @for (l of v.lots; track l.no) { <tr><th>{{ l.no }}</th><td>{{ l.day }}</td><td>{{ l.gross }}</td><td>{{ l.fine }}</td><td>{{ l.amount }}</td></tr> }
+              <tr class="ogbatch-total"><th>{{ 'OLD_GOLD_TOTAL' | msg }}</th><td></td><td>{{ v.gross }}</td><td data-cf-field="oldGold.expected">{{ v.fine }}</td><td>{{ v.amount }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    @if (v.result; as r) {
+      <section class="cf-panel" data-cf-part="result">
+        <header class="cf-panel__head"><h3 class="cf-panel__title" data-cf-field="oldGold.outcome">{{ r.outcome }}</h3><span class="ogbatch-hint">{{ r.who }}</span></header>
+        <div class="cf-panel__body">
+          @if (r.melted) {
+            <table class="ogbatch-table">
+              <tbody>
+                <tr><th>{{ 'OLD_GOLD_BAR_WT' | msg }}</th><td>{{ r.bar }}</td></tr>
+                <tr><th>{{ 'OLD_GOLD_BAR_TOUCH' | msg }}</th><td>{{ r.touch }}</td></tr>
+                <tr><th>{{ 'OLD_GOLD_EXPECTED' | msg }}</th><td>{{ v.fine }}</td></tr>
+                <tr><th>{{ 'OLD_GOLD_CAME_BACK' | msg }}</th><td>{{ r.fineBack }}</td></tr>
+                <tr class="ogbatch-total" data-cf-field="oldGold.loss"><th>{{ 'OLD_GOLD_LOSS' | msg }}</th><td>{{ r.loss }} ({{ r.percent }} %)</td></tr>
+              </tbody>
+            </table>
+            <cf-banner kind="info" icon="warning" data-cf-field="oldGold.barNo">{{ 'OLD_GOLD_BAR_NEXT' | msg: { no: r.barNo } }}</cf-banner>
+          }
+          @if (r.back) { <cf-banner kind="info" icon="warning" data-cf-field="oldGold.backNext">{{ 'OLD_GOLD_BACK_NEXT' | msg }}</cf-banner> }
+          @if (r.sale) { <p class="ogbatch-line">{{ 'OLD_GOLD_SALE_AMOUNT' | msg }}: ₹{{ r.sale }}</p><p class="ogbatch-hint">{{ 'OLD_GOLD_SALE_HINT' | msg }}</p> }
+          @if (r.charges) { <p class="ogbatch-line">{{ 'OLD_GOLD_CHARGES' | msg }}: ₹{{ r.charges }}</p> }
+          @if (r.paper) { <p class="ogbatch-line">{{ 'OLD_GOLD_RESULT_PAPER' | msg }}: {{ r.paper }}</p> }
+          @if (r.note) { <p class="ogbatch-line">{{ 'CASH_NOTE' | msg }}: {{ r.note }}</p> }
+        </div>
+      </section>
+    } @else if (open()) {
+      <section class="cf-panel" data-cf-part="finish" [attr.inert]="write.locked() ? '' : null" [attr.aria-busy]="write.busy()">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'OLD_GOLD_WHAT_CAME_BACK' | msg }}</h3></header>
+        <div class="cf-panel__body">
+          <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [(value)]="value" [messages]="write.inline()" (exitEnd)="registry.run('save')" />
+          @if (preview(); as p) { <p class="ogbatch-preview" data-cf-field="oldGold.preview" aria-live="polite">{{ 'OLD_GOLD_PREVIEW' | msg: p }}</p> }
+          <button type="button" class="cf-btn cf-btn--primary ogbatch-save" data-cf-action="save" (click)="registry.run('save')">
+            {{ 'OLD_GOLD_SAVE_RESULT' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+          </button>
+        </div>
+      </section>
+    } @else {
+      <p class="ogbatch-hint" data-cf-field="oldGold.stillOut">{{ 'OLD_GOLD_STILL_OUT' | msg }}</p>
+    }
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

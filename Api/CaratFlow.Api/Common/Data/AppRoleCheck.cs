@@ -54,6 +54,10 @@ public static class AppRoleCheck
         ["oldgold.lot_move"] = [Select],
         ["oldgold.lot_check"] = [Select, Insert],           // D22: append-only
         ["oldgold.lot_note"] = [Select, Insert],
+        ["oldgold.batch"] = [Select, Insert],               // D22: append-only (client script 131)
+        ["oldgold.batch_lot"] = [Select, Insert],
+        ["oldgold.batch_result"] = [Select, Insert],
+        ["oldgold.lot_use"] = [Select, Insert],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

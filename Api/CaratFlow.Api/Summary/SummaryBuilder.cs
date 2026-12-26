@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace CaratFlow.Api.Summary;
 
-/// <summary>A document a summary counts: its kind (BILL, VOID, CLOSING, COUNT, ESTIMATE, RECEIPT, OPENING, WEIGHING), id and Indian day.</summary>
+/// <summary>A document a summary counts: its kind (BILL, VOID, CLOSING, COUNT, ESTIMATE, RECEIPT, OPENING, WEIGHING, SENT_OUT, GOLD_BACK, GOLD_USED), id and Indian day.</summary>
 public sealed record SummaryItem(string Kind, long Id, DateOnly Day);
 
 /// <summary>
@@ -43,7 +43,8 @@ public static class SummaryBuilder
             ? await conn.QuerySingleOrDefaultAsync<SummaryPrevious>(Sql(SummarySql.Previous, new { cf_branch = branchId, day }))
             : null;
 
-        var gold = await conn.QuerySingleAsync<SummaryOldGoldOpen>(Sql(SummarySql.OldGoldOpen, new { cf_branch = branchId, day }));
+        var gold = await conn.QuerySingleAsync<SummaryOldGoldOpen>(Sql(SummarySql.OldGoldOpen,
+            new { cf_branch = branchId, day, longOut = SummaryOldGoldOpen.LongOutDays }));
 
         return (new SummaryContent(discountLimit, previous, new SummaryDayCash(moved, counted?.Difference), today, late, gold), items);
 
@@ -59,6 +60,7 @@ public static class SummaryBuilder
             {
                 bills, voids, sold = bills.Except(voids).ToArray(), estimates = Ids("ESTIMATE"), counts = Ids("COUNT"), limit = discountLimit,
                 receipts = Ids("RECEIPT"), openings = Ids("OPENING"), weighings = Ids("WEIGHING"),
+                sentOut = Ids("SENT_OUT"), goldBack = Ids("GOLD_BACK"), goldUsed = Ids("GOLD_USED"),
             };
 
             var sales = await conn.QuerySingleAsync<(int Bills, decimal Net)>(Sql(SummarySql.Sales, p));
@@ -89,7 +91,8 @@ public static class SummaryBuilder
                 (await conn.QueryAsync<SummaryDiscount>(Sql(SummarySql.Discounts, p))).AsList(),
                 estimates.Made, estimates.NeverBilled,
                 (await conn.QueryAsync<SummaryCount>(Sql(SummarySql.Missing, p))).AsList(), udhaar,
-                (await conn.QueryAsync<SummaryWeighing>(Sql(SummarySql.Weighings, p))).AsList());
+                (await conn.QueryAsync<SummaryWeighing>(Sql(SummarySql.Weighings, p))).AsList(),
+                (await conn.QueryAsync<SummaryGoldMove>(Sql(SummarySql.GoldMoves, p))).AsList());
         }
     }
 }

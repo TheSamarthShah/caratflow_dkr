@@ -8,12 +8,16 @@ import { billIdOf, prepare } from './support/setup';
  * A bill that takes old gold and is paid by card, by keyboard: the old gold is valued at the fine gold's buy rate
  * (D18), what is left is paid by card with its slip number, and the server stores what the screen showed.
  */
+const REFINER = `RF${Date.now().toString(36).toUpperCase()}`;
+
 test('a bill with old gold taken in and the rest paid by card', async ({ desks }) => {
   const [tag] = await prepare('7900', ['5.000']);
   // Old gold is valued at the fine reference purity's (AU999) buy rate: a rate of this spec's own.
   const owner = await Api.owner();
   try {
     await owner.addRate('AU999', '8600', '8400');
+    // Who melts it at the end of this spec.
+    await owner.post('parties/save', { add: [{ partyCode: REFINER, name: `Refinery ${REFINER}`, isCustomer: false, isSupplier: true, isActive: true }], update: [], delete: [] });
   } finally {
     await owner.dispose();
   }
@@ -158,4 +162,55 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
   await office.key('Enter');
   await expect(office.page.locator('[data-cf-field="oldGold.checks"]')).toContainText('The machine says 75');
   await office.watch.visit('old gold book, one packet');
+
+  // Out of the safe to a refiner (D22, step 2). What must come back is the second weighing's 1.500 g, not the bill's 1.832 g.
+  const m = office.page;
+  await m.goto('/old-gold/send');
+  const inSafe = m.locator('[data-cf-part=safe] tbody tr', { hasText: packet });
+  await inSafe.locator('td', { hasText: packet }).click();
+  await office.key('Space');
+  await expect(m.locator('[data-cf-field="oldGold.sums"]')).toContainText('fine 1.500 g');
+  await expect(m.locator('[data-cf-field="oldGold.young"]')).toBeVisible(); // taken in today
+  await office.key('F6');
+  await expect(field(m, 'partyId')).toBeFocused();
+  await office.type(REFINER);
+  await expect(m.getByRole('option', { name: new RegExp(REFINER) })).toBeVisible();
+  await office.key('Enter');
+  await expect(field(m, 'partyId')).toHaveValue(new RegExp(REFINER));
+  await office.watch.visit('sending old gold out');
+  await office.key('F9');
+  const ask = m.locator('mat-dialog-container');
+  await ask.getByRole('button', { name: 'Send out' }).click();
+  await expect(m).toHaveURL(/\/old-gold\/batches\/\d+$/);
+  await expect(m.locator('[data-cf-field="oldGold.expected"]')).toHaveText('1.500');
+
+  // The bar comes back: 1.480 g at 99.5 % is 1.473 g fine, so 0.027 g is lost.
+  await field(m, 'barWt').click();
+  await office.type('1.48');
+  await office.key('Enter');
+  await expect(field(m, 'touchPercent')).toBeFocused();
+  await office.type('99.5');
+  await expect(m.locator('[data-cf-field="oldGold.preview"]')).toContainText('loss 0.027 g');
+  await office.watch.visit('what came back from the refiner');
+  await office.key('F9');
+  await ask.getByRole('button', { name: 'Save the result' }).click();
+  await expect(m.locator('[data-cf-field="oldGold.loss"]')).toContainText('0.027 (1.80 %)');
+  const barNo = /\S+-BAR/.exec(await m.locator('[data-cf-field="oldGold.barNo"]').innerText())![0];
+  await office.watch.visit('a melted batch');
+
+  // The bar is weighed blind again, by somebody else.
+  await q.goto('/old-gold/weigh');
+  const bar = q.locator('[data-cf-part=waiting] tbody tr', { hasText: barNo });
+  await bar.locator('td').first().click();
+  await second.key('Enter');
+  await expect(field(q, 'grossWt')).toBeFocused();
+  await second.type('1.48');
+  await second.key('Enter');
+  await second.key('Enter');
+  await expect(field(q, 'touchPercent')).toBeFocused();
+  await second.type('99.5');
+  await second.key('F9');
+  await expect(q.locator('[data-cf-part=confirmWeigh]')).toBeFocused();
+  await second.key('F9');
+  await expect(q.locator('[data-cf-field="oldGold.difference"]')).toContainText('0.00');
 });

@@ -5,8 +5,9 @@ import { environment } from '../../../environments/environment';
 import { HANDLES_OWN_MESSAGES } from '../../core/interceptors/handles-own-messages';
 import { ApiResponse } from '../../core/models/api.model';
 
-export type OldGoldPlace = 'COUNTER' | 'SAFE' | 'MISSING' | 'RETURNED';
-export type OldGoldShow = 'OPEN' | 'DIFFERENCE' | 'SAFE' | 'RETURNED' | 'ALL';
+export type OldGoldPlace = 'COUNTER' | 'SAFE' | 'MISSING' | 'RETURNED' | 'SENT' | 'MELTED' | 'SOLD' | 'USED';
+/** GONE: melted, sold or used. */
+export type OldGoldShow = 'OPEN' | 'DIFFERENCE' | 'SAFE' | 'SENT' | 'GONE' | 'RETURNED' | 'ALL';
 
 /**
  * C# OldGoldWaiting: a packet to be weighed. There is NO weight, touch or value in it on purpose (D22): the second person
@@ -57,7 +58,12 @@ export interface OldGoldCheck {
 export interface OldGoldLot {
   id: number;
   lotNo: string;
-  invoiceId: number;
+  /** The bill it came with; null: a bar, melted from `fromBatchId`. */
+  invoiceId: number | null;
+  fromBatchId: number | null;
+  /** The batch it was last sent out with. */
+  sentBatchId: number | null;
+  useReason: string | null;
   takenOn: string;
   takenBy: string | null;
   description: string;
@@ -83,6 +89,68 @@ export interface OldGoldPerson { name: string | null; packets: number; amount: n
 export interface OldGoldList { lots: OldGoldLot[]; people: OldGoldPerson[] }
 export interface OldGoldMove { fromPlace: OldGoldPlace | null; toPlace: OldGoldPlace; movedAt: string; movedBy: string | null }
 export interface OldGoldDetail { lot: OldGoldLot; checks: OldGoldCheck[]; moves: OldGoldMove[] }
+
+/** C# OldGoldSafeLot: weights are its last weighing, which is what must come back. */
+export interface OldGoldSafeLot {
+  id: number;
+  lotNo: string;
+  metalType: string;
+  takenOn: string;
+  description: string;
+  bar: boolean;
+  grossWt: number;
+  fineWt: number;
+  amount: number;
+}
+export interface OldGoldSafe { today: string; youngDays: number; lots: OldGoldSafeLot[] }
+
+export interface OldGoldSendRequest { batchKey: string; partyId: number; lotIds: number[]; paperNo: string | null; note: string | null }
+
+export type OldGoldOutcome = 'MELTED' | 'SOLD' | 'BACK';
+/** C# OldGoldBatchDto. `outcome` null: still out. */
+export interface OldGoldBatch {
+  id: number;
+  batchNo: string;
+  partyName: string;
+  metalType: string;
+  sentOn: string;
+  sentBy: string;
+  paperNo: string | null;
+  note: string | null;
+  packets: number;
+  grossWt: number;
+  fineWt: number;
+  amount: number;
+  outcome: OldGoldOutcome | null;
+  doneOn: string | null;
+  doneBy: string | null;
+  barWt: number | null;
+  touchPercent: number | null;
+  fineBackWt: number | null;
+  /** Expected minus came back; below 0 more came back than expected. */
+  lossWt: number | null;
+  lossPercent: number | null;
+  charges: number | null;
+  saleAmount: number | null;
+  resultPaperNo: string | null;
+  resultNote: string | null;
+  barNo: string | null;
+}
+export interface OldGoldReceiver { name: string; batches: number; expectedWt: number; backWt: number; lossWt: number; lossPercent: number | null }
+export interface OldGoldBatchList { today: string; batches: OldGoldBatch[]; receivers: OldGoldReceiver[] }
+export interface OldGoldBatchLot { lotId: number; lotNo: string; takenOn: string; grossWt: number; fineWt: number; amount: number }
+export interface OldGoldBatchDetail { batch: OldGoldBatch; lots: OldGoldBatchLot[] }
+export interface OldGoldBatchAnswer { detail: OldGoldBatchDetail; alreadySaved: boolean }
+export interface OldGoldResultRequest {
+  resultKey: string;
+  outcome: OldGoldOutcome;
+  barWt: string | null;
+  touchPercent: string | null;
+  charges: string | null;
+  saleAmount: string | null;
+  paperNo: string | null;
+  note: string | null;
+}
 
 const TIMEOUT_MS = 20_000;
 
@@ -112,6 +180,33 @@ export class OldGoldApi {
 
   get(id: number): Promise<OldGoldDetail> {
     return this.data(this.http.get<ApiResponse<OldGoldDetail>>(`${this.url}/${id}`, this.options()));
+  }
+
+  safe(): Promise<OldGoldSafe> {
+    return this.data(this.http.get<ApiResponse<OldGoldSafe>>(`${this.url}/safe`, this.options()));
+  }
+
+  /** Safe to send again with the same batchKey. */
+  send(body: OldGoldSendRequest): Promise<OldGoldBatchAnswer> {
+    return this.data(this.http.post<ApiResponse<OldGoldBatchAnswer>>(`${this.url}/batches`, body, this.options()));
+  }
+
+  batches(body: { show: 'OUT' | 'ALL'; from: string | null; to: string | null }): Promise<OldGoldBatchList> {
+    return this.data(this.http.post<ApiResponse<OldGoldBatchList>>(`${this.url}/batches/list`, body, this.options()));
+  }
+
+  batch(id: number): Promise<OldGoldBatchDetail> {
+    return this.data(this.http.get<ApiResponse<OldGoldBatchDetail>>(`${this.url}/batches/${id}`, this.options()));
+  }
+
+  /** Safe to send again with the same resultKey. */
+  finish(id: number, body: OldGoldResultRequest): Promise<OldGoldBatchAnswer> {
+    return this.data(this.http.post<ApiResponse<OldGoldBatchAnswer>>(`${this.url}/batches/${id}/result`, body, this.options()));
+  }
+
+  /** Taken out of the safe for something else. Safe to send again with the same reason. */
+  use(id: number, reason: string): Promise<OldGoldDetail> {
+    return this.data(this.http.post<ApiResponse<OldGoldDetail>>(`${this.url}/${id}/use`, { reason }, this.options()));
   }
 
   private async data<T>(call: Observable<ApiResponse<T>>): Promise<T> {
