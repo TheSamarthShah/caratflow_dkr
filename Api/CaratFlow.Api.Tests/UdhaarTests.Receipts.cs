@@ -372,7 +372,8 @@ public sealed partial class UdhaarTests
 
         // Two counters at once: each waits for the customer's row, and they get different numbers.
         var two = await WhilePartyLockedAsync(party, () => PrintReceiptAsync(id), () => PrintReceiptAsync(id));
-        Assert.Equal([2, 3], new[] { (int)(await DataAsync(two[0]))["copyNo"]!, (int)(await DataAsync(two[1]))["copyNo"]! });
+        var (second, third) = (await DataAsync(two[0]), await DataAsync(two[1]));
+        Assert.Equal((2, 3), ((int)second["copyNo"]!, (int)third["copyNo"]!));
 
         // Another branch gets nothing and counts nothing; an auditor only looks.
         Assert.Equal(HttpStatusCode.NotFound, (await PrintReceiptAsync(id, await SignInAsync(RoleLogins.Cashier, Client.HomeBranchId))).StatusCode);

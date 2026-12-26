@@ -153,8 +153,9 @@ export const OWING_GRID: GridDef = {
   ]),
 };
 
-/** The same list for customers with credit: only the amount's heading differs. */
+/** The same list for customers with credit: only two headings differ. */
+const CREDIT_LABELS: Record<string, string> = { owes: 'OWING_CREDIT', since: 'OPENING_SINCE' };
 export const CREDIT_GRID: GridDef = {
   ...OWING_GRID,
-  entity: { ...OWING_GRID.entity, fields: OWING_GRID.entity.fields.map((f) => (f.name === 'owes' ? { ...f, label: 'OWING_CREDIT' } : f)) },
+  entity: { ...OWING_GRID.entity, fields: OWING_GRID.entity.fields.map((f) => ({ ...f, label: CREDIT_LABELS[f.name] ?? f.label })) },
 };
