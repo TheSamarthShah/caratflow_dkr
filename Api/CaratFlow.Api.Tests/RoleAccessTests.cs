@@ -28,6 +28,8 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         EstimatesList, EstimatesGet, EstimatesSave, EstimatesPrint, EstimatesForBill,
         CountOpen, CountScan, CountStart, CountClose, CountCancel, CountList, CountGet, CountPieces,
         ImportSetup, ImportCheck, ImportRun, ImportList, ImportPieces,
+        SummaryDay, SummarySettingsGet, SummarySettingsSave,
+        LabelCheck, LabelPrint, LabelSettingsGet, LabelSettingsSave,
         // Added when the table was made to cover every endpoint (EveryEndpoint_has_a_rule_in_this_table).
         RatesCurrent, LookupResolve, PurityGet, CategoryList, CategoryGet, StoneTypeList, StoneTypeGet, StockByNo, StockTransfer,
         SalesList, SalesPrint, SalesVoid,
@@ -111,6 +113,18 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.CashMovements] = "POST api/cash/movements/list",
         [Act.CashDays] = "POST api/cash/days/list",
         [Act.CashDayReport] = "GET api/cash/days/{day}",
+        [Act.ImportSetup] = "GET api/stock/import/setup",
+        [Act.ImportCheck] = "POST api/stock/import/check",
+        [Act.ImportRun] = "POST api/stock/import",
+        [Act.ImportList] = "POST api/stock/import/list",
+        [Act.ImportPieces] = "POST api/stock/import/{id:long}/pieces",
+        [Act.SummaryDay] = "GET api/summary/day",
+        [Act.SummarySettingsGet] = "GET api/summary/settings",
+        [Act.SummarySettingsSave] = "POST api/summary/settings",
+        [Act.LabelCheck] = "POST api/stock/labels/check",
+        [Act.LabelPrint] = "POST api/stock/labels/print",
+        [Act.LabelSettingsGet] = "GET api/stock/labels/settings",
+        [Act.LabelSettingsSave] = "POST api/stock/labels/settings",
     };
 
     /// <summary>Endpoints no permission guards, each with the reason. Everything else is in <see cref="Endpoints"/>.</summary>
@@ -156,6 +170,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     /// <summary>Stock import (D25): the owner and the admin, nobody else.</summary>
     private static readonly Act[] Importing = [Act.ImportSetup, Act.ImportCheck, Act.ImportRun, Act.ImportList, Act.ImportPieces];
 
+    /// <summary>Tag labels (D26): who may add a tag may print its label.</summary>
+    private static readonly Act[] Labelling = [Act.LabelCheck, Act.LabelPrint, Act.LabelSettingsGet, Act.LabelSettingsSave];
+
+    /// <summary>Evening summary (D23): OWNER and ADMIN read it, only the OWNER changes its settings.</summary>
+    private static readonly Act[] SummarySetting = [Act.SummarySettingsGet, Act.SummarySettingsSave];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
@@ -163,10 +183,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing],
-        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting],
         [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
@@ -246,6 +266,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                     or Act.SalesVoid or Act.UsersResetPassword or Act.BranchesGet or Act.CashDayReport => HttpStatusCode.NotFound,
                 // An empty body, or a day long past: refused by the checks after the permission; nothing written.
                 Act.UsersSave or Act.BranchesSave or Act.CashCount or Act.CashClose or Act.CashMovementAdd or Act.CashDay
+                    or Act.LabelPrint or Act.LabelSettingsSave or Act.SummarySettingsSave
                     => HttpStatusCode.UnprocessableEntity,
                 _ => HttpStatusCode.OK,
             };
@@ -417,6 +438,13 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.ImportRun => _http.SendJsonAsync($"/api/stock/import?key={Guid.NewGuid()}", null, token),
             Act.ImportList => _http.SendJsonAsync("/api/stock/import/list", new { }, token),
             Act.ImportPieces => _http.SendJsonAsync("/api/stock/import/0/pieces", new { }, token),
+            Act.SummaryDay => _http.SendJsonAsync("/api/summary/day", null, token, HttpMethod.Get),
+            Act.SummarySettingsGet => _http.SendJsonAsync("/api/summary/settings", null, token, HttpMethod.Get),
+            Act.SummarySettingsSave => _http.SendJsonAsync("/api/summary/settings", new { }, token),
+            Act.LabelCheck => _http.SendJsonAsync("/api/stock/labels/check", new { }, token),
+            Act.LabelPrint => _http.SendJsonAsync("/api/stock/labels/print", new { }, token),
+            Act.LabelSettingsGet => _http.SendJsonAsync("/api/stock/labels/settings", null, token, HttpMethod.Get),
+            Act.LabelSettingsSave => _http.SendJsonAsync("/api/stock/labels/settings", new { }, token),
             _ => throw new ArgumentOutOfRangeException(nameof(act)),
         };
     }
