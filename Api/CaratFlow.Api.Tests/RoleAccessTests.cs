@@ -37,6 +37,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         CashDay, CashCount, CashClose, CashMovementAdd, CashMovements, CashDays, CashDayReport,
         UdhaarBrief, UdhaarAccount, UdhaarOwing, UdhaarReceive, UdhaarReceiptGet, UdhaarCorrect, UdhaarPayBack, UdhaarOpening, UdhaarOpeningCorrect,
         UdhaarOfBill, UdhaarReceiptPrint,
+        OldGoldWaiting, OldGoldCheck, OldGoldReason, OldGoldList, OldGoldGet,
     }
 
     /// <summary>
@@ -126,6 +127,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.UdhaarPayBack] = "POST api/receipts/pay-back",
         [Act.UdhaarOpening] = "POST api/accounts/{partyId:long}/opening",
         [Act.UdhaarOpeningCorrect] = "POST api/accounts/{partyId:long}/opening/correct",
+        [Act.OldGoldWaiting] = "GET api/old-gold/waiting",
+        [Act.OldGoldCheck] = "POST api/old-gold/checks",
+        [Act.OldGoldReason] = "POST api/old-gold/checks/{id:long}/reason",
+        [Act.OldGoldList] = "POST api/old-gold/list",
+        [Act.OldGoldGet] = "GET api/old-gold/{id:long}",
         [Act.ImportSetup] = "GET api/stock/import/setup",
         [Act.ImportCheck] = "POST api/stock/import/check",
         [Act.ImportRun] = "POST api/stock/import",
@@ -194,6 +200,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] UdhaarManaging = [.. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarReceiptPrint, Act.UdhaarOwing, Act.UdhaarCorrect, Act.UdhaarPayBack];
     private static readonly Act[] UdhaarAll = [.. UdhaarManaging, Act.UdhaarOpening, Act.UdhaarOpeningCorrect];
 
+    /// <summary>Old gold (D22): everyone who bills weighs, blind; the book tells what was noticed, so it is not for a cashier.</summary>
+    private static readonly Act[] OldGoldWeighing = [Act.OldGoldWaiting, Act.OldGoldCheck, Act.OldGoldReason];
+    private static readonly Act[] OldGoldLooking = [Act.OldGoldList, Act.OldGoldGet];
+
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
 
@@ -201,13 +211,15 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Dictionary<string, Act[]> Allowed = new()
     {
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting, .. UdhaarAll],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting, .. UdhaarAll,
+            .. OldGoldWeighing, .. OldGoldLooking],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
-            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. UdhaarAll],
-        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling, .. UdhaarManaging],
+            .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. UdhaarAll, .. OldGoldWeighing, .. OldGoldLooking],
+        [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling, .. UdhaarManaging,
+            .. OldGoldWeighing, .. OldGoldLooking],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting,
-            .. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarReceiptPrint],
-        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking, .. UdhaarLooking, Act.UdhaarOwing],
+            .. UdhaarLooking, Act.UdhaarReceive, Act.UdhaarReceiptPrint, .. OldGoldWeighing],
+        [RoleLogins.Auditor] = [.. ReadOnly, Act.AuditHistory, .. CountLooking, .. CashLooking, .. UdhaarLooking, Act.UdhaarOwing, .. OldGoldLooking],
         [RoleLogins.Staff] = ReadOnly, // unknown role → read-only
     };
 
@@ -448,6 +460,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.BranchesList => _http.SendJsonAsync("/api/branches/list", new { }, token),
             Act.BranchesGet => _http.SendJsonAsync("/api/branches/0", null, token, HttpMethod.Get),
             Act.BranchesSave => _http.SendJsonAsync("/api/branches/save", Add(new { }), token),
+            Act.OldGoldWaiting => _http.SendJsonAsync("/api/old-gold/waiting", null, token, HttpMethod.Get),
+            Act.OldGoldCheck => _http.SendJsonAsync("/api/old-gold/checks", new { }, token),
+            Act.OldGoldReason => _http.SendJsonAsync("/api/old-gold/checks/0/reason", new { }, token),
+            Act.OldGoldList => _http.SendJsonAsync("/api/old-gold/list", new { }, token),
+            Act.OldGoldGet => _http.SendJsonAsync("/api/old-gold/0", null, token, HttpMethod.Get),
             Act.CashDay => _http.SendJsonAsync("/api/cash/day?day=2001-01-01", null, token, HttpMethod.Get),
             Act.CashCount => _http.SendJsonAsync("/api/cash/counts", new { }, token),
             Act.CashClose => _http.SendJsonAsync("/api/cash/closings", new { }, token),

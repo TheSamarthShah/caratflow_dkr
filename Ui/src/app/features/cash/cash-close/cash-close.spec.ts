@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideCfUi } from '../../../cf-ui.providers';
 import { SessionService } from '../../../core/auth/session.service';
 import { MessageService } from '../../../core/services/message.service';
+import { OldGoldApi } from '../../old-gold/old-gold-api';
 import { CashApi, CashCount, CashCountRequest, CashCountResult, CashDayState } from '../cash-api';
 import { CashClose } from './cash-close';
 
@@ -29,15 +30,20 @@ const RESULT: CashCountResult = {
 };
 const EXPECTED_TEXT = '1,00,765.43';
 const api = { day: vi.fn(), count: vi.fn(), close: vi.fn() };
+const oldGold = { waiting: vi.fn() };
+let can = false;
 
 beforeEach(() => {
+  can = false;
+  oldGold.waiting.mockReset().mockResolvedValue([]);
   api.day.mockReset().mockResolvedValue(STATE);
   api.count.mockReset().mockResolvedValue(RESULT);
   api.close.mockReset();
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideCfUi(), provideRouter([]), { provide: CashApi, useValue: api },
-      { provide: SessionService, useValue: { can: () => false, session: signal({ branchName: 'Main' }), accessToken: signal(null) } },
+      { provide: OldGoldApi, useValue: oldGold },
+      { provide: SessionService, useValue: { can: () => can, session: signal({ branchName: 'Main' }), accessToken: signal(null) } },
     ],
   });
   const messages = TestBed.inject(MessageService);
@@ -156,5 +162,21 @@ describe('CashClose: the blind count (D21)', () => {
     await send(f);
     expect(api.close).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ countId: 7, reason: 'short, checking', toBank: null }));
     expect(f.componentInstance.phase()).toBe('closed');
+  });
+});
+
+describe('CashClose: old gold not handed over (D22)', () => {
+  it('names the packets, at most five, and never stops the closing when they can not be read', async () => {
+    can = true;
+    oldGold.waiting.mockResolvedValue([1, 2, 3, 4, 5, 6].map((n) => ({ id: n, lotNo: `MAIN/2627/00000${n}-1` })));
+    const f = await open();
+    const text = page(f).querySelector('[data-cf-field="cash.oldGold"]')?.textContent;
+    expect(text).toContain('CASH_OLD_GOLD_WAITING(6|');
+    expect(text).toContain('000005-1, …');
+
+    oldGold.waiting.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+    const g = await open();
+    expect(page(g).querySelector('[data-cf-field="cash.oldGold"]')).toBeNull();
+    expect([g.componentInstance.phase(), g.componentInstance.error()]).toEqual(['count', null]);
   });
 });

@@ -50,6 +50,10 @@ public static class AppRoleCheck
         ["inventory.stock_import"] = [Select, Insert],      // D25: append-only (client script 125)
         ["inventory.tag_label_print"] = [Select, Insert],   // D26: append-only (client script 126)
         ["inventory.tag_label_setting"] = [Select, Insert, Update],
+        ["oldgold.lot"] = [Select],                         // D22: written only by SECURITY DEFINER triggers (client script 130)
+        ["oldgold.lot_move"] = [Select],
+        ["oldgold.lot_check"] = [Select, Insert],           // D22: append-only
+        ["oldgold.lot_note"] = [Select, Insert],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

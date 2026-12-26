@@ -134,6 +134,8 @@ const SCREENS: { name: string; url: string; storedCodes?: boolean }[] = [
   { name: 'stock', url: '/stock' },
   { name: 'new tag', url: '/stock/tag/new' },
   { name: 'stock counts', url: '/stock/counts' },
+  { name: 'weigh old gold', url: '/old-gold/weigh' },
+  { name: 'old gold book', url: '/old-gold' },
   { name: 'rate history', url: '/s/rate-history' },
   // Shows the stored values of changed rows as they are (IN_STOCK): data, not a missing text.
   { name: 'change history', url: '/s/change-history', storedCodes: true },

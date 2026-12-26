@@ -1,0 +1,96 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'OLD_GOLD_WEIGH_TITLE' | msg }}</h2>
+  @if (phase() !== 'list') { <span class="ogweigh-no" data-cf-field="oldGold.packet">{{ packet()?.lotNo }}</span> }
+</div>
+
+<div class="ogweigh-work">
+  @if (lost()) {
+    <cf-banner kind="error" data-cf-field="oldGold.unknown" [heading]="'OLD_GOLD_LEAVE_TITLE' | msg">
+      {{ 'OLD_GOLD_UNKNOWN' | msg }} {{ error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (error()) {
+    <cf-banner kind="error" data-cf-field="oldGold.error">{{ error() }}</cf-banner>
+  }
+
+  @switch (phase()) {
+    @case ('list') {
+      <p class="ogweigh-hint">{{ 'OLD_GOLD_WEIGH_HINT' | msg }}</p>
+      <section class="cf-panel ogweigh-grid" data-cf-part="waiting">
+        <cf-grid #grid label="OLD_GOLD_WEIGH_TITLE" [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="pick($event)" />
+        @if (!loading() && !rows().length && !error()) { <p class="ogweigh-hint" data-cf-field="oldGold.none">{{ 'OLD_GOLD_NONE_WAITING' | msg }}</p> }
+      </section>
+    }
+
+    @case ('weigh') {
+      @if (prompt(); as p) {
+        <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 saves, Esc goes back. -->
+        <section #promptPanel class="cf-panel ogweigh-prompt" role="alertdialog" aria-labelledby="og-ask" aria-describedby="og-ask-line" tabindex="-1"
+          data-cf-part="confirmWeigh" (keydown.enter)="$event.preventDefault()">
+          <h3 id="og-ask" class="ogweigh-prompt__title">{{ p.title }}</h3>
+          <p id="og-ask-line" data-cf-field="oldGold.askLine">{{ p.line }}</p>
+          <p class="ogweigh-hint">{{ 'OLD_GOLD_ASK_FINAL' | msg }}</p>
+          <div class="ogweigh-keys">
+            <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmWeigh" tabindex="-1" (click)="registry.run('confirmWeigh')">
+              {{ 'OLD_GOLD_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+            </button>
+            <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelWeigh" tabindex="-1" (click)="registry.run('cancelWeigh')">
+              {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+            </button>
+          </div>
+        </section>
+      }
+      <!-- BLIND: no figure of the bill exists on this page yet. It comes only with the answer. -->
+      <section class="cf-panel" data-cf-part="weigh" [attr.inert]="busy() || lost() || prompt() ? '' : null" [attr.aria-busy]="busy()">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'OLD_GOLD_WHAT_YOU_FIND' | msg }}</h3></header>
+        <div class="cf-panel__body">
+          <cf-form #form [entity]="weighEntity" [layout]="weighLayout" mode="Add" [(value)]="value" [messages]="formMessages()" (exitEnd)="registry.run('save')" />
+          <p class="ogweigh-hint">{{ 'OLD_GOLD_BLIND_HINT' | msg }}</p>
+          <div class="ogweigh-keys">
+            <button type="button" class="cf-btn cf-btn--primary" data-cf-action="save" (click)="registry.run('save')">
+              {{ 'OLD_GOLD_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+            </button>
+            <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="notFound" (click)="registry.run('notFound')">
+              {{ 'OLD_GOLD_NOT_FOUND' | msg }}<kbd class="cf-kbd">{{ keys.notFound }}</kbd>
+            </button>
+          </div>
+        </div>
+      </section>
+    }
+
+    @case ('result') {
+      @if (compared(); as c) {
+        <section class="cf-panel" data-cf-part="result">
+          <header class="cf-panel__head"><h3 class="cf-panel__title" data-cf-field="oldGold.place" aria-live="polite">{{ c.no }} · {{ c.place }}</h3></header>
+          <div class="cf-panel__body">
+            @if (c.found) {
+              <table class="ogweigh-table">
+                <thead><tr><th></th><th>{{ 'OLD_GOLD_ON_BILL' | msg }}</th><th>{{ 'OLD_GOLD_WEIGHED' | msg }}</th><th>{{ 'CASH_DIFFERENCE' | msg }}</th></tr></thead>
+                <tbody>
+                  @for (r of c.rows; track r.label) { <tr><th>{{ r.label | msg }}</th><td>{{ r.bill }}</td><td>{{ r.weighed }}</td><td>{{ r.diff }}</td></tr> }
+                </tbody>
+              </table>
+            }
+            <p class="ogweigh-amount" [class.ogweigh-short]="c.short" data-cf-field="oldGold.difference">{{ 'OLD_GOLD_DIFFERENCE' | msg: { amount: c.amount } }}</p>
+            @if (reasonOpen()) {
+              <p class="ogweigh-hint">{{ (c.found ? 'OLD_GOLD_REASON_NEEDED' : 'OLD_GOLD_REASON_NOT_FOUND') | msg: { limit: c.limit } }}</p>
+              <cf-form #reason [entity]="reasonEntity" [layout]="reasonLayout" mode="Add" [(value)]="reasonValue" (exitEnd)="registry.run('save')" />
+            }
+            @if (c.reason) { <p data-cf-field="oldGold.reasonSaved">{{ 'OLD_GOLD_REASON' | msg }}: {{ c.reason }}</p> }
+            <div class="ogweigh-keys">
+              <button type="button" class="cf-btn cf-btn--primary" data-cf-action="save" [disabled]="busy()" (click)="registry.run('save')">
+                {{ (reasonOpen() ? 'OLD_GOLD_SAVE_REASON' : 'OLD_GOLD_NEXT') | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

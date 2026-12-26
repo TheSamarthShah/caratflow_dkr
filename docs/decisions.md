@@ -25,6 +25,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D19 | Estimates | See **D19 in detail** below. A price without a sale (migration 118): own tables and numbers (`PPPP/EYYYY/NNNNNN`), stored as shown, never changed or deleted, no paid amount anywhere, no tag claimed. Priced only by `InvoicePricer`. Turning one into a bill opens a new bill at today's rate and shows old and new total; the bill keeps `estimate_id`. The owner can list estimates whose pieces were never billed. |
 | D20 | Stock counts | See **D20 in detail** below. Staff scan every piece; the result says what is missing and what should not be there (migration 119). One open count per branch, any number of people on it, selling goes on. "Expected" comes from a start list and movement ids, never from clocks. Closing stores the result in one statement and changes no stock. Who may not close a count never gets the expected or missing numbers from the server. |
 | D21 | Day close | See **D21 in detail** below. At the end of the day the drawer is counted and CaratFlow says whether it is right (migration 120, schema `cash`). Cash without a bill, counts and closings are append-only; a mistake is corrected by an opposite entry. Expected = opening + late cash + cash on bills − cash given back + other cash in − cash out, from the bills list's own sums (`DrawerSums`). The count is blind: the browser has no expected amount until the server answers the count. One closing per branch and day, never changed; the next opening is what was counted less what was taken out. One drawer per branch. |
+| D22 | Old gold book | See **D22 in detail** below. Every line of old gold on a posted bill is a packet, made by the database; a second person weighs it blind; the difference and a missing packet reach the owner the same evening (migration 130, schema `oldgold`). Melting is a later step |
 | D23 | Evening summary | See **D23 in detail** below. Every evening the owner gets the day in a few lines, on a page and ready to be sent (migration 123, schema `summary`). Written by a worker when the day is closed, or at the shop's time; once per branch and day, never changed. What comes later is in the next one, named as late: found by "in no summary yet", never by clocks. An outbox sends it at most once. Senders today: `off` and a test folder; no WhatsApp yet. |
 | D24 | Udhaar (customer accounts) | See **D24 in detail** below. A known customer may pay the rest of a bill later, up to `credit_limit_inr` (migration 124, schema `ledger`). The account is append-only rows and the balance is always their SUM; "still due" is worked out by one class, `AccountSettler`. Receipts have their own numbers and pay the oldest debt first unless the counter says otherwise; a mistake is corrected by an opposite row. One shared check for the cash limit of section 186, per day and per bill. A void refunds what was paid at the counter; later receipts stay as credit. One account across all branches. |
 | D25 | Stock import | See **D25 in detail** below. A new shop's stock comes from a CSV file in two steps (migration 125): CHECK writes nothing and names every problem at once, IMPORT repeats the whole check in its transaction and stores all rows or none. The rules are the tag screen's own methods. Old label numbers are kept and move our counter past them. The same rows are imported once per client. No undo. |
@@ -696,6 +697,49 @@ Enough for now. Several drawers would need: a `drawer_id` on payments and refund
 ### Known limits
 - The business day is the server's IST date at the moment of the write; a bill begun before midnight and posted after belongs to the new day.
 - The bills list hides cash only from its sums (the CASH rows and net payable); anything that adds up bills (an export, a report) must do the same. Checked for what a cashier can open today: reports (rate history averages rates, change history has no totals), the estimates list (no sums), the closing screen (no expected amount before the count) and cash entries (today's and yesterday's entries, no bill money). None adds up a day's bills.
+
+## D22 in detail: the old gold book (migration 130)
+
+A bill that takes old gold used to be the last anybody heard of that gold. Now each line of old gold on a posted bill is a packet with a number (`MAIN/2627/000123-1`: the bill's number and the line), and a second person weighs it before it goes into the safe. Server: `Api/CaratFlow.Api/OldGold` (`api/old-gold`). Screens: `Ui/src/app/features/old-gold` (menu Stock: Weigh old gold, Old gold book).
+
+### Tables (schema `oldgold`)
+- `lot`: the packet, with the bill line's figures copied, who took it, and `place`: COUNTER, SAFE, MISSING, RETURNED.
+- `lot_check`: one weighing or "not found": what was typed, and what the database made of it (fine weight, differences, whether a reason is needed). `check_key` makes a repeat after a lost answer harmless.
+- `lot_note`: the reason for a difference, given after it was shown; at most one per weighing.
+- `lot_move`: every change of place.
+
+### Who writes what
+The app login may only read packets and moves, and add weighings and reasons. Packets and moves are written by SECURITY DEFINER triggers: functions that run with their owner's rights, as the change history does (D15). A weighing's results are worked out in its BEFORE trigger from the locked packet; whatever a statement sends for them is overwritten.
+- Posting: a deferred trigger on `sales.invoice` makes the packets at COMMIT, in the bill's own transaction. So the previous API version makes them too, and no code path can forget them.
+- Voiding: a trigger gives the packets back, or refuses the void.
+
+### Why 130 and not 122
+122 was reserved before 123 to 129 existed. A new database would run 122 before them, an existing one after them: one script, two different databases. New scripts take a number above the highest one on main.
+
+### Blind
+`GET waiting` has the number, metal, day and taker, and no weight, touch, value or description (`OldGoldTests` pins the field names). The bill's figures come only with the answer to a stored weighing. Known limit: everyone who bills can open the bill itself.
+
+### Rules
+| Case | What happens |
+|---|---|
+| One's own packet | Refused (CFG03), except for the OWNER, marked "same person" |
+| A packet already in the safe | A cashier is told somebody was first (CFG07); OWNER, ADMIN, MANAGER may weigh again. Both weighings stay, and the book shows the first difference |
+| Difference above `old_gold_difference_limit` (₹500; `client set-old-gold-limit --client X --amount N`), or not found | A reason is asked for. Without one it stays marked in the book |
+| Void, packet at the counter | Given back, as before |
+| Void, packet in the safe | OWNER, ADMIN, MANAGER only (CFG06) |
+| Void, packet missing | Refused (CFG05) until somebody finds and weighs it |
+| Weighing and void at the same moment | The packet's row lock puts one after the other |
+| Closing the day | The packets nobody weighed are named. It never stops the closing |
+
+Locks: a post or a void holds the bill and then its packets by id; a weighing holds one packet and no bill.
+
+### Evening summary (D23, content version 3)
+Needs attention: packets not handed over (how many, the oldest) and packets still missing, every evening until somebody acts; each weighing above the limit and each packet not found, once, with who took it and who weighed it. The typed reason is not stored in the summary.
+
+### Known limits
+- It works only if the second weighing is done. Two people together can still cheat; melting (a later step) would show it as too little fine gold.
+- A packet taken out of the safe is noticed only when somebody looks for it. Counting the safe is not built.
+- Bills posted before migration 130 get packets too, at the counter.
 
 ## D23 in detail: the owner's evening summary (migration 123)
 

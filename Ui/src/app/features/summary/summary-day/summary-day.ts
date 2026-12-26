@@ -144,5 +144,6 @@ function routeOf(link: SummaryLink): string[] {
     case 'SUMMARY': return ['/summary', link.from];
     case 'RECEIPT': return ['/udhaar/receipts', String(link.id)];
     case 'OWING': return ['/udhaar/owing'];
+    case 'OLD_GOLD': return link.id ? ['/old-gold', String(link.id)] : ['/old-gold'];
   }
 }

@@ -11,6 +11,7 @@ import { failureOf, serverErrorText } from '../../../core/data/api-failure';
 import { istTime } from '../../../core/data/ist-time';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
+import { OldGoldApi, OldGoldWaiting } from '../../old-gold/old-gold-api';
 import { CashApi, CashCloseResult, CashCountRequest, CashCountResult, CashDayState } from '../cash-api';
 import { CASH_CLOSE, CASH_CLOSE_LAYOUT, CASH_CLOSE_REASON_ONLY, CASH_COUNT, CASH_COUNT_LAYOUT, NOTES } from '../cash.defs';
 
@@ -41,6 +42,7 @@ const newKey = (): string => crypto.randomUUID();
 })
 export class CashClose {
   private readonly api = inject(CashApi);
+  private readonly oldGoldApi = inject(OldGoldApi);
   private readonly messages = inject(MessageService);
   private readonly injector = inject(Injector);
   private readonly session = inject(SessionService);
@@ -86,6 +88,15 @@ export class CashClose {
     if (!s) return 'loading';
     if (this.closed() || s.closed) return 'closed';
     return this.result() ? 'result' : 'count';
+  });
+
+  /** Old gold nobody weighed a second time yet (D22): said here, because the day ends here. It never stops the closing. */
+  private readonly oldGold = signal<readonly OldGoldWaiting[]>([]);
+  readonly oldGoldText = computed(() => {
+    const open = this.oldGold();
+    if (!open.length) return null;
+    const names = open.slice(0, 5).map((w) => w.lotNo).join(', ') + (open.length > 5 ? ', …' : '');
+    return this.text('CASH_OLD_GOLD_WAITING', { count: open.length, list: names });
   });
 
   readonly dayText = computed(() => {
@@ -157,6 +168,8 @@ export class CashClose {
     ], { destroyRef });
     destroyRef.onDestroy(() => this.request++);
     void this.load();
+    // Not awaited and never an error here: the closing must work without it, and the evening summary says it again.
+    if (this.session.can(Permission.oldGoldCheck)) void this.oldGoldApi.waiting().then((w) => this.oldGold.set(w), () => undefined);
   }
 
   /** The count: notes, coins and slips, and nothing else (D21). The answer brings the expected amount. */

@@ -5,6 +5,7 @@ using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Core.Auth;
+using CaratFlow.Api.OldGold;
 using CaratFlow.Api.Sales.Estimates;
 using Dapper;
 
@@ -109,7 +110,10 @@ public static class CaratFlowCli
                 CliArgs.ClientCreate => await CreateClientAsync(command, ctx, controlDb, factory, runner, ct),
                 CliArgs.ClientSetBranchState => await SetBranchStateAsync(command, ctx, factory, runner, ct),
                 CliArgs.ClientSetEstimateDays => await SetEstimateDaysAsync(command, ctx, factory, runner, ct),
-                CliArgs.ClientSetCashLimit => await SetCashLimitAsync(command, ctx, factory, runner, ct),
+                CliArgs.ClientSetCashLimit => await SetLimitAsync(command, ctx, factory, runner, CashSettings.DifferenceLimitKey, CashSettings.MaxLimit,
+                    "Largest cash difference (₹) a day may close with, without a reason (D21)", "a cash difference", ct),
+                CliArgs.ClientSetOldGoldLimit => await SetLimitAsync(command, ctx, factory, runner, OldGoldSettings.DifferenceLimitKey, OldGoldSettings.MaxLimit,
+                    "Largest difference (₹) between a bill's old gold and its second weighing without a reason (D22)", "an old gold difference", ct),
                 CliArgs.UserResetPassword => await ResetPasswordAsync(command, ctx, controlDb, factory, ct),
                 _ => ExitUsage,
             };
@@ -322,18 +326,19 @@ public static class CaratFlowCli
     }
 
     /// <summary>
-    /// The largest cash difference a day may close with without a reason (D21), 0 to 100000 rupees, at most 2 decimals. The
-    /// one place that checks the range; the API and the database read anything else as 0 (every difference needs a reason).
-    /// A closing already stored keeps its reason or its lack of one.
+    /// The largest difference that needs no reason: of the cash at a closing (D21), or of a packet of old gold (D22). 0 to
+    /// <paramref name="max"/> rupees, at most 2 decimals. The one place that checks the range; the API and the database read
+    /// anything else as 0 (every difference needs a reason). What is already stored keeps its reason or its lack of one.
     /// </summary>
-    private static async Task<int> SetCashLimitAsync(
-        CliCommand command, CliContext ctx, IDbConnectionFactory factory, ClientMigrationRunner runner, CancellationToken ct)
+    private static async Task<int> SetLimitAsync(
+        CliCommand command, CliContext ctx, IDbConnectionFactory factory, ClientMigrationRunner runner,
+        string key, decimal max, string description, string what, CancellationToken ct)
     {
         var clientCode = command.Option("--client")!.Trim().ToUpperInvariant();
         if (!decimal.TryParse(command.Option("--amount"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
-            || amount > CashSettings.MaxLimit || amount != Math.Round(amount, 2))
+            || amount > max || amount != Math.Round(amount, 2))
         {
-            await ctx.Error.WriteLineAsync($"--amount must be a number of rupees from 0 to {CashSettings.MaxLimit}, with at most 2 decimals.");
+            await ctx.Error.WriteLineAsync($"--amount must be a number of rupees from 0 to {max}, with at most 2 decimals.");
             return ExitUsage;
         }
         if ((await runner.ListClientsAsync(clientCode, ct)).SingleOrDefault() is not { } client)
@@ -346,10 +351,8 @@ public static class CaratFlowCli
         await conn.ExecuteAsync(new CommandDefinition("""
             INSERT INTO core.system_settings (key, value, description) VALUES (@Key, to_jsonb(@Amount), @Description)
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-            """, new { Key = CashSettings.DifferenceLimitKey, Amount = amount,
-                       Description = "Largest cash difference (₹) a day may close with, without a reason (D21)" },
-            cancellationToken: ct));
-        await ctx.Out.WriteLineAsync($"Client {clientCode}: a cash difference above ₹{amount.ToString("0.00", CultureInfo.InvariantCulture)} needs a reason.");
+            """, new { Key = key, Amount = amount, Description = description }, cancellationToken: ct));
+        await ctx.Out.WriteLineAsync($"Client {clientCode}: {what} above ₹{amount.ToString("0.00", CultureInfo.InvariantCulture)} needs a reason.");
         return ExitOk;
     }
 

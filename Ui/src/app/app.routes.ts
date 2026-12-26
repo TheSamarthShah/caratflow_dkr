@@ -73,6 +73,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/udhaar/udhaar.routes').then((m) => m.UDHAAR_ROUTES),
       },
       {
+        path: 'old-gold',
+        canActivate: [signedInGuard],
+        loadChildren: () => import('./features/old-gold/old-gold.routes').then((m) => m.OLD_GOLD_ROUTES),
+      },
+      {
         path: 'summary',
         canActivate: [signedInGuard],
         loadChildren: () => import('./features/summary/summary.routes').then((m) => m.SUMMARY_ROUTES),

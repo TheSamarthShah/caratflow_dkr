@@ -1672,3 +1672,78 @@ VOID_UDHAAR_OWES,,After that the customer owes ₹{{amount}}.,,આ પછી ગ
 VOID_UDHAAR_RECEIVED,,"₹{{rest}} of this bill went on udhaar, and ₹{{received}} of it is paid. The bill goes off the account; the money received stays on it.",,"આ બિલના ₹{{rest}} ઉધાર પર ગયા હતા, અને તેમાંથી ₹{{received}} ચૂકવાઈ ગયા છે. બિલ ખાતામાંથી નીકળી જશે; મળેલા પૈસા ખાતામાં રહેશે."
 VOID_UDHAAR_REST,,₹{{rest}} of this bill went on udhaar. It goes off the customer's account.,,આ બિલના ₹{{rest}} ઉધાર પર ગયા હતા. તે ગ્રાહકના ખાતામાંથી નીકળી જશે.
 VOID_UDHAAR_UNKNOWN,,Part of this bill went on udhaar. The account could not be read now; the void takes it off all the same.,,આ બિલનો એક ભાગ ઉધાર પર ગયો હતો. ખાતું હમણાં વાંચી શકાયું નહીં; બિલ રદ કરવાથી તે તોય નીકળી જશે.
+OLD_GOLD_APPEND_ONLY,,The old gold book never changes. Weigh the packet again instead.,,જૂના સોનાની વહી ક્યારેય બદલાતી નથી. તેના બદલે પેકેટ ફરી તોલો.
+OLD_GOLD_ROLE_NOT_ALLOWED,,Your role may not do this in the old gold book.,,તમારી ભૂમિકાને જૂના સોનાની વહીમાં આ કરવાની મંજૂરી નથી.
+OLD_GOLD_OWN_PACKET,,You took this packet in yourself. Someone else must weigh it.,,આ પેકેટ તમે પોતે લીધું હતું. તે બીજા કોઈએ તોલવું પડશે.
+OLD_GOLD_RETURNED,,This packet went back to the customer when the bill was voided.,,બિલ રદ થયું ત્યારે આ પેકેટ ગ્રાહકને પાછું ગયું.
+OLD_GOLD_VOID_MISSING,,"The old gold of this bill is marked missing, so it can't be given back. Find the packet and weigh it first.",,"આ બિલનું જૂનું સોનું ખૂટતું નોંધાયું છે, તેથી પાછું આપી શકાતું નથી. પહેલાં પેકેટ શોધીને તોલો."
+OLD_GOLD_VOID_SAFE,,The old gold of this bill is already in the safe. A manager or the owner must void this bill.,,આ બિલનું જૂનું સોનું પહેલેથી તિજોરીમાં છે. આ બિલ મેનેજર કે માલિકે રદ કરવું પડશે.
+OLD_GOLD_IN_SAFE,,Someone has already weighed this packet and it is in the safe. Only a manager or the owner may weigh it again.,,આ પેકેટ કોઈએ પહેલેથી તોલ્યું છે અને તે તિજોરીમાં છે. ફરી ફક્ત મેનેજર કે માલિક તોલી શકે.
+OLD_GOLD_NOTED,,This weighing already has another reason. It can't be changed.,,આ તોલનું કારણ પહેલેથી નોંધાયેલું છે. તે બદલી શકાતું નથી.
+SUMMARY_OLD_GOLD_WAITING,,"Old gold not handed over: packets {{count}}, the oldest {{no}} of {{day}}",,"સોંપાયું ન હોય તેવું જૂનું સોનું: પેકેટ {{count}}, સૌથી જૂનું {{no}}, {{day}} નું"
+SUMMARY_OLD_GOLD_MISSING,,Old gold still MISSING: packets {{count}},,જૂનું સોનું હજી ખૂટે છે: પેકેટ {{count}}
+SUMMARY_OLD_GOLD_DIFFERS,,"Old gold {{no}}: second weighing differs by {{amount}}. Taken by {{taken}}, weighed by {{by}}",,"જૂનું સોનું {{no}}: બીજા તોલમાં {{amount}} નો ફરક. લીધું: {{taken}}, તોલ્યું: {{by}}"
+SUMMARY_OLD_GOLD_NOT_FOUND,,"Old gold {{no}} NOT FOUND, {{amount}}. Taken by {{taken}}, looked for by {{by}}",,"જૂનું સોનું {{no}} મળ્યું નથી, {{amount}}. લીધું: {{taken}}, શોધ્યું: {{by}}"
+OLD_GOLD_TITLE,,Old gold book,,જૂના સોનાની વહી
+MENU_OLD_GOLD_HINT,,"Every packet of old gold: who took it, where it is, what differs",,"જૂના સોનાનું દરેક પેકેટ: કોણે લીધું, ક્યાં છે, શું ફરક છે"
+OLD_GOLD_WEIGH_TITLE,,Weigh old gold,,જૂનું સોનું તોલો
+MENU_OLD_GOLD_WEIGH_HINT,,The second person weighs and tests a packet for the safe,,બીજી વ્યક્તિ તિજોરી માટે પેકેટ તોલે અને ચકાસે છે
+OLD_GOLD_WEIGH_HINT,,Packets nobody has weighed a second time yet. Choose one with Enter. Someone else than the person who took it must weigh it.,,જે પેકેટ હજી કોઈએ બીજી વાર તોલ્યાં નથી. Enter થી એક પસંદ કરો. જેણે લીધું હોય તેના સિવાય બીજા કોઈએ તોલવું.
+OLD_GOLD_NONE_WAITING,,No old gold is waiting. Everything is handed over.,,કોઈ જૂનું સોનું બાકી નથી. બધું સોંપાઈ ગયું છે.
+OLD_GOLD_PACKET,,Packet,,પેકેટ
+OLD_GOLD_PACKETS,,Packets,,પેકેટ
+OLD_GOLD_TAKEN_ON,,Taken on,,લીધાની તારીખ
+OLD_GOLD_TAKEN_BY,,Taken by,,કોણે લીધું
+OLD_GOLD_CHECKED_BY,,Weighed by,,કોણે તોલ્યું
+OLD_GOLD_PLACE,,Where,,ક્યાં
+OLD_GOLD_PLACE_COUNTER,,At the counter,,કાઉન્ટર પર
+OLD_GOLD_PLACE_SAFE,,In the safe,,તિજોરીમાં
+OLD_GOLD_PLACE_MISSING,,Missing,,ખૂટે છે
+OLD_GOLD_PLACE_RETURNED,,Given back,,પાછું આપ્યું
+OLD_GOLD_YOURS,,You took it: someone else must weigh it,,તમે લીધું: બીજા કોઈએ તોલવું
+OLD_GOLD_YOURS_LONG,,"You took packet {{no}} yourself. Someone else must weigh it, so that two people have seen it.",,"પેકેટ {{no}} તમે પોતે લીધું હતું. તે બીજા કોઈએ તોલવું, જેથી બે જણે તેને જોયું હોય."
+OLD_GOLD_WHAT_YOU_FIND,,What you find,,તમને શું મળ્યું
+OLD_GOLD_GROSS,,Gross weight,,ગ્રોસ વજન
+OLD_GOLD_LESS,,"Less (stones, dust)",,"બાદ (નંગ, મેલ)"
+OLD_GOLD_LESS_HINT,,Weight that is not metal. Leave empty for none.,,જે વજન ધાતુનું નથી. ન હોય તો ખાલી છોડો.
+OLD_GOLD_LESS_TOO_MUCH,,This must be less than the gross weight.,,આ ગ્રોસ વજન કરતાં ઓછું હોવું જોઈએ.
+OLD_GOLD_FINE,,Fine weight,,ફાઈન વજન
+OLD_GOLD_BLIND_HINT,,"The bill's figures are shown only after you save, so that you measure for yourself.",,"બિલના આંકડા સેવ કર્યા પછી જ દેખાય છે, જેથી તમે જાતે માપો."
+OLD_GOLD_SAVE,,Save weighing,,તોલ સેવ કરો
+OLD_GOLD_NOT_FOUND,,Not found,,મળ્યું નથી
+OLD_GOLD_ASK,,Save this weighing of {{no}}?,,{{no}} નો આ તોલ સેવ કરવો?
+OLD_GOLD_ASK_LINE,,"Gross {{gross}} g, less {{less}} g, touch {{touch}} %",,"ગ્રોસ {{gross}} g, બાદ {{less}} g, ટચ {{touch}} %"
+OLD_GOLD_ASK_NOT_FOUND,,Is packet {{no}} really not there?,,શું પેકેટ {{no}} ખરેખર નથી?
+OLD_GOLD_ASK_NOT_FOUND_LINE,,"It is then marked missing, and the owner sees it tonight.",,પછી તે ખૂટતું નોંધાશે અને માલિકને આજે સાંજે દેખાશે.
+OLD_GOLD_ASK_FINAL,,A saved weighing can't be changed.,,સેવ કરેલો તોલ બદલી શકાતો નથી.
+OLD_GOLD_ON_BILL,,On the bill,,બિલ પર
+OLD_GOLD_WEIGHED,,Weighed now,,હમણાં તોલ્યું
+OLD_GOLD_DIFFERENCE,,Difference to the bill: {{amount}},,બિલથી ફરક: {{amount}}
+OLD_GOLD_REASON_NEEDED,,The difference is more than ₹{{limit}}. Write what you think happened.,,ફરક ₹{{limit}} થી વધુ છે. તમારા મતે શું થયું તે લખો.
+OLD_GOLD_REASON_NOT_FOUND,,Write where you looked and whom you asked.,,તમે ક્યાં શોધ્યું અને કોને પૂછ્યું તે લખો.
+OLD_GOLD_REASON,,Reason,,કારણ
+OLD_GOLD_SAVE_REASON,,Save reason,,કારણ સેવ કરો
+OLD_GOLD_NEXT,,Next packet,,આગલું પેકેટ
+OLD_GOLD_UNKNOWN,,"No answer came, so it is not known whether the weighing was saved. Send it again: it is never saved twice.",,"કોઈ જવાબ આવ્યો નથી, તેથી તોલ સેવ થયો કે નહીં તે ખબર નથી. ફરી મોકલો: તે ક્યારેય બે વાર સેવ થતો નથી."
+OLD_GOLD_LEAVE_TITLE,,Was the weighing saved?,,શું તોલ સેવ થયો?
+OLD_GOLD_LEAVE_UNKNOWN,,"The weighing may already be saved. If you leave now, look in the list whether the packet is still there.",,તોલ કદાચ સેવ થઈ ગયો છે. હમણાં જાઓ તો યાદીમાં જુઓ કે પેકેટ હજી છે કે નહીં.
+OLD_GOLD_SHOW_OPEN,,"Not handed over, and missing",,"સોંપાયું નથી, અને ખૂટતું"
+OLD_GOLD_SHOW_DIFFERENCE,,With a large difference,,મોટા ફરકવાળાં
+OLD_GOLD_SHOW_SAFE,,In the safe,,તિજોરીમાં
+OLD_GOLD_SHOW_RETURNED,,Given back to customers,,ગ્રાહકોને પાછાં આપેલાં
+OLD_GOLD_SHOW_ALL,,All packets,,બધાં પેકેટ
+OLD_GOLD_BOOK_HINT,,"Open packets are shown whatever their day. For the others: the last 30 days, or the dates you give.",,"બાકી પેકેટ કોઈ પણ તારીખનાં દેખાય છે. બીજાં માટે: છેલ્લા 30 દિવસ, અથવા તમે આપેલી તારીખો."
+OLD_GOLD_BOOK_EMPTY,,No packets here.,,અહીં કોઈ પેકેટ નથી.
+OLD_GOLD_BY_PERSON,,By the person who took them,,લેનારના હિસાબે
+OLD_GOLD_STILL_OPEN,,Still open,,હજી બાકી
+OLD_GOLD_DIFF_FINE,,Fine diff. (g),,ફાઈન ફરક (g)
+OLD_GOLD_DIFF_AMOUNT,,Difference (₹),,ફરક (₹)
+OLD_GOLD_CHECK_NO,,Weighing {{no}},,તોલ {{no}}
+OLD_GOLD_CHECK_NOT_FOUND,,Weighing {{no}}: not found,,તોલ {{no}}: મળ્યું નથી
+OLD_GOLD_NO_REASON,,Reason still missing,,કારણ હજી લખાયું નથી
+OLD_GOLD_SAME_PERSON,,Taken and weighed by the same person,,એક જ વ્યક્તિએ લીધું અને તોલ્યું
+OLD_GOLD_FIRST_DIFF,,"Weighed {{times}} times, first difference {{first}}",,"{{times}} વાર તોલ્યું, પહેલો ફરક {{first}}"
+OLD_GOLD_OPEN_BILL,,Open the bill,,બિલ ખોલો
+OLD_GOLD_CLOSE_DETAIL,,Close the packet,,પેકેટ બંધ કરો
+CASH_OLD_GOLD_WAITING,,Old gold nobody has weighed a second time yet: {{count}} ({{list}}). Hand it over for the safe before you go.,,જૂનું સોનું જે હજી કોઈએ બીજી વાર તોલ્યું નથી: {{count}} ({{list}}). જતાં પહેલાં તિજોરી માટે સોંપી દો.
+BILL_OLD_GOLD_PACKETS,,Write on the old gold packet: {{numbers}},,જૂના સોનાના પેકેટ પર લખો: {{numbers}}

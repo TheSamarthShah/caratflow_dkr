@@ -114,6 +114,21 @@ public static class PostgresErrorMap
     /// <summary>Above the customer's limit, or more paid back than their credit (migration 124; the services check first).</summary>
     public const string AccountMoved = "CFL06";
 
+    /// <summary>A packet, weighing, reason or move of the old gold book changed or deleted (migration 130, D22).</summary>
+    public const string OldGoldAppendOnly = "CFG01";
+    /// <summary>A weighing or its reason by a role that may not (migration 130, D22).</summary>
+    public const string OldGoldRoleNotAllowed = "CFG02";
+    /// <summary>A packet weighed by the one who took it; only the OWNER may (migration 130, D22).</summary>
+    public const string OldGoldOwnPacket = "CFG03";
+    /// <summary>A weighing of a packet that went back to the customer (migration 130, D22).</summary>
+    public const string OldGoldReturned = "CFG04";
+    /// <summary>A void of a bill whose packet is missing: there is nothing to give back (migration 130, D22).</summary>
+    public const string OldGoldVoidMissing = "CFG05";
+    /// <summary>A void by a cashier of a bill whose packet is in the safe (migration 130, D22).</summary>
+    public const string OldGoldVoidSafe = "CFG06";
+    /// <summary>A cashier weighing a packet that is in the safe already: somebody was first (migration 130, D22).</summary>
+    public const string OldGoldInSafe = "CFG07";
+
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
         LabelPrintAppendOnly => new AppException(MessageCodes.LabelPrintAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
@@ -163,6 +178,13 @@ public static class PostgresErrorMap
         OpeningExists => new AppException(MessageCodes.OpeningExists, StatusCodes.Status409Conflict, innerException: ex),
         AccountReceiptMismatch => new AppException(MessageCodes.AccountReceiptMismatch, StatusCodes.Status409Conflict, innerException: ex),
         AccountMoved => new AppException(MessageCodes.AccountMoved, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldAppendOnly => new AppException(MessageCodes.OldGoldAppendOnly, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldRoleNotAllowed => new AppException(MessageCodes.OldGoldRoleNotAllowed, StatusCodes.Status403Forbidden, innerException: ex),
+        OldGoldOwnPacket => new AppException(MessageCodes.OldGoldOwnPacket, StatusCodes.Status403Forbidden, innerException: ex),
+        OldGoldReturned => new AppException(MessageCodes.OldGoldReturned, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldVoidMissing => new AppException(MessageCodes.OldGoldVoidMissing, StatusCodes.Status409Conflict, innerException: ex),
+        OldGoldVoidSafe => new AppException(MessageCodes.OldGoldVoidSafe, StatusCodes.Status403Forbidden, innerException: ex),
+        OldGoldInSafe => new AppException(MessageCodes.OldGoldInSafe, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

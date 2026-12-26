@@ -10,15 +10,26 @@ namespace CaratFlow.Api.Summary;
 /// <param name="Previous">What became of the message before this one, when it did not simply arrive.</param>
 /// <param name="Late">What is dated an earlier day but was in no summary yet. Null: nothing.</param>
 public sealed record SummaryContent(
-    decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late)
+    decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late,
+    SummaryOldGoldOpen? OldGoldOpen = null)
 {
     /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
-    /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.</remarks>
-    public const short Version = 2;
+    /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.
+    /// 3: the old gold book (D22), null in rows before it.</remarks>
+    public const short Version = 3;
 }
 
 /// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
 public sealed record SummaryPrevious(DateOnly Day, string State);
+
+/// <summary>The old gold book at the moment of writing (D22).</summary>
+/// <param name="Waiting">Packets nobody has weighed a second time yet.</param>
+/// <param name="StillMissing">Marked missing on an earlier day and not found since.</param>
+public sealed record SummaryOldGoldOpen(int Waiting, string? OldestNo, DateOnly? OldestDay, int StillMissing);
+
+/// <summary>A second weighing above the shop's limit, or a packet not found.</summary>
+/// <param name="Difference">Weighed minus bill, in rupees: below 0 the shop paid for more than it got.</param>
+public sealed record SummaryWeighing(long LotId, string No, bool Found, decimal Difference, string? TakenBy, string? By);
 
 /// <param name="Moved">Cash came in or went out on the day, so there was something to close.</param>
 /// <param name="CountedDifference">Counted but not closed: the last count's difference.</param>
@@ -35,7 +46,9 @@ public sealed record SummaryBlock(
     IReadOnlyList<SummaryClosing> Closings, IReadOnlyList<MetalWeight> OldGold, IReadOnlyList<SummaryDiscount> Discounts,
     int Estimates, int EstimatesNeverBilled, IReadOnlyList<SummaryCount> Counts,
     // From version 2 (D24): null in a row of version 1. System.Text.Json leaves a missing constructor parameter at its default.
-    SummaryUdhaar? Udhaar = null);
+    SummaryUdhaar? Udhaar = null,
+    // From version 3 (D22).
+    IReadOnlyList<SummaryWeighing>? Weighings = null);
 
 /// <summary>Customers' accounts. Never a customer's name: the receipt's number leads to it.</summary>
 /// <param name="Bills">Bills that are sales and put a rest on udhaar, and how much.</param>

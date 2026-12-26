@@ -1672,3 +1672,78 @@ VOID_UDHAAR_OWES,,After that the customer owes ₹{{amount}}.,,इसके ब�
 VOID_UDHAAR_RECEIVED,,"₹{{rest}} of this bill went on udhaar, and ₹{{received}} of it is paid. The bill goes off the account; the money received stays on it.",,"इस बिल के ₹{{rest}} उधार पर गए थे, और उनमें से ₹{{received}} चुका दिए गए हैं। बिल खाते से हट जाएगा; मिले हुए पैसे खाते में रहेंगे।"
 VOID_UDHAAR_REST,,₹{{rest}} of this bill went on udhaar. It goes off the customer's account.,,इस बिल के ₹{{rest}} उधार पर गए थे। वे ग्राहक के खाते से हट जाएँगे।
 VOID_UDHAAR_UNKNOWN,,Part of this bill went on udhaar. The account could not be read now; the void takes it off all the same.,,इस बिल का एक हिस्सा उधार पर गया था। खाता अभी पढ़ा नहीं जा सका; बिल रद्द करने पर वह फिर भी हट जाएगा।
+OLD_GOLD_APPEND_ONLY,,The old gold book never changes. Weigh the packet again instead.,,पुराने सोने की बही कभी नहीं बदलती। इसके बजाय पैकेट दोबारा तौलें।
+OLD_GOLD_ROLE_NOT_ALLOWED,,Your role may not do this in the old gold book.,,आपकी भूमिका को पुराने सोने की बही में यह करने की अनुमति नहीं है।
+OLD_GOLD_OWN_PACKET,,You took this packet in yourself. Someone else must weigh it.,,यह पैकेट आपने ख़ुद लिया था। इसे किसी और को तौलना होगा।
+OLD_GOLD_RETURNED,,This packet went back to the customer when the bill was voided.,,बिल रद्द होने पर यह पैकेट ग्राहक को वापस चला गया।
+OLD_GOLD_VOID_MISSING,,"The old gold of this bill is marked missing, so it can't be given back. Find the packet and weigh it first.",,"इस बिल का पुराना सोना गुम दर्ज है, इसलिए वापस नहीं दिया जा सकता। पहले पैकेट ढूँढकर तौलें।"
+OLD_GOLD_VOID_SAFE,,The old gold of this bill is already in the safe. A manager or the owner must void this bill.,,इस बिल का पुराना सोना पहले से तिजोरी में है। यह बिल मैनेजर या मालिक को रद्द करना होगा।
+OLD_GOLD_IN_SAFE,,Someone has already weighed this packet and it is in the safe. Only a manager or the owner may weigh it again.,,यह पैकेट कोई पहले ही तौल चुका है और यह तिजोरी में है। दोबारा सिर्फ़ मैनेजर या मालिक तौल सकते हैं।
+OLD_GOLD_NOTED,,This weighing already has another reason. It can't be changed.,,इस तौल का कारण पहले से दर्ज है। वह बदला नहीं जा सकता।
+SUMMARY_OLD_GOLD_WAITING,,"Old gold not handed over: packets {{count}}, the oldest {{no}} of {{day}}",,"पुराना सोना जो सौंपा नहीं गया: पैकेट {{count}}, सबसे पुराना {{no}}, {{day}} का"
+SUMMARY_OLD_GOLD_MISSING,,Old gold still MISSING: packets {{count}},,पुराना सोना अब भी गुम: पैकेट {{count}}
+SUMMARY_OLD_GOLD_DIFFERS,,"Old gold {{no}}: second weighing differs by {{amount}}. Taken by {{taken}}, weighed by {{by}}",,"पुराना सोना {{no}}: दूसरी तौल में {{amount}} का फ़र्क़। लिया: {{taken}}, तौला: {{by}}"
+SUMMARY_OLD_GOLD_NOT_FOUND,,"Old gold {{no}} NOT FOUND, {{amount}}. Taken by {{taken}}, looked for by {{by}}",,"पुराना सोना {{no}} नहीं मिला, {{amount}}। लिया: {{taken}}, ढूँढा: {{by}}"
+OLD_GOLD_TITLE,,Old gold book,,पुराने सोने की बही
+MENU_OLD_GOLD_HINT,,"Every packet of old gold: who took it, where it is, what differs",,"पुराने सोने का हर पैकेट: किसने लिया, कहाँ है, क्या फ़र्क़ है"
+OLD_GOLD_WEIGH_TITLE,,Weigh old gold,,पुराना सोना तौलें
+MENU_OLD_GOLD_WEIGH_HINT,,The second person weighs and tests a packet for the safe,,दूसरा व्यक्ति तिजोरी के लिए पैकेट तौलता और जाँचता है
+OLD_GOLD_WEIGH_HINT,,Packets nobody has weighed a second time yet. Choose one with Enter. Someone else than the person who took it must weigh it.,,"वे पैकेट जिन्हें अभी किसी ने दूसरी बार नहीं तौला। Enter से एक चुनें। जिसने लिया, उसके अलावा कोई और तौले।"
+OLD_GOLD_NONE_WAITING,,No old gold is waiting. Everything is handed over.,,कोई पुराना सोना बाक़ी नहीं है। सब सौंप दिया गया है।
+OLD_GOLD_PACKET,,Packet,,पैकेट
+OLD_GOLD_PACKETS,,Packets,,पैकेट
+OLD_GOLD_TAKEN_ON,,Taken on,,लेने की तारीख़
+OLD_GOLD_TAKEN_BY,,Taken by,,किसने लिया
+OLD_GOLD_CHECKED_BY,,Weighed by,,किसने तौला
+OLD_GOLD_PLACE,,Where,,कहाँ
+OLD_GOLD_PLACE_COUNTER,,At the counter,,काउंटर पर
+OLD_GOLD_PLACE_SAFE,,In the safe,,तिजोरी में
+OLD_GOLD_PLACE_MISSING,,Missing,,गुम
+OLD_GOLD_PLACE_RETURNED,,Given back,,वापस दिया
+OLD_GOLD_YOURS,,You took it: someone else must weigh it,,आपने लिया: कोई और तौले
+OLD_GOLD_YOURS_LONG,,"You took packet {{no}} yourself. Someone else must weigh it, so that two people have seen it.",,"पैकेट {{no}} आपने ख़ुद लिया था। इसे कोई और तौले, ताकि दो लोगों ने इसे देखा हो।"
+OLD_GOLD_WHAT_YOU_FIND,,What you find,,आपको क्या मिला
+OLD_GOLD_GROSS,,Gross weight,,ग्रॉस वज़न
+OLD_GOLD_LESS,,"Less (stones, dust)",,"घटाएँ (नग, मैल)"
+OLD_GOLD_LESS_HINT,,Weight that is not metal. Leave empty for none.,,जो वज़न धातु का नहीं है। न हो तो ख़ाली छोड़ें।
+OLD_GOLD_LESS_TOO_MUCH,,This must be less than the gross weight.,,यह ग्रॉस वज़न से कम होना चाहिए।
+OLD_GOLD_FINE,,Fine weight,,फ़ाइन वज़न
+OLD_GOLD_BLIND_HINT,,"The bill's figures are shown only after you save, so that you measure for yourself.",,"बिल के आँकड़े सेव करने के बाद ही दिखते हैं, ताकि आप ख़ुद मापें।"
+OLD_GOLD_SAVE,,Save weighing,,तौल सेव करें
+OLD_GOLD_NOT_FOUND,,Not found,,नहीं मिला
+OLD_GOLD_ASK,,Save this weighing of {{no}}?,,{{no}} की यह तौल सेव करें?
+OLD_GOLD_ASK_LINE,,"Gross {{gross}} g, less {{less}} g, touch {{touch}} %",,"ग्रॉस {{gross}} g, घटाएँ {{less}} g, टंच {{touch}} %"
+OLD_GOLD_ASK_NOT_FOUND,,Is packet {{no}} really not there?,,क्या पैकेट {{no}} सच में नहीं है?
+OLD_GOLD_ASK_NOT_FOUND_LINE,,"It is then marked missing, and the owner sees it tonight.",,तब यह गुम दर्ज होगा और मालिक को आज शाम दिखेगा।
+OLD_GOLD_ASK_FINAL,,A saved weighing can't be changed.,,सेव की हुई तौल बदली नहीं जा सकती।
+OLD_GOLD_ON_BILL,,On the bill,,बिल पर
+OLD_GOLD_WEIGHED,,Weighed now,,अभी तौला
+OLD_GOLD_DIFFERENCE,,Difference to the bill: {{amount}},,बिल से फ़र्क़: {{amount}}
+OLD_GOLD_REASON_NEEDED,,The difference is more than ₹{{limit}}. Write what you think happened.,,"फ़र्क़ ₹{{limit}} से ज़्यादा है। आपके हिसाब से क्या हुआ, लिखें।"
+OLD_GOLD_REASON_NOT_FOUND,,Write where you looked and whom you asked.,,"आपने कहाँ ढूँढा और किससे पूछा, लिखें।"
+OLD_GOLD_REASON,,Reason,,कारण
+OLD_GOLD_SAVE_REASON,,Save reason,,कारण सेव करें
+OLD_GOLD_NEXT,,Next packet,,अगला पैकेट
+OLD_GOLD_UNKNOWN,,"No answer came, so it is not known whether the weighing was saved. Send it again: it is never saved twice.",,"कोई जवाब नहीं आया, इसलिए पता नहीं कि तौल सेव हुई या नहीं। दोबारा भेजें: यह कभी दो बार सेव नहीं होती।"
+OLD_GOLD_LEAVE_TITLE,,Was the weighing saved?,,क्या तौल सेव हुई?
+OLD_GOLD_LEAVE_UNKNOWN,,"The weighing may already be saved. If you leave now, look in the list whether the packet is still there.",,तौल शायद सेव हो चुकी है। अभी जाएँ तो सूची में देखें कि पैकेट अब भी है या नहीं।
+OLD_GOLD_SHOW_OPEN,,"Not handed over, and missing",,"सौंपा नहीं गया, और गुम"
+OLD_GOLD_SHOW_DIFFERENCE,,With a large difference,,बड़े फ़र्क़ वाले
+OLD_GOLD_SHOW_SAFE,,In the safe,,तिजोरी में
+OLD_GOLD_SHOW_RETURNED,,Given back to customers,,ग्राहकों को वापस दिए
+OLD_GOLD_SHOW_ALL,,All packets,,सभी पैकेट
+OLD_GOLD_BOOK_HINT,,"Open packets are shown whatever their day. For the others: the last 30 days, or the dates you give.",,"बाक़ी पैकेट हर तारीख़ के दिखते हैं। दूसरों के लिए: पिछले 30 दिन, या आपकी दी हुई तारीख़ें।"
+OLD_GOLD_BOOK_EMPTY,,No packets here.,,यहाँ कोई पैकेट नहीं।
+OLD_GOLD_BY_PERSON,,By the person who took them,,लेने वाले के हिसाब से
+OLD_GOLD_STILL_OPEN,,Still open,,अब भी बाक़ी
+OLD_GOLD_DIFF_FINE,,Fine diff. (g),,फ़ाइन फ़र्क़ (g)
+OLD_GOLD_DIFF_AMOUNT,,Difference (₹),,फ़र्क़ (₹)
+OLD_GOLD_CHECK_NO,,Weighing {{no}},,तौल {{no}}
+OLD_GOLD_CHECK_NOT_FOUND,,Weighing {{no}}: not found,,तौल {{no}}: नहीं मिला
+OLD_GOLD_NO_REASON,,Reason still missing,,कारण अभी नहीं लिखा
+OLD_GOLD_SAME_PERSON,,Taken and weighed by the same person,,एक ही व्यक्ति ने लिया और तौला
+OLD_GOLD_FIRST_DIFF,,"Weighed {{times}} times, first difference {{first}}",,"{{times}} बार तौला, पहला फ़र्क़ {{first}}"
+OLD_GOLD_OPEN_BILL,,Open the bill,,बिल खोलें
+OLD_GOLD_CLOSE_DETAIL,,Close the packet,,पैकेट बंद करें
+CASH_OLD_GOLD_WAITING,,Old gold nobody has weighed a second time yet: {{count}} ({{list}}). Hand it over for the safe before you go.,,पुराना सोना जिसे अभी किसी ने दूसरी बार नहीं तौला: {{count}} ({{list}})। जाने से पहले तिजोरी के लिए सौंप दें।
+BILL_OLD_GOLD_PACKETS,,Write on the old gold packet: {{numbers}},,पुराने सोने के पैकेट पर लिखें: {{numbers}}

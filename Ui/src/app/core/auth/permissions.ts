@@ -48,6 +48,10 @@ export const Permission = {
   udhaarCorrect: 'udhaar.correct',
   /** What a customer owed before CaratFlow: OWNER, ADMIN. */
   udhaarOpening: 'udhaar.opening',
+  /** Weigh a packet of old gold somebody else took in, blind (D22): OWNER, ADMIN, MANAGER, CASHIER. */
+  oldGoldCheck: 'oldGold.check',
+  /** The old gold book with its figures and differences: OWNER, ADMIN, MANAGER, AUDITOR. */
+  oldGoldView: 'oldGold.view',
   /** The evening summaries of this branch (D23): OWNER, ADMIN. */
   summaryView: 'summary.view',
   /** Their time, sending and the owner's phone: OWNER. */

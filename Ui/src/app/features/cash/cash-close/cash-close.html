@@ -15,6 +15,8 @@
     <cf-banner kind="error" data-cf-field="cash.error">{{ text }}@if (lostAnswer()) { {{ 'CASH_SEND_AGAIN' | msg: { key: keys.retry } }} }</cf-banner>
   }
 
+  @if (oldGoldText(); as text) { <cf-banner kind="info" icon="warning" data-cf-field="cash.oldGold">{{ text }}</cf-banner> }
+
   @switch (phase()) {
     @case ('closed') {
       <cf-banner kind="info" data-cf-field="cash.closed">{{ closedText() }}</cf-banner>

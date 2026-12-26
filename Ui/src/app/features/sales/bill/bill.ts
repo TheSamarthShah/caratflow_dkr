@@ -229,6 +229,11 @@ export class Bill implements CfScreenTemplate {
   private heldNet: number | null = null;
   /** The result of that one comparison. Gone for good once the cashier changes the bill. */
   readonly heldPrice = signal<{ held: string; now: string } | null>(null);
+  /** The numbers for the old gold packets of a posted bill (D22): bill number and line, as migration 130 names them. */
+  readonly packets = computed(() => {
+    const s = this.stored();
+    return s?.status === 'POSTED' ? s.oldGold.map((_, i) => `${s.invoiceNo}-${i + 1}`).join(', ') : '';
+  });
   readonly given = signal<{ received: string; change: string } | null>(null);
   readonly editable = computed(() => this.mode() !== 'Detail');
   readonly gridMode = computed<Mode>(() => (this.editable() ? 'Edit' : 'Detail'));

@@ -133,6 +133,9 @@
         @if (given(); as g) {
           <div class="bill-posted__change" data-cf-field="changeGiven">{{ 'BILL_CHANGE_GIVEN' | msg: g }}</div>
         }
+        @if (packets(); as numbers) {
+          <div class="bill-posted__change" data-cf-field="oldGoldPackets">{{ 'BILL_OLD_GOLD_PACKETS' | msg: { numbers } }}</div>
+        }
         <div class="bill-posted__print" data-cf-slot="print">
           @if (canBill) {
             <div class="bill-paper" role="group" [attr.aria-label]="'BILL_PAPER' | msg">

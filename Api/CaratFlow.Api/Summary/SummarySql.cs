@@ -39,7 +39,7 @@ public static class SummarySql
     /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
     /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
     /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
-    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>.
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>.
     /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
     /// </summary>
     public static readonly string Uncounted = $"""
@@ -63,9 +63,13 @@ public static class SummarySql
         UNION ALL
         SELECT 'OPENING', o.id, o.business_day
         FROM ledger.account_entry o WHERE o.branch_id = @cf_branch AND o.kind = 'OPENING' AND o.business_day BETWEEN @lo AND @day AND {NotCounted("OPENING", "o.id")}
+        UNION ALL
+        SELECT 'WEIGHING', k.id, k.business_day
+        FROM oldgold.lot_check k JOIN oldgold.lot l ON l.id = k.lot_id
+        WHERE l.branch_id = @cf_branch AND k.business_day BETWEEN @lo AND @day AND {NotCounted("WEIGHING", "k.id")}
         """;
 
-    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings ------------------------
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings ------------------------
 
     public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
     public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
@@ -108,6 +112,28 @@ public static class SummarySql
     public const string OpeningsCorrected = """
         SELECT -o.amount AS "Amount", (SELECT u.full_name FROM core.users u WHERE u.id = o.created_by) AS "By"
         FROM ledger.account_entry o WHERE o.id = ANY(@openings) AND o.corrects_id IS NOT NULL ORDER BY o.id
+        """;
+
+    /// <summary>
+    /// Packets nobody handed over by now, and those missing since before this day (one reported missing on the day has its own
+    /// line). A reading of the moment, not of the day's documents: it comes again every evening until somebody acts (D22).
+    /// </summary>
+    public const string OldGoldOpen = """
+        SELECT (count(*) FILTER (WHERE l.place = 'COUNTER'))::int AS "Waiting",
+               (array_agg(l.lot_no ORDER BY l.taken_on, l.id) FILTER (WHERE l.place = 'COUNTER'))[1] AS "OldestNo",
+               min(l.taken_on) FILTER (WHERE l.place = 'COUNTER') AS "OldestDay",
+               (count(*) FILTER (WHERE l.place = 'MISSING' AND NOT EXISTS (
+                    SELECT 1 FROM oldgold.lot_check k WHERE k.lot_id = l.id AND NOT k.found AND k.business_day = @day)))::int AS "StillMissing"
+        FROM oldgold.lot l WHERE l.branch_id = @cf_branch AND l.place IN ('COUNTER', 'MISSING') AND l.taken_on <= @day
+        """;
+
+    /// <summary>The weighings that need a reason: not found, or a difference above the shop's limit. The reason itself is never stored here.</summary>
+    public const string Weighings = """
+        SELECT l.id AS "LotId", l.lot_no AS "No", k.found AS "Found", k.diff_amount AS "Difference",
+               (SELECT u.full_name FROM core.users u WHERE u.id = l.taken_by) AS "TakenBy",
+               (SELECT u.full_name FROM core.users u WHERE u.id = k.checked_by) AS "By"
+        FROM oldgold.lot_check k JOIN oldgold.lot l ON l.id = k.lot_id
+        WHERE k.id = ANY(@weighings) AND k.needs_reason ORDER BY k.diff_amount, k.id
         """;
 
     public const string Discounts = """

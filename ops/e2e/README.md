@@ -33,7 +33,7 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 09 | The sign-in ends in the middle of a bill: Keep editing, Sign in again in a new tab, the bill held under the same name |
 | 10 | Small bugs that were found here, now fixed: texts in words, the cursor, F6 on the bills list, screens a cashier may not open |
 | 11 | Two people in one browser: another user signs in in a second tab; sign-out in the wrong tab; the same person in two tabs |
-| 12 | A bill with old gold taken in (valued at the fine gold's buy rate) and the rest paid by card with its slip number; money read as the manager |
+| 12 | A bill with old gold taken in (valued at the fine gold's buy rate) and the rest paid by card with its slip number; money read as the manager. Then the second weighing (D22): the one who took the packet can't, a second cashier weighs it blind, the difference needs a reason, the manager sees both in the book |
 | 13 | An estimate: saved, printed, turned into a bill of one of its two pieces, "Part sold"; money read as the manager |
 | 14 | A stock count day: two windows, a lost connection, a piece sold meanwhile, one missing; the cashier sees nothing expected |
 | 15 | A day close (D21): opening money, a cash bill, a UPI bill, a void, an expense; the cashier counts wrong, then right; the owner sees both counts and closes; a bill and an entry after the closing ("After the closing"). Runs after every other money test: it closes today. Late cash on the NEXT closing needs tomorrow, which the real clock can't give: CashDayTests covers it |

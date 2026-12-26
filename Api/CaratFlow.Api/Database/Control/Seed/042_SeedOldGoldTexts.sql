@@ -1,0 +1,92 @@
+-- ============================================================================
+-- The old gold book (D22, client migration 130): errors, the summary's lines, the two screens, day close and bill.
+-- Hindi and Gujarati are in Translations/*.csv (seeds 900, 901).
+-- Idempotent (DbUp RunAlways): ON CONFLICT DO NOTHING.
+-- ============================================================================
+CREATE TEMP TABLE tmp_old_gold_texts (code VARCHAR(80) PRIMARY KEY, scope VARCHAR(10) NOT NULL, severity VARCHAR(10) NOT NULL,
+                                      display_type VARCHAR(10) NOT NULL, caption TEXT NOT NULL) ON COMMIT DROP;
+INSERT INTO tmp_old_gold_texts (code, scope, severity, display_type, caption)
+VALUES
+    ('OLD_GOLD_APPEND_ONLY', 'SERVER', 'ERROR', 'DIALOG', 'The old gold book never changes. Weigh the packet again instead.'),
+    ('OLD_GOLD_ROLE_NOT_ALLOWED', 'SERVER', 'ERROR', 'DIALOG', 'Your role may not do this in the old gold book.'),
+    ('OLD_GOLD_OWN_PACKET', 'SERVER', 'ERROR', 'DIALOG', 'You took this packet in yourself. Someone else must weigh it.'),
+    ('OLD_GOLD_RETURNED', 'SERVER', 'ERROR', 'DIALOG', 'This packet went back to the customer when the bill was voided.'),
+    ('OLD_GOLD_VOID_MISSING', 'SERVER', 'ERROR', 'DIALOG', 'The old gold of this bill is marked missing, so it can''t be given back. Find the packet and weigh it first.'),
+    ('OLD_GOLD_VOID_SAFE', 'SERVER', 'ERROR', 'DIALOG', 'The old gold of this bill is already in the safe. A manager or the owner must void this bill.'),
+    ('OLD_GOLD_IN_SAFE', 'SERVER', 'ERROR', 'DIALOG', 'Someone has already weighed this packet and it is in the safe. Only a manager or the owner may weigh it again.'),
+    ('OLD_GOLD_NOTED', 'SERVER', 'ERROR', 'DIALOG', 'This weighing already has another reason. It can''t be changed.'),
+    ('SUMMARY_OLD_GOLD_WAITING', 'BOTH', 'INFO', 'INLINE', 'Old gold not handed over: packets {{count}}, the oldest {{no}} of {{day}}'),
+    ('SUMMARY_OLD_GOLD_MISSING', 'BOTH', 'INFO', 'INLINE', 'Old gold still MISSING: packets {{count}}'),
+    ('SUMMARY_OLD_GOLD_DIFFERS', 'BOTH', 'INFO', 'INLINE', 'Old gold {{no}}: second weighing differs by {{amount}}. Taken by {{taken}}, weighed by {{by}}'),
+    ('SUMMARY_OLD_GOLD_NOT_FOUND', 'BOTH', 'INFO', 'INLINE', 'Old gold {{no}} NOT FOUND, {{amount}}. Taken by {{taken}}, looked for by {{by}}'),
+    ('OLD_GOLD_TITLE', 'CLIENT', 'INFO', 'INLINE', 'Old gold book'),
+    ('MENU_OLD_GOLD_HINT', 'CLIENT', 'INFO', 'INLINE', 'Every packet of old gold: who took it, where it is, what differs'),
+    ('OLD_GOLD_WEIGH_TITLE', 'CLIENT', 'INFO', 'INLINE', 'Weigh old gold'),
+    ('MENU_OLD_GOLD_WEIGH_HINT', 'CLIENT', 'INFO', 'INLINE', 'The second person weighs and tests a packet for the safe'),
+    ('OLD_GOLD_WEIGH_HINT', 'CLIENT', 'INFO', 'INLINE', 'Packets nobody has weighed a second time yet. Choose one with Enter. Someone else than the person who took it must weigh it.'),
+    ('OLD_GOLD_NONE_WAITING', 'CLIENT', 'INFO', 'INLINE', 'No old gold is waiting. Everything is handed over.'),
+    ('OLD_GOLD_PACKET', 'CLIENT', 'INFO', 'INLINE', 'Packet'),
+    ('OLD_GOLD_PACKETS', 'CLIENT', 'INFO', 'INLINE', 'Packets'),
+    ('OLD_GOLD_TAKEN_ON', 'CLIENT', 'INFO', 'INLINE', 'Taken on'),
+    ('OLD_GOLD_TAKEN_BY', 'CLIENT', 'INFO', 'INLINE', 'Taken by'),
+    ('OLD_GOLD_CHECKED_BY', 'CLIENT', 'INFO', 'INLINE', 'Weighed by'),
+    ('OLD_GOLD_PLACE', 'CLIENT', 'INFO', 'INLINE', 'Where'),
+    ('OLD_GOLD_PLACE_COUNTER', 'CLIENT', 'INFO', 'INLINE', 'At the counter'),
+    ('OLD_GOLD_PLACE_SAFE', 'CLIENT', 'INFO', 'INLINE', 'In the safe'),
+    ('OLD_GOLD_PLACE_MISSING', 'CLIENT', 'INFO', 'INLINE', 'Missing'),
+    ('OLD_GOLD_PLACE_RETURNED', 'CLIENT', 'INFO', 'INLINE', 'Given back'),
+    ('OLD_GOLD_YOURS', 'CLIENT', 'INFO', 'INLINE', 'You took it: someone else must weigh it'),
+    ('OLD_GOLD_YOURS_LONG', 'CLIENT', 'INFO', 'INLINE', 'You took packet {{no}} yourself. Someone else must weigh it, so that two people have seen it.'),
+    ('OLD_GOLD_WHAT_YOU_FIND', 'CLIENT', 'INFO', 'INLINE', 'What you find'),
+    ('OLD_GOLD_GROSS', 'CLIENT', 'INFO', 'INLINE', 'Gross weight'),
+    ('OLD_GOLD_LESS', 'CLIENT', 'INFO', 'INLINE', 'Less (stones, dust)'),
+    ('OLD_GOLD_LESS_HINT', 'CLIENT', 'INFO', 'INLINE', 'Weight that is not metal. Leave empty for none.'),
+    ('OLD_GOLD_LESS_TOO_MUCH', 'CLIENT', 'INFO', 'INLINE', 'This must be less than the gross weight.'),
+    ('OLD_GOLD_FINE', 'CLIENT', 'INFO', 'INLINE', 'Fine weight'),
+    ('OLD_GOLD_BLIND_HINT', 'CLIENT', 'INFO', 'INLINE', 'The bill''s figures are shown only after you save, so that you measure for yourself.'),
+    ('OLD_GOLD_SAVE', 'CLIENT', 'INFO', 'INLINE', 'Save weighing'),
+    ('OLD_GOLD_NOT_FOUND', 'CLIENT', 'INFO', 'INLINE', 'Not found'),
+    ('OLD_GOLD_ASK', 'CLIENT', 'INFO', 'INLINE', 'Save this weighing of {{no}}?'),
+    ('OLD_GOLD_ASK_LINE', 'CLIENT', 'INFO', 'INLINE', 'Gross {{gross}} g, less {{less}} g, touch {{touch}} %'),
+    ('OLD_GOLD_ASK_NOT_FOUND', 'CLIENT', 'INFO', 'INLINE', 'Is packet {{no}} really not there?'),
+    ('OLD_GOLD_ASK_NOT_FOUND_LINE', 'CLIENT', 'INFO', 'INLINE', 'It is then marked missing, and the owner sees it tonight.'),
+    ('OLD_GOLD_ASK_FINAL', 'CLIENT', 'INFO', 'INLINE', 'A saved weighing can''t be changed.'),
+    ('OLD_GOLD_ON_BILL', 'CLIENT', 'INFO', 'INLINE', 'On the bill'),
+    ('OLD_GOLD_WEIGHED', 'CLIENT', 'INFO', 'INLINE', 'Weighed now'),
+    ('OLD_GOLD_DIFFERENCE', 'CLIENT', 'INFO', 'INLINE', 'Difference to the bill: {{amount}}'),
+    ('OLD_GOLD_REASON_NEEDED', 'CLIENT', 'INFO', 'INLINE', 'The difference is more than ₹{{limit}}. Write what you think happened.'),
+    ('OLD_GOLD_REASON_NOT_FOUND', 'CLIENT', 'INFO', 'INLINE', 'Write where you looked and whom you asked.'),
+    ('OLD_GOLD_REASON', 'CLIENT', 'INFO', 'INLINE', 'Reason'),
+    ('OLD_GOLD_SAVE_REASON', 'CLIENT', 'INFO', 'INLINE', 'Save reason'),
+    ('OLD_GOLD_NEXT', 'CLIENT', 'INFO', 'INLINE', 'Next packet'),
+    ('OLD_GOLD_UNKNOWN', 'CLIENT', 'INFO', 'INLINE', 'No answer came, so it is not known whether the weighing was saved. Send it again: it is never saved twice.'),
+    ('OLD_GOLD_LEAVE_TITLE', 'CLIENT', 'INFO', 'INLINE', 'Was the weighing saved?'),
+    ('OLD_GOLD_LEAVE_UNKNOWN', 'CLIENT', 'INFO', 'INLINE', 'The weighing may already be saved. If you leave now, look in the list whether the packet is still there.'),
+    ('OLD_GOLD_SHOW_OPEN', 'CLIENT', 'INFO', 'INLINE', 'Not handed over, and missing'),
+    ('OLD_GOLD_SHOW_DIFFERENCE', 'CLIENT', 'INFO', 'INLINE', 'With a large difference'),
+    ('OLD_GOLD_SHOW_SAFE', 'CLIENT', 'INFO', 'INLINE', 'In the safe'),
+    ('OLD_GOLD_SHOW_RETURNED', 'CLIENT', 'INFO', 'INLINE', 'Given back to customers'),
+    ('OLD_GOLD_SHOW_ALL', 'CLIENT', 'INFO', 'INLINE', 'All packets'),
+    ('OLD_GOLD_BOOK_HINT', 'CLIENT', 'INFO', 'INLINE', 'Open packets are shown whatever their day. For the others: the last 30 days, or the dates you give.'),
+    ('OLD_GOLD_BOOK_EMPTY', 'CLIENT', 'INFO', 'INLINE', 'No packets here.'),
+    ('OLD_GOLD_BY_PERSON', 'CLIENT', 'INFO', 'INLINE', 'By the person who took them'),
+    ('OLD_GOLD_STILL_OPEN', 'CLIENT', 'INFO', 'INLINE', 'Still open'),
+    ('OLD_GOLD_DIFF_FINE', 'CLIENT', 'INFO', 'INLINE', 'Fine diff. (g)'),
+    ('OLD_GOLD_DIFF_AMOUNT', 'CLIENT', 'INFO', 'INLINE', 'Difference (₹)'),
+    ('OLD_GOLD_CHECK_NO', 'CLIENT', 'INFO', 'INLINE', 'Weighing {{no}}'),
+    ('OLD_GOLD_CHECK_NOT_FOUND', 'CLIENT', 'INFO', 'INLINE', 'Weighing {{no}}: not found'),
+    ('OLD_GOLD_NO_REASON', 'CLIENT', 'INFO', 'INLINE', 'Reason still missing'),
+    ('OLD_GOLD_SAME_PERSON', 'CLIENT', 'INFO', 'INLINE', 'Taken and weighed by the same person'),
+    ('OLD_GOLD_FIRST_DIFF', 'CLIENT', 'INFO', 'INLINE', 'Weighed {{times}} times, first difference {{first}}'),
+    ('OLD_GOLD_OPEN_BILL', 'CLIENT', 'INFO', 'INLINE', 'Open the bill'),
+    ('OLD_GOLD_CLOSE_DETAIL', 'CLIENT', 'INFO', 'INLINE', 'Close the packet'),
+    ('CASH_OLD_GOLD_WAITING', 'CLIENT', 'INFO', 'INLINE', 'Old gold nobody has weighed a second time yet: {{count}} ({{list}}). Hand it over for the safe before you go.'),
+    ('BILL_OLD_GOLD_PACKETS', 'CLIENT', 'INFO', 'INLINE', 'Write on the old gold packet: {{numbers}}');
+
+INSERT INTO core.app_messages (code, module, scope, severity, display_type)
+SELECT code, 'OLDGOLD', scope, severity, display_type FROM tmp_old_gold_texts
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO core.app_message_translations (message_code, lang_code, message_text)
+SELECT code, 'en', caption FROM tmp_old_gold_texts
+ON CONFLICT (message_code, lang_code) DO NOTHING;

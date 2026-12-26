@@ -9,7 +9,7 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
 
 /// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
-/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING.</param>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD.</param>
 public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
 
 /// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
@@ -50,6 +50,15 @@ public static class SummaryLines
         var own = BlockLines(c.Day).ToList();
         lines.AddRange(own.Where(l => l.Attention).Select(l => l.Line with { Section = Attention }));
 
+        if (c.OldGoldOpen is { } gold)
+        {
+            var link = new SummaryLink("OLD_GOLD", day, day);
+            if (gold.Waiting > 0)
+                lines.Add(new(Attention, "SUMMARY_OLD_GOLD_WAITING", P(("count", gold.Waiting), ("no", gold.OldestNo ?? "?"),
+                    ("day", gold.OldestDay is { } d ? Date(d) : "?")), link, []));
+            if (gold.StillMissing > 0) lines.Add(new(Attention, "SUMMARY_OLD_GOLD_MISSING", P(("count", gold.StillMissing)), link, []));
+        }
+
         if (c.Late is { } late)
             lines.AddRange(BlockLines(late).Where(l => l.Attention || !l.OnlyForDay).OrderByDescending(l => l.Attention)
                 .Select(l => l.Line with { Section = Late }));
@@ -72,6 +81,9 @@ public static class SummaryLines
         foreach (var c in b.Closings.Where(c => c.Difference != 0 || c.Counts > 1)) yield return new(Closing(c), Attention: true);
         foreach (var v in b.Voids)
             yield return new(L("SUMMARY_VOID", P(("no", v.BillNo), ("date", Date(v.BillDate)), ("amount", Money(v.Net)), ("by", v.By ?? "?")), Link("BILL", v.BillId)), Attention: true);
+        foreach (var w in b.Weighings ?? [])
+            yield return new(L(w.Found ? "SUMMARY_OLD_GOLD_DIFFERS" : "SUMMARY_OLD_GOLD_NOT_FOUND",
+                P(("no", w.No), ("amount", Money(w.Difference)), ("taken", w.TakenBy ?? "?"), ("by", w.By ?? "?")), Link("OLD_GOLD", w.LotId)), Attention: true);
         foreach (var d in b.Discounts)
             yield return new(L("SUMMARY_DISCOUNT", P(("no", d.BillNo), ("amount", Money(d.Amount)), ("by", d.By ?? "?")), Link("BILL", d.BillId)), Attention: true);
         foreach (var r in b.Udhaar?.Attention ?? [])

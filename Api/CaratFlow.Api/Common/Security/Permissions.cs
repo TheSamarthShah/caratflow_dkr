@@ -102,6 +102,11 @@ public static class Permissions
     public const string UdhaarCorrect = "udhaar.correct";
     /// <summary>Enter what a customer owed before CaratFlow (D24): OWNER, ADMIN. The database checks the role too.</summary>
     public const string UdhaarOpening = "udhaar.opening";
+
+    /// <summary>Weigh a packet of old gold somebody else took in (D22), blind. Everyone who bills; the database refuses one's own packet.</summary>
+    public const string OldGoldCheck = "oldGold.check";
+    /// <summary>The old gold book: figures, differences, who took what (D22). Not CASHIER: it tells what was noticed.</summary>
+    public const string OldGoldView = "oldGold.view";
 }
 
 /// <summary>
@@ -125,6 +130,9 @@ public static class RolePermissions
     private static readonly string[] UdhaarCounter = [Permissions.UdhaarView, Permissions.UdhaarGive, Permissions.UdhaarReceive];
     private static readonly string[] UdhaarWork = [.. UdhaarCounter, Permissions.UdhaarList, Permissions.UdhaarCorrect];
 
+    /// <summary>Old gold book of OWNER, ADMIN and MANAGER (D22). A CASHIER only weighs; an AUDITOR only looks.</summary>
+    private static readonly string[] OldGoldWork = [Permissions.OldGoldCheck, Permissions.OldGoldView];
+
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>
     {
@@ -136,7 +144,7 @@ public static class RolePermissions
             Permissions.SummaryView, Permissions.SummarySettings,
             Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
-            .. UdhaarWork, Permissions.UdhaarOpening,
+            .. UdhaarWork, Permissions.UdhaarOpening, .. OldGoldWork,
         ],
         [Roles.Admin] =
         [
@@ -145,18 +153,18 @@ public static class RolePermissions
             Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView, Permissions.SummaryView,
             Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
-            .. UdhaarWork, Permissions.UdhaarOpening,
+            .. UdhaarWork, Permissions.UdhaarOpening, .. OldGoldWork,
         ],
         [Roles.Manager] =
         [
             .. ReadOnly, Permissions.RatesAdd,
             Permissions.PartiesEdit, Permissions.PartiesEditLimits, Permissions.PartiesDeactivate,
-            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork, .. UdhaarWork,
+            .. StockWork, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork, .. UdhaarWork, .. OldGoldWork,
         ],
         [Roles.Cashier] = [.. ReadOnly, Permissions.PartiesEdit, Permissions.SalesBill, Permissions.SalesVoid, Permissions.StockCount, Permissions.CashCount,
-            .. UdhaarCounter],
+            .. UdhaarCounter, Permissions.OldGoldCheck],
         [Roles.Auditor] = [.. ReadOnly, Permissions.AuditView, Permissions.StockViewCost, Permissions.StockCountView, Permissions.CashView,
-            Permissions.UdhaarView, Permissions.UdhaarList],
+            Permissions.UdhaarView, Permissions.UdhaarList, Permissions.OldGoldView],
     }.ToFrozenDictionary(kv => kv.Key, kv => kv.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> ReadOnlySet = ReadOnly.ToFrozenSet(StringComparer.Ordinal);

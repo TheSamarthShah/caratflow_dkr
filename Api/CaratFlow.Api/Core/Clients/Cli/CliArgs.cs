@@ -25,6 +25,7 @@ public static class CliArgs
     public const string ClientSetBranchState = "client set-branch-state";
     public const string ClientSetEstimateDays = "client set-estimate-days";
     public const string ClientSetCashLimit = "client set-cash-limit";
+    public const string ClientSetOldGoldLimit = "client set-old-gold-limit";
     public const string UserResetPassword = "user reset-password";
 
     public const string Usage = """
@@ -35,6 +36,7 @@ public static class CliArgs
           CaratFlow.Api client set-branch-state --client CODE --branch BRANCH --state-code NN
           CaratFlow.Api client set-estimate-days --client CODE --days N
           CaratFlow.Api client set-cash-limit --client CODE --amount RUPEES
+          CaratFlow.Api client set-old-gold-limit --client CODE --amount RUPEES
           CaratFlow.Api user reset-password --client CODE --login NAME
 
         client create reads the owner password from stdin with --owner-password-stdin;
@@ -45,6 +47,8 @@ public static class CliArgs
         client set-estimate-days: how long the price of a new estimate is good for, 0 (that day only) to 30 days.
         client set-cash-limit: the largest cash difference (in rupees, e.g. 100 or 50.50) a day may close with, without a
         reason (0 = every difference needs one, at most 100000).
+        client set-old-gold-limit: the largest difference (in rupees) between a bill's old gold and its second weighing
+        without a reason (0 = every difference needs one, at most 100000).
         user reset-password prints a temporary password once; it must be changed at the next sign-in.
         Exit codes: 0 = all OK, 1 = failed or refused, 2 = bad command line.
         """;
@@ -59,6 +63,7 @@ public static class CliArgs
         [ClientSetBranchState] = new(["--client", "--branch", "--state-code"], ["--client", "--branch", "--state-code"], []),
         [ClientSetEstimateDays] = new(["--client", "--days"], ["--client", "--days"], []),
         [ClientSetCashLimit] = new(["--client", "--amount"], ["--client", "--amount"], []),
+        [ClientSetOldGoldLimit] = new(["--client", "--amount"], ["--client", "--amount"], []),
         [UserResetPassword] = new(["--client", "--login"], ["--client", "--login"], []),
     };
 

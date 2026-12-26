@@ -1,0 +1,17 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ogbook-work { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.ogbook-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ogbook-hint { margin: var(--cf-space-1) var(--cf-space-2) 0; color: var(--cf-ink-muted); }
+.ogbook-bill { margin-left: auto; }
+// The list keeps its room: these two scroll by themselves.
+.ogbook-detail, .ogbook-people { max-height: 200px; overflow: auto; }
+.ogbook-moves { margin: var(--cf-space-2) 0 0; padding-left: var(--cf-space-4); color: var(--cf-ink-muted); }
+.ogbook-table {
+  border-spacing: 0; font: 400 13px/22px var(--font-sans); font-variant-numeric: tabular-nums;
+  th, td { padding: 0 var(--cf-space-3); text-align: end; }
+  th:first-child { text-align: start; font-weight: 400; }
+  thead th { color: var(--cf-gold); }
+  .ogbook-text { text-align: start; }
+}
+.ogbook-short { color: var(--cf-error); }

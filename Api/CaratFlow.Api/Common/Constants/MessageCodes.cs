@@ -490,4 +490,22 @@ public static class MessageCodes
     public const string ReceiptAlreadyCorrected = "RECEIPT_ALREADY_CORRECTED";
     /// <summary>More than the customer's credit (field <c>amount</c>, params <c>credit</c>).</summary>
     public const string PayBackTooMuch = "PAY_BACK_TOO_MUCH";
+
+    // Old gold book (OldGold, migration 130, D22)
+    /// <summary>A packet, weighing, reason or move of the old gold book changed or deleted (CFG01).</summary>
+    public const string OldGoldAppendOnly = "OLD_GOLD_APPEND_ONLY";
+    /// <summary>A weighing or its reason by a role that may not (CFG02).</summary>
+    public const string OldGoldRoleNotAllowed = "OLD_GOLD_ROLE_NOT_ALLOWED";
+    /// <summary>A packet weighed by the one who took it; only the OWNER may (CFG03).</summary>
+    public const string OldGoldOwnPacket = "OLD_GOLD_OWN_PACKET";
+    /// <summary>A weighing of a packet that went back to the customer (CFG04).</summary>
+    public const string OldGoldReturned = "OLD_GOLD_RETURNED";
+    /// <summary>A void of a bill whose packet is missing: there is nothing to give back (CFG05).</summary>
+    public const string OldGoldVoidMissing = "OLD_GOLD_VOID_MISSING";
+    /// <summary>A void by a cashier of a bill whose packet is in the safe (CFG06).</summary>
+    public const string OldGoldVoidSafe = "OLD_GOLD_VOID_SAFE";
+    /// <summary>A cashier weighing a packet that is in the safe already: somebody was first (CFG07).</summary>
+    public const string OldGoldInSafe = "OLD_GOLD_IN_SAFE";
+    /// <summary>This weighing has another reason already (HTTP 409).</summary>
+    public const string OldGoldNoted = "OLD_GOLD_NOTED";
 }

@@ -1,0 +1,60 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'OLD_GOLD_TITLE' | msg }}</h2>
+</div>
+
+<div class="ogbook-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [(value)]="filter" (exitEnd)="registry.run('search')" />
+      <p class="ogbook-hint">{{ 'OLD_GOLD_BOOK_HINT' | msg }}</p>
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="oldGold.error">{{ text }}</cf-banner> }
+
+  <section class="cf-panel ogbook-grid" data-cf-part="lots">
+    <cf-grid label="OLD_GOLD_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />
+    @if (!loading() && !rows().length && !error()) { <p class="ogbook-hint" data-cf-field="oldGold.none">{{ 'OLD_GOLD_BOOK_EMPTY' | msg }}</p> }
+  </section>
+
+  @if (shown(); as d) {
+    <section class="cf-panel" data-cf-part="detail">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ d.no }} · {{ d.description }}</h3>
+        <button type="button" class="cf-btn cf-btn--secondary ogbook-bill" data-cf-action="bill" (click)="registry.run('bill')">
+          {{ 'OLD_GOLD_OPEN_BILL' | msg }}<kbd class="cf-kbd">{{ keys.bill }}</kbd>
+        </button>
+      </header>
+      <div class="cf-panel__body ogbook-detail">
+        <table class="ogbook-table" data-cf-field="oldGold.checks">
+          <thead>
+            <tr><th></th><th class="ogbook-text">{{ 'CASH_BY' | msg }}</th><th>{{ 'OLD_GOLD_GROSS' | msg }}</th><th>{{ 'BILL_NET_WT' | msg }}</th><th>{{ 'BILL_TOUCH' | msg }}</th>
+              <th>{{ 'OLD_GOLD_FINE' | msg }}</th><th>{{ 'OLD_GOLD_DIFF_AMOUNT' | msg }}</th><th class="ogbook-text">{{ 'OLD_GOLD_REASON' | msg }}</th></tr>
+          </thead>
+          <tbody>
+            @for (r of d.rows; track $index) {
+              <tr><th>{{ r.who }}</th><td class="ogbook-text">{{ r.by }} {{ r.at }}</td><td>{{ r.gross }}</td><td>{{ r.net }}</td><td>{{ r.touch }}</td><td>{{ r.fine }}</td>
+                <td>{{ r.diff }}</td><td class="ogbook-text">{{ r.note }}</td></tr>
+            }
+          </tbody>
+        </table>
+        <ul class="ogbook-moves" data-cf-field="oldGold.moves">@for (m of d.moves; track $index) { <li>{{ m }}</li> }</ul>
+      </div>
+    </section>
+  } @else if (people().length) {
+    <section class="cf-panel" data-cf-part="people">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'OLD_GOLD_BY_PERSON' | msg }}</h3></header>
+      <div class="cf-panel__body ogbook-people">
+        <table class="ogbook-table" data-cf-field="oldGold.people">
+          <thead><tr><th>{{ 'OLD_GOLD_TAKEN_BY' | msg }}</th><th>{{ 'OLD_GOLD_PACKETS' | msg }}</th><th>{{ 'CASH_AMOUNT' | msg }}</th><th>{{ 'OLD_GOLD_STILL_OPEN' | msg }}</th><th>{{ 'OLD_GOLD_DIFF_AMOUNT' | msg }}</th></tr></thead>
+          <tbody>
+            @for (p of people(); track $index) {
+              <tr><th>{{ p.name }}</th><td>{{ p.packets }}</td><td>{{ p.amount }}</td><td>{{ p.open }}</td><td [class.ogbook-short]="p.short">{{ p.diff }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

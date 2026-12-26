@@ -146,6 +146,47 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
             Assert.DoesNotContain(secret, stored, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// The old gold book (D22): a packet nobody handed over is named every evening until somebody does; a weighing above the limit
+    /// is told once, on its own day, with both names; a missing packet has its own line first and then stays as "still missing".
+    /// </summary>
+    [Fact]
+    public async Task Old_gold_not_handed_over_differing_or_missing_needs_attention()
+    {
+        await NewRateAsync(_purity, 6000m, 5900m, Ist(9, 10, 0));
+        await NewRateAsync(await FineGoldAsync(), 6000m, 5900m, Ist(9, 10, 0));
+        var first = await BillAsync(5m, "UPI", oldGold: 1m);
+        var second = await BillAsync(5m, "UPI", oldGold: 1m);
+        _clock.SetUtcNow(Ist(10, 23, 0));
+        await RunAsync();
+        var page = await PageAsync(new DateOnly(2027, 6, 10));
+        var waiting = Line(page, "SUMMARY_OLD_GOLD_WAITING");
+        Assert.Equal(("ATTENTION", 2, $"{first["invoiceNo"]}-1", "10/06/2027"), ((string)waiting["section"]!, (int)waiting["params"]!["count"]!,
+            (string)waiting["params"]!["no"]!, (string)waiting["params"]!["day"]!));
+
+        _clock.SetUtcNow(Ist(11, 12, 0));
+        var lots = (await DataAsync(await _shop.SendJsonAsync("/api/old-gold/waiting", null, await ManagerAsync(), HttpMethod.Get))).AsArray();
+        Task<HttpResponseMessage> WeighAsync(int i, object body) => _shop.SendJsonAsync("/api/old-gold/checks", body, _manager);
+        // 1 g at 91.6 was 0.916 g fine, ₹5,404.40; at 50 it is 0.500 g, ₹2,950.00.
+        await DataAsync(await WeighAsync(0, new { checkKey = Guid.NewGuid(), lotId = (long)lots[0]!["id"]!, found = true, grossWt = 1m, touchPercent = 50m }));
+        await DataAsync(await WeighAsync(1, new { checkKey = Guid.NewGuid(), lotId = (long)lots[1]!["id"]!, found = false }));
+        _clock.SetUtcNow(Ist(11, 23, 0));
+        await RunAsync();
+        page = await PageAsync(new DateOnly(2027, 6, 11));
+        Assert.Empty(Lines(page, "SUMMARY_OLD_GOLD_WAITING"));
+        Assert.Empty(Lines(page, "SUMMARY_OLD_GOLD_MISSING")); // its own line says it today
+        var differs = Line(page, "SUMMARY_OLD_GOLD_DIFFERS");
+        Assert.Equal((Money(-2454.40m), "Test Cashier", (long)lots[0]!["id"]!), ((string)differs["params"]!["amount"]!, (string)differs["params"]!["taken"]!, (long)differs["link"]!["id"]!));
+        Assert.Equal((Money(-5404.40m), $"{second["invoiceNo"]}-1"), ((string)Line(page, "SUMMARY_OLD_GOLD_NOT_FOUND")["params"]!["amount"]!,
+            (string)Line(page, "SUMMARY_OLD_GOLD_NOT_FOUND")["params"]!["no"]!));
+
+        _clock.SetUtcNow(Ist(12, 23, 0));
+        await RunAsync();
+        page = await PageAsync(new DateOnly(2027, 6, 12));
+        Assert.Equal(1, (int)Line(page, "SUMMARY_OLD_GOLD_MISSING")["params"]!["count"]!);
+        Assert.Empty(Lines(page, "SUMMARY_OLD_GOLD_DIFFERS"));
+    }
+
     [Fact]
     public async Task A_void_after_the_summary_is_late_in_the_next_one()
     {

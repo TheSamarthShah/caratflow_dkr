@@ -84,6 +84,8 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
   await expect(p.locator('[data-cf-field=promptModes]')).toContainText('Card');
   await c.confirmPost();
   await d.watch.visit('posted with old gold and card');
+  const packet = `${(await p.locator('[data-cf-field=invoiceNo]').innerText()).trim()}-1`;
+  await expect(p.locator('[data-cf-field=oldGoldPackets]')).toContainText(packet);
 
   // What the server stored, not what a screen says.
   const api = await Api.owner();
@@ -105,4 +107,55 @@ test('a bill with old gold taken in and the rest paid by card', async ({ desks }
   ledger.sale(net, { CARD: net });
   expectStrip(before, await readStrip(office), ledger);
   await expectCashHidden(d, true);
+
+  // The second weighing (D22). The cashier who took the packet can't weigh it, and sees why.
+  await p.goto('/old-gold/weigh');
+  const mine = p.locator('[data-cf-part=waiting] tbody tr', { hasText: packet });
+  await expect(mine).toContainText('someone else must weigh it');
+  await mine.locator('td').first().dblclick();
+  await expect(p.locator('[data-cf-field="oldGold.error"]')).toContainText(packet);
+
+  // Another cashier does, blind: no figure of the bill is on the page, nor in anything the server sent, before the save.
+  const second = await desks('cashier2');
+  const q = second.page;
+  const answers: string[] = [];
+  q.on('response', async (r) => { if (r.url().includes('/api/old-gold/')) answers.push(await r.text().catch(() => '')); });
+  await q.goto('/old-gold/weigh');
+  const row = q.locator('[data-cf-part=waiting] tbody tr', { hasText: packet });
+  await row.locator('td').first().click();
+  await second.key('Enter');
+  await expect(field(q, 'grossWt')).toBeFocused();
+  await second.type('2');
+  await second.key('Enter');
+  await second.key('Enter'); // nothing to take off
+  await expect(field(q, 'touchPercent')).toBeFocused();
+  await second.type('75');
+  await expect(q.locator('main')).not.toContainText('15,388.80');
+  expect(answers.join(' '), 'the list to weigh carries no figure').not.toMatch(/15388|1\.832|91\.6|Old chain/);
+  await second.watch.visit('weighing old gold, blind');
+  await second.key('F9');
+  await expect(q.locator('[data-cf-part=confirmWeigh]')).toBeFocused();
+  await second.key('F9');
+  // 2.000 g at 75 % = 1.500 g fine = 12,600.00: 2,788.80 less than the bill.
+  await expect(q.locator('[data-cf-field="oldGold.difference"]')).toContainText('-₹2,788.80');
+  await expect(field(q, 'reason')).toBeFocused();
+  await second.watch.visit('old gold weighed, a reason needed', { focus: field(q, 'reason') });
+  await second.type('The machine says 75');
+  await second.key('F9');
+  await expect(q.locator('[data-cf-field="oldGold.reasonSaved"]')).toContainText('The machine says 75');
+
+  // The manager's book: in the safe, both sets of figures, both names, the reason.
+  await office.page.goto('/old-gold');
+  await expect(office.page.locator('[data-cf-part=lots]')).toBeVisible();
+  await expect(office.page.locator('[data-cf-part=lots] tbody tr', { hasText: packet }), 'no longer open').toHaveCount(0);
+  await field(office.page, 'show').click();
+  await office.page.getByRole('option', { name: 'With a large difference' }).click();
+  await office.key('F9');
+  const lot = office.page.locator('[data-cf-part=lots] tbody tr', { hasText: packet });
+  await expect(lot).toContainText('In the safe');
+  await expect(lot).toContainText('-2,788.80');
+  await lot.locator('td').first().click();
+  await office.key('Enter');
+  await expect(office.page.locator('[data-cf-field="oldGold.checks"]')).toContainText('The machine says 75');
+  await office.watch.visit('old gold book, one packet');
 });

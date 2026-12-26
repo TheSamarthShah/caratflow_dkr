@@ -1,0 +1,17 @@
+// Layout only: every look comes from the global cf-* classes.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ogweigh-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.ogweigh-no { font: 600 16px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.ogweigh-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ogweigh-hint { margin: var(--cf-space-1) var(--cf-space-2); color: var(--cf-ink-muted); }
+.ogweigh-keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
+.ogweigh-prompt { padding: var(--cf-space-4); border-color: var(--cf-primary); outline: none; }
+.ogweigh-prompt__title { margin: 0 0 var(--cf-space-2); font: 700 22px/28px var(--font-sans); }
+.ogweigh-table {
+  border-spacing: 0; font: 400 14px/24px var(--font-sans); font-variant-numeric: tabular-nums;
+  th, td { padding: 0 var(--cf-space-3); text-align: end; }
+  th:first-child { text-align: start; font-weight: 400; }
+  thead th { color: var(--cf-gold); }
+}
+.ogweigh-amount { margin: var(--cf-space-3) 0; font: 700 20px/26px var(--font-sans); font-variant-numeric: tabular-nums; }
+.ogweigh-short { color: var(--cf-error); }
