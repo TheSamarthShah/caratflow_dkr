@@ -189,7 +189,7 @@ public sealed class PurchaseService(
         var no = await conn.ExecuteScalarAsync<string?>(new CommandDefinition("""
             SELECT b.bill_no FROM purchase.bill b
             WHERE b.supplier_id = @supplierId AND b.supplier_bill_year = @year
-              AND b.supplier_bill_key = COALESCE(NULLIF(regexp_replace(upper(@supplierBillNo), '[^[:alnum:]]', '', 'g'), ''), @supplierBillNo)
+              AND b.supplier_bill_key = COALESCE(NULLIF(btrim(regexp_replace(upper(@supplierBillNo), '[^[:alnum:]]+', '-', 'g'), '-'), ''), @supplierBillNo)
               AND NOT EXISTS (SELECT 1 FROM purchase.bill_cancel c WHERE c.bill_id = b.id) LIMIT 1
             """, new { supplierId, supplierBillNo, year = date.FiscalYear() }, cancellationToken: ct));
         AppErrors.Validation(MessageCodes.PurchaseBillExists, "header.supplierBillNo", new { no = no ?? "—" });

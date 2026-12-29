@@ -100,6 +100,14 @@ public sealed class PurchaseTests(PostgresFixture db) : InvoiceTestBase(db), IAs
         await DataAsync(await SaveAsync(Bill(no: "A-12/26"))); // the cancelled one does not count
     }
 
+    [Fact]
+    public async Task Book_1_bill_11_is_not_book_11_bill_1()
+    {
+        await DataAsync(await SaveAsync(Bill(no: "1/11")));
+        await DataAsync(await SaveAsync(Bill(no: "11/1")));
+        await RefusedAsync(await SaveAsync(Bill(no: "1 - 11")), HttpStatusCode.UnprocessableEntity);
+    }
+
     // ---- tagging ---------------------------------------------------------------------------------------------------------
 
     [Fact]
