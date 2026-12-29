@@ -82,9 +82,10 @@ public sealed record AccountBrief(
 public sealed record SamePhoneParty(string? Name, string? PartyCode, decimal Balance);
 
 /// <summary>A customer's whole account, of every branch of the shop (D24: a deliberate exception to D2).</summary>
+/// <param name="SupplierBalance">The same party as a supplier (D27): above 0 the shop owes them. Beside, never netted. Null: nothing there, or the caller may not see purchases.</param>
 public sealed record AccountDto(
     long PartyId, string PartyCode, string Name, string? Phone, string? Address, decimal CreditLimit, decimal Balance, DateOnly Today,
-    IReadOnlyList<AccountLine> Lines, IReadOnlyList<OpenDebt> Open, IReadOnlyList<SamePhoneParty> SamePhone);
+    IReadOnlyList<AccountLine> Lines, IReadOnlyList<OpenDebt> Open, IReadOnlyList<SamePhoneParty> SamePhone, decimal? SupplierBalance);
 
 /// <param name="Balance">The running balance after this row.</param>
 /// <param name="CashPart">An opening advance: how much of it came in cash. 0 on every other row.</param>

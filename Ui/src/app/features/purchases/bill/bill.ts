@@ -16,7 +16,7 @@ import { PurchaseApi, PurchaseDetail, PurchaseLine } from '../purchase-api';
 import { BILL_LINES, PURCHASE_REASON, PURCHASE_REASON_LAYOUT } from '../purchase.defs';
 
 type Row = Record<string, unknown>;
-export const PURCHASE_KEYS = { tag: 'Alt+T', close: 'Alt+C', cancelBill: 'Alt+X', save: 'F9' };
+export const PURCHASE_KEYS = { tag: 'Alt+T', close: 'Alt+C', cancelBill: 'Alt+X', pay: 'Alt+P', save: 'F9' };
 
 const what = (l: PurchaseLine) => `${l.lineNo}. ${l.categoryName} ${l.purityCode}`;
 const left = (l: PurchaseLine) => (l.closedOn ? 0 : l.pieces - l.taggedPieces);
@@ -38,7 +38,9 @@ export class PurchaseBillPage {
   private readonly messages = inject(MessageService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
-  private readonly canEdit = inject(SessionService).can(Permission.purchaseEdit);
+  private readonly session = inject(SessionService);
+  private readonly canEdit = this.session.can(Permission.purchaseEdit);
+  readonly mayPay = this.session.can(Permission.purchasePay);
   readonly registry = inject(ScreenActionRegistry);
   readonly cfKeys = inject(CF_KEYMAP);
   readonly keys = PURCHASE_KEYS;
@@ -58,6 +60,9 @@ export class PurchaseBillPage {
   private readonly line = computed(() => this.detail()?.lines.find((l) => l.id === this.selected()[0]) ?? null);
   readonly canTag = computed(() => this.canEdit && !this.detail()?.bill.cancelledOn && !!this.line() && left(this.line()!) > 0);
   readonly canCancel = computed(() => this.canEdit && !!this.detail() && !this.detail()!.bill.cancelledOn && this.detail()!.bill.taggedPieces === 0);
+
+  /** Whether anything is still due, the pay screen says: it settles the whole account. */
+  readonly canPay = computed(() => this.mayPay && !!this.detail() && !this.detail()!.bill.cancelledOn);
 
   readonly rows = computed<readonly Row[]>(() => (this.detail()?.lines ?? []).map((l) => {
     const rest = Decimal.from(l.netWt)!.minus(Decimal.from(l.taggedNetWt)!).toNumber();
@@ -85,7 +90,7 @@ export class PurchaseBillPage {
       tags: d.tags.map((t) => ({ ...t, gross: formatNumber(t.grossWt, 3), net: formatNumber(t.netWt, 3), cost: t.costAmount == null ? '–' : money(t.costAmount), state: this.text(`TAG_STATUS_${t.status}`) })),
     };
   });
-  readonly statusKeys = computed(() => keyHints(this.registry.actions(), this.asking() ? ['saveReason', 'back'] : ['tag', 'close', 'cancelBill']));
+  readonly statusKeys = computed(() => keyHints(this.registry.actions(), this.asking() ? ['saveReason', 'back'] : ['tag', 'close', 'pay', 'cancelBill']));
 
   private request = 0;
   private readonly grid = viewChild<CfGrid>('grid');
@@ -98,6 +103,7 @@ export class PurchaseBillPage {
       { id: 'tag', label: 'PURCHASE_TAG_NEXT', shortcut: this.keys.tag, enabled: computed(() => calm() && this.canTag()), run: () => this.tag() },
       { id: 'close', label: 'PURCHASE_CLOSE_LINE', shortcut: this.keys.close, enabled: computed(() => calm() && this.canTag()), run: () => this.ask('close') },
       { id: 'cancelBill', label: 'PURCHASE_CANCEL', shortcut: this.keys.cancelBill, enabled: computed(() => calm() && this.canCancel()), run: () => this.ask('cancel') },
+      { id: 'pay', label: 'SUPPLIER_PAY', shortcut: this.keys.pay, enabled: computed(() => calm() && this.canPay()), run: () => this.pay() },
       { id: 'saveReason', label: 'PURCHASE_REASON_SAVE', shortcut: this.keys.save, enabled: computed(() => !!this.asking() && !this.busy()), run: () => this.saveReason() },
       { id: 'back', label: 'BILL_BACK', shortcut: this.cfKeys.cancel, enabled: computed(() => !!this.asking() && !this.busy()), run: () => this.stopAsking() },
     ], { destroyRef });
@@ -120,6 +126,11 @@ export class PurchaseBillPage {
 
   openTag(id: number): void {
     void this.router.navigate(['/stock/tag', id]);
+  }
+
+  private pay(): void {
+    const { id, supplierId } = this.detail()!.bill;
+    void this.router.navigate(['/purchases/pay'], { queryParams: { supplier: supplierId, bill: id } });
   }
 
   openAccount(): void {

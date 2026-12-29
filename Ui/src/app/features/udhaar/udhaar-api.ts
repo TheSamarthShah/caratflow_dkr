@@ -50,6 +50,8 @@ export interface Account {
   creditLimit: number;
   balance: number;
   today: string;
+  /** The same party as a supplier (D27): above 0 the shop owes them. Null: none, or the role may not see purchases. */
+  supplierBalance?: number | null;
   lines: AccountLine[];
   /** Oldest first: the order in which money on account pays them. */
   open: OpenDebt[];

@@ -1,0 +1,31 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'SUPPLIER_PAYMENTS_TITLE' | msg }}</h2>
+  @if (mayPay) {
+    <div class="cf-screenbar__actions">
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="newPayment" (click)="registry.run('newPayment')">
+        {{ 'SUPPLIER_PAY_TITLE' | msg }}<kbd class="cf-kbd">{{ cfKeys.newRecord[0] }}</kbd>
+      </button>
+    </div>
+  }
+</div>
+
+<div class="pbills-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [initial]="initial()" [(value)]="filter" (exitEnd)="registry.run('search')" />
+      <p class="pbills-hint">{{ (cheques() ? 'SUPPLIER_CHEQUES_HINT' : 'SUPPLIER_PAYMENTS_HINT') | msg }}</p>
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="payments.error">{{ text }}</cf-banner> }
+  <p class="pbills-sums" data-cf-field="payments.sums" aria-live="polite">
+    @if (days(); as d) { <span>{{ d.from }} – {{ d.to }}</span> }
+    @for (s of sums(); track $index) { <strong>{{ s }}</strong> }
+  </p>
+
+  <section class="cf-panel pbills-grid" data-cf-part="payments">
+    <cf-grid label="SUPPLIER_PAYMENTS_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" (exitStart)="filters.focusLast()" />
+    @if (!loading() && !rows().length && !error()) { <p class="pbills-hint" data-cf-field="payments.none">{{ 'SUPPLIER_PAYMENTS_NONE' | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

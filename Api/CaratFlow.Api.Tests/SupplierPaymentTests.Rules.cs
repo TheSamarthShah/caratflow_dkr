@@ -194,6 +194,10 @@ public sealed partial class SupplierPaymentTests
         await BillAsync(1000m, null, both);
         var account = await AccountAsync(supplier: both);
         Assert.Equal((1000m, 0m), (Dec(account, "balance"), Dec(account, "customerBalance")));
+        // Beside the customer's account too, but never for a cashier, who opens that page every day.
+        async Task<JsonNode> CustomerAsync(string token) => await DataAsync(await _shop.SendJsonAsync($"/api/accounts/{both}", null, token, HttpMethod.Get));
+        Assert.Equal((0m, 1000m), (Dec(await CustomerAsync(_manager), "balance"), Dec(await CustomerAsync(_manager), "supplierBalance")));
+        Assert.Null((await CustomerAsync(await SignInAsync(RoleLogins.Cashier, _branch)))["supplierBalance"]);
         async Task<HttpResponseMessage> EditAsync(bool active, bool supplier) => await _shop.SendJsonAsync("/api/parties/save", await PartyEditAsync(both, active, supplier), _owner);
         Assert.EndsWith("isActive", Assert.Single(await RefusedAsync(await EditAsync(false, true), HttpStatusCode.UnprocessableEntity, MessageCodes.SupplierNotSettled)).Field);
         Assert.EndsWith("isSupplier", Assert.Single(await RefusedAsync(await EditAsync(true, false), HttpStatusCode.UnprocessableEntity, MessageCodes.SupplierNotSettled)).Field);

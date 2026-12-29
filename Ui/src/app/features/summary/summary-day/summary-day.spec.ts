@@ -10,6 +10,7 @@ import { SessionService } from '../../../core/auth/session.service';
 import { MessageService } from '../../../core/services/message.service';
 import { EstimatesState } from '../../sales/estimates/estimates.state';
 import { PostedBillsState } from '../../sales/posted-bills/posted-bills.state';
+import { SupplierListsState } from '../../purchases/supplier-lists.state';
 import { SummaryApi, SummaryDayData, SummaryLine, SummaryLink } from '../summary-api';
 import { SummaryDay } from './summary-day';
 
@@ -88,6 +89,21 @@ describe('SummaryDay (D23)', () => {
     expect(bills.mock.calls.map(([s]) => s.filters)).toEqual([
       { from: '2027-06-10', to: '2027-06-10' }, { from: DAY, to: DAY }, { from: DAY, to: DAY, status: 'VOID' }]);
     expect(estimates.mock.calls.map(([s]) => s.filters)).toEqual([{ from: DAY, to: DAY, neverBilled: true }]);
+  });
+
+  it('payments to suppliers: one opens, their day and the cheques open the payments list, what is due the due list (D27)', async () => {
+    api.day.mockResolvedValue({ ...DATA, lines: [
+      line('ATTENTION', 'SUMMARY_SUPPLIER_CASH', 'SUPPLIER_PAYMENT', 7), line('DAY', 'SUMMARY_SUPPLIERS_PAID', 'SUPPLIER_PAYMENTS'),
+      line('DAY', 'SUMMARY_CHEQUES_SOON', 'SUPPLIER_CHEQUES'), line('DAY', 'SUMMARY_SUPPLIERS_SOON', 'SUPPLIER_DUE'),
+    ] });
+    const f = await open(DAY);
+    const links = [...page(f).querySelectorAll<HTMLAnchorElement>('a.sday-line')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/purchases/payments/7', '/purchases/payments', '/purchases/payments', '/purchases/due']);
+    const save = vi.spyOn(TestBed.inject(SupplierListsState), 'save');
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    links.forEach((a) => a.click());
+    expect(save.mock.calls.map(([list, s]) => [list, s.filters])).toEqual([
+      ['payments', { show: 'DAYS', from: DAY, to: DAY }], ['payments', { show: 'CHEQUES' }], ['due', { show: 'BILL', allBranches: false }]]);
   });
 
   it('goes to the day before; there is no day after today', async () => {

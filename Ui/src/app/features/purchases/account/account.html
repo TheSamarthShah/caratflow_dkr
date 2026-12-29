@@ -1,20 +1,54 @@
 <div class="cf-screenbar">
   <h2 class="cf-screenbar__title">{{ 'SUPPLIER_ACCOUNT_TITLE' | msg }}</h2>
+  @if (account()?.isActive) {
+    <div class="cf-screenbar__actions">
+      @if (mayOpen) {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="opening" [disabled]="!!opening()" (click)="registry.run('opening')">
+          {{ (account()!.hasOpening ? 'OPENING_CORRECT' : 'OPENING_TITLE') | msg }}<kbd class="cf-kbd">{{ keys.opening }}</kbd>
+        </button>
+      }
+      @if (mayPay) {
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="pay" [disabled]="!!opening()" (click)="registry.run('pay')">
+          {{ 'SUPPLIER_PAY' | msg }}<kbd class="cf-kbd">{{ keys.pay }}</kbd>
+        </button>
+      }
+    </div>
+  }
 </div>
 
 <div class="pacc-work">
   @if (error(); as text) { <cf-banner kind="error" data-cf-field="supplier.error">{{ text }}</cf-banner> }
   @if (notice(); as text) { <cf-banner kind="info" data-cf-field="supplier.notice">{{ text }}</cf-banner> }
-  <section class="cf-panel" data-cf-part="supplier">
+  <section class="cf-panel" data-cf-part="supplier" [attr.inert]="opening() ? '' : null">
     <div class="cf-panel__body">
       <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [initial]="initial()" [(value)]="picked" />
       @if (view(); as v) {
-        <p class="pacc-balance" data-cf-field="supplier.balance">{{ 'SUPPLIER_WE_OWE' | msg: { amount: v.balance } }}</p>
-        <p class="pacc-hint" data-cf-field="supplier.noPayments">{{ 'SUPPLIER_NO_PAYMENTS' | msg }}</p>
+        <p class="pacc-balance" data-cf-field="supplier.balance">{{ v.balance }}</p>
+        @if (v.inactive) { <cf-banner kind="info" icon="warning" data-cf-field="supplier.inactive">{{ 'SUPPLIER_INACTIVE_NOTE' | msg }}</cf-banner> }
         @if (v.customer) { <p class="pacc-hint" data-cf-field="supplier.customer">{{ v.customer }}</p> }
       }
     </div>
   </section>
+  @if (opening(); as what) {
+    <section class="cf-panel" data-cf-part="opening" [attr.inert]="write.busy() ? '' : null">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ (what === 'takeBack' ? 'OPENING_CORRECT' : 'OPENING_TITLE') | msg }}</h3></header>
+      <div class="cf-panel__body">
+        @if (write.lost()) { <cf-banner kind="error" data-cf-field="supplier.openingUnknown">{{ 'OPENING_UNKNOWN' | msg: { key: keys.save } }}</cf-banner> }
+        @else if (write.error()) { <cf-banner kind="error" data-cf-field="supplier.openingError">{{ write.error() }}</cf-banner> }
+        @if (what === 'enter') { <cf-banner kind="info" icon="warning" data-cf-field="supplier.openingWarning">{{ 'SUPPLIER_OPENING_WARNING' | msg }}</cf-banner> }
+        @else { <p class="pacc-hint">{{ 'SUPPLIER_OPENING_BACK_HINT' | msg }}</p> }
+        <div class="pacc-form" [attr.inert]="write.lost() ? '' : null">
+          <cf-form #openingForm [entity]="openingEntity()" [layout]="openingLayout()" mode="Add" [(value)]="openingValue" [messages]="write.inline()" />
+        </div>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveOpening" [disabled]="write.busy()" (click)="registry.run('saveOpening')">
+          {{ (what === 'takeBack' ? 'OPENING_CORRECT' : 'OPENING_SAVE') | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelOpening" [disabled]="write.locked()" (click)="registry.run('cancelOpening')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
   @if (account()) {
     <section class="cf-panel pacc-grid" data-cf-part="lines">
       <cf-grid label="SUPPLIER_ACCOUNT_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" />

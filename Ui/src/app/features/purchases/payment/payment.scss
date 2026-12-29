@@ -1,0 +1,31 @@
+// Layout, and the paper: black on white, hairlines, one A5 page.
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.pvou-work { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
+.pvou-hint { margin: 0 0 var(--cf-space-2); color: var(--cf-ink-muted); }
+.pvou-keys { display: flex; gap: var(--cf-space-2); margin-top: var(--cf-space-3); }
+.pvou-paper { flex: none; width: 720px; max-width: 100%; box-sizing: border-box; padding: var(--cf-space-4); font: 400 13px/18px var(--font-sans); p { margin: 0 0 6px; } }
+.pvou-head { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid currentColor; }
+.pvou-shop { font-size: 18px; line-height: 24px; font-weight: 700; }
+.pvou-address { white-space: pre-line; }
+.pvou-meta { text-align: end; }
+.pvou-title { font-size: 15px; font-weight: 700; text-transform: uppercase; }
+.pvou-copy { display: inline-block; border: 2px solid currentColor; padding: 0 6px; text-transform: uppercase; }
+.pvou-printed { margin: 6px 0 0; text-align: end; font-size: 11px; }
+.pvou-band { border: 2px solid currentColor; padding: 2px 8px; font-weight: 700; text-align: center; }
+.pvou-amount { display: flex; align-items: baseline; gap: 12px; strong { font-size: 20px; line-height: 28px; font-variant-numeric: tabular-nums; } }
+.pvou-table {
+  border-collapse: collapse; margin: 4px 0 8px; font-variant-numeric: tabular-nums;
+  th, td { border: 1px solid currentColor; padding: 1px 8px; text-align: start; font-weight: 400; }
+  .num { text-align: end; }
+  tr { break-inside: avoid; }
+}
+.pvou-bills--two { columns: 2; column-gap: 24px; width: fit-content; margin: 4px 0 8px; .pvou-table { margin: 0; } } // many bills: half as high, so the voucher stays on one page
+.pvou-end { break-inside: avoid; }
+.pvou-balance { font-weight: 700; }
+.pvou-sign { display: flex; justify-content: space-between; margin-top: 40px; span { border-top: 1px solid currentColor; padding-top: 4px; min-width: 240px; } }
+
+// A named page: only the voucher asks for A5, whatever else is printed from this app.
+@page cf-voucher { size: A5 landscape; margin: 8mm; }
+@media print {
+  .pvou-paper { page: cf-voucher; width: auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; color: #000; background: none; font-size: 9.5pt; line-height: 13pt; }
+}

@@ -36,6 +36,7 @@
           <strong data-cf-field="account.balance" [class.uacc-owes]="v.owes">{{ v.balance }}</strong>
           <span data-cf-field="account.limit">{{ 'BILL_ACCOUNT_LIMIT' | msg }}: ₹{{ v.limit }}</span>
         </p>
+        @if (v.supplier) { <p class="uacc-hint" data-cf-field="account.supplier">{{ v.supplier }}</p> }
         @for (s of v.samePhone; track $index) { <p class="uacc-hint" data-cf-field="account.samePhone">{{ s }}</p> }
       }
     </div>

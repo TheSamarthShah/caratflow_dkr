@@ -187,13 +187,13 @@ describe('PurchaseBills, PurchaseBillPage and SupplierAccountPage (D27)', () => 
     expect(['tag', 'close', 'cancelBill'].map(s.enabled)).toEqual([false, false, false]);
   });
 
-  it("the account says what is owed, that payments are not in it, and shows the customer's side beside it", async () => {
+  it("the account says what is owed and shows the customer's side beside it", async () => {
     api.account.mockResolvedValue({
-      supplierId: 9, name: 'Shree', partyCode: 'P9', phone: null, today: '2026-12-26', balance: 638600, customerBalance: 5000,
+      supplierId: 9, name: 'Shree', partyCode: 'P9', phone: null, today: '2026-12-26', balance: 638600, customerBalance: 5000, open: [],
       lines: [{ id: 1, day: '2026-12-26', kind: 'BILL', docNo: 'MAIN/P2627/000001', billId: null, branchName: 'Surat', supplierBillNo: 'A-12', payBy: null, amount: 638600, balance: 638600 }],
     });
     const s = await open(SupplierAccountPage, { id: '9' });
-    expect([s.text('supplier.balance'), s.text('supplier.noPayments'), s.text('supplier.customer')].map((t) => !!t)).toEqual([true, true, true]);
+    expect([s.text('supplier.balance'), s.text('supplier.customer')].map((t) => !!t)).toEqual([true, true]);
     s.page.open({ billId: null, branchName: 'Surat' });
     expect(s.page.notice()).toContain('ACCOUNT_OTHER_BRANCH_DOC');
   });

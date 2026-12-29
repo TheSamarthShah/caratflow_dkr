@@ -3,3 +3,4 @@
 .pbills-work { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--cf-space-2); padding: var(--cf-space-3); }
 .pbills-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pbills-hint { margin: var(--cf-space-1) var(--cf-space-2) 0; color: var(--cf-ink-muted); }
+.pbills-sums { display: flex; flex-wrap: wrap; gap: var(--cf-space-1) var(--cf-space-5); margin: 0 var(--cf-space-2); font: 400 14px/22px var(--font-sans); font-variant-numeric: tabular-nums; }

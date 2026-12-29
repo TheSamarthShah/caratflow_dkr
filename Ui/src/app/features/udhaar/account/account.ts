@@ -99,6 +99,8 @@ export class AccountPage {
       name: a.name, code: a.partyCode, phone: a.phone, address: a.address, today: formatDateOnly(a.today),
       balance: balanceText(balance, this.text), owes: balance.compare(Decimal.ZERO) > 0, credit: balance.compare(Decimal.ZERO) < 0,
       limit: money(a.creditLimit),
+      // Beside the account, never set off.
+      supplier: a.supplierBalance ? this.text(a.supplierBalance > 0 ? 'ACCOUNT_WE_OWE_THEM' : 'ACCOUNT_WE_PAID_AHEAD', { amount: money(dec(a.supplierBalance).abs().toNumber()) }) : null,
       open: a.open.map((d) => this.openRow(d, this.text)),
       samePhone: a.samePhone.map((s) => this.text('ACCOUNT_SAME_PHONE', {
         who: s.name ? `${s.name} (${s.partyCode})` : this.text('UDHAAR_OTHER_BRANCH_CUSTOMER'), balance: balanceText(dec(s.balance), this.text),

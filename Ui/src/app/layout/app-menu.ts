@@ -50,6 +50,9 @@ export const APP_MENU: readonly AppMenuGroup[] = [
     items: [
       { label: 'PURCHASE_NEW', hint: 'MENU_PURCHASE_NEW_HINT', icon: 'receipt_long', link: '/purchases/new', permission: Permission.purchaseEdit },
       { label: 'PURCHASES_TITLE', hint: 'MENU_PURCHASES_HINT', icon: 'fact_check', link: '/purchases', permission: Permission.purchaseView },
+      { label: 'SUPPLIER_DUE_TITLE', hint: 'MENU_SUPPLIER_DUE_HINT', icon: 'calendar_month', link: '/purchases/due', permission: Permission.purchaseView },
+      { label: 'SUPPLIER_PAY_TITLE', hint: 'MENU_SUPPLIER_PAY_HINT', icon: 'payments', link: '/purchases/pay', permission: Permission.purchasePay },
+      { label: 'SUPPLIER_PAYMENTS_TITLE', hint: 'MENU_SUPPLIER_PAYMENTS_HINT', icon: 'history', link: '/purchases/payments', permission: Permission.purchaseView },
       { label: 'SUPPLIER_ACCOUNT_TITLE', hint: 'MENU_SUPPLIER_ACCOUNT_HINT', icon: 'account_balance', link: '/purchases/accounts', permission: Permission.purchaseView },
     ],
   },

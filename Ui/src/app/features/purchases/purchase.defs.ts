@@ -189,11 +189,179 @@ export const SUPPLIER_LINES: GridDef = {
       { name: 'payBy', label: 'PURCHASE_PAY_BY', type: 'date' },
       number('amount', 'CASH_AMOUNT', 2),
       number('balance', 'PURCHASE_WE_OWE', 2),
+      number('due', 'SUPPLIER_STILL_DUE', 2),
+      text('marks', 'CASH_MARKS'),
     ],
   },
   data: 'client', totals: false,
   columns: plain([
-    { field: 'day', width: 110 }, { field: 'doc', width: 270 }, { field: 'supplierBillNo', width: 160 }, { field: 'branchName', width: 160 }, { field: 'payBy', width: 110 },
-    { field: 'amount', width: 160 }, { field: 'balance', width: 170 },
+    { field: 'day', width: 100 }, { field: 'doc', width: 290 }, { field: 'amount', width: 130 }, { field: 'balance', width: 140 }, { field: 'due', width: 130 },
+    { field: 'payBy', width: 100 }, { field: 'supplierBillNo', width: 130 }, { field: 'branchName', width: 120 }, { field: 'marks', width: 320 },
+  ]),
+};
+
+export const SUPPLIER_OPENING: EntityDef = {
+  name: 'supplierOpening',
+  rowKey: 'side',
+  fields: [
+    {
+      name: 'side', label: 'SUPPLIER_OPENING_SIDE', type: 'select', required: true, defaults: { add: 'OWE' },
+      options: [{ code: 'OWE', label: 'SUPPLIER_OPENING_OWE' }, { code: 'ADVANCE', label: 'SUPPLIER_OPENING_ADVANCE' }],
+    },
+    rupees('amount', 'CASH_AMOUNT', { required: true, min: 0 }),
+    { name: 'stoodOn', label: 'SUPPLIER_OPENING_DAY', type: 'date', required: true, hint: 'SUPPLIER_OPENING_DAY_HINT' },
+    // An advance is not paid again, so it has no day.
+    { name: 'payBy', label: 'PURCHASE_PAY_BY', type: 'date', rules: [{ when: { field: 'side', in: ['ADVANCE'] }, then: { access: 'hidden' } }] },
+    { name: 'note', label: 'CASH_NOTE', type: 'text', maxLength: 200 },
+  ],
+};
+export const SUPPLIER_OPENING_LAYOUT: FormLayout = { sections: [{ columns: 5, fields: ['side', 'amount', 'stoodOn', 'payBy', 'note'] }] };
+
+// ---- paying a supplier ----
+
+/** No CARD: a supplier is paid from the drawer or from the bank account. */
+const MODES = ['CASH', 'UPI', 'BANK', 'CHEQUE'].map((code) => ({ code, label: `PAY_MODE_${code}` }));
+
+export const PAY_FORM: EntityDef = {
+  name: 'supplierPayment',
+  rowKey: 'supplierId',
+  fields: [
+    { name: 'supplierId', label: 'TAG_SUPPLIER', type: 'lookup', storage: 'number', required: true, lookup: SUPPLIER_LOOKUP },
+    { name: 'supplierName', label: 'TAG_SUPPLIER', type: 'text', access: 'hidden' },
+    rupees('amount', 'CASH_AMOUNT', { required: true, min: 0 }),
+    { name: 'mode', label: 'BILL_PAY_MODE', type: 'select', required: true, defaults: { add: 'BANK' }, options: MODES },
+    {
+      name: 'reference', label: 'BILL_PAY_REFERENCE', type: 'text', maxLength: 60,
+      rules: [{ when: { field: 'mode', in: ['UPI', 'BANK', 'CHEQUE'] }, then: { required: true } }],
+    },
+    // Never filled in for the user: a post-dated cheque must not slip through as today's.
+    {
+      name: 'chequeDate', label: 'SUPPLIER_CHEQUE_DAY', type: 'date', access: 'hidden',
+      rules: [{ when: { field: 'mode', in: ['CHEQUE'] }, then: { access: 'edit', required: true } }],
+    },
+    { name: 'note', label: 'CASH_NOTE', type: 'text', maxLength: 200 },
+  ],
+};
+export const PAY_LAYOUT: FormLayout = { sections: [{ columns: 6, fields: [{ name: 'supplierId', span: 2 }, 'amount', 'mode', 'reference', 'chequeDate', { name: 'note', span: 2 }] }] };
+
+/** What the shop still owes them. Space ticks a row: the amount is then the sum of the ticked ones. */
+export const OPEN_DEBTS: GridDef = {
+  entity: {
+    name: 'supplierOpenDebt',
+    rowKey: 'entryId',
+    fields: [
+      { name: 'entryId', label: 'ACCOUNT_DOC', type: 'number', key: 'auto', access: 'hidden' },
+      { ...text('doc', 'ACCOUNT_DOC'), access: 'read' },
+      { ...text('supplierBillNo', 'PURCHASE_THEIR_NO'), access: 'read' },
+      { ...text('branchName', 'ACCOUNT_BRANCH'), access: 'read' },
+      { name: 'payBy', label: 'PURCHASE_PAY_BY', type: 'date', access: 'read' },
+      number('amount', 'CASH_AMOUNT', 2),
+      number('due', 'SUPPLIER_STILL_DUE', 2),
+      { name: 'pay', label: 'SUPPLIER_PAYS', type: 'number', scale: 2, min: 0, align: 'end' },
+    ],
+  },
+  editable: true, allowAdd: false, allowDelete: false, paging: false, totals: false, selection: 'multiple',
+  columns: plain([
+    { field: 'doc', width: 200 }, { field: 'supplierBillNo', width: 140 }, { field: 'branchName', width: 130 }, { field: 'payBy', width: 110 },
+    { field: 'amount', width: 140 }, { field: 'due', width: 140 }, { field: 'pay', width: 150, editable: true },
+  ]),
+};
+
+// ---- payments made ----
+
+export const PAYMENTS_FILTER: EntityDef = {
+  name: 'supplierPaymentsFilter',
+  rowKey: 'show',
+  fields: [
+    {
+      name: 'show', label: 'OWING_SHOW', type: 'select', required: true, defaults: { add: 'DAYS' },
+      options: ['DAYS', 'CHEQUES'].map((code) => ({ code, label: `SUPPLIER_PAYMENTS_${code}` })),
+    },
+    { name: 'from', label: 'CASH_FROM', type: 'date', rules: [{ when: { field: 'show', in: ['CHEQUES'] }, then: { access: 'hidden' } }] },
+    { name: 'to', label: 'CASH_TO', type: 'date', rules: [{ when: { field: 'show', in: ['CHEQUES'] }, then: { access: 'hidden' } }] },
+    { name: 'mode', label: 'BILL_PAY_MODE', type: 'select', options: MODES, rules: [{ when: { field: 'show', in: ['CHEQUES'] }, then: { access: 'hidden' } }] },
+    { name: 'supplierId', label: 'TAG_SUPPLIER', type: 'lookup', storage: 'number', lookup: SUPPLIER_LOOKUP },
+    { name: 'supplierName', label: 'TAG_SUPPLIER', type: 'text', access: 'hidden' },
+  ],
+};
+export const PAYMENTS_FILTER_LAYOUT: FormLayout = { sections: [{ columns: 6, fields: ['show', 'from', 'to', 'mode', { name: 'supplierId', span: 2 }] }] };
+
+export const PAYMENTS_GRID: GridDef = {
+  entity: {
+    name: 'supplierPaymentRow',
+    rowKey: 'id',
+    fields: [
+      { name: 'id', label: 'SUPPLIER_PAYMENT_NO', type: 'number', key: 'auto', access: 'hidden' },
+      { name: 'day', label: 'BILLS_DATE', type: 'date' },
+      text('paymentNo', 'SUPPLIER_PAYMENT_NO'),
+      text('supplierName', 'TAG_SUPPLIER'),
+      text('modeText', 'BILL_PAY_MODE'),
+      text('reference', 'BILL_PAY_REFERENCE'),
+      { name: 'chequeDate', label: 'SUPPLIER_CHEQUE_DAY', type: 'date' },
+      number('amount', 'CASH_AMOUNT', 2),
+      text('createdBy', 'CASH_BY'),
+      text('marks', 'CASH_MARKS'),
+    ],
+  },
+  data: 'client', totals: false,
+  columns: plain([
+    { field: 'day', width: 100 }, { field: 'paymentNo', width: 180 }, { field: 'supplierName', width: 200 }, { field: 'modeText', width: 120 }, { field: 'reference', width: 160 },
+    { field: 'chequeDate', width: 110 }, { field: 'amount', width: 130 }, { field: 'createdBy', width: 120 }, { field: 'marks', width: 260 },
+  ]),
+};
+
+// ---- what is due ----
+
+export const DUE_FILTER: EntityDef = {
+  name: 'supplierDueFilter',
+  rowKey: 'show',
+  fields: [
+    {
+      name: 'show', label: 'OWING_SHOW', type: 'select', required: true, defaults: { add: 'BILL' },
+      options: ['BILL', 'SUPPLIER', 'ADVANCE'].map((code) => ({ code, label: `SUPPLIER_DUE_${code}` })),
+    },
+    {
+      name: 'when', label: 'SUPPLIER_DUE_WHEN', type: 'select',
+      options: ['OVERDUE', 'SOON', 'LATER', 'NONE'].map((code) => ({ code, label: `SUPPLIER_DUE_${code}` })),
+      rules: [{ when: { field: 'show', in: ['ADVANCE'] }, then: { access: 'hidden' } }],
+    },
+    { name: 'text', label: 'TAG_SUPPLIER', type: 'text', maxLength: 100, hint: 'OWING_TEXT_HINT' },
+    {
+      name: 'allBranches', label: 'SUPPLIER_ALL_BRANCHES', type: 'checkbox', defaults: { add: false },
+      rules: [{ when: { field: 'show', in: ['ADVANCE'] }, then: { access: 'hidden' } }],
+    },
+  ],
+};
+export const DUE_FILTER_LAYOUT: FormLayout = { sections: [{ columns: 6, fields: ['show', 'when', { name: 'text', span: 2 }, { name: 'allBranches', span: 2 }] }] };
+
+const dueGrid = (name: string, rowKey: string, fields: FieldDef[], columns: GridColumnDef[]): GridDef => ({
+  entity: { name, rowKey, fields: [{ name: rowKey, label: 'TAG_SUPPLIER', type: 'number', key: 'auto', access: 'hidden' }, ...fields] },
+  data: 'server', paging: { sizes: [50, 100, 200] }, totals: false, columns: plain(columns), // the sums above count everything; a footer only this page
+});
+const PHONE = text('phone', 'BILL_CUST_PHONE');
+
+/** One row per open debt, per supplier, or per supplier holding money of ours. */
+export const DUE_GRIDS: Readonly<Record<'BILL' | 'SUPPLIER' | 'ADVANCE', GridDef>> = {
+  BILL: dueGrid('supplierDueBill', 'entryId', [
+    text('supplierName', 'TAG_SUPPLIER'), text('whenText', 'SUPPLIER_DUE_WHEN'), { name: 'payBy', label: 'PURCHASE_PAY_BY', type: 'date' }, text('doc', 'ACCOUNT_DOC'),
+    text('supplierBillNo', 'PURCHASE_THEIR_NO'), text('branchName', 'ACCOUNT_BRANCH'), number('amount', 'CASH_AMOUNT', 2), number('due', 'SUPPLIER_STILL_DUE', 2), text('marks', 'CASH_MARKS'),
+  ], [
+    { field: 'supplierName', width: 220, frozen: 'start' }, { field: 'payBy', width: 110 }, { field: 'whenText', width: 170 }, { field: 'due', width: 140 },
+    { field: 'amount', width: 140 }, { field: 'doc', width: 190 }, { field: 'supplierBillNo', width: 140 }, { field: 'branchName', width: 130 }, { field: 'marks', width: 130 },
+  ]),
+  SUPPLIER: dueGrid('supplierDueRow', 'supplierId', [
+    text('supplierName', 'TAG_SUPPLIER'), text('partyCode', 'OWING_CODE'), PHONE, number('overdue', 'SUPPLIER_DUE_OVERDUE', 2), number('soon', 'SUPPLIER_DUE_SOON', 2),
+    number('later', 'SUPPLIER_DUE_LATER', 2), number('noDay', 'SUPPLIER_DUE_NONE', 2), number('due', 'SUPPLIER_STILL_DUE', 2),
+    { name: 'firstPayBy', label: 'SUPPLIER_FIRST_DAY', type: 'date' }, text('marks', 'CASH_MARKS'),
+  ], [
+    { field: 'supplierName', width: 220, frozen: 'start' }, { field: 'due', width: 140 }, { field: 'overdue', width: 130 }, { field: 'soon', width: 140 }, { field: 'later', width: 130 },
+    { field: 'noDay', width: 130 }, { field: 'firstPayBy', width: 120 }, { field: 'phone', width: 130 }, { field: 'partyCode', width: 100 }, { field: 'marks', width: 130 },
+  ]),
+  ADVANCE: dueGrid('supplierAdvance', 'supplierId', [
+    text('supplierName', 'TAG_SUPPLIER'), text('partyCode', 'OWING_CODE'), PHONE, number('advance', 'SUPPLIER_ADVANCE_LEFT', 2),
+    { name: 'lastPaid', label: 'SUPPLIER_LAST_PAID', type: 'date' }, text('marks', 'CASH_MARKS'),
+  ], [
+    { field: 'supplierName', width: 240, frozen: 'start' }, { field: 'advance', width: 160 }, { field: 'lastPaid', width: 130 }, { field: 'phone', width: 140 },
+    { field: 'partyCode', width: 110 }, { field: 'marks', width: 130 },
   ]),
 };

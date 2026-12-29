@@ -58,6 +58,10 @@ export const Permission = {
   purchaseEdit: 'purchase.edit',
   /** Also AUDITOR. Not CASHIER: cost prices. */
   purchaseView: 'purchase.view',
+  /** Pay a supplier, print the voucher, take a payment back (D27): OWNER, ADMIN, MANAGER. */
+  purchasePay: 'purchase.pay',
+  /** What the shop owed a supplier before CaratFlow: OWNER, ADMIN. */
+  purchaseOpening: 'purchase.opening',
   /** The evening summaries of this branch (D23): OWNER, ADMIN. */
   summaryView: 'summary.view',
   /** Their time, sending and the owner's phone: OWNER. */

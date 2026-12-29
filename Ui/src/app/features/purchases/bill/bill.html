@@ -10,6 +10,11 @@
         {{ 'PURCHASE_TAG_NEXT' | msg }}<kbd class="cf-kbd">{{ keys.tag }}</kbd>
       </button>
     }
+    @if (canPay()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="pay" [disabled]="busy() || !!asking()" (click)="registry.run('pay')">
+        {{ 'SUPPLIER_PAY' | msg }}<kbd class="cf-kbd">{{ keys.pay }}</kbd>
+      </button>
+    }
     @if (canCancel()) {
       <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelBill" [disabled]="busy() || !!asking()" (click)="registry.run('cancelBill')">
         {{ 'PURCHASE_CANCEL' | msg }}<kbd class="cf-kbd">{{ keys.cancelBill }}</kbd>

@@ -3,8 +3,10 @@ using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
+using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Core.Parties;
+using CaratFlow.Api.Purchases;
 using CaratFlow.Api.Sales.Billing;
 using CaratFlow.Api.Sales.Invoices;
 using Npgsql;
@@ -13,7 +15,7 @@ namespace CaratFlow.Api.Ledger;
 
 /// <summary>A customer's account (D24): what a bill puts on it, and what the screens show of it.</summary>
 [Scoped]
-public sealed class AccountService(PartyRepository parties, IClientDb db, IClientContext context, BillingSettings settings, TimeProvider clock)
+public sealed class AccountService(PartyRepository parties, IClientDb db, IClientContext context, BillingSettings settings, IUserAccessService access, TimeProvider clock)
 {
     /// <summary>
     /// The rest of a bill goes on udhaar: checks the limit and the cash of this one bill, then writes its account row, in the
@@ -92,6 +94,9 @@ public sealed class AccountService(PartyRepository parties, IClientDb db, IClien
         var today = clock.TodayIst();
         var correctedBy = account.Rows.Where(r => r.CorrectsId is not null).ToDictionary(r => r.CorrectsId!.Value, r => r.Id);
 
+        // A cashier sees this page, but never what the shop owes a supplier.
+        var supplier = (await access.GetAsync(ct)).Has(Permissions.PurchaseView) ? await SupplierAccounts.BalanceAsync(partyId, conn, null, ct) : 0m;
+
         var balance = 0m;
         var lines = account.Rows.Select(r =>
         {
@@ -103,7 +108,8 @@ public sealed class AccountService(PartyRepository parties, IClientDb db, IClien
         }).ToList();
 
         return new AccountDto(party.Id, party.PartyCode, party.Name, party.Phone, party.Address, party.CreditLimitInr, state.Balance, today,
-            lines, OpenDebts(state, today), await AccountRepository.SamePhoneAsync(partyId, party.Phone, context.BranchId, conn, null, ct));
+            lines, OpenDebts(state, today), await AccountRepository.SamePhoneAsync(partyId, party.Phone, context.BranchId, conn, null, ct),
+            supplier == 0 ? null : supplier);
     }
 
     public static IReadOnlyList<OpenDebt> OpenDebts(AccountState state, DateOnly today) =>

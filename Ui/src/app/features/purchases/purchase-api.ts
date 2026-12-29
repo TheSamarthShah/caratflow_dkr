@@ -107,32 +107,145 @@ export interface PurchaseLineForTag {
 export interface SupplierAccountLine {
   id: number;
   day: string;
-  kind: 'BILL' | 'BILL_CANCEL';
-  docNo: string;
-  /** Null: another branch's bill. */
+  kind: 'BILL' | 'BILL_CANCEL' | 'PAYMENT' | 'OPENING';
+  /** Null on an opening balance. */
+  docNo: string | null;
+  /** Both null: another branch's document, or none. */
   billId: number | null;
+  paymentId: number | null;
   branchName: string;
-  supplierBillNo: string;
+  supplierBillNo: string | null;
   payBy: string | null;
+  mode: string | null;
+  reference: string | null;
+  chequeDate: string | null;
+  /** An opening balance: the day it stood at. */
+  stoodOn: string | null;
+  note: string | null;
+  /** This row takes another one back; or it was itself taken back. */
+  takesBack: boolean;
+  takenBack: boolean;
   amount: number;
   balance: number;
+}
+/** C# SupplierDebt: what still stands, in the order money on account pays it. */
+export interface SupplierDebt {
+  entryId: number;
+  kind: 'BILL' | 'OPENING';
+  docNo: string | null;
+  billId: number | null;
+  supplierBillNo: string | null;
+  branchName: string;
+  payBy: string | null;
+  amount: number;
+  due: number;
 }
 export interface SupplierAccount {
   supplierId: number;
   name: string;
   partyCode: string;
   phone: string | null;
+  /** Not an active supplier: the account can only be read. */
+  isActive: boolean;
   today: string;
-  /** Above 0 the shop owes the supplier. */
+  /** Above 0 the shop owes the supplier; below 0 it has paid ahead. */
   balance: number;
   /** The same party as a customer (D24): above 0 they owe the shop. */
   customerBalance: number;
+  /** Given to them in cash today, all branches; above `cashLimit` the shop is warned. */
+  cashToday: number;
+  cashLimit: number;
+  hasOpening: boolean;
+  open: SupplierDebt[];
   lines: SupplierAccountLine[];
 }
 
+/** Amounts travel as text with two decimals, so no binary number is ever sent. */
+export interface SupplierPaymentRequest {
+  saveKey: string;
+  supplierId: number;
+  mode: string;
+  amount: string;
+  reference: string | null;
+  chequeDate: string | null;
+  note: string | null;
+  bills: { entryId: number; amount: string; due: string }[];
+  /** The two sums somebody has said yes to, as they were shown; null when there was nothing to ask. */
+  advance: string | null;
+  cashDayTotal: string | null;
+}
+export interface SupplierPayment {
+  id: number;
+  paymentNo: string;
+  day: string;
+  supplierId: number;
+  supplierName: string;
+  supplierGstin: string | null;
+  supplierPhone: string | null;
+  mode: string;
+  amount: number;
+  reference: string | null;
+  chequeDate: string | null;
+  note: string | null;
+  cashDayTotal: number | null;
+  correctsId: number | null;
+  correctsNo: string | null;
+  correctedById: number | null;
+  correctedByNo: string | null;
+  balanceAfter: number;
+  parts: { entryId: number; kind: 'BILL' | 'OPENING'; docNo: string | null; supplierBillNo: string | null; amount: number }[];
+  seller: { name: string; legalName: string | null; address: string; phone: string | null; gstin: string | null };
+  createdAt: string;
+  createdBy: string;
+  copies: number;
+}
+export interface SupplierPaymentAnswer { payment: SupplierPayment; alreadySaved: boolean; different: boolean }
+export interface SupplierPaymentPrint { copyNo: number; printedAt: string; printedBy: string; payment: SupplierPayment }
+
+export interface SupplierPaymentListRequest { show: 'DAYS' | 'CHEQUES'; from: string | null; to: string | null; mode: string | null; supplierId: number | null }
+export interface SupplierPaymentRow {
+  id: number;
+  day: string;
+  paymentNo: string;
+  supplierId: number;
+  supplierName: string;
+  mode: string;
+  reference: string | null;
+  chequeDate: string | null;
+  /** Below 0: this row takes a payment back. */
+  amount: number;
+  createdBy: string;
+  correctsNo: string | null;
+  correctedByNo: string | null;
+}
+export interface SupplierPaymentList {
+  today: string;
+  from: string;
+  to: string;
+  rows: SupplierPaymentRow[];
+  sums: { mode: string; payments: number; paid: number; takenBack: number }[];
+}
+
+export type DueShow = 'BILL' | 'SUPPLIER' | 'ADVANCE';
+export type DueWhen = 'OVERDUE' | 'SOON' | 'LATER' | 'NONE';
+export interface SupplierDueRequest { show: DueShow; when: DueWhen | null; text: string | null; allBranches: boolean; page: { index: number; size: number } }
+/** C# SupplierDueBill, SupplierDueRow and SupplierAdvanceRow: only the list asked for is filled. */
+export interface SupplierDueAnswer {
+  today: string;
+  sums: { when: DueWhen; debts: number; amount: number }[];
+  total: number;
+  bills: (SupplierDebt & { supplierId: number; supplierName: string; isActive: boolean; when: DueWhen; days: number | null })[];
+  suppliers: {
+    supplierId: number; partyCode: string; supplierName: string; phone: string | null; isActive: boolean; overdue: number; soon: number; later: number; noDay: number;
+    due: number; firstPayBy: string | null;
+  }[];
+  advances: { supplierId: number; partyCode: string; supplierName: string; phone: string | null; isActive: boolean; advance: number; lastPaid: string | null }[];
+}
+export interface SupplierOpeningRequest { saveKey: string; weOwe: boolean; amount: string; stoodOn: string; payBy: string | null; note: string | null }
+
 const TIMEOUT_MS = 20_000;
 
-/** Suppliers' bills and accounts (D27). Its screens show every failure themselves, so nothing is toasted twice. */
+/** Suppliers' bills, payments and accounts (D27). Its screens show every failure themselves, so nothing is toasted twice. */
 @Injectable({ providedIn: 'root' })
 export class PurchaseApi {
   private readonly http = inject(HttpClient);
@@ -170,6 +283,43 @@ export class PurchaseApi {
 
   account(supplierId: number): Promise<SupplierAccount> {
     return this.data(this.http.get<ApiResponse<SupplierAccount>>(`${this.url}/accounts/${supplierId}`, this.options()));
+  }
+
+  // Every write below is safe to send again with the same saveKey.
+
+  pay(body: SupplierPaymentRequest): Promise<SupplierPaymentAnswer> {
+    return this.data(this.http.post<ApiResponse<SupplierPaymentAnswer>>(`${this.url}/payments`, body, this.options()));
+  }
+
+  takeBack(id: number, body: { saveKey: string; note: string }): Promise<SupplierPaymentAnswer> {
+    return this.data(this.http.post<ApiResponse<SupplierPaymentAnswer>>(`${this.url}/payments/${id}/correct`, body, this.options()));
+  }
+
+  saveOpening(supplierId: number, body: SupplierOpeningRequest): Promise<SupplierAccount> {
+    return this.data(this.http.post<ApiResponse<SupplierAccount>>(`${this.url}/accounts/${supplierId}/opening`, body, this.options()));
+  }
+
+  takeOpeningBack(supplierId: number, body: { saveKey: string; note: string }): Promise<SupplierAccount> {
+    return this.data(this.http.post<ApiResponse<SupplierAccount>>(`${this.url}/accounts/${supplierId}/opening/correct`, body, this.options()));
+  }
+
+  /** NOT safe to send again: every call is one more copy. */
+  print(id: number): Promise<SupplierPaymentPrint> {
+    return this.data(this.http.post<ApiResponse<SupplierPaymentPrint>>(`${this.url}/payments/${id}/print`, {}, this.options()));
+  }
+
+  payment(id: number): Promise<SupplierPayment> {
+    return this.data(this.http.get<ApiResponse<SupplierPayment>>(`${this.url}/payments/${id}`, this.options()));
+  }
+
+  payments(body: SupplierPaymentListRequest): Promise<SupplierPaymentList> {
+    return this.data(this.http.post<ApiResponse<SupplierPaymentList>>(`${this.url}/payments/list`, body, this.options()));
+  }
+
+  /** One page of what is due; `count` is how many rows there are in all. */
+  async due(body: SupplierDueRequest): Promise<SupplierDueAnswer & { count: number }> {
+    const answer = await firstValueFrom(this.http.post<ApiResponse<SupplierDueAnswer>>(`${this.url}/due`, body, this.options()));
+    return { ...answer.data!, count: answer.pagination?.totalCount ?? 0 };
   }
 
   private async data<T>(call: Observable<ApiResponse<T>>): Promise<T> {

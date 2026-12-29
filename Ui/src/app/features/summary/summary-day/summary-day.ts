@@ -13,6 +13,7 @@ import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { EstimatesState } from '../../sales/estimates/estimates.state';
 import { PostedBillsState } from '../../sales/posted-bills/posted-bills.state';
+import { SupplierListsState } from '../../purchases/supplier-lists.state';
 import { SummaryApi, SummaryDayData, SummaryLine, SummaryLink, SummaryMessage, SummarySection } from '../summary-api';
 
 export const SUMMARY_KEYS = { previous: 'Alt+B', next: 'Alt+F' };
@@ -36,6 +37,7 @@ export class SummaryDay {
   private readonly router = inject(Router);
   private readonly bills = inject(PostedBillsState);
   private readonly estimates = inject(EstimatesState);
+  private readonly suppliers = inject(SupplierListsState);
   readonly registry = inject(ScreenActionRegistry);
   readonly keys = SUMMARY_KEYS;
   readonly branch = inject(SessionService).session()?.branchName ?? '';
@@ -92,6 +94,9 @@ export class SummaryDay {
     if (link.kind === 'BILLS') this.bills.save({ filters: days, query: FIRST_PAGE, openedId: null });
     else if (link.kind === 'VOIDS') this.bills.save({ filters: { ...days, status: 'VOID' }, query: FIRST_PAGE, openedId: null });
     else if (link.kind === 'ESTIMATES') this.estimates.save({ filters: { ...days, neverBilled: true }, query: FIRST_PAGE, openedId: null });
+    else if (link.kind === 'SUPPLIER_PAYMENTS') this.suppliers.save('payments', { filters: { show: 'DAYS', ...days }, query: null, openedId: null });
+    else if (link.kind === 'SUPPLIER_CHEQUES') this.suppliers.save('payments', { filters: { show: 'CHEQUES' }, query: null, openedId: null });
+    else if (link.kind === 'SUPPLIER_DUE') this.suppliers.save('due', { filters: { show: 'BILL', allBranches: false }, query: null, openedId: null });
   }
 
   private go(day: string | null | undefined): void {
@@ -149,6 +154,10 @@ function routeOf(link: SummaryLink): string[] {
     case 'OLD_GOLD_OUT': return ['/old-gold/batches'];
     case 'PURCHASE': return ['/purchases', String(link.id)];
     case 'PURCHASES': return ['/purchases'];
+    case 'SUPPLIER_PAYMENT': return ['/purchases/payments', String(link.id)];
+    case 'SUPPLIER_PAYMENTS':
+    case 'SUPPLIER_CHEQUES': return ['/purchases/payments'];
+    case 'SUPPLIER_DUE': return ['/purchases/due'];
     case 'STOCK': return ['/stock'];
   }
 }

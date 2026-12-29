@@ -1,0 +1,77 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'SUPPLIER_PAY_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="savePayment" [disabled]="locked() || account()?.isActive === false" (click)="registry.run('savePayment')">
+      {{ 'SUPPLIER_PAY_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="ppay-work">
+  @if (write.lost()) {
+    <cf-banner kind="error" data-cf-field="payment.unknown" [heading]="'SUPPLIER_PAY_UNKNOWN_TITLE' | msg">
+      {{ 'SUPPLIER_PAY_UNKNOWN' | msg }} {{ write.error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="write.busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (write.error() || problem()) {
+    <cf-banner kind="error" data-cf-field="payment.error">{{ write.error() }} {{ problem() }}</cf-banner>
+  }
+  @if (notice(); as text) { <cf-banner kind="info" data-cf-field="payment.notice">{{ text }}</cf-banner> }
+
+  @if (prompt(); as p) {
+    <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 saves, Esc goes back. -->
+    <section #promptPanel class="cf-panel ppay-prompt" role="alertdialog" aria-labelledby="payment-ask" aria-describedby="payment-ask-lines" tabindex="-1"
+      data-cf-part="confirmPayment" (keydown.enter)="$event.preventDefault()">
+      <h3 id="payment-ask" class="ppay-prompt__title" data-cf-field="payment.ask">{{ p.title }}</h3>
+      <div id="payment-ask-lines">
+        @for (l of p.lines; track $index) { <p class="ppay-prompt__line" data-cf-field="payment.askLine">{{ l }}</p> }
+        @for (w of p.warnings; track $index) { <cf-banner kind="info" icon="warning" data-cf-field="payment.askWarning">{{ w }}</cf-banner> }
+      </div>
+      <div class="ppay-keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmPayment" tabindex="-1" (click)="registry.run('confirmPayment')">
+          {{ 'RECEIPT_SAVE_AGAIN' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelPayment" tabindex="-1" (click)="registry.run('cancelPayment')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
+
+  <div class="ppay-parts" [attr.inert]="locked() ? '' : null" [attr.aria-busy]="write.busy()">
+    <section class="cf-panel" data-cf-part="payment">
+      <div class="cf-panel__body">
+        <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [initial]="initial()" [(value)]="value" [messages]="formMessages()" (exitEnd)="formDone()" />
+        @if (view(); as v) {
+          <p class="ppay-balance" aria-live="polite">
+            <span data-cf-field="payment.now">{{ v.now }}</span>
+            @if (v.after) { <span data-cf-field="payment.after">{{ 'SUPPLIER_AFTER' | msg: { balance: v.after } }}</span> }
+          </p>
+          @if (v.inactive) { <cf-banner kind="error" data-cf-field="payment.inactive">{{ 'SUPPLIER_INACTIVE_NOTE' | msg }}</cf-banner> }
+          @if (v.cash; as c) { <cf-banner kind="info" icon="warning" data-cf-field="payment.cash">{{ 'SUPPLIER_CASH_ASK' | msg: c }}</cf-banner> }
+        }
+      </div>
+    </section>
+
+    <section class="cf-panel" data-cf-part="openDebts">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'RECEIPT_FOR' | msg }}</h3>
+        <span class="ppay-hint">{{ 'SUPPLIER_TICK_HINT' | msg }}</span>
+        <button type="button" class="cf-btn cf-btn--secondary ppay-oldest" data-cf-action="dueFirst" tabindex="-1" [disabled]="!rows().length"
+          (click)="registry.run('dueFirst')">{{ 'SUPPLIER_DUE_FIRST' | msg }} <kbd class="cf-kbd">{{ keys.oldest }}</kbd></button>
+      </header>
+      <cf-grid #grid label="RECEIPT_FOR" [def]="def" mode="Edit" [rows]="rows()" [(selected)]="ticked" (exitStart)="form.focusLast()" (exitEnd)="registry.run('savePayment')" />
+      @if (view(); as v) {
+        @if (!rows().length) { <p class="ppay-hint" data-cf-field="payment.noBills">{{ 'SUPPLIER_NOTHING_OPEN' | msg }}</p> }
+        @if (v.onAccount) { <p class="ppay-hint" data-cf-field="payment.onAccount">{{ 'SUPPLIER_ON_ACCOUNT' | msg: { amount: v.onAccount } }}</p> }
+        @if (v.advance) { <p class="ppay-hint ppay-advance" data-cf-field="payment.advance">{{ 'SUPPLIER_ADVANCE_ASK' | msg: { amount: v.advance } }}</p> }
+      }
+    </section>
+  </div>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

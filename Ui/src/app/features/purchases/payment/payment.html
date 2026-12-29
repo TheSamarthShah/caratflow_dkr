@@ -1,0 +1,103 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'SUPPLIER_PAYMENT_TITLE' | msg }}</h2>
+  @if (view(); as v) { <span class="cf-screenbar__doc">{{ v.no }}</span> }
+  <div class="cf-screenbar__actions">
+    @if (canTakeBack()) {
+      <button type="button" class="cf-btn cf-btn--danger" data-cf-action="takeBack" (click)="registry.run('takeBack')">
+        {{ 'SUPPLIER_TAKE_BACK' | msg }}<kbd class="cf-kbd">{{ keys.takeBack }}</kbd>
+      </button>
+    }
+    @if (payment()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="account" [disabled]="takingBack()" (click)="registry.run('account')">
+        {{ 'SUPPLIER_ACCOUNT_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.account }}</kbd>
+      </button>
+    }
+    @if (mayPay) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="nextPayment" [disabled]="takingBack()" (click)="registry.run('nextPayment')">
+        {{ 'SUPPLIER_PAY_NEXT' | msg }}<kbd class="cf-kbd">{{ cfKeys.newRecord[0] }}</kbd>
+      </button>
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="!payment() || printing() || takingBack()" (click)="registry.run('print')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'BILL_PRINT' | msg }}<kbd class="cf-kbd">{{ keys.print }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="pvou-work">
+  @if (notice(); as text) { <cf-banner kind="error" data-cf-field="payment.different">{{ text }}</cf-banner> }
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="payment.error">{{ text }}</cf-banner> }
+
+  @if (takingBack()) {
+    <section class="cf-panel" data-cf-part="takeBack" [attr.inert]="write.busy() ? '' : null">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'SUPPLIER_TAKE_BACK' | msg }}</h3></header>
+      <div class="cf-panel__body">
+        @if (write.lost()) { <cf-banner kind="error" data-cf-field="payment.unknown">{{ 'RECEIPT_CORRECT_UNKNOWN' | msg: { key: keys.send } }}</cf-banner> }
+        @else if (write.error()) { <cf-banner kind="error" data-cf-field="payment.backError">{{ write.error() }}</cf-banner> }
+        <p class="pvou-hint">{{ 'SUPPLIER_TAKE_BACK_HINT' | msg }}</p>
+        <div [attr.inert]="write.lost() ? '' : null">
+          <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [(value)]="note" [messages]="write.inline()" />
+        </div>
+        <div class="pvou-keys">
+          <button type="button" class="cf-btn cf-btn--danger" data-cf-action="sendBack" [disabled]="write.busy()" (click)="registry.run('sendBack')">
+            {{ 'SUPPLIER_TAKE_BACK' | msg }}<kbd class="cf-kbd">{{ keys.send }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelBack" [disabled]="write.locked()" (click)="registry.run('cancelBack')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (view(); as v) {
+    <!-- The page is the paper: Ctrl+P prints exactly this on A5 (print-node.ts), with its copy number. English (D9). -->
+    <article #paper class="cf-panel pvou-paper" lang="en" data-cf-part="voucherPaper">
+      <header class="pvou-head">
+        <div>
+          <div class="pvou-shop">{{ v.seller.name }}</div>
+          <div class="pvou-address">{{ v.seller.address }}</div>
+          @if (v.seller.phone) { <div>{{ 'PRINT_PHONE' | msgEn }} {{ v.seller.phone }}</div> }
+          @if (v.seller.gstin) { <div>{{ 'PRINT_GSTIN' | msgEn }} {{ v.seller.gstin }}</div> }
+        </div>
+        <div class="pvou-meta">
+          <div class="pvou-title" data-cf-field="payment.title">{{ v.title | msgEn }}</div>
+          <div data-cf-field="payment.no"><strong>{{ v.no }}</strong></div>
+          <div>{{ 'PRINT_DATE' | msgEn }} {{ v.date }}</div>
+          @if (copy(); as c) {
+            <div data-cf-field="payment.copy">
+              @if (c.n === 1) { {{ 'PRINT_RECEIPT_ORIGINAL' | msgEn }} } @else { <strong class="pvou-copy">{{ 'PRINT_REPRINT' | msgEn: { n: c.n } }}</strong> }
+            </div>
+          }
+        </div>
+      </header>
+      @if (v.correctsNo) { <p class="pvou-band" data-cf-field="payment.corrects">{{ 'PRINT_VOUCHER_CORRECTS' | msgEn: { no: v.correctsNo } }}</p> }
+      @if (v.correctedByNo) { <p class="pvou-band" data-cf-field="payment.correctedBy">{{ 'RECEIPT_CORRECTED_BY' | msgEn: { no: v.correctedByNo } }}</p> }
+
+      <p>{{ v.line | msgEn }} <strong data-cf-field="payment.supplier">{{ v.name }}</strong> @if (v.gstin) { · {{ 'PRINT_GSTIN' | msgEn }} {{ v.gstin }} } @if (v.phone) { · {{ v.phone }} }</p>
+      <p class="pvou-amount"><strong data-cf-field="payment.amount">₹ {{ v.amount }}</strong>
+        <span data-cf-field="payment.mode">{{ v.mode | msgEn }}@if (v.reference) { ({{ v.reference }})}@if (v.chequeDate) {, {{ 'PRINT_CHEQUE_DATED' | msgEn: { day: v.chequeDate } }}}</span></p>
+      <p data-cf-field="payment.words">{{ v.words }}</p>
+
+      @if (v.parts.length) {
+        <div class="pvou-bills" [class.pvou-bills--two]="v.parts.length > 6"><table class="pvou-table" data-cf-field="payment.parts">
+          <tbody>
+            @for (p of v.parts; track p.id) { <tr><th>{{ p.doc }}</th><td>{{ p.theirs }}</td><td class="num">{{ p.amount }}</td></tr> }
+          </tbody>
+        </table></div>
+      }
+      @if (v.note) { <p data-cf-field="payment.note">{{ 'RECEIPT_NOTE' | msgEn }}: {{ v.note }}</p> }
+      <!-- Never a signature alone on a second page. -->
+      <div class="pvou-end">
+        <p class="pvou-balance" data-cf-field="payment.balance">{{ 'SUPPLIER_AFTER' | msgEn: { balance: v.balance } }}</p>
+        <footer class="pvou-sign">
+          <span data-cf-field="payment.sign">@if (v.sign) { <strong>{{ v.sign | msgEn: { amount: v.amount } }}</strong><br /> }{{ 'PRINT_SUPPLIER_SIGNATURE' | msgEn }}</span>
+          <span>{{ 'PRINT_FOR' | msgEn: { name: v.seller.legalName || v.seller.name } }}<br />{{ v.no }} · {{ v.by }} · {{ v.at }}</span>
+        </footer>
+        @if (copy(); as c) { @if (c.n > 1) { <p class="pvou-printed" data-cf-field="payment.printedAt">{{ 'PRINT_PRINTED_AT' | msgEn: { at: c.at, by: c.by } }}</p> } }
+      </div>
+    </article>
+    <p class="pvou-hint" data-cf-field="payment.copies">{{ 'RECEIPT_TIMES_PRINTED' | msg: { n: payment()!.copies } }}</p>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

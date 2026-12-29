@@ -1,0 +1,29 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'SUPPLIER_DUE_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="search" [disabled]="loading()" (click)="registry.run('search')">
+      {{ 'BILLS_SEARCH' | msg }}<kbd class="cf-kbd">{{ keys.run[0] }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="pbills-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [initial]="initial()" [(value)]="filter" (exitEnd)="registry.run('search')" />
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="due.error">{{ text }}</cf-banner> }
+  <p class="pbills-sums" aria-live="polite">
+    @if (total(); as t) { <strong data-cf-field="due.total">{{ t }}</strong> }
+    @for (s of sums(); track s.when) { <span [attr.data-cf-field]="'due.' + s.when">{{ s.text }}</span> }
+  </p>
+  <section class="cf-panel pbills-grid" data-cf-part="due">
+    <cf-grid #grid label="SUPPLIER_DUE_TITLE" [def]="def()" mode="Detail" [rows]="rows()" [total]="answer()?.count ?? 0" [loading]="loading()" [(query)]="query"
+      (rowActivated)="open($event)" (exitStart)="filters.focusLast()" />
+    @if (rows().length) { <p class="pbills-hint">{{ enterHint() | msg }}</p> }
+    @if (!loading() && !rows().length && !error()) { <p class="pbills-hint" data-cf-field="due.none">{{ (show() === 'ADVANCE' ? 'SUPPLIER_ADVANCE_NONE' : 'SUPPLIER_DUE_NOTHING') | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />
