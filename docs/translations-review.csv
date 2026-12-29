@@ -1927,3 +1927,117 @@ SUPPLIER_EMPTY,purchases,No bills of this supplier yet.,इस सप्ला�
 SUPPLIER_OTHER,purchases,Another supplier,दूसरा सप्लायर,બીજો સપ્લાયર
 TAG_FROM_BILL,purchases,"From bill {{no}}, line {{line}}, {{supplier}}. Left to tag: {{left}} ({{weight}} g net). The cost comes from the bill.","बिल {{no}}, लाइन {{line}} से, {{supplier}}। टैग बाक़ी: {{left}} ({{weight}} g नेट)। लागत बिल से आती है।","બિલ {{no}}, લાઇન {{line}} માંથી, {{supplier}}. ટેગ બાકી: {{left}} ({{weight}} g નેટ). પડતર બિલમાંથી આવે છે."
 TAG_BILL_NOT_LOADED,purchases,The purchase bill could not be loaded. Check the connection and open it again from the bill.,ख़रीद बिल लोड नहीं हो सका। कनेक्शन जाँचें और बिल से फिर खोलें।,ખરીદી બિલ લોડ થઈ શક્યું નથી. કનેક્શન તપાસો અને બિલમાંથી ફરી ખોલો.
+SUPPLIER_PAYMENT_INVALID,purchases,This could not be saved. Open the supplier's account again and check it. Nothing was saved.,यह सेव नहीं हो सका। सप्लायर का खाता फिर से खोलकर जाँचें। कुछ सेव नहीं हुआ।,આ સેવ થઈ શક્યું નથી. સપ્લાયરનું ખાતું ફરી ખોલીને તપાસો. કંઈ સેવ થયું નથી.
+SUPPLIER_OPENING_EXISTS,purchases,This supplier already has an opening balance. Take that one back first.,इस सप्लायर का ओपनिंग बैलेंस पहले से है। पहले उसे वापस लें।,આ સપ્લાયરનું ઓપનિંગ બેલેન્સ પહેલેથી છે. પહેલાં તેને પાછું લો.
+SUPPLIER_INACTIVE,purchases,This supplier is not active. Make them an active supplier under Parties first. Nothing was saved.,यह सप्लायर चालू नहीं है। पहले पार्टी में इसे चालू सप्लायर बनाएँ। कुछ सेव नहीं हुआ।,આ સપ્લાયર ચાલુ નથી. પહેલાં પાર્ટીમાં તેને ચાલુ સપ્લાયર બનાવો. કંઈ સેવ થયું નથી.
+SUPPLIER_ALREADY_CORRECTED,purchases,This was already taken back. Nothing was saved.,यह पहले ही वापस लिया जा चुका है। कुछ सेव नहीं हुआ।,આ પહેલેથી પાછું લેવાઈ ગયું છે. કંઈ સેવ થયું નથી.
+SUPPLIER_MORE_THAN_OWED,purchases,The shop owes this supplier ₹{{owed}}. The other ₹{{extra}} would be an advance.,दुकान को इस सप्लायर का ₹{{owed}} देना है। बाकी के ₹{{extra}} एडवांस होंगे।,દુકાને આ સપ્લાયરને ₹{{owed}} આપવાના છે. વધારાના ₹{{extra}} એડવાન્સ ગણાશે.
+SUPPLIER_DUE_CHANGED,purchases,Someone was faster: on {{bill}} ₹{{due}} is left now. Look at the list again. Nothing was saved.,किसी ने पहले ही बदलाव कर दिया: {{bill}} पर अब ₹{{due}} बाकी है। लिस्ट फिर से देखें। कुछ सेव नहीं हुआ।,કોઈએ પહેલેથી ફેરફાર કર્યો છે: {{bill}} પર હવે ₹{{due}} બાકી છે. લિસ્ટ ફરી જુઓ. કંઈ સેવ થયું નથી.
+SUPPLIER_PARTS_TOO_MUCH,purchases,"The bills add up to ₹{{named}}, but only ₹{{amount}} is being paid.","बिलों का जोड़ ₹{{named}} है, पर पेमेंट सिर्फ़ ₹{{amount}} का है।","બિલનો સરવાળો ₹{{named}} છે, પણ પેમેન્ટ ફક્ત ₹{{amount}} નું છે."
+SUPPLIER_CASH_WARNING,purchases,"With this payment the supplier gets ₹{{total}} in cash today, all branches together. Above ₹{{limit}} a day the tax office may not accept the expense. Better pay by bank or cheque, or ask your CA.","इस पेमेंट से सप्लायर को आज सभी ब्रांच मिलाकर ₹{{total}} कैश मिलेगा। एक दिन में ₹{{limit}} से ज़्यादा हो तो टैक्स विभाग यह ख़र्च शायद न माने। बैंक या चेक से देना बेहतर है, या अपने CA से पूछें।","આ પેમેન્ટથી સપ્લાયરને આજે બધી બ્રાન્ચ મળીને ₹{{total}} કેશ મળશે. એક દિવસમાં ₹{{limit}} થી વધારે હોય તો ટેક્સ વિભાગ આ ખર્ચ કદાચ ન માને. બેંક કે ચેકથી આપવું સારું, અથવા તમારા CA ને પૂછો."
+SUPPLIER_CHEQUE_DATE,purchases,The date on the cheque must be between {{from}} and {{to}}.,चेक की तारीख {{from}} और {{to}} के बीच होनी चाहिए।,ચેકની તારીખ {{from}} અને {{to}} ની વચ્ચે હોવી જોઈએ.
+SUPPLIER_KEY_OTHER_BRANCH,purchases,This payment was already saved in another branch. Sign in there to see it.,यह पेमेंट दूसरी ब्रांच में पहले ही सेव हो चुका है। देखने के लिए वहाँ लॉग इन करें।,આ પેમેન્ટ બીજી બ્રાન્ચમાં પહેલેથી સેવ થયું છે. જોવા માટે ત્યાં લૉગ ઇન કરો.
+SUPPLIER_NOT_SETTLED,purchases,"The shop's account with this supplier is not settled, so they must stay an active supplier.","दुकान का इस सप्लायर से हिसाब बराबर नहीं है, इसलिए इसे चालू सप्लायर ही रहना होगा।","દુકાનનો આ સપ્લાયર સાથેનો હિસાબ સરખો થયો નથી, તેથી તેને ચાલુ સપ્લાયર જ રાખવો પડશે."
+SUPPLIER_KIND_OPENING,purchases,Opening balance,ओपनिंग बैलेंस,ઓપનિંગ બેલેન્સ
+CASH_SUPPLIERS_SINCE,cash,"Since the last closing, cash payments to suppliers: {{paid}}. Taken back: {{back}}. Money that was paid must be out of the drawer; money taken back must be in it again.",पिछले दिन बंद के बाद सप्लायर को कैश पेमेंट: {{paid}}। वापस लिए: {{back}}। दिया हुआ पैसा गल्ले से निकला होना चाहिए; वापस लिया हुआ पैसा फिर गल्ले में होना चाहिए।,છેલ્લા દિવસ બંધ પછી સપ્લાયરને કેશ પેમેન્ટ: {{paid}}. પાછાં લીધાં: {{back}}. આપેલા પૈસા ગલ્લામાંથી નીકળેલા હોવા જોઈએ; પાછા લીધેલા પૈસા ફરી ગલ્લામાં હોવા જોઈએ.
+CASH_SUPPLIERS_SO_FAR,cash,Cash payments to suppliers so far: {{paid}}. Taken back: {{back}}. Money that was paid must be out of the drawer; money taken back must be in it again.,अब तक सप्लायर को कैश पेमेंट: {{paid}}। वापस लिए: {{back}}। दिया हुआ पैसा गल्ले से निकला होना चाहिए; वापस लिया हुआ पैसा फिर गल्ले में होना चाहिए।,અત્યાર સુધી સપ્લાયરને કેશ પેમેન્ટ: {{paid}}. પાછાં લીધાં: {{back}}. આપેલા પૈસા ગલ્લામાંથી નીકળેલા હોવા જોઈએ; પાછા લીધેલા પૈસા ફરી ગલ્લામાં હોવા જોઈએ.
+CASH_TODAYS_SUPPLIERS_NOT_IN,cash,Cash payments to suppliers today: {{paid}}. Taken back: {{back}}. They are not in this closing. They are counted when today is closed.,आज सप्लायर को कैश पेमेंट: {{paid}}। वापस लिए: {{back}}। ये इस दिन बंद में नहीं हैं। ये आज का दिन बंद करते समय गिने जाएँगे।,આજે સપ્લાયરને કેશ પેમેન્ટ: {{paid}}. પાછાં લીધાં: {{back}}. તે આ દિવસ બંધમાં નથી. તે આજનો દિવસ બંધ કરતી વખતે ગણાશે.
+CASH_MINUS_SUPPLIERS,cash,− Paid to suppliers in cash,− सप्लायर को कैश में दिया,− સપ્લાયરને કેશમાં આપ્યા
+CASH_PLUS_SUPPLIERS,cash,+ Payments to suppliers taken back,+ सप्लायर के वापस लिए पेमेंट,+ સપ્લાયરનાં પાછાં લીધેલાં પેમેન્ટ
+CASH_SINCE_COUNT_SUPPLIERS,cash,Cash payments to suppliers since the count: {{suppliers}}.,गिनने के बाद सप्लायर को कैश पेमेंट: {{suppliers}}।,ગણ્યા પછી સપ્લાયરને કેશ પેમેન્ટ: {{suppliers}}.
+CASH_SUPPLIER_PAID,cash,Paid to a supplier,सप्लायर को दिया,સપ્લાયરને આપ્યા
+CASH_SUPPLIER_BACK,cash,Payment to a supplier taken back,सप्लायर का पेमेंट वापस लिया,સપ્લાયરનું પેમેન્ટ પાછું લીધું
+CASH_SUPPLIERS_TITLE,cash,Cash to suppliers,सप्लायर को कैश,સપ્લાયરને કેશ
+CASH_VOUCHER,cash,Voucher,वाउचर,વાઉચર
+CASH_SUPPLIERS_ELSEWHERE,cash,Suppliers are paid under Purchases now. Don't enter it here too.,सप्लायर को पेमेंट अब ख़रीद में होता है। उसे यहाँ भी न डालें।,સપ્લાયરને પેમેન્ટ હવે ખરીદીમાં થાય છે. તેને અહીં પણ ન નાખો.
+SUMMARY_SUPPLIER_CASH,evening summary,"Cash to a supplier: {{no}}, {{amount}}, by {{by}}{{more}}","सप्लायर को कैश: {{no}}, {{amount}}, {{by}} ने{{more}}","સપ્લાયરને કેશ: {{no}}, {{amount}}, {{by}} એ{{more}}"
+SUMMARY_SUPPLIER_CASH_TOTAL,evening summary,"Cash to suppliers: payments {{count}}, {{amount}}{{more}}","सप्लायर को कैश: पेमेंट {{count}}, {{amount}}{{more}}","સપ્લાયરને કેશ: પેમેન્ટ {{count}}, {{amount}}{{more}}"
+SUMMARY_PART_CASH_ABOVE,evening summary,"{{total}} to them that day, above {{limit}}","उन्हें उस दिन {{total}}, सीमा {{limit}} से ज़्यादा","તેમને તે દિવસે {{total}}, મર્યાદા {{limit}} થી વધારે"
+SUMMARY_PART_CASH_ABOVE_COUNT,evening summary,above {{limit}} a day: {{count}},एक दिन में {{limit}} से ज़्यादा: {{count}},એક દિવસમાં {{limit}} થી વધારે: {{count}}
+SUMMARY_SUPPLIER_CORRECTED,evening summary,"Payment to a supplier {{first}} taken back with {{no}}: {{list}}, by {{by}}","सप्लायर का पेमेंट {{first}} वापस लिया गया, {{no}} से: {{list}}, {{by}} ने","સપ્લાયરનું પેમેન્ટ {{first}} પાછું લેવાયું, {{no}} થી: {{list}}, {{by}} એ"
+SUMMARY_SUPPLIERS_PAID,evening summary,Paid to suppliers: {{list}},सप्लायर को दिए: {{list}},સપ્લાયરને આપ્યા: {{list}}
+SUMMARY_SUPPLIER_OPENINGS,evening summary,"Opening balances of suppliers entered: {{count}}. Owed to them {{owed}}, paid ahead {{advances}}","सप्लायर के डाले गए ओपनिंग बैलेंस: {{count}}। देना है {{owed}}, एडवांस दिया {{advances}}","સપ્લાયરનાં નાખેલાં ઓપનિંગ બેલેન્સ: {{count}}. આપવાના {{owed}}, એડવાન્સ આપેલા {{advances}}"
+SUMMARY_SUPPLIER_OPENING_CORRECTED,evening summary,"Opening balance of a supplier taken back: {{amount}}, by {{by}}","सप्लायर का ओपनिंग बैलेंस वापस लिया गया: {{amount}}, {{by}} ने","સપ્લાયરનું ઓપનિંગ બેલેન્સ પાછું લેવાયું: {{amount}}, {{by}} એ"
+SUMMARY_SUPPLIERS_SOON,evening summary,"To pay to suppliers within 7 days: bills {{count}}, {{amount}}","7 दिन में सप्लायर को देना है: बिल {{count}}, {{amount}}","7 દિવસમાં સપ્લાયરને આપવાના: બિલ {{count}}, {{amount}}"
+SUMMARY_SUPPLIERS_OVERDUE,evening summary,"Overdue to suppliers: bills {{count}}, {{amount}}","सप्लायर को देने की तारीख निकल गई: बिल {{count}}, {{amount}}","સપ્લાયરને આપવાની તારીખ વીતી ગઈ: બિલ {{count}}, {{amount}}"
+SUMMARY_CHEQUES_SOON,evening summary,"Cheques dated within 7 days: {{count}}, {{amount}}","अगले 7 दिन की तारीख वाले चेक: {{count}}, {{amount}}","આવતા 7 દિવસની તારીખવાળા ચેક: {{count}}, {{amount}}"
+SUPPLIER_PAY,purchases,Pay,पेमेंट करें,પેમેન્ટ કરો
+SUPPLIER_PAY_TITLE,purchases,Pay a supplier,सप्लायर को पेमेंट,સપ્લાયરને પેમેન્ટ
+SUPPLIER_PAY_SAVE,purchases,Save payment,पेमेंट सेव करें,પેમેન્ટ સેવ કરો
+SUPPLIER_PAY_NEXT,purchases,Next payment,अगला पेमेंट,આગળનું પેમેન્ટ
+SUPPLIER_DUE_FIRST,purchases,Due first,जो पहले देना है वह पहले,જે પહેલાં આપવાનું તે પહેલાં
+SUPPLIER_TICK_HINT,purchases,Tick with Space what you pay. The amount is then filled in.,जो चुकाना है उस पर Space से निशान लगाएँ। रकम अपने आप भर जाएगी।,જે ચૂકવવું હોય તેના પર Space થી નિશાન કરો. રકમ આપોઆપ ભરાઈ જશે.
+SUPPLIER_STILL_DUE,purchases,Still to pay (₹),देना बाकी (₹),આપવાના બાકી (₹)
+SUPPLIER_PAYS,purchases,This payment (₹),यह पेमेंट (₹),આ પેમેન્ટ (₹)
+SUPPLIER_CHEQUE_DAY,purchases,Date on the cheque,चेक की तारीख,ચેકની તારીખ
+SUPPLIER_NOTHING_OPEN,purchases,Nothing is owed to this supplier. What you pay now is an advance.,इस सप्लायर का कुछ देना बाकी नहीं है। अभी जो देंगे वह एडवांस होगा।,આ સપ્લાયરને કંઈ આપવાનું બાકી નથી. હમણાં જે આપશો તે એડવાન્સ ગણાશે.
+SUPPLIER_ALREADY_PAID,purchases,Nothing is left to pay on this bill.,इस बिल पर कुछ देना बाकी नहीं है।,આ બિલ પર કંઈ આપવાનું બાકી નથી.
+SUPPLIER_ON_ACCOUNT,purchases,Without a bill: ₹{{amount}}. It pays what is due first.,बिना बिल के: ₹{{amount}}। जो पहले देना है वह पहले चुकता होगा।,બિલ વગર: ₹{{amount}}. જે પહેલાં આપવાનું છે તે પહેલાં ચૂકતે થશે.
+SUPPLIER_ADVANCE_ASK,purchases,₹{{amount}} is more than the shop owes. It will be an advance to the supplier.,₹{{amount}} देने से ज़्यादा है। यह सप्लायर के पास एडवांस रहेगा।,₹{{amount}} આપવાના કરતાં વધારે છે. તે સપ્લાયર પાસે એડવાન્સ રહેશે.
+SUPPLIER_CASH_ASK,purchases,"With this payment they get ₹{{total}} in cash today, all branches together. Above ₹{{limit}} a day the tax office may not accept the expense. Better pay by bank or cheque, or ask your CA.","इस पेमेंट से उन्हें आज सभी ब्रांच मिलाकर ₹{{total}} कैश मिलेगा। एक दिन में ₹{{limit}} से ज़्यादा हो तो टैक्स विभाग यह ख़र्च शायद न माने। बैंक या चेक से देना बेहतर है, या अपने CA से पूछें।","આ પેમેન્ટથી તેમને આજે બધી બ્રાન્ચ મળીને ₹{{total}} કેશ મળશે. એક દિવસમાં ₹{{limit}} થી વધારે હોય તો ટેક્સ વિભાગ આ ખર્ચ કદાચ ન માને. બેંક કે ચેકથી આપવું સારું, અથવા તમારા CA ને પૂછો."
+SUPPLIER_PAY_ASK,purchases,Pay ₹{{amount}} by {{mode}} to {{supplier}}?,{{supplier}} को ₹{{amount}} {{mode}} से दें?,{{supplier}} ને ₹{{amount}} {{mode}} થી આપવા છે?
+SUPPLIER_CHEQUE_DATED,purchases,cheque dated {{day}},चेक की तारीख {{day}},ચેકની તારીખ {{day}}
+SUPPLIER_AFTER,purchases,After this: {{balance}},इसके बाद: {{balance}},આ પછી: {{balance}}
+SUPPLIER_PARTS_MORE,purchases,"The bills add up to ₹{{named}}, but only ₹{{amount}} is being paid.","बिलों का जोड़ ₹{{named}} है, पर पेमेंट सिर्फ़ ₹{{amount}} का है।","બિલનો સરવાળો ₹{{named}} છે, પણ પેમેન્ટ ફક્ત ₹{{amount}} નું છે."
+SUPPLIER_PAY_UNKNOWN_TITLE,purchases,No answer. The payment may be saved.,जवाब नहीं आया। पेमेंट शायद सेव हो चुका है।,જવાબ આવ્યો નહીં. પેમેન્ટ કદાચ સેવ થઈ ગયું છે.
+SUPPLIER_PAY_UNKNOWN,purchases,Try again: it is never saved twice. Don't enter another payment until you see the answer.,फिर से कोशिश करें: यह कभी दो बार सेव नहीं होता। जवाब दिखने तक दूसरा पेमेंट न डालें।,ફરી પ્રયત્ન કરો: આ ક્યારેય બે વાર સેવ થતું નથી. જવાબ દેખાય ત્યાં સુધી બીજું પેમેન્ટ ન નાખો.
+SUPPLIER_PAY_LEAVE_UNKNOWN,purchases,"The payment may already be saved. If you leave now, look at the supplier's account before you enter it again.",पेमेंट शायद सेव हो चुका है। अभी छोड़ें तो फिर से डालने से पहले सप्लायर का खाता देखें।,પેમેન્ટ કદાચ સેવ થઈ ગયું છે. હમણાં છોડો તો ફરી નાખતાં પહેલાં સપ્લાયરનું ખાતું જુઓ.
+SUPPLIER_PAYMENT_SAVED_NO,purchases,Saved as payment {{no}}. Find it in the supplier's account to print it.,पेमेंट {{no}} सेव हो गया। प्रिंट करने के लिए उसे सप्लायर के खाते में खोलें।,પેમેન્ટ {{no}} સેવ થયું. પ્રિન્ટ કરવા તેને સપ્લાયરના ખાતામાં ખોલો.
+SUPPLIER_PAYMENT_TITLE,purchases,Payment to a supplier,सप्लायर को किया पेमेंट,સપ્લાયરને કરેલું પેમેન્ટ
+SUPPLIER_PAYMENT_NO,purchases,Payment no.,पेमेंट नं.,પેમેન્ટ નં.
+SUPPLIER_PAYMENT_DIFFERENT,purchases,"An earlier payment was already saved, and it is not what you sent now. This is the saved one. Compare it with the money you gave.","इससे पहले का एक पेमेंट सेव हो चुका था, और वह वैसा नहीं है जैसा आपने अभी भेजा। यह सेव हुआ पेमेंट है। इसे अपने दिए हुए पैसों से मिलाएँ।","આની પહેલાંનું એક પેમેન્ટ સેવ થઈ ગયું હતું, અને તે તમે હમણાં મોકલ્યું તેવું નથી. આ સેવ થયેલું પેમેન્ટ છે. તેને તમે આપેલા પૈસા સાથે મેળવો."
+SUPPLIER_TAKE_BACK,purchases,Take back payment,पेमेंट वापस लें,પેમેન્ટ પાછું લો
+SUPPLIER_TAKE_BACK_HINT,purchases,"The whole payment is taken back with its own number, dated today, and the bills are open again. Then enter the right one. A cheque that bounced is taken back the same way.","पूरा पेमेंट अपने अलग नंबर से, आज की तारीख में वापस लिया जाता है, और बिल फिर बाकी हो जाते हैं। उसके बाद सही पेमेंट डालें। बाउंस हुआ चेक भी इसी तरह वापस लिया जाता है।","આખું પેમેન્ટ તેના અલગ નંબરથી, આજની તારીખમાં પાછું લેવાય છે, અને બિલ ફરી બાકી થાય છે. પછી સાચું પેમેન્ટ નાખો. બાઉન્સ થયેલો ચેક પણ આ જ રીતે પાછો લેવાય છે."
+PAYMENT_PRINT_USE_BUTTON,purchases,"To print this voucher, press Print on the page (Ctrl+P).",यह वाउचर प्रिंट करने के लिए पेज पर प्रिंट दबाएँ (Ctrl+P)।,આ વાઉચર પ્રિન્ટ કરવા પેજ પર પ્રિન્ટ દબાવો (Ctrl+P).
+SUPPLIER_EVEN,purchases,Nothing is owed.,कुछ देना बाकी नहीं।,કંઈ આપવાનું બાકી નથી.
+SUPPLIER_PAID_AHEAD,purchases,The shop has paid ₹{{amount}} ahead,दुकान ने ₹{{amount}} एडवांस दिया है,દુકાને ₹{{amount}} એડવાન્સ આપ્યા છે
+SUPPLIER_INACTIVE_NOTE,purchases,This supplier is not active. Make them an active supplier under Parties before you pay them.,यह सप्लायर चालू नहीं है। पेमेंट करने से पहले पार्टी में इसे चालू सप्लायर बनाएँ।,આ સપ્લાયર ચાલુ નથી. પેમેન્ટ કરતાં પહેલાં પાર્ટીમાં તેને ચાલુ સપ્લાયર બનાવો.
+SUPPLIER_NOT_ACTIVE,purchases,not active,चालू नहीं,ચાલુ નથી
+SUPPLIER_KIND_PAYMENT,purchases,Payment {{no}} · {{mode}},पेमेंट {{no}} · {{mode}},પેમેન્ટ {{no}} · {{mode}}
+SUPPLIER_TAKES_BACK,purchases,takes back: {{no}},वापस लेता है: {{no}},પાછું લે છે: {{no}}
+SUPPLIER_TAKEN_BACK,purchases,taken back,वापस लिया गया,પાછું લેવાયું
+SUPPLIER_TAKEN_BACK_BY,purchases,taken back by {{no}},{{no}} से वापस लिया गया,{{no}} થી પાછું લેવાયું
+SUPPLIER_STOOD_ON,purchases,as of {{day}},{{day}} को,{{day}} ના રોજ
+SUPPLIER_OPENING_SIDE,purchases,Before CaratFlow,CaratFlow से पहले,CaratFlow પહેલાં
+SUPPLIER_OPENING_OWE,purchases,the shop owed them,दुकान को देना था,દુકાને આપવાના હતા
+SUPPLIER_OPENING_ADVANCE,purchases,the shop had paid them ahead,दुकान ने एडवांस दिया था,દુકાને એડવાન્સ આપ્યા હતા
+SUPPLIER_OPENING_DAY,purchases,As of,किस दिन का,કયા દિવસનું
+SUPPLIER_OPENING_DAY_HINT,purchases,The day this balance stood at.,जिस दिन यह बैलेंस था।,જે દિવસે આ બેલેન્સ હતું.
+SUPPLIER_OPENING_WARNING,purchases,"Only what was owed before CaratFlow. Leave out every bill that is also entered here as a purchase bill, or it is owed twice.","सिर्फ़ वही जो CaratFlow से पहले देना था। जो बिल यहाँ ख़रीद बिल के रूप में भी डाला है उसे न जोड़ें, नहीं तो वह दो बार देना दिखेगा।","ફક્ત તે જ જે CaratFlow પહેલાં આપવાનું હતું. જે બિલ અહીં ખરીદી બિલ તરીકે પણ નાખ્યું છે તે ન ઉમેરો, નહીં તો તે બે વાર આપવાનું દેખાશે."
+SUPPLIER_OPENING_BACK_HINT,purchases,The opening balance is taken back with its opposite. Then enter the right one.,ओपनिंग बैलेंस अपनी उल्टी एंट्री से वापस लिया जाता है। उसके बाद सही बैलेंस डालें।,ઓપનિંગ બેલેન્સ તેની ઊલટી એન્ટ્રીથી પાછું લેવાય છે. પછી સાચું બેલેન્સ નાખો.
+SUPPLIER_PAYMENTS_TITLE,purchases,Payments to suppliers,सप्लायर को किए पेमेंट,સપ્લાયરને કરેલાં પેમેન્ટ
+SUPPLIER_PAYMENTS_DAYS,purchases,Payments of these days,इन दिनों के पेमेंट,આ દિવસોનાં પેમેન્ટ
+SUPPLIER_PAYMENTS_CHEQUES,purchases,Cheques dated today or later,आज या बाद की तारीख के चेक,આજની કે પછીની તારીખના ચેક
+SUPPLIER_PAYMENTS_HINT,purchases,Compare this list with the bank statement. Without days it shows the last 30.,इस लिस्ट को बैंक स्टेटमेंट से मिलाएँ। तारीख न दें तो पिछले 30 दिन दिखते हैं।,આ લિસ્ટને બેંક સ્ટેટમેન્ટ સાથે મેળવો. તારીખ ન આપો તો છેલ્લા 30 દિવસ દેખાય છે.
+SUPPLIER_CHEQUES_HINT,purchases,Keep enough money in the bank on these days. Cheques taken back are not shown.,इन तारीखों पर बैंक में काफ़ी पैसा रखें। वापस लिए चेक यहाँ नहीं दिखते।,આ તારીખોએ બેંકમાં પૂરતા પૈસા રાખો. પાછા લીધેલા ચેક અહીં દેખાતા નથી.
+SUPPLIER_PAYMENTS_NONE,purchases,No payment found.,कोई पेमेंट नहीं मिला।,કોઈ પેમેન્ટ મળ્યું નહીં.
+SUPPLIER_MODE_SUM,purchases,{{mode}}: {{count}} · ₹{{paid}},{{mode}}: {{count}} · ₹{{paid}},{{mode}}: {{count}} · ₹{{paid}}
+SUPPLIER_MODE_SUM_BACK,purchases,"{{mode}}: {{count}} · ₹{{paid}}, taken back ₹{{back}}","{{mode}}: {{count}} · ₹{{paid}}, वापस लिए ₹{{back}}","{{mode}}: {{count}} · ₹{{paid}}, પાછા લીધા ₹{{back}}"
+SUPPLIER_DUE_TITLE,purchases,What is due to suppliers,सप्लायर को क्या देना है,સપ્લાયરને શું આપવાનું છે
+SUPPLIER_DUE_BILL,purchases,Bills to pay,देने वाले बिल,ચૂકવવાનાં બિલ
+SUPPLIER_DUE_SUPPLIER,purchases,Suppliers to pay,जिन सप्लायर को देना है,જે સપ્લાયરને આપવાનું છે
+SUPPLIER_DUE_ADVANCE,purchases,Suppliers paid ahead,जिन सप्लायर को एडवांस दिया है,જે સપ્લાયરને એડવાન્સ આપ્યા છે
+SUPPLIER_DUE_WHEN,purchases,When,कब,ક્યારે
+SUPPLIER_DUE_OVERDUE,purchases,Overdue,तारीख निकल गई,તારીખ વીતી ગઈ
+SUPPLIER_DUE_SOON,purchases,Within 7 days,7 दिन में,7 દિવસમાં
+SUPPLIER_DUE_LATER,purchases,Later,बाद में,પછી
+SUPPLIER_DUE_NONE,purchases,No pay-by day,तारीख नहीं दी,તારીખ આપી નથી
+SUPPLIER_DUE_SINCE,purchases,"overdue, days: {{days}}",तारीख निकले दिन: {{days}},તારીખ વીત્યાના દિવસ: {{days}}
+SUPPLIER_DUE_TODAY,purchases,today,आज,આજે
+SUPPLIER_DUE_IN,purchases,days left: {{days}},बचे दिन: {{days}},બાકીના દિવસ: {{days}}
+SUPPLIER_ALL_BRANCHES,purchases,Bills of all branches,सभी ब्रांच के बिल,બધી બ્રાન્ચનાં બિલ
+SUPPLIER_DUE_SUM,purchases,{{when}}: {{count}} · ₹{{amount}},{{when}}: {{count}} · ₹{{amount}},{{when}}: {{count}} · ₹{{amount}}
+SUPPLIER_DUE_TOTAL,purchases,To pay: ₹{{amount}},देना है: ₹{{amount}},આપવાના: ₹{{amount}}
+SUPPLIER_ADVANCE_TOTAL,purchases,Paid ahead: ₹{{amount}},एडवांस दिया: ₹{{amount}},એડવાન્સ આપેલા: ₹{{amount}}
+SUPPLIER_DUE_ENTER_PAYS,purchases,Press Enter to pay this row.,इस लाइन का पेमेंट करने के लिए Enter दबाएँ।,આ લાઇનનું પેમેન્ટ કરવા Enter દબાવો.
+SUPPLIER_DUE_ENTER_OPENS,purchases,Press Enter to open the supplier's account.,सप्लायर का खाता खोलने के लिए Enter दबाएँ।,સપ્લાયરનું ખાતું ખોલવા Enter દબાવો.
+SUPPLIER_DUE_NOTHING,purchases,Nothing to pay here.,यहाँ कुछ देना नहीं है।,અહીં કંઈ આપવાનું નથી.
+SUPPLIER_ADVANCE_NONE,purchases,No supplier has been paid ahead.,किसी सप्लायर को एडवांस नहीं दिया है।,કોઈ સપ્લાયરને એડવાન્સ આપ્યા નથી.
+SUPPLIER_FIRST_DAY,purchases,First pay-by day,पहली देने की तारीख,પહેલી આપવાની તારીખ
+SUPPLIER_ADVANCE_LEFT,purchases,Paid ahead (₹),एडवांस दिया (₹),એડવાન્સ આપેલા (₹)
+SUPPLIER_LAST_PAID,purchases,Last paid,आख़िरी बार कब दिया,છેલ્લે ક્યારે આપ્યા
+MENU_SUPPLIER_DUE_HINT,menu,"Overdue, within 7 days and later","तारीख निकल गई, 7 दिन में और बाद में","તારીખ વીતી ગઈ, 7 દિવસમાં અને પછી"
+MENU_SUPPLIER_PAY_HINT,menu,"Cash, UPI, bank or cheque, with a voucher","कैश, UPI, बैंक या चेक, वाउचर के साथ","કેશ, UPI, બેંક કે ચેક, વાઉચર સાથે"
+MENU_SUPPLIER_PAYMENTS_HINT,menu,"To compare with the bank, and cheques to come","बैंक से मिलाने के लिए, और आने वाले चेक","બેંક સાથે મેળવવા, અને આવનારા ચેક"
+ACCOUNT_WE_OWE_THEM,udhaar/account,"As a supplier, the shop owes them ₹{{amount}}. This is not set off.",सप्लायर के तौर पर दुकान को उनका ₹{{amount}} देना है। यह इसमें से घटाया नहीं गया है।,સપ્લાયર તરીકે દુકાને તેમને ₹{{amount}} આપવાના છે. તે આમાંથી બાદ કર્યા નથી.
+ACCOUNT_WE_PAID_AHEAD,udhaar/account,"As a supplier, the shop has paid them ₹{{amount}} ahead. This is not added.",सप्लायर के तौर पर दुकान ने उन्हें ₹{{amount}} एडवांस दिया है। यह इसमें जोड़ा नहीं गया है।,સપ્લાયર તરીકે દુકાને તેમને ₹{{amount}} એડવાન્સ આપ્યા છે. તે આમાં ઉમેર્યા નથી.
