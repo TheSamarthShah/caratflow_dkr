@@ -9,6 +9,8 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// <item><see cref="Refunded"/>: refunds made on those days (<c>refunded_on</c>), whatever the bill's date;</item>
 /// <item><see cref="Receipts"/>: money from and to customers' accounts on those days (D24), its own table: a bill's payments
 /// are never in it;</item>
+/// <item><see cref="SupplierPayments"/>: money given to suppliers (D27). Only the day close's CASH uses it: the bills list's strip is
+/// what the bills and accounts of customers brought in, and it says so;</item>
 /// <item><see cref="Drawer"/>: received minus refunded, plus receipts in minus out, per mode.</item>
 /// </list>
 /// Each is its own query over payments or refunds, filtered by conditions on the bill only (<c>i</c>), so a bill paid in
@@ -58,6 +60,23 @@ public static class DrawerSums
         FROM ledger.receipt rc
         WHERE {where} AND {days}
         GROUP BY rc.mode
+        """;
+
+    /// <summary>The payments every sum starts from: this branch's (parameter <c>@cf_branch</c>).</summary>
+    public const string BranchSupplierPayments = "sp.branch_id = @cf_branch";
+
+    /// <summary>
+    /// Payments to suppliers (D27) per mode: <c>"Out"</c> paid, <c>"In"</c> taken back by a correction, <c>"Count"</c> rows. A correction
+    /// counts on the day it is MADE, as for receipts.
+    /// </summary>
+    /// <param name="where">Conditions on the payment <c>sp</c>; must include <see cref="BranchSupplierPayments"/>.</param>
+    /// <param name="days">The range on <c>sp.business_day</c> (or TRUE).</param>
+    public static string SupplierPayments(string where, string days) => $"""
+        SELECT sp.mode AS "Mode", COALESCE(sum(sp.amount) FILTER (WHERE sp.corrects_id IS NULL), 0) AS "Out",
+               COALESCE(sum(sp.amount) FILTER (WHERE sp.corrects_id IS NOT NULL), 0) AS "In", count(*)::int AS "Count"
+        FROM purchase.payment sp
+        WHERE {where} AND {days}
+        GROUP BY sp.mode
         """;
 
     /// <summary>In the drawer = received − refunded + receipts in − out, per mode. Stored two-decimal sums: nothing to round.</summary>

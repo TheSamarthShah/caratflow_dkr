@@ -108,9 +108,14 @@ public sealed class CashQueries(IClientDb db, IClientContext context, IUserAcces
             p_from = (DateOnly?)null, p_to = (DateOnly?)null,
         }, cancellationToken: ct));
         var since = new CashSinceCount(now.Bills - count.BillsSeen, now.Refunds - count.RefundsSeen, now.Entries - count.EntriesSeen,
-            now.Receipts - count.ReceiptsSeen);
-        return new CashCountResult(count, limit, Math.Abs(count.Difference) > limit, first?.Difference, entries, since, alreadySaved);
+            now.Receipts - count.ReceiptsSeen, now.Suppliers - count.SuppliersSeen);
+        var suppliers = (await SupplierCashAsync(count.FromDay, count.BusinessDay, conn, ct)).Where(s => s.AfterFirstCount).ToList();
+        foreach (var s in suppliers) (s.Id, s.PaymentNo) = (0, null); // a cashier reads this too: that and how much, never which
+        return new CashCountResult(count, limit, Math.Abs(count.Difference) > limit, first?.Difference, entries, suppliers, since, alreadySaved);
     }
+
+    private async Task<List<CashSupplierPayment>> SupplierCashAsync(DateOnly from, DateOnly day, NpgsqlConnection conn, CancellationToken ct) =>
+        (await conn.QueryAsync<CashSupplierPayment>(new CommandDefinition(CashSql.SupplierCash, new { cf_branch = context.BranchId, from, day }, cancellationToken: ct))).AsList();
 
     public async Task<CashCloseResult> CloseResultAsync(long id, bool already, CancellationToken ct)
     {
@@ -152,8 +157,11 @@ public sealed class CashQueries(IClientDb db, IClientContext context, IUserAcces
                    (SELECT count(*)::int FROM ledger.receipt rc WHERE rc.branch_id = @Branch AND rc.receipt_date = @today AND rc.mode = 'CASH')
             """, new { Branch = context.BranchId, today }, cancellationToken: ct));
 
+        var suppliers = await conn.QuerySingleAsync<CashSupplierCounts>(new CommandDefinition(
+            CashSql.SupplierCashSince, new { cf_branch = context.BranchId, from, day, prev = last?.Id }, cancellationToken: ct));
+
         return new CashDayState(day, today, closable, from, last is null ? null : new CashClosedBy { Day = last.Day, By = last.By, At = last.At }, closed,
-            OpeningAllowed: last is null, counts, latest is { } id ? await CountResultAsync(id, conn, ct) : null, todaysBills, todaysReceipts);
+            OpeningAllowed: last is null, counts, latest is { } id ? await CountResultAsync(id, conn, ct) : null, todaysBills, todaysReceipts, suppliers);
     }
 
     /// <summary>Entries of a range (blank: today). Without <c>cash.view</c> only today and yesterday.</summary>
@@ -190,7 +198,8 @@ public sealed class CashQueries(IClientDb db, IClientContext context, IUserAcces
                 new { id }, cancellationToken: ct))
             : null;
         var entries = await MovementsAsync("m.business_day BETWEEN @From AND @day", new { From = row.FromDay, day }, conn, null, ct);
-        return new CashDayReport(row, counts, closing, entries, await LimitAsync(conn, null, ct));
+        var suppliers = await SupplierCashAsync(row.FromDay, day, conn, ct);
+        return new CashDayReport(row, counts, closing, entries, suppliers, await LimitAsync(conn, null, ct));
     }
 
     private static (DateOnly From, DateOnly To) Range(DateOnly? from, DateOnly? to, DateOnly today)

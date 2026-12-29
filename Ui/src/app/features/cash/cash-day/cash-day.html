@@ -51,6 +51,8 @@
               <tr><th>{{ 'CASH_MINUS_REFUNDS' | msgEn }}</th><td class="num">{{ k.refundsCash }}</td></tr>
               @if (k.receiptsIn) { <tr data-cf-field="day.receiptsIn"><th>{{ 'CASH_PLUS_RECEIPTS' | msgEn }}</th><td class="num">{{ k.receiptsIn }}</td></tr> }
               @if (k.receiptsOut) { <tr data-cf-field="day.receiptsOut"><th>{{ 'CASH_MINUS_RECEIPTS' | msgEn }}</th><td class="num">{{ k.receiptsOut }}</td></tr> }
+              @if (k.suppliersOut) { <tr data-cf-field="day.suppliersOut"><th>{{ 'CASH_MINUS_SUPPLIERS' | msgEn }}</th><td class="num">{{ k.suppliersOut }}</td></tr> }
+              @if (k.suppliersIn) { <tr data-cf-field="day.suppliersIn"><th>{{ 'CASH_PLUS_SUPPLIERS' | msgEn }}</th><td class="num">{{ k.suppliersIn }}</td></tr> }
               <tr><th>{{ 'CASH_PLUS_IN' | msgEn }}</th><td class="num">{{ k.otherIn }}</td></tr>
               <tr><th>{{ 'CASH_MINUS_OUT' | msgEn }}</th><td class="num">{{ k.otherOut }}</td></tr>
               <tr><th>{{ 'CASH_EXPECTED' | msgEn }}</th><td class="num">{{ k.expected }}</td></tr>
@@ -74,6 +76,19 @@
           }
         </tbody>
       </table>
+
+      @if (v.suppliers.length) {
+        <h2>{{ 'CASH_SUPPLIERS_TITLE' | msgEn }} ({{ v.suppliers.length }})</h2>
+        <table class="cday-table cday-entries" data-cf-field="day.suppliers">
+          <thead><tr><th>{{ 'CASH_TIME' | msgEn }}</th><th>{{ 'CASH_VOUCHER' | msgEn }}</th><th>{{ 'CASH_AMOUNT' | msgEn }}</th><th>{{ 'CASH_BY' | msgEn }}</th>
+            <th>{{ 'CASH_MARKS' | msgEn }}</th></tr></thead>
+          <tbody>
+            @for (p of v.suppliers; track p.id) {
+              <tr><td>{{ p.time }}</td><td>{{ p.paymentNo }}</td><td class="num">{{ p.amountText }}</td><td>{{ p.createdBy }}</td><td>{{ p.marks }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
 
       <p class="cday-sign">{{ 'CASH_SIGN_COUNTED' | msgEn }} ____________________ &nbsp; {{ 'CASH_SIGN_CHECKED' | msgEn }} ____________________</p>
     </article>

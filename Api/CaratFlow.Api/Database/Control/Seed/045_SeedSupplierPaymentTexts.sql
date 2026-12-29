@@ -20,6 +20,22 @@ VALUES
     ('SUPPLIER_NOT_SETTLED', 'SERVER', 'ERROR', 'INLINE', 'The shop''s account with this supplier is not settled, so they must stay an active supplier.'),
     ('SUPPLIER_KIND_OPENING', 'BOTH', 'INFO', 'INLINE', 'Opening balance');
 
+-- ---- day close (D21) -------------------------------------------------------------------------------------------------------
+INSERT INTO tmp_supplier_texts (code, scope, severity, display_type, caption)
+SELECT code, 'CLIENT', 'INFO', 'INLINE', caption FROM (VALUES
+    ('CASH_SUPPLIERS_SINCE',         'Since the last closing, cash payments to suppliers: {{paid}}. Taken back: {{back}}. Money that was paid must be out of the drawer; money taken back must be in it again.'),
+    ('CASH_SUPPLIERS_SO_FAR',        'Cash payments to suppliers so far: {{paid}}. Taken back: {{back}}. Money that was paid must be out of the drawer; money taken back must be in it again.'),
+    ('CASH_TODAYS_SUPPLIERS_NOT_IN', 'Cash payments to suppliers today: {{paid}}. Taken back: {{back}}. They are not in this closing. They are counted when today is closed.'),
+    ('CASH_MINUS_SUPPLIERS',         '− Paid to suppliers in cash'),
+    ('CASH_PLUS_SUPPLIERS',          '+ Payments to suppliers taken back'),
+    ('CASH_SINCE_COUNT_SUPPLIERS',   'Cash payments to suppliers since the count: {{suppliers}}.'),
+    ('CASH_SUPPLIER_PAID',           'Paid to a supplier'),
+    ('CASH_SUPPLIER_BACK',           'Payment to a supplier taken back'),
+    ('CASH_SUPPLIERS_TITLE',         'Cash to suppliers'),
+    ('CASH_VOUCHER',                 'Voucher'),
+    ('CASH_SUPPLIERS_ELSEWHERE',     'Suppliers are paid under Purchases now. Don''t enter it here too.')
+) AS t(code, caption);
+
 INSERT INTO core.app_messages (code, module, scope, severity, display_type)
 SELECT code, 'PURCHASE', scope, severity, display_type FROM tmp_supplier_texts
 ON CONFLICT (code) DO NOTHING;

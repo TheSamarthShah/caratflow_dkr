@@ -70,6 +70,9 @@ export interface CashCount {
   /** Cash received on customers' accounts, and cash paid back or taken back by a correction (D24). */
   receiptsIn: number;
   receiptsOut: number;
+  /** Cash paid to suppliers, and such payments taken back (D27). */
+  suppliersOut: number;
+  suppliersIn: number;
   expected: number;
   difference: number;
   cardTotal: number;
@@ -82,7 +85,13 @@ export interface CashCount {
   createdBy: string;
 }
 
-export interface CashSinceCount { bills: number; refunds: number; entries: number; receipts: number }
+export interface CashSinceCount { bills: number; refunds: number; entries: number; receipts: number; suppliers: number }
+
+/** C# CashSupplierPayment: cash to a supplier, never whose. The number is only in the day report. */
+export interface CashSupplierPayment { id: number; day: string; paymentNo: string | null; amount: number; createdAt: string; createdBy: string; afterFirstCount: boolean }
+
+/** C# CashSupplierCounts: how many, said before the count, which stays blind: never how much. */
+export interface CashSupplierCounts { paid: number; takenBack: number; paidToday: number; takenBackToday: number }
 
 /** C# CashCountResult. */
 export interface CashCountResult {
@@ -91,6 +100,7 @@ export interface CashCountResult {
   reasonNeeded: boolean;
   firstDifference: number | null;
   entriesAfterFirstCount: CashEntry[];
+  suppliersAfterFirstCount: CashSupplierPayment[];
   sinceCount: CashSinceCount;
   alreadySaved: boolean;
 }
@@ -123,6 +133,7 @@ export interface CashDayState {
   latestCount: CashCountResult | null;
   todaysCashBills: number;
   todaysCashReceipts: number;
+  suppliers: CashSupplierCounts;
 }
 
 export interface CashDayRow {
@@ -145,7 +156,7 @@ export interface CashDayRow {
   closedAt: string | null;
 }
 
-export interface CashDayReport { row: CashDayRow; counts: CashCount[]; closing: CashClosing | null; entries: CashEntry[]; limit: number }
+export interface CashDayReport { row: CashDayRow; counts: CashCount[]; closing: CashClosing | null; entries: CashEntry[]; suppliers: CashSupplierPayment[]; limit: number }
 
 export interface CashEntryRequest {
   entryKey: string;

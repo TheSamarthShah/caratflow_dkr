@@ -33,6 +33,12 @@
         @if (s.todaysCashReceipts > 0) {
           <cf-banner kind="info" data-cf-field="cash.todaysReceipts">{{ 'CASH_TODAYS_RECEIPTS_NOT_IN' | msg: { count: s.todaysCashReceipts } }}</cf-banner>
         }
+        @if (s.suppliers.paid + s.suppliers.takenBack > 0) {
+          <cf-banner kind="info" data-cf-field="cash.suppliers">{{ (s.lastClosing ? 'CASH_SUPPLIERS_SINCE' : 'CASH_SUPPLIERS_SO_FAR') | msg: { paid: s.suppliers.paid, back: s.suppliers.takenBack } }}</cf-banner>
+        }
+        @if (s.suppliers.paidToday + s.suppliers.takenBackToday > 0) {
+          <cf-banner kind="info" data-cf-field="cash.todaysSuppliers">{{ 'CASH_TODAYS_SUPPLIERS_NOT_IN' | msg: { paid: s.suppliers.paidToday, back: s.suppliers.takenBackToday } }}</cf-banner>
+        }
         @if (isToday()) {
           <p class="cclose-hint" data-cf-field="cash.todayNote">{{ 'CASH_TODAY_NOTE_ALL' | msg }}</p>
         }
@@ -66,6 +72,8 @@
                 <tr><th>{{ 'CASH_MINUS_REFUNDS' | msg }}</th><td>{{ b.refundsCash }}</td></tr>
                 @if (b.receiptsIn) { <tr data-cf-field="cash.receiptsIn"><th>{{ 'CASH_PLUS_RECEIPTS' | msg }}</th><td>{{ b.receiptsIn }}</td></tr> }
                 @if (b.receiptsOut) { <tr data-cf-field="cash.receiptsOut"><th>{{ 'CASH_MINUS_RECEIPTS' | msg }}</th><td>{{ b.receiptsOut }}</td></tr> }
+                @if (b.suppliersOut) { <tr data-cf-field="cash.suppliersOut"><th>{{ 'CASH_MINUS_SUPPLIERS' | msg }}</th><td>{{ b.suppliersOut }}</td></tr> }
+                @if (b.suppliersIn) { <tr data-cf-field="cash.suppliersIn"><th>{{ 'CASH_PLUS_SUPPLIERS' | msg }}</th><td>{{ b.suppliersIn }}</td></tr> }
                 <tr><th>{{ 'CASH_PLUS_IN' | msg }}</th><td>{{ b.otherIn }}</td></tr>
                 <tr><th>{{ 'CASH_MINUS_OUT' | msg }}</th><td>{{ b.otherOut }}</td></tr>
                 <tr class="cclose-total" data-cf-field="cash.expected"><th>{{ 'CASH_EXPECTED' | msg }}</th><td>{{ b.expected }}</td></tr>

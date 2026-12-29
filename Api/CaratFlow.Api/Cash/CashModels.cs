@@ -77,8 +77,31 @@ public sealed class CashMovementDto
 /// <summary>The answer to an entry: the row, and whether its day was already closed (then the next closing counts it).</summary>
 public sealed record CashMovementResponse(CashMovementDto Entry, bool DayClosed, bool AlreadySaved);
 
-/// <summary>What came after a count: bills with cash, cash refunds, entries and cash receipts (D24) the count's snapshot did not see.</summary>
-public sealed record CashSinceCount(int Bills, int Refunds, int Entries, int Receipts);
+/// <summary>What came after a count: bills with cash, cash refunds, entries, cash receipts (D24) and cash payments to
+/// suppliers (D27) the count's snapshot did not see.</summary>
+public sealed record CashSinceCount(int Bills, int Refunds, int Entries, int Receipts, int Suppliers);
+
+/// <summary>
+/// Cash to a supplier on the closing's screens (D27). Never whose: a cashier closes the day and may not see purchases.
+/// </summary>
+public sealed class CashSupplierPayment
+{
+    public long Id { get; set; }
+    public DateOnly Day { get; set; }
+    /// <summary>Only in the day report (<c>cash.view</c>); null in the answer to a count.</summary>
+    public string? PaymentNo { get; set; }
+    /// <summary>Below 0: it left the drawer. Above 0: a payment taken back.</summary>
+    public decimal Amount { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public string CreatedBy { get; set; } = "";
+    public bool AfterFirstCount { get; set; }
+}
+
+/// <summary>
+/// Said BEFORE the count, so that whoever counts does not look for that money: how many cash payments to suppliers were made since the
+/// last closing and how many were taken back; and today's, when yesterday is being closed. Never an amount (D21).
+/// </summary>
+public sealed record CashSupplierCounts(int Paid, int TakenBack, int PaidToday, int TakenBackToday);
 
 /// <summary>
 /// One count with what was expected at that moment. Only ever in the answer to that count, to a later reading of the day by
@@ -108,6 +131,9 @@ public sealed class CashCountDto
     public decimal ReceiptsIn { get; set; }
     /// <summary>Cash credit paid back, and cash receipts taken back by a correction.</summary>
     public decimal ReceiptsOut { get; set; }
+    /// <summary>Cash paid to suppliers (D27), and such payments taken back.</summary>
+    public decimal SuppliersOut { get; set; }
+    public decimal SuppliersIn { get; set; }
     public decimal OtherIn { get; set; }
     public decimal OtherOut { get; set; }
     public decimal Expected { get; set; }
@@ -122,6 +148,7 @@ public sealed class CashCountDto
     public int RefundsSeen { get; set; }
     public int EntriesSeen { get; set; }
     public int ReceiptsSeen { get; set; }
+    public int SuppliersSeen { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string CreatedBy { get; set; } = "";
 }
@@ -140,11 +167,11 @@ public sealed class CashClosingDto
 
 /// <summary>
 /// A count with what goes with it on the screen: the limit, whether a reason is needed, the first count's difference when
-/// this is not the first, entries made after the first count, and what came after this count.
+/// this is not the first, entries and cash payments to suppliers made after the first count, and what came after this count.
 /// </summary>
 public sealed record CashCountResult(
     CashCountDto Count, decimal Limit, bool ReasonNeeded, decimal? FirstDifference,
-    IReadOnlyList<CashMovementDto> EntriesAfterFirstCount, CashSinceCount SinceCount, bool AlreadySaved);
+    IReadOnlyList<CashMovementDto> EntriesAfterFirstCount, IReadOnlyList<CashSupplierPayment> SuppliersAfterFirstCount, CashSinceCount SinceCount, bool AlreadySaved);
 
 public sealed record CashCloseResult(CashClosingDto Closing, CashCountResult Count, bool AlreadyClosed);
 
@@ -164,9 +191,11 @@ public sealed class CashClosedBy
 /// <param name="FromDay">The first day this closing covers (a range of several days says so before counting).</param>
 /// <param name="TodaysCashBills">When closing yesterday: today's bills with cash, which are NOT part of it.</param>
 /// <param name="TodaysCashReceipts">The same for today's cash receipts.</param>
+/// <param name="Suppliers">Cash payments to suppliers since the last closing: how many, never how much.</param>
 public sealed record CashDayState(
     DateOnly Day, DateOnly Today, IReadOnlyList<DateOnly> ClosableDays, DateOnly FromDay, CashClosedBy? LastClosing,
-    CashClosedBy? Closed, bool OpeningAllowed, int Counts, CashCountResult? LatestCount, int TodaysCashBills, int TodaysCashReceipts);
+    CashClosedBy? Closed, bool OpeningAllowed, int Counts, CashCountResult? LatestCount, int TodaysCashBills, int TodaysCashReceipts,
+    CashSupplierCounts Suppliers);
 
 public sealed class CashDayRow
 {
@@ -181,6 +210,7 @@ public sealed class CashDayRow
     public decimal Late { get; set; }
     public decimal? CardDiff { get; set; }
     public decimal? UpiDiff { get; set; }
+    /// <summary>Cash payments to suppliers are in it too.</summary>
     public int EntriesAfterFirstCount { get; set; }
     public long? ClosingId { get; set; }
     public string? Reason { get; set; }
@@ -192,4 +222,5 @@ public sealed class CashDayRow
 
 /// <summary>Everything about one day for the screen and the print (<c>cash.view</c>).</summary>
 public sealed record CashDayReport(
-    CashDayRow Row, IReadOnlyList<CashCountDto> Counts, CashClosingDto? Closing, IReadOnlyList<CashMovementDto> Entries, decimal Limit);
+    CashDayRow Row, IReadOnlyList<CashCountDto> Counts, CashClosingDto? Closing, IReadOnlyList<CashMovementDto> Entries,
+    IReadOnlyList<CashSupplierPayment> Suppliers, decimal Limit);

@@ -57,7 +57,8 @@ export class CashDayView {
         no: k.countNo, by: k.createdBy, at: istTime(k.createdAt), notes: NOTES.map((n) => (k as unknown as Record<string, number>)[`notes${n}`]),
         coins: money(k.coins), counted: money(k.counted), opening: money(k.opening), late: signed(k.late), billsCash: money(k.billsCash),
         refundsCash: money(k.refundsCash), otherIn: money(k.otherIn), otherOut: money(k.otherOut),
-        receiptsIn: k.receiptsIn ? money(k.receiptsIn) : null, receiptsOut: k.receiptsOut ? money(k.receiptsOut) : null, expected: money(k.expected),
+        receiptsIn: k.receiptsIn ? money(k.receiptsIn) : null, receiptsOut: k.receiptsOut ? money(k.receiptsOut) : null,
+        suppliersOut: k.suppliersOut ? money(k.suppliersOut) : null, suppliersIn: k.suppliersIn ? money(k.suppliersIn) : null, expected: money(k.expected),
         difference: signed(k.difference), used: r.closing?.countId === k.id,
         card: `${money(k.cardTotal)} / ${k.cardSlip == null ? '–' : money(k.cardSlip)}`, upi: `${money(k.upiTotal)} / ${k.upiSlip == null ? '–' : money(k.upiSlip)}`,
         bank: money(k.bankTotal), cheque: money(k.chequeTotal),
@@ -67,6 +68,13 @@ export class CashDayView {
         stays: money(r.closing.carriedForward),
       },
       entries: r.entries.map((e) => ({ ...e, time: istTime(e.createdAt), amountText: `${e.direction === 'IN' ? '+' : '−'}${money(e.amount)}`, marks: this.marks(e) })),
+      suppliers: r.suppliers.map((p) => ({
+        ...p, time: istTime(p.createdAt), amountText: `${p.amount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}`,
+        marks: [
+          p.amount > 0 ? this.messages.resolveEnglish('CASH_SUPPLIER_BACK') : null,
+          p.afterFirstCount ? this.messages.resolveEnglish('CASH_MARK_AFTER_FIRST_COUNT') : null,
+        ].filter(Boolean).join(' · '),
+      })),
     };
   });
 

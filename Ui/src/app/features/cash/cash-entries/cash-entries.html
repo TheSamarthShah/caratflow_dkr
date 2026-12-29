@@ -19,6 +19,7 @@
         <cf-form #form [entity]="entity()" [layout]="layout" mode="Add" [(value)]="value" [messages]="formMessages()"
           (exitEnd)="registry.run('save')" />
       }
+      @if (!correcting()) { <p class="centries-hint" data-cf-field="entries.suppliersHint">{{ 'CASH_SUPPLIERS_ELSEWHERE' | msg }}</p> }
       <div class="centries-keys">
         <button type="button" class="cf-btn cf-btn--primary" data-cf-action="save" [disabled]="busy()" (click)="registry.run('save')">
           {{ 'CASH_SAVE_ENTRY' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
