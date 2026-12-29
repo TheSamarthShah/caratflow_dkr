@@ -11,13 +11,14 @@ namespace CaratFlow.Api.Summary;
 /// <param name="Late">What is dated an earlier day but was in no summary yet. Null: nothing.</param>
 public sealed record SummaryContent(
     decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late,
-    SummaryOldGoldOpen? OldGoldOpen = null, SummaryPurchasesOpen? PurchasesOpen = null)
+    SummaryOldGoldOpen? OldGoldOpen = null, SummaryPurchasesOpen? PurchasesOpen = null,
+    SummarySuppliersOpen? SuppliersOpen = null)
 {
     /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
     /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.
     /// 3: the old gold book (D22), null in rows before it. 4: old gold sent out, melted, sold or used.
-    /// 5: purchases (D27).</remarks>
-    public const short Version = 5;
+    /// 5: purchases (D27). 6: payments to suppliers and what is due to them (D27, step 2).</remarks>
+    public const short Version = 6;
 }
 
 /// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
@@ -65,7 +66,28 @@ public sealed record SummaryBlock(
     // From version 4 (D22, step 2).
     IReadOnlyList<SummaryGoldMove>? GoldMoves = null,
     // From version 5 (D27).
-    SummaryPurchases? Purchases = null);
+    SummaryPurchases? Purchases = null,
+    // From version 6 (D27, step 2).
+    SummarySuppliers? Suppliers = null);
+
+/// <summary>Money to and from suppliers. Never a supplier's name: the voucher's number leads to it.</summary>
+/// <param name="Paid">Payments per mode, also one taken back later: it was given.</param>
+/// <param name="Cash">Every CASH payment, because cash is what leaves no trace at a bank.</param>
+/// <param name="CashLimit">The day limit the warning used then (section 36(4)); it may change one day, this row does not.</param>
+/// <param name="Corrected">Every payment taken back, whatever its mode.</param>
+/// <param name="Owed">Opening balances entered: what the shop owed before.</param>
+/// <param name="Advances">Opening balances entered: what it had paid ahead.</param>
+public sealed record SummarySuppliers(
+    IReadOnlyList<ModeTotal> Paid, IReadOnlyList<SummarySupplierCash> Cash, decimal CashLimit, IReadOnlyList<SummaryReceipt> Corrected,
+    int Openings, decimal Owed, decimal Advances, IReadOnlyList<SummaryOpening> OpeningsCorrected);
+
+/// <param name="DayTotal">Cash to the same supplier that day in all branches, by then. Above the limit: said on the line.</param>
+public sealed record SummarySupplierCash(long Id, string No, decimal Amount, decimal DayTotal, string? By);
+
+/// <summary>What this branch must pay, at the moment of writing (D27).</summary>
+/// <param name="Cheques">Cheques given and not taken back that are dated on the day or in the seven days after it.</param>
+/// <param name="Soon">Debts to pay by the day itself or in the seven days after it.</param>
+public sealed record SummarySuppliersOpen(int Cheques, decimal ChequeAmount, int Overdue, decimal OverdueAmount, int Soon, decimal SoonAmount);
 
 /// <summary>Suppliers' bills entered. Never a supplier's name or a typed reason: the link leads to them.</summary>
 /// <param name="Bills">Without those cancelled in this same block.</param>

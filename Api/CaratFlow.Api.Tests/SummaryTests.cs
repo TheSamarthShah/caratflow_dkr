@@ -279,6 +279,74 @@ public sealed class SummaryTests(PostgresFixture db) : InvoiceTestBase(db), IAsy
         Assert.Empty(Lines(page, "SUMMARY_PURCHASES"));
     }
 
+    /// <summary>
+    /// Suppliers (D27, step 2): each cash payment and each one taken back is a line of the page. In the message ten cash payments are ONE
+    /// line, so a missing piece still gets there. A payment after the summary is late in the next one, and nothing is told twice.
+    /// </summary>
+    [Fact]
+    public async Task Payments_to_suppliers_are_told_once_and_never_push_a_missing_piece_out_of_the_message()
+    {
+        await SendOnAsync();
+        await RunAsync(); // the branch starts today
+        var manager = await ManagerAsync();
+        long supplier;
+        await using (var conn = Db.OpenClient(Client))
+            supplier = await conn.ExecuteScalarAsync<long>("INSERT INTO core.parties (party_code, name, is_supplier) VALUES (@Code, 'Secret Wholesale', TRUE) RETURNING id",
+                new { Code = $"SR{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}" });
+        await DataAsync(await _shop.SendJsonAsync($"/api/purchases/accounts/{supplier}/opening",
+            new { saveKey = Guid.NewGuid(), weOwe = true, amount = 200000m, stoodOn = "2027-05-31", payBy = "2027-06-12" }, await OwnerAsync()));
+        async Task<JsonNode> PayAsync(decimal amount, string mode, decimal? dayTotal = null, string? cheque = null) => (await DataAsync(await _shop.SendJsonAsync("/api/purchases/payments",
+            new { saveKey = Guid.NewGuid(), supplierId = supplier, mode, amount, reference = mode == "CASH" ? null : "SECRET-REF", chequeDate = cheque, cashDayTotal = dayTotal }, manager)))["payment"]!;
+        Task<JsonNode> TakeBackAsync(JsonNode p) => CorrectedAsync($"/api/purchases/payments/{Id(p)}/correct");
+        async Task<JsonNode> CorrectedAsync(string url) => await DataAsync(await _shop.SendJsonAsync(url, new { saveKey = Guid.NewGuid(), note = "Secret Wholesale never came" }, manager));
+
+        var cash = new List<JsonNode>();
+        for (var i = 1; i <= 10; i++) cash.Add(await PayAsync(1500m, "CASH", i * 1500m)); // above ₹10,000 from the seventh on
+        await PayAsync(30000m, "CHEQUE", cheque: "2027-06-17");
+        await PayAsync(20000m, "CHEQUE", cheque: "2027-06-18"); // the eighth day: not yet
+        await TakeBackAsync(await PayAsync(5000m, "UPI"));
+        var missing = await NewTagAsync(7.5m);
+        await NewTagAsync(1m);
+        await CountStockAsync(missing);
+        At(10, 22, 30);
+        await RunAsync();
+
+        var page = await PageAsync(June(10));
+        var told = Lines(page, "SUMMARY_SUPPLIER_CASH", "ATTENTION");
+        Assert.Equal(cash.Select(Id), told.Select(l => (long)l["link"]!["id"]!));
+        Assert.Equal(4, told.Count(l => l["list"]!.AsArray().Count == 1));
+        Assert.Equal((Money(10500m), Money(10000m)), (Part(told[6], "SUMMARY_PART_CASH_ABOVE", "total"), Part(told[6], "SUMMARY_PART_CASH_ABOVE", "limit")));
+        Assert.Equal(Money(5000m), Part(Line(page, "SUMMARY_SUPPLIER_CORRECTED"), "SUMMARY_PART_UPI", "amount"));
+        var paid = Line(page, "SUMMARY_SUPPLIERS_PAID");
+        Assert.Equal((Money(15000m), Money(50000m), Money(5000m)),
+            (Part(paid, "SUMMARY_PART_CASH", "amount"), Part(paid, "SUMMARY_PART_CHEQUE", "amount"), Part(paid, "SUMMARY_PART_UPI", "amount")));
+        Assert.Equal((1, Money(30000m)), ((int)Line(page, "SUMMARY_CHEQUES_SOON")["params"]!["count"]!, (string)Line(page, "SUMMARY_CHEQUES_SOON")["params"]!["amount"]!));
+        Assert.Equal(Money(135000m), (string)Line(page, "SUMMARY_SUPPLIERS_SOON")["params"]!["amount"]!);
+        Assert.Equal(Money(200000m), (string)Line(page, "SUMMARY_SUPPLIER_OPENINGS")["params"]!["owed"]!);
+        Assert.Single(Lines(page, "SUMMARY_NOT_CLOSED")); // cash went out, so there is something to close
+        await using (var conn = Db.OpenClient(Client))
+        {
+            var stored = await conn.ExecuteScalarAsync<string>("SELECT content::text FROM summary.day_summary WHERE branch_id = @_branch AND business_day = '2027-06-10'", new { _branch });
+            Assert.DoesNotContain("Secret", stored);
+            Assert.DoesNotContain("SECRET", stored);
+        }
+
+        var message = Assert.Single(_sender.Sent).Body.Split('\n');
+        Assert.Contains("missing", message[2], StringComparison.OrdinalIgnoreCase); // after the head and the open drawer
+        Assert.Equal($"Cash to suppliers: payments 10, {Money(15000m)} (above {Money(10000m)} a day: 4)", message[3]);
+        Assert.StartsWith("Payment to a supplier ", message[4]);
+        Assert.DoesNotContain(message, l => l.StartsWith("Cash to a supplier", StringComparison.Ordinal));
+
+        // After the summary: late in the next one, and only there. The debt is overdue then.
+        At(10, 23);
+        var late = await PayAsync(700m, "CASH", 15700m);
+        At(13, 22, 30);
+        await RunAsync();
+        Assert.Equal(Id(late), (long)Assert.Single(Lines(await PageAsync(June(11)), "SUMMARY_SUPPLIER_CASH"))["link"]!["id"]!);
+        Assert.Empty(Lines(await PageAsync(June(12)), "SUMMARY_SUPPLIER_CASH"));
+        Assert.Equal(Money(134300m), (string)Line(await PageAsync(June(13)), "SUMMARY_SUPPLIERS_OVERDUE")["params"]!["amount"]!);
+    }
+
     [Fact]
     public async Task A_void_after_the_summary_is_late_in_the_next_one()
     {

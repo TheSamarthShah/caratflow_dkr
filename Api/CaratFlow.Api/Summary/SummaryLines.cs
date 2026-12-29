@@ -9,7 +9,7 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
 
 /// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
-/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT, PURCHASE, PURCHASES, STOCK.</param>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT, PURCHASE, PURCHASES, STOCK, SUPPLIER_PAYMENT, SUPPLIER_PAYMENTS, SUPPLIER_DUE, SUPPLIER_CHEQUES.</param>
 public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
 
 /// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
@@ -73,9 +73,51 @@ public static class SummaryLines
         lines.AddRange(own.Where(l => !l.Attention).Select(l => l.Line));
         if (c.PurchasesOpen is { TagsWithoutBill: > 0 } tagged)
             lines.Add(new(OfDay, "SUMMARY_TAGS_NO_BILL", P(("count", tagged.TagsWithoutBill)), new("STOCK", day, day), []));
+        if (c.SuppliersOpen is { } owed)
+        {
+            if (owed.Soon > 0) lines.Add(new(OfDay, "SUMMARY_SUPPLIERS_SOON", P(("count", owed.Soon), ("amount", Money(owed.SoonAmount))), new("SUPPLIER_DUE", day, day), []));
+            if (owed.Overdue > 0)
+                lines.Add(new(OfDay, "SUMMARY_SUPPLIERS_OVERDUE", P(("count", owed.Overdue), ("amount", Money(owed.OverdueAmount))), new("SUPPLIER_DUE", day, day), []));
+            if (owed.Cheques > 0)
+                lines.Add(new(OfDay, "SUMMARY_CHEQUES_SOON", P(("count", owed.Cheques), ("amount", Money(owed.ChequeAmount))), new("SUPPLIER_CHEQUES", day, day), []));
+        }
         if (c.Day.Closings.Count == 0 && !c.Cash.Moved && c.Cash.CountedDifference is null)
             lines.Add(new(OfDay, "SUMMARY_NOTHING_TO_CLOSE", P(), new("CASH_DAYS", day, day), []));
         return lines;
+    }
+
+    /// <summary>
+    /// The same lines for the MESSAGE, which has room for the first few: the drawer, voids and a count's missing pieces come first, so that
+    /// ten payments of one evening can't push them out; then the cash given to suppliers as ONE line, payments taken back, and the rest as
+    /// on the page. The page still lists each cash payment.
+    /// </summary>
+    public static IReadOnlyList<SummaryLine> ForMessage(DateOnly day, SummaryContent c)
+    {
+        var lines = From(day, c).Where(l => l.Code != CashPayment).ToList();
+        if (CashTotal(c.Day) is { } own) lines.Add(own with { Section = Attention });
+        if (c.Late is { } late && CashTotal(late) is { } before) lines.Add(before with { Section = Late });
+        return lines.OrderBy(l => l.Section == OfDay ? 0 : Rank(l.Code)).ToList(); // OrderBy is stable: equal ranks keep the page's order
+    }
+
+    private const string CashPayment = "SUMMARY_SUPPLIER_CASH";
+
+    private static int Rank(string code) => code switch
+    {
+        _ when code.StartsWith("SUMMARY_PREV_", StringComparison.Ordinal) => 0,
+        "SUMMARY_COUNTED_NOT_CLOSED" or "SUMMARY_NOT_CLOSED" or "SUMMARY_CLOSED_SHORT" or "SUMMARY_CLOSED_OVER" => 1,
+        "SUMMARY_VOID" => 2,
+        "SUMMARY_COUNT_MISSING" => 3,
+        "SUMMARY_SUPPLIER_CASH_TOTAL" => 4,
+        "SUMMARY_SUPPLIER_CORRECTED" => 5,
+        _ => 6,
+    };
+
+    private static SummaryLine? CashTotal(SummaryBlock b)
+    {
+        if (b.Suppliers is not { Cash: { Count: > 0 } cash } s) return null;
+        var above = cash.Count(x => x.DayTotal > s.CashLimit);
+        return new(OfDay, "SUMMARY_SUPPLIER_CASH_TOTAL", P(("count", cash.Count), ("amount", Money(cash.Sum(x => x.Amount)))), new("SUPPLIER_PAYMENTS", b.From, b.To),
+            above == 0 ? [] : [new("SUMMARY_PART_CASH_ABOVE_COUNT", P(("count", above), ("limit", Money(s.CashLimit))))]);
     }
 
     /// <param name="OnlyForDay">Says "nothing" or "all well": worth a line for the day itself, not among the late ones.</param>
@@ -108,6 +150,14 @@ public static class SummaryLines
         foreach (var e in b.Purchases?.Attention ?? [])
             yield return new(L($"SUMMARY_PURCHASE_{e.Kind}", P(("no", e.No), ("pieces", e.Pieces), ("weight", Weight(e.Weight)), ("amount", Money(e.Amount)), ("by", e.By ?? "?")),
                 Link("PURCHASE", e.BillId)), Attention: true);
+        foreach (var r in b.Suppliers?.Corrected ?? [])
+            yield return new(L("SUMMARY_SUPPLIER_CORRECTED", P(("no", r.No), ("first", r.CorrectsNo ?? ""), ("by", r.By ?? "?")), Link("SUPPLIER_PAYMENT", r.Id),
+                Modes([new(r.Mode, r.Amount)])), Attention: true);
+        foreach (var x in b.Suppliers?.Cash ?? [])
+            yield return new(L(CashPayment, P(("no", x.No), ("amount", Money(x.Amount)), ("by", x.By ?? "?")), Link("SUPPLIER_PAYMENT", x.Id),
+                x.DayTotal > b.Suppliers!.CashLimit ? [new("SUMMARY_PART_CASH_ABOVE", P(("total", Money(x.DayTotal)), ("limit", Money(b.Suppliers.CashLimit))))] : []), Attention: true);
+        foreach (var o in b.Suppliers?.OpeningsCorrected ?? [])
+            yield return new(L("SUMMARY_SUPPLIER_OPENING_CORRECTED", P(("amount", Money(o.Amount)), ("by", o.By ?? "?")), Link("SUPPLIER_DUE")), Attention: true);
         foreach (var d in b.Discounts)
             yield return new(L("SUMMARY_DISCOUNT", P(("no", d.BillNo), ("amount", Money(d.Amount)), ("by", d.By ?? "?")), Link("BILL", d.BillId)), Attention: true);
         foreach (var r in b.Udhaar?.Attention ?? [])
@@ -142,6 +192,12 @@ public static class SummaryLines
             yield return new(L("SUMMARY_OLD_GOLD", P(("amount", Money(b.OldGold.Sum(o => o.Amount)))), Link("BILLS"), Metals(b.OldGold)));
         if (b.Purchases is { Bills: > 0 } bought)
             yield return new(L("SUMMARY_PURCHASES", P(("bills", bought.Bills), ("amount", Money(bought.Amount))), Link("PURCHASES")));
+        if (b.Suppliers is { } paid)
+        {
+            if (paid.Paid.Count > 0) yield return new(L("SUMMARY_SUPPLIERS_PAID", P(), Link("SUPPLIER_PAYMENTS"), Modes(paid.Paid)));
+            if (paid.Openings > 0)
+                yield return new(L("SUMMARY_SUPPLIER_OPENINGS", P(("count", paid.Openings), ("owed", Money(paid.Owed)), ("advances", Money(paid.Advances))), Link("SUPPLIER_DUE")));
+        }
         if (b.Estimates > 0)
             yield return new(L("SUMMARY_ESTIMATES", P(("made", b.Estimates), ("open", b.EstimatesNeverBilled)), Link("ESTIMATES")), OnlyForDay: b.EstimatesNeverBilled == 0);
         foreach (var c in b.Closings.Where(c => c.Difference == 0 && c.Counts <= 1)) yield return new(Closing(c));
@@ -178,7 +234,7 @@ public sealed class SummaryMessageText(MessageService texts)
 
     public async Task<string> WriteAsync(string branch, DateOnly day, DateTimeOffset writtenAt, SummaryContent content, CancellationToken ct)
     {
-        var lines = SummaryLines.From(day, content);
+        var lines = SummaryLines.ForMessage(day, content);
         var at = writtenAt.ToIst();
         var upTo = at.ToString(DateOnly.FromDateTime(at) == day ? "HH:mm" : "dd/MM HH:mm", CultureInfo.InvariantCulture);
         var head = await TextAsync("SUMMARY_HEAD", new() { ["branch"] = Short(branch), ["day"] = SummaryLines.Date(day), ["at"] = upTo }, ct);

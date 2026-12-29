@@ -39,7 +39,7 @@ public static class SummarySql
     /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
     /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
     /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
-    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>, <c>idx_purchase_bill_day</c>, <c>idx_purchase_cancel_day</c>, <c>idx_purchase_close_day</c>.
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>, <c>idx_purchase_bill_day</c>, <c>idx_purchase_cancel_day</c>, <c>idx_purchase_close_day</c>, <c>idx_supplier_payment_day</c>, <c>idx_supplier_opening_day</c>.
     /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
     /// </summary>
     public static readonly string Uncounted = $"""
@@ -89,9 +89,15 @@ public static class SummarySql
         SELECT 'LINE_CLOSED', lc.line_id, lc.business_day
         FROM purchase.line_close lc JOIN purchase.bill_line pl ON pl.id = lc.line_id JOIN purchase.bill pb ON pb.id = pl.bill_id
         WHERE pb.branch_id = @cf_branch AND lc.business_day BETWEEN @lo AND @day AND {NotCounted("LINE_CLOSED", "lc.line_id")}
+        UNION ALL
+        SELECT 'SUPPLIER_PAYMENT', sp.id, sp.business_day
+        FROM purchase.payment sp WHERE {DrawerSums.BranchSupplierPayments} AND sp.business_day BETWEEN @lo AND @day AND {NotCounted("SUPPLIER_PAYMENT", "sp.id")}
+        UNION ALL
+        SELECT 'SUPPLIER_OPENING', so.id, so.business_day
+        FROM purchase.opening so WHERE so.branch_id = @cf_branch AND so.business_day BETWEEN @lo AND @day AND {NotCounted("SUPPLIER_OPENING", "so.id")}
         """;
 
-    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed, @purchases, @purchaseCancels, @linesClosed ------------------------
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed, @purchases, @purchaseCancels, @linesClosed, @supplierPayments, @supplierOpenings ------------------------
 
     public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
     public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
@@ -145,6 +151,40 @@ public static class SummarySql
                 WHERE t.id > (SELECT id FROM last) AND t.purchase_line_id IS NULL AND m.ref_doc_type IS NULL AND m.to_branch_id = @cf_branch
                   AND EXISTS (SELECT 1 FROM purchase.bill b WHERE b.branch_id = @cf_branch)) AS "TagsWithoutBill",
                (SELECT COALESCE(max(t.id), 0) FROM inventory.tag t) AS "LastTagId"
+        """;
+
+    // ---- payments to suppliers (D27, step 2). A supplier's name or a typed reason is never read here.
+
+    /// <summary>The day close's own query, over the payments that are no correction.</summary>
+    public static readonly string SuppliersPaid = DrawerSums.SupplierPayments("sp.id = ANY(@supplierPayments) AND sp.corrects_id IS NULL", "TRUE") + " ORDER BY 1";
+
+    public const string SupplierCash = """
+        SELECT sp.id AS "Id", sp.payment_no AS "No", sp.amount AS "Amount", sp.cash_day_total AS "DayTotal",
+               (SELECT u.full_name FROM core.users u WHERE u.id = sp.created_by) AS "By"
+        FROM purchase.payment sp WHERE sp.id = ANY(@supplierPayments) AND sp.mode = 'CASH' AND sp.corrects_id IS NULL ORDER BY sp.id
+        """;
+
+    public const string SuppliersCorrected = """
+        SELECT sp.id AS "Id", sp.payment_no AS "No", sp.mode AS "Mode", sp.amount AS "Amount", f.payment_no AS "CorrectsNo",
+               (SELECT u.full_name FROM core.users u WHERE u.id = sp.created_by) AS "By"
+        FROM purchase.payment sp JOIN purchase.payment f ON f.id = sp.corrects_id WHERE sp.id = ANY(@supplierPayments) ORDER BY sp.id
+        """;
+
+    public const string SupplierOpenings = """
+        SELECT count(*)::int, COALESCE(sum(o.amount) FILTER (WHERE o.amount > 0), 0), COALESCE(-sum(o.amount) FILTER (WHERE o.amount < 0), 0)
+        FROM purchase.opening o WHERE o.id = ANY(@supplierOpenings) AND o.corrects_id IS NULL
+        """;
+
+    public const string SupplierOpeningsCorrected = """
+        SELECT -o.amount AS "Amount", (SELECT u.full_name FROM core.users u WHERE u.id = o.created_by) AS "By"
+        FROM purchase.opening o WHERE o.id = ANY(@supplierOpenings) AND o.corrects_id IS NOT NULL ORDER BY o.id
+        """;
+
+    /// <summary>Cheques the bank will be asked to pay soon, so that the owner keeps enough in the account.</summary>
+    public const string ChequesSoon = """
+        SELECT count(*)::int, COALESCE(sum(sp.amount), 0) FROM purchase.payment sp
+        WHERE sp.branch_id = @cf_branch AND sp.cheque_date BETWEEN @day AND @day + @soon AND sp.business_day <= @day AND sp.corrects_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM purchase.payment c WHERE c.corrects_id = sp.id)
         """;
 
     // ---- customers' accounts (D24). A receipt's customer is never read here.
@@ -252,10 +292,11 @@ public static class SummarySql
         WHERE c.id = ANY(@counts) ORDER BY c.id
         """;
 
-    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.) A cash receipt moves the drawer too.</summary>
+    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.) A cash receipt or a cash payment to a supplier moves the drawer too.</summary>
     public const string HasEntries = """
         SELECT EXISTS (SELECT 1 FROM cash.movement m WHERE m.branch_id = @cf_branch AND m.business_day = @day AND m.closing_id IS NULL)
             OR EXISTS (SELECT 1 FROM ledger.receipt rc WHERE rc.branch_id = @cf_branch AND rc.receipt_date = @day AND rc.mode = 'CASH')
+            OR EXISTS (SELECT 1 FROM purchase.payment sp WHERE sp.branch_id = @cf_branch AND sp.business_day = @day AND sp.mode = 'CASH')
         """;
 
     /// <summary>

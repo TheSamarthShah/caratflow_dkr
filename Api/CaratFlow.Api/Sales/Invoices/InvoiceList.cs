@@ -51,6 +51,9 @@ public sealed record ModeTotal(string Mode, decimal Amount);
 /// <summary>Receipts of one payment mode: money in, money out, how many (D24).</summary>
 public sealed record ReceiptTotal(string Mode, decimal In, decimal Out, int Count);
 
+/// <summary>One mode of <see cref="DrawerSums.SupplierPayments"/>: paid, and taken back (D27).</summary>
+public sealed record SupplierTotal(string Mode, decimal Out, decimal In, int Count);
+
 /// <summary>
 /// The cash-drawer strip, over the WHOLE filter (not the page) and whatever the status filter says:
 /// <list type="bullet">

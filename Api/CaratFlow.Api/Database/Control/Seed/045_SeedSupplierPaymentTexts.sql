@@ -36,6 +36,22 @@ SELECT code, 'CLIENT', 'INFO', 'INLINE', caption FROM (VALUES
     ('CASH_SUPPLIERS_ELSEWHERE',     'Suppliers are paid under Purchases now. Don''t enter it here too.')
 ) AS t(code, caption);
 
+-- ---- the evening summary (D23): the page in the reader's language, the message in English --------------------------------------
+INSERT INTO tmp_supplier_texts (code, scope, severity, display_type, caption)
+SELECT code, 'BOTH', 'INFO', 'INLINE', caption FROM (VALUES
+    ('SUMMARY_SUPPLIER_CASH',              'Cash to a supplier: {{no}}, {{amount}}, by {{by}}{{more}}'),
+    ('SUMMARY_SUPPLIER_CASH_TOTAL',        'Cash to suppliers: payments {{count}}, {{amount}}{{more}}'),
+    ('SUMMARY_PART_CASH_ABOVE',            '{{total}} to them that day, above {{limit}}'),
+    ('SUMMARY_PART_CASH_ABOVE_COUNT',      'above {{limit}} a day: {{count}}'),
+    ('SUMMARY_SUPPLIER_CORRECTED',         'Payment to a supplier {{first}} taken back with {{no}}: {{list}}, by {{by}}'),
+    ('SUMMARY_SUPPLIERS_PAID',             'Paid to suppliers: {{list}}'),
+    ('SUMMARY_SUPPLIER_OPENINGS',          'Opening balances of suppliers entered: {{count}}. Owed to them {{owed}}, paid ahead {{advances}}'),
+    ('SUMMARY_SUPPLIER_OPENING_CORRECTED', 'Opening balance of a supplier taken back: {{amount}}, by {{by}}'),
+    ('SUMMARY_SUPPLIERS_SOON',             'To pay to suppliers within 7 days: bills {{count}}, {{amount}}'),
+    ('SUMMARY_SUPPLIERS_OVERDUE',          'Overdue to suppliers: bills {{count}}, {{amount}}'),
+    ('SUMMARY_CHEQUES_SOON',               'Cheques dated within 7 days: {{count}}, {{amount}}')
+) AS t(code, caption);
+
 INSERT INTO core.app_messages (code, module, scope, severity, display_type)
 SELECT code, 'PURCHASE', scope, severity, display_type FROM tmp_supplier_texts
 ON CONFLICT (code) DO NOTHING;
