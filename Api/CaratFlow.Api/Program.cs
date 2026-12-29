@@ -170,7 +170,7 @@ try
 
     // Always, on the APP login: not the owner nor a superuser, every grant in place, no script pending.
     // Stops startup with a message naming each missing grant and the fix; never a connection string.
-    await AppRoleCheck.EnsureAsync(app.Services.GetRequiredService<ControlDb>(), app.Services.GetRequiredService<IDbConnectionFactory>());
+    await AppRoleCheck.EnsureAsync(app.Services.GetRequiredService<ControlDb>(), app.Services.GetRequiredService<IDbConnectionFactory>(), app.Logger);
 
     // 9. HTTP Pipeline
     // Real client IP (login throttle) and scheme. X-Forwarded-For is believed ONLY when the request comes

@@ -557,4 +557,28 @@ public static class MessageCodes
     public const string PurchaseGstNoGstin = "PURCHASE_GST_NO_GSTIN";
     /// <summary>The piece is heavier than what is left on the bill's line (field <c>header.grossWt</c>; param left).</summary>
     public const string PurchaseWeightOver = "PURCHASE_WEIGHT_OVER";
+
+    // ---- supplier payments (D27 step 2, migration 134) ----
+    /// <summary>The database refused a payment that the API's own checks let through (CFB09).</summary>
+    public const string SupplierPaymentInvalid = "SUPPLIER_PAYMENT_INVALID";
+    /// <summary>The supplier has a valid opening balance: take that one back first (CFB10).</summary>
+    public const string SupplierOpeningExists = "SUPPLIER_OPENING_EXISTS";
+    /// <summary>The supplier is not active: activate them first (CFB11).</summary>
+    public const string SupplierInactive = "SUPPLIER_INACTIVE";
+    /// <summary>The payment or opening balance was taken back before (CFB12).</summary>
+    public const string SupplierAlreadyCorrected = "SUPPLIER_ALREADY_CORRECTED";
+    /// <summary>More than is owed: confirm the advance (field <c>advance</c>, params <c>owed</c>, <c>extra</c>).</summary>
+    public const string SupplierMoreThanOwed = "SUPPLIER_MORE_THAN_OWED";
+    /// <summary>What is due on a named bill changed since it was shown (HTTP 409, params <c>bill</c>, <c>due</c>).</summary>
+    public const string SupplierDueChanged = "SUPPLIER_DUE_CHANGED";
+    /// <summary>The parts add up to more than the payment (field <c>bills</c>, params <c>amount</c>, <c>named</c>).</summary>
+    public const string SupplierPartsTooMuch = "SUPPLIER_PARTS_TOO_MUCH";
+    /// <summary>More than the day's cash limit to one supplier: confirm it (field <c>cashDayTotal</c>, params <c>limit</c>, <c>total</c>, <c>earlier</c>).</summary>
+    public const string SupplierCashWarning = "SUPPLIER_CASH_WARNING";
+    /// <summary>The date on a cheque is too old or too far ahead (field <c>chequeDate</c>, params <c>from</c>, <c>to</c>).</summary>
+    public const string SupplierChequeDate = "SUPPLIER_CHEQUE_DATE";
+    /// <summary>The save key belongs to another branch's payment (HTTP 409).</summary>
+    public const string SupplierKeyOtherBranch = "SUPPLIER_KEY_OTHER_BRANCH";
+    /// <summary>A supplier whose account is not settled can't be deactivated or lose the supplier flag. Without the amount: a cashier edits parties too.</summary>
+    public const string SupplierNotSettled = "SUPPLIER_NOT_SETTLED";
 }

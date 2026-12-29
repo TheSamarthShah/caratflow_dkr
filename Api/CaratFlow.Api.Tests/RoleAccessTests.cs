@@ -39,6 +39,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         UdhaarOfBill, UdhaarReceiptPrint,
         OldGoldWaiting, OldGoldCheck, OldGoldReason, OldGoldList, OldGoldGet, OldGoldSafe, OldGoldSend, OldGoldBatches, OldGoldBatchGet, OldGoldResult, OldGoldUse,
         PurchaseSetup, PurchaseSave, PurchaseList, PurchaseGet, PurchaseCancel, PurchaseLine, PurchaseLineClose, SupplierAccount,
+        SupplierPay, SupplierCorrect, SupplierPaymentPrint, SupplierPaymentGet, SupplierPaymentList, SupplierOpening, SupplierOpeningCorrect,
     }
 
     /// <summary>
@@ -147,6 +148,13 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.PurchaseLine] = "GET api/purchases/lines/{id:long}",
         [Act.PurchaseLineClose] = "POST api/purchases/lines/{id:long}/close",
         [Act.SupplierAccount] = "GET api/purchases/accounts/{supplierId:long}",
+        [Act.SupplierPay] = "POST api/purchases/payments",
+        [Act.SupplierCorrect] = "POST api/purchases/payments/{id:long}/correct",
+        [Act.SupplierPaymentPrint] = "POST api/purchases/payments/{id:long}/print",
+        [Act.SupplierPaymentGet] = "GET api/purchases/payments/{id:long}",
+        [Act.SupplierPaymentList] = "POST api/purchases/payments/list",
+        [Act.SupplierOpening] = "POST api/purchases/accounts/{supplierId:long}/opening",
+        [Act.SupplierOpeningCorrect] = "POST api/purchases/accounts/{supplierId:long}/opening/correct",
         [Act.ImportSetup] = "GET api/stock/import/setup",
         [Act.ImportCheck] = "POST api/stock/import/check",
         [Act.ImportRun] = "POST api/stock/import",
@@ -222,8 +230,11 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] OldGoldSending = [Act.OldGoldSafe, Act.OldGoldSend, Act.OldGoldResult, Act.OldGoldUse];
 
     /// <summary>Purchases (D27) show cost prices: nothing of them for a cashier.</summary>
-    private static readonly Act[] PurchaseLooking = [Act.PurchaseList, Act.PurchaseGet, Act.SupplierAccount];
-    private static readonly Act[] PurchaseAll = [.. PurchaseLooking, Act.PurchaseSetup, Act.PurchaseSave, Act.PurchaseCancel, Act.PurchaseLine, Act.PurchaseLineClose];
+    private static readonly Act[] PurchaseLooking = [Act.PurchaseList, Act.PurchaseGet, Act.SupplierAccount, Act.SupplierPaymentGet, Act.SupplierPaymentList];
+    private static readonly Act[] PurchaseAll = [.. PurchaseLooking, Act.PurchaseSetup, Act.PurchaseSave, Act.PurchaseCancel, Act.PurchaseLine, Act.PurchaseLineClose,
+        Act.SupplierPay, Act.SupplierCorrect, Act.SupplierPaymentPrint];
+    /// <summary>What was owed before CaratFlow: never the manager who pays (D27).</summary>
+    private static readonly Act[] SupplierOpenings = [Act.SupplierOpening, Act.SupplierOpeningCorrect];
 
     /// <summary>Read-only user endpoints; saves and resets per role are in UserAdminTests.</summary>
     private static readonly Act[] UsersRead = [Act.UsersList, Act.UsersGet];
@@ -233,10 +244,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     {
         [RoleLogins.Owner] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, Act.Void, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
             .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. SummarySetting, .. UdhaarAll,
-            .. OldGoldWeighing, .. OldGoldLooking, .. OldGoldSending, .. PurchaseAll],
+            .. OldGoldWeighing, .. OldGoldLooking, .. OldGoldSending, .. PurchaseAll, .. SupplierOpenings],
         [RoleLogins.Admin] = [.. ReadOnly, .. ManagerWrites, Act.RatesAddAllBranches, .. UsersRead, .. Admin, Act.AuditHistory, Act.PuritySave,
             .. CountManaging, .. CashCounting, .. CashLooking, .. Importing, .. Labelling, Act.SummaryDay, .. UdhaarAll, .. OldGoldWeighing, .. OldGoldLooking,
-            .. OldGoldSending, .. PurchaseAll],
+            .. OldGoldSending, .. PurchaseAll, .. SupplierOpenings],
         [RoleLogins.Manager] = [.. ReadOnly, .. ManagerWrites, .. CountManaging, .. CashCounting, .. CashLooking, .. Labelling, .. UdhaarManaging,
             .. OldGoldWeighing, .. OldGoldLooking, .. OldGoldSending, .. PurchaseAll],
         [RoleLogins.Cashier] = [.. ReadOnly, Act.PartiesAdd, Act.PartiesEdit, .. Billing, .. CountScanning, .. CashCounting,
@@ -316,8 +327,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.UdhaarReceiptGet or Act.UdhaarCorrect or Act.UdhaarOfBill or Act.UdhaarReceiptPrint => HttpStatusCode.NotFound,
                 Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 // No packet has id 0; an empty weighing or reason is refused by its checks.
-                Act.OldGoldGet or Act.OldGoldBatchGet or Act.PurchaseGet or Act.PurchaseLine or Act.SupplierAccount => HttpStatusCode.NotFound,
-                Act.PurchaseSave or Act.PurchaseCancel or Act.PurchaseLineClose => HttpStatusCode.UnprocessableEntity,
+                Act.OldGoldGet or Act.OldGoldBatchGet or Act.PurchaseGet or Act.PurchaseLine or Act.SupplierAccount
+                    or Act.SupplierPaymentGet or Act.SupplierPaymentPrint => HttpStatusCode.NotFound,
+                Act.PurchaseSave or Act.PurchaseCancel or Act.PurchaseLineClose or Act.SupplierPay or Act.SupplierCorrect or Act.SupplierOpening
+                    or Act.SupplierOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 Act.OldGoldCheck or Act.OldGoldReason or Act.OldGoldSend or Act.OldGoldResult or Act.OldGoldUse => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
@@ -505,6 +518,13 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.PurchaseLine => _http.SendJsonAsync("/api/purchases/lines/0", null, token, HttpMethod.Get),
             Act.PurchaseLineClose => _http.SendJsonAsync("/api/purchases/lines/0/close", new { }, token),
             Act.SupplierAccount => _http.SendJsonAsync("/api/purchases/accounts/0", null, token, HttpMethod.Get),
+            Act.SupplierPay => _http.SendJsonAsync("/api/purchases/payments", new { }, token),
+            Act.SupplierCorrect => _http.SendJsonAsync("/api/purchases/payments/0/correct", new { }, token),
+            Act.SupplierPaymentPrint => _http.SendJsonAsync("/api/purchases/payments/0/print", null, token),
+            Act.SupplierPaymentGet => _http.SendJsonAsync("/api/purchases/payments/0", null, token, HttpMethod.Get),
+            Act.SupplierPaymentList => _http.SendJsonAsync("/api/purchases/payments/list", new { }, token),
+            Act.SupplierOpening => _http.SendJsonAsync("/api/purchases/accounts/0/opening", new { }, token),
+            Act.SupplierOpeningCorrect => _http.SendJsonAsync("/api/purchases/accounts/0/opening/correct", new { }, token),
             Act.CashDay => _http.SendJsonAsync("/api/cash/day?day=2001-01-01", null, token, HttpMethod.Get),
             Act.CashCount => _http.SendJsonAsync("/api/cash/counts", new { }, token),
             Act.CashClose => _http.SendJsonAsync("/api/cash/closings", new { }, token),

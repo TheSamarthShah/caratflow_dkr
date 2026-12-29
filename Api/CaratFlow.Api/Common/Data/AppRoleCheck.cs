@@ -64,6 +64,11 @@ public static class AppRoleCheck
         ["purchase.line_close"] = [Select, Insert],
         ["purchase.bill_number_series"] = [Select],         // D27: these two are written only by SECURITY DEFINER triggers
         ["purchase.account_entry"] = [Select],
+        ["purchase.payment"] = [Select, Insert],            // D27: append-only (client script 134)
+        ["purchase.payment_bill"] = [Select, Insert],
+        ["purchase.payment_print"] = [Select, Insert],
+        ["purchase.opening"] = [Select, Insert],
+        ["purchase.payment_number_series"] = [Select],      // D27: written only by a SECURITY DEFINER trigger
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 
@@ -93,9 +98,11 @@ public static class AppRoleCheck
     private sealed record NamedFlag(string Name, bool Flag);
 
     /// <summary>Checks the control DB and every client DB listed in it; throws one message listing every problem.</summary>
-    public static async Task EnsureAsync(ControlDb controlDb, IDbConnectionFactory factory, CancellationToken ct = default)
+    /// <param name="logger">Gets what is worth knowing but no reason to stop (see <see cref="CheckClientAsync"/>).</param>
+    public static async Task EnsureAsync(ControlDb controlDb, IDbConnectionFactory factory, ILogger logger, CancellationToken ct = default)
     {
         var problems = new List<string>();
+        var warnings = new List<string>();
         problems.AddRange(await CheckControlAsync(controlDb.ConnectionString, ct));
 
         IReadOnlyList<string> clientDbs = [];
@@ -106,16 +113,24 @@ public static class AppRoleCheck
                 "SELECT db_name FROM control.client ORDER BY id", cancellationToken: ct))).AsList();
         }
         foreach (var dbName in clientDbs)
-            problems.AddRange(await CheckClientAsync(factory.ConnectionStringFor(dbName), ct));
+            problems.AddRange(await CheckClientAsync(factory.ConnectionStringFor(dbName), ct, warnings));
+        foreach (var warning in warnings) logger.LogWarning("Startup rights check (D17): {Warning}", warning);
 
         if (problems.Count > 0) throw new InvalidOperationException(Describe(problems));
     }
 
     public static Task<IReadOnlyList<string>> CheckControlAsync(string appConnectionString, CancellationToken ct = default) =>
-        CheckAsync(appConnectionString, client: false, ct);
+        CheckAsync(appConnectionString, client: false, ct, warnings: null);
 
-    public static Task<IReadOnlyList<string>> CheckClientAsync(string appConnectionString, CancellationToken ct = default) =>
-        CheckAsync(appConnectionString, client: true, ct);
+    /// <summary>
+    /// A journal with a script this version doesn't have means the schema is NEWER than the code: a rollback, or a client migrated
+    /// before the new version starts. Then a table without an entry here may hold fewer rights than full DML, because a later migration
+    /// may have made it append-only; it is told in <paramref name="warnings"/>. This code never touches such a table, and more rights
+    /// than DML are refused as always. Without an unknown script nothing is forgiven.
+    /// </summary>
+    public static Task<IReadOnlyList<string>> CheckClientAsync(
+        string appConnectionString, CancellationToken ct = default, ICollection<string>? warnings = null) =>
+        CheckAsync(appConnectionString, client: true, ct, warnings);
 
     public static string Describe(IReadOnlyList<string> problems)
     {
@@ -127,7 +142,8 @@ public static class AppRoleCheck
         return sb.ToString();
     }
 
-    private static async Task<IReadOnlyList<string>> CheckAsync(string appConnectionString, bool client, CancellationToken ct)
+    private static async Task<IReadOnlyList<string>> CheckAsync(
+        string appConnectionString, bool client, CancellationToken ct, ICollection<string>? warnings)
     {
         var db = new NpgsqlConnectionStringBuilder(appConnectionString).Database ?? "(no database)";
         var problems = new List<string>();
@@ -204,6 +220,23 @@ public static class AppRoleCheck
                 if (s.HasTables && !s.Usage) Add($"schema {s.Name} is missing USAGE for {DatabaseLogins.AppRole}");
             }
 
+            // Read here, because the scripts it doesn't know decide how strict step 3 is. Pending ones are named in step 6.
+            IReadOnlyList<string> pending = [], unknown = [];
+            string? journalProblem = null;
+            try
+            {
+                var journaled = (await conn.QueryAsync<string>(new CommandDefinition(
+                    "SELECT scriptname FROM public.schemaversions", cancellationToken: ct))).AsList();
+                pending = DatabaseMigrator.PendingScripts(client, journaled);
+                if (client) unknown = DatabaseMigrator.UnknownClientScripts(journaled);
+            }
+            catch (PostgresException ex)
+            {
+                journalProblem = $"cannot read the migration journal public.schemaversions ({ex.SqlState}: {ex.MessageText})";
+            }
+            if (unknown.Count > 0)
+                warnings?.Add($"{db}: the schema is newer than this version of the API, which does not know {string.Join(", ", unknown)}");
+
             // 3. Tables: exactly the expected rights.
             var tables = await conn.QueryAsync<TableRow>(new CommandDefinition($"""
                 SELECT n.nspname || '.' || c.relname AS "Name",
@@ -232,7 +265,9 @@ public static class AppRoleCheck
                 };
                 var missing = expected.Where(p => !held[p]).ToList();
                 var extra = held.Where(h => h.Value && (Forbidden.Contains(h.Key) || !expected.Contains(h.Key))).Select(h => h.Key).ToList();
-                if (missing.Count > 0) Add($"table {t.Name} is missing {string.Join(", ", missing)} for {DatabaseLogins.AppRole}");
+                if (missing.Count > 0 && unknown.Count > 0 && !ClientExceptions.ContainsKey(t.Name))
+                    warnings?.Add($"{db}: table {t.Name}, unknown to this version, gives {DatabaseLogins.AppRole} no {string.Join(", ", missing)}");
+                else if (missing.Count > 0) Add($"table {t.Name} is missing {string.Join(", ", missing)} for {DatabaseLogins.AppRole}");
                 if (extra.Count > 0) Add($"table {t.Name} grants {string.Join(", ", extra)} to {DatabaseLogins.AppRole}, which it must not have");
             }
 
@@ -259,17 +294,8 @@ public static class AppRoleCheck
                 Add($"routine {r.Name} may be executed by {DatabaseLogins.AppRole}; revoke EXECUTE from PUBLIC");
 
             // 6. Pending scripts: the API never runs on a schema behind its own code.
-            try
-            {
-                var journaled = await conn.QueryAsync<string>(new CommandDefinition(
-                    "SELECT scriptname FROM public.schemaversions", cancellationToken: ct));
-                var pending = DatabaseMigrator.PendingScripts(client, journaled);
-                if (pending.Count > 0) Add($"{pending.Count} migration script(s) not applied: {string.Join(", ", pending)}");
-            }
-            catch (PostgresException ex)
-            {
-                Add($"cannot read the migration journal public.schemaversions ({ex.SqlState}: {ex.MessageText})");
-            }
+            if (journalProblem is not null) Add(journalProblem);
+            if (pending.Count > 0) Add($"{pending.Count} migration script(s) not applied: {string.Join(", ", pending)}");
         }
         return problems;
     }

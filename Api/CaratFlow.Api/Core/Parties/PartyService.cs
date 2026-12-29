@@ -8,6 +8,7 @@ using CaratFlow.Api.Common.Exceptions;
 using CaratFlow.Api.Common.Security;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Ledger;
+using CaratFlow.Api.Purchases;
 using Npgsql;
 
 namespace CaratFlow.Api.Core.Parties;
@@ -74,6 +75,8 @@ public sealed partial class PartyService(
                     party.IsActive = item.IsActive ?? existing.IsActive;
                     await RequireFieldRightsAsync(party, existing, token);
                     if (existing.IsActive && !party.IsActive) await RefuseWithBalanceAsync(party.Id, scope, token);
+                    if (existing.IsSupplier && !(party.IsActive && party.IsSupplier))
+                        await RefuseUnsettledSupplierAsync(party.Id, field: party.IsSupplier ? "isActive" : "isSupplier", scope, token);
                     ApplyPan(party, item, clientCode, existing);
                 }
 
@@ -118,6 +121,17 @@ public sealed partial class PartyService(
         await AccountRepository.LockPartyAsync(partyId, scope, ct);
         var balance = await AccountRepository.BalanceAsync(partyId, scope.Connection, scope.Transaction, ct);
         if (balance != 0) AppErrors.Validation(MessageCodes.PartyHasBalance, field: "isActive", new { balance });
+    }
+
+    /// <summary>
+    /// The same for what the shop owes a supplier, or has paid them ahead (D27): deactivated, or no supplier any more, nobody could pay
+    /// them. Payments, bills and cancels take this lock too. The message has no amount: a cashier edits parties, but may not see purchases.
+    /// </summary>
+    private static async Task RefuseUnsettledSupplierAsync(long partyId, string field, ClientWriteScope scope, CancellationToken ct)
+    {
+        await AccountRepository.LockPartyAsync(partyId, scope, ct);
+        if (await SupplierAccounts.BalanceAsync(partyId, scope.Connection, scope.Transaction, ct) != 0)
+            AppErrors.Validation(MessageCodes.SupplierNotSettled, field: field);
     }
 
     /// <summary>

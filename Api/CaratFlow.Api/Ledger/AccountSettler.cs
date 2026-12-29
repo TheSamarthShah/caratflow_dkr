@@ -10,6 +10,10 @@ namespace CaratFlow.Api.Ledger;
 /// oldest debt first (owed since, then row); what is left is credit; credit paid back leaves the pool.
 /// So there is never credit and an open debt at the same time.
 /// </para>
+/// <para>
+/// A supplier's account (D27) is the same thing the other way round: the shop owes, a payment is a "receipt", an advance the shop gave
+/// is "credit". <c>SupplierAccounts</c> hands its rows over in these words, and with a day to pay by (<see cref="EntryRow.DueOn"/>).
+/// </para>
 /// </summary>
 public static class AccountSettler
 {
@@ -48,14 +52,14 @@ public static class AccountSettler
             }
             foreach (var money in received)
             {
-                foreach (var debt in debts.Where(d => d.Due > 0).OrderBy(d => d.Row.Since).ThenBy(d => d.Row.Id))
+                foreach (var debt in debts.Where(d => d.Due > 0).OrderBy(d => d.Row.PaidInOrderOf).ThenBy(d => d.Row.Id))
                     debt.Pay(money, money.Left);
                 if (money.Left > 0) credit.Add(money);
             }
         }
 
         return new AccountState(rows.Sum(r => r.Amount),
-            debts.OrderBy(d => d.Row.Since).ThenBy(d => d.Row.Id).Select(d => new DebtState(d.Row, d.Due, d.Cash)).ToList());
+            debts.OrderBy(d => d.Row.PaidInOrderOf).ThenBy(d => d.Row.Id).Select(d => new DebtState(d.Row, d.Due, d.Cash)).ToList());
     }
 
     /// <summary>

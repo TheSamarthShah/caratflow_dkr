@@ -113,6 +113,10 @@ public static class Permissions
     public const string PurchaseEdit = "purchase.edit";
     /// <summary>Suppliers' bills and accounts (D27). Not CASHIER: they show cost prices.</summary>
     public const string PurchaseView = "purchase.view";
+    /// <summary>Pay a supplier, take a payment back, print the voucher (D27): OWNER, ADMIN, MANAGER. The database checks the role too.</summary>
+    public const string PurchasePay = "purchase.pay";
+    /// <summary>What the shop owed a supplier before CaratFlow (D27): OWNER, ADMIN. The database checks the role too.</summary>
+    public const string PurchaseOpening = "purchase.opening";
 }
 
 /// <summary>
@@ -140,7 +144,7 @@ public static class RolePermissions
     private static readonly string[] OldGoldWork = [Permissions.OldGoldCheck, Permissions.OldGoldView, Permissions.OldGoldSend];
 
     /// <summary>Purchases of OWNER, ADMIN and MANAGER (D27). An AUDITOR only looks.</summary>
-    private static readonly string[] PurchaseWork = [Permissions.PurchaseEdit, Permissions.PurchaseView];
+    private static readonly string[] PurchaseWork = [Permissions.PurchaseEdit, Permissions.PurchaseView, Permissions.PurchasePay];
 
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>
@@ -153,7 +157,7 @@ public static class RolePermissions
             Permissions.SummaryView, Permissions.SummarySettings,
             Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
-            .. UdhaarWork, Permissions.UdhaarOpening, .. OldGoldWork, .. PurchaseWork,
+            .. UdhaarWork, Permissions.UdhaarOpening, .. OldGoldWork, .. PurchaseWork, Permissions.PurchaseOpening,
         ],
         [Roles.Admin] =
         [
@@ -162,7 +166,7 @@ public static class RolePermissions
             Permissions.UsersManage, Permissions.BranchesManage, Permissions.AuditView, Permissions.SummaryView,
             Permissions.StockImport,
             .. StockWork, Permissions.PuritiesEdit, Permissions.SalesBill, Permissions.SalesVoid, .. CashWork,
-            .. UdhaarWork, Permissions.UdhaarOpening, .. OldGoldWork, .. PurchaseWork,
+            .. UdhaarWork, Permissions.UdhaarOpening, .. OldGoldWork, .. PurchaseWork, Permissions.PurchaseOpening,
         ],
         [Roles.Manager] =
         [

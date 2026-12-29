@@ -148,6 +148,41 @@ public sealed class AppRoleTests(PostgresFixture db)
         Assert.Empty(await AppRoleCheck.CheckClientAsync(AppConnectionString(Client)));
     }
 
+    /// <summary>
+    /// A rollback: the journal holds a script this version doesn't have. A table it doesn't know may then hold fewer rights, with a
+    /// warning; what it does know, and too many rights anywhere, are refused as before. Without such a script nothing is forgiven.
+    /// </summary>
+    [Fact]
+    public async Task On_a_newer_schema_an_unknown_table_may_hold_fewer_rights_but_never_more()
+    {
+        await using var owner = db.OpenClient(Client);
+        await owner.ExecuteAsync("CREATE TABLE core.later_log (id INT); REVOKE UPDATE, DELETE ON core.later_log FROM caratflow_app");
+        const string journal = "CaratFlow.Api.Database.Scripts.999_Later.sql";
+        try
+        {
+            var fewer = $"{Client.DbName}: table core.later_log is missing UPDATE, DELETE for caratflow_app";
+            Assert.Equal([fewer], await AppRoleCheck.CheckClientAsync(AppConnectionString(Client)));
+
+            await owner.ExecuteAsync("INSERT INTO public.schemaversions (scriptname, applied) VALUES (@journal, NOW())", new { journal });
+            var warnings = new List<string>();
+            Assert.Empty(await AppRoleCheck.CheckClientAsync(AppConnectionString(Client), default, warnings));
+            Assert.Equal(2, warnings.Count);
+            Assert.Contains("999_Later.sql", warnings[0]);
+            Assert.Contains("core.later_log", warnings[1]);
+
+            await owner.ExecuteAsync("GRANT TRUNCATE ON core.later_log TO caratflow_app; REVOKE INSERT ON purchase.payment FROM caratflow_app");
+            var problems = await AppRoleCheck.CheckClientAsync(AppConnectionString(Client));
+            Assert.Equal(2, problems.Count);
+            Assert.Contains($"{Client.DbName}: table core.later_log grants TRUNCATE to caratflow_app, which it must not have", problems);
+            Assert.Contains($"{Client.DbName}: table purchase.payment is missing INSERT for caratflow_app", problems);
+        }
+        finally
+        {
+            await owner.ExecuteAsync("DROP TABLE core.later_log; GRANT INSERT ON purchase.payment TO caratflow_app; DELETE FROM public.schemaversions WHERE scriptname = @journal", new { journal });
+        }
+        Assert.Empty(await AppRoleCheck.CheckClientAsync(AppConnectionString(Client)));
+    }
+
     [Fact]
     public async Task The_check_passes_for_the_control_db_and_every_client()
     {

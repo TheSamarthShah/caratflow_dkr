@@ -56,6 +56,18 @@ public sealed class AccountSettlerTests
         Assert.Equal((0m, 35000m, 35000m), (Due(a), Due(b), State().Balance));
     }
 
+    /// <summary>A supplier's debts go by the day they must be paid by (D27), not by their age.</summary>
+    [Fact]
+    public void With_a_day_to_pay_by_the_earliest_day_is_paid_first()
+    {
+        var a = Bill(30000m, 10);
+        var b = Bill(50000m, 20);
+        (_rows[0].DueOn, _rows[1].DueOn) = (Dec(31), Dec(25));
+        Receipt(60000m, 21);
+        Assert.Equal((20000m, 0m), (Due(a), Due(b)));
+        Assert.Equal([b, a], State().Debts.Select(d => d.Entry.Id));
+    }
+
     [Fact]
     public void An_opening_balance_is_as_old_as_the_shop_says()
     {

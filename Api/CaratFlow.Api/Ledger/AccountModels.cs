@@ -42,6 +42,14 @@ public sealed class EntryRow
 
     /// <summary>The age of a debt: an opening balance is as old as the shop says, a bill as its date.</summary>
     public DateOnly Since => OwedSince ?? BusinessDay;
+
+    /// <summary>
+    /// Only in a SUPPLIER's account (D27): the day a debt must be paid by, which decides what money "on account" pays first. Null on
+    /// every customer's row: customers' debts go by their age.
+    /// </summary>
+    public DateOnly? DueOn { get; set; }
+    /// <summary>The place in that order; equal ones go by their row.</summary>
+    public DateOnly PaidInOrderOf => DueOn ?? Since;
 }
 
 /// <summary>Part of a receipt given for one debt (<c>ledger.receipt_bill</c>).</summary>

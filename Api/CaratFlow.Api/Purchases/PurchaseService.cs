@@ -1,3 +1,4 @@
+using System.Data;
 using CaratFlow.Api.Common.Clients;
 using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
@@ -270,30 +271,56 @@ public sealed class PurchaseService(
     public async Task<SupplierAccount> AccountAsync(long supplierId, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
-        var party = await conn.QuerySingleOrDefaultAsync<(string Name, string Code, string? Phone)?>(new CommandDefinition("""
-            SELECT p.name, p.party_code, p.phone FROM core.parties p
+        // One snapshot: a payment saved between two of these queries is in all of them or in none.
+        await using var tx = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var party = await conn.QuerySingleOrDefaultAsync<(string Name, string Code, string? Phone, bool Active)?>(new CommandDefinition("""
+            SELECT p.name, p.party_code, p.phone, p.is_active AND p.is_supplier FROM core.parties p
             WHERE p.id = @supplierId AND (p.branch_id IS NULL OR p.branch_id = @Branch)
               AND (p.is_supplier OR EXISTS (SELECT 1 FROM purchase.account_entry e WHERE e.supplier_id = p.id))
-            """, new { supplierId, Branch = context.BranchId }, cancellationToken: ct));
+            """, new { supplierId, Branch = context.BranchId }, tx, cancellationToken: ct));
         if (party is null) { AppErrors.NotFound(MessageCodes.NotFound, new { Id = supplierId }); return default!; }
-        // The running balance is a window function: a sum over the rows up to this one, in one pass.
-        var lines = (await conn.QueryAsync<SupplierAccountLine>(new CommandDefinition("""
-            SELECT e.id AS "Id", e.business_day AS "Day", e.kind AS "Kind", b.bill_no AS "DocNo", CASE WHEN e.branch_id = @Branch THEN b.id END AS "BillId",
-                   r.name AS "BranchName", b.supplier_bill_no AS "SupplierBillNo", b.pay_by AS "PayBy", e.amount AS "Amount", sum(e.amount) OVER (ORDER BY e.id) AS "Balance"
-            FROM purchase.account_entry e JOIN core.branches r ON r.id = e.branch_id JOIN purchase.bill b ON b.id = e.bill_id
-            WHERE e.supplier_id = @supplierId ORDER BY e.id
-            """, new { supplierId, Branch = context.BranchId }, cancellationToken: ct))).AsList();
-        var asCustomer = await AccountRepository.BalanceAsync(supplierId, conn, null, ct);
-        var (name, code, phone) = party.Value;
-        return new SupplierAccount(supplierId, name, code, phone, clock.TodayIst(), lines.Count == 0 ? 0m : lines[^1].Balance, asCustomer, lines);
+        var account = await SupplierAccounts.ReadOneAsync(supplierId, conn, tx, ct);
+        var asCustomer = await AccountRepository.BalanceAsync(supplierId, conn, tx, ct);
+        var today = clock.TodayIst();
+        var cash = await SupplierAccounts.CashOfDayAsync(supplierId, today, conn, tx, ct);
+        await tx.CommitAsync(ct);
+
+        var takenBack = account.TakenBack;
+        var balance = 0m;
+        var lines = account.Rows.Select(r =>
+        {
+            balance += r.Amount;
+            var ours = r.BranchId == context.BranchId;
+            return new SupplierAccountLine
+            {
+                Id = r.Id, Day = r.BusinessDay, Kind = r.Kind, DocNo = r.DocNo, BillId = ours ? r.BillId : null, PaymentId = ours ? r.PaymentId : null,
+                BranchName = r.BranchName, SupplierBillNo = r.SupplierBillNo, PayBy = r.PayBy, Mode = r.Mode, Reference = r.Reference,
+                ChequeDate = r.ChequeDate, StoodOn = r.StoodOn, Note = r.Note, TakesBack = r.CorrectsId is not null, TakenBack = takenBack.Contains(r.Id),
+                Amount = r.Amount, Balance = balance,
+            };
+        }).ToList();
+        var (name, code, phone, active) = party.Value;
+        return new SupplierAccount(supplierId, name, code, phone, active, today, balance, asCustomer, cash, SupplierCashRule.DayLimit,
+            account.Opening is not null, account.OpenDebts(context.BranchId), lines);
     }
 
     // ---- taken back ------------------------------------------------------------------------------------------------------
 
-    public Task<PurchaseDetail> CancelAsync(long id, PurchaseReasonRequest r, CancellationToken ct) => WithReasonAsync(id, r, MessageCodes.PurchaseCancelled,
-        "SELECT b.id FROM purchase.bill b WHERE b.id = @id AND b.branch_id = @Branch",
-        "INSERT INTO purchase.bill_cancel (bill_id, business_day, reason) VALUES (@id, @day, @reason)",
-        "SELECT reason FROM purchase.bill_cancel WHERE bill_id = @id", ct);
+    public async Task<PurchaseDetail> CancelAsync(long id, PurchaseReasonRequest r, CancellationToken ct)
+    {
+        try
+        {
+            return await WithReasonAsync(id, r, MessageCodes.PurchaseCancelled,
+                "SELECT b.id FROM purchase.bill b WHERE b.id = @id AND b.branch_id = @Branch",
+                "INSERT INTO purchase.bill_cancel (bill_id, business_day, reason) VALUES (@id, @day, @reason)",
+                "SELECT reason FROM purchase.bill_cancel WHERE bill_id = @id", ct);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorMap.PurchaseBillInvalid)
+        {
+            // The one reason guard_cancel gives with this code (migration 134).
+            throw new AppException(MessageCodes.SupplierInactive, StatusCodes.Status409Conflict, innerException: ex);
+        }
+    }
 
     public Task<PurchaseDetail> CloseLineAsync(long id, PurchaseReasonRequest r, CancellationToken ct) => WithReasonAsync(id, r, MessageCodes.PurchaseLineClosed,
         "SELECT b.id FROM purchase.bill_line l JOIN purchase.bill b ON b.id = l.bill_id WHERE l.id = @id AND b.branch_id = @Branch",

@@ -154,6 +154,14 @@ public static class PostgresErrorMap
     public const string PurchaseTagMismatch = "CFB07";
     /// <summary>The supplier's bill number is stored for that financial year (migration 132, D27).</summary>
     public const string PurchaseBillExists = "CFB08";
+    /// <summary>A payment to no supplier of this branch, a correction that fits no payment, a part that is no debt (migration 134, D27).</summary>
+    public const string SupplierPaymentInvalid = "CFB09";
+    /// <summary>A second valid opening balance for one supplier (migration 134, D27).</summary>
+    public const string SupplierOpeningExists = "CFB10";
+    /// <summary>The account of a supplier who is not active (migration 134, D27).</summary>
+    public const string SupplierInactive = "CFB11";
+    /// <summary>A payment or opening balance taken back a second time (migration 134, D27).</summary>
+    public const string SupplierAlreadyCorrected = "CFB12";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -224,6 +232,10 @@ public static class PostgresErrorMap
         PurchaseHasTags => new AppException(MessageCodes.PurchaseHasTags, StatusCodes.Status409Conflict, innerException: ex),
         PurchaseTagMismatch => new AppException(MessageCodes.PurchaseTagMismatch, StatusCodes.Status409Conflict, innerException: ex),
         PurchaseBillExists => new AppException(MessageCodes.PurchaseBillExists, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierPaymentInvalid => new AppException(MessageCodes.SupplierPaymentInvalid, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierOpeningExists => new AppException(MessageCodes.SupplierOpeningExists, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierInactive => new AppException(MessageCodes.SupplierInactive, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierAlreadyCorrected => new AppException(MessageCodes.SupplierAlreadyCorrected, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

@@ -139,6 +139,19 @@ public static class DatabaseMigrator
             .ToList();
     }
 
+    /// <summary>
+    /// Client scripts in <paramref name="journaled"/> that this version doesn't have, as file names: the database was migrated by a
+    /// newer version. Control scripts have another prefix, and seeds are not journaled.
+    /// </summary>
+    public static IReadOnlyList<string> UnknownClientScripts(IEnumerable<string> journaled)
+    {
+        var known = ScriptAssembly.GetManifestResourceNames().ToHashSet(StringComparer.Ordinal);
+        return journaled.Where(n => n.Contains(ClientScriptsPrefix, StringComparison.Ordinal) && !known.Contains(n))
+            .Select(n => ShortName(n, ClientScriptsPrefix))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
+
     private static string ShortName(string resourceName, string prefix)
     {
         var i = resourceName.IndexOf(prefix, StringComparison.Ordinal);

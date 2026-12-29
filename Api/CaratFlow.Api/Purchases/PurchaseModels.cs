@@ -128,19 +128,47 @@ public sealed class SupplierAccountLine
 {
     public long Id { get; set; }
     public DateOnly Day { get; set; }
-    /// <summary>BILL or BILL_CANCEL; payments and returns come later.</summary>
+    /// <summary>BILL, BILL_CANCEL, PAYMENT or OPENING; returns come later.</summary>
     public string Kind { get; set; } = "";
-    public string DocNo { get; set; } = "";
+    /// <summary>Our number of the bill or payment; null for an opening balance.</summary>
+    public string? DocNo { get; set; }
     /// <summary>Only for a bill of this branch: another branch's can't be opened (D2).</summary>
     public long? BillId { get; set; }
     public string BranchName { get; set; } = "";
-    public string SupplierBillNo { get; set; } = "";
+    /// <summary>As <see cref="BillId"/>, for a payment.</summary>
+    public long? PaymentId { get; set; }
+    public string? SupplierBillNo { get; set; }
     public DateOnly? PayBy { get; set; }
+    public string? Mode { get; set; }
+    public string? Reference { get; set; }
+    public DateOnly? ChequeDate { get; set; }
+    /// <summary>OPENING: the day the balance stood at.</summary>
+    public DateOnly? StoodOn { get; set; }
+    /// <summary>A payment's or an opening balance's note; for a correction the reason.</summary>
+    public string? Note { get; set; }
+    /// <summary>This row takes an earlier one back.</summary>
+    public bool TakesBack { get; set; }
+    /// <summary>This row was taken back by a later one.</summary>
+    public bool TakenBack { get; set; }
     /// <summary>Above 0 the shop owes more.</summary>
     public decimal Amount { get; set; }
     public decimal Balance { get; set; }
 }
 
+/// <summary>A debt that still stands: what a payment can name.</summary>
+/// <param name="EntryId">Its account row.</param>
+/// <param name="Kind">BILL or OPENING.</param>
+/// <param name="BillId">Only for a bill of this branch (D2).</param>
+/// <param name="Due">What is left after all payments, those on account included.</param>
+public sealed record SupplierDebt(
+    long EntryId, string Kind, string? DocNo, long? BillId, string? SupplierBillNo, string BranchName, DateOnly? PayBy, decimal Amount, decimal Due);
+
+/// <param name="IsActive">An active supplier. If not, the account can't change until they are made active again.</param>
+/// <param name="CashToday">Given to them in cash today in all branches, for the warning before saving (D27).</param>
+/// <param name="CashLimit">Above this sum in one day the shop is warned: <see cref="SupplierCashRule.DayLimit"/>.</param>
+/// <param name="Open">What is still due, in the order money on account pays it.</param>
+/// <param name="HasOpening">There is a valid opening balance: a second one is refused.</param>
 /// <param name="CustomerBalance">The same party's account as a customer (D24; above 0 they owe the shop), 0 when there is none. Beside, never netted.</param>
 public sealed record SupplierAccount(
-    long SupplierId, string Name, string PartyCode, string? Phone, DateOnly Today, decimal Balance, decimal CustomerBalance, IReadOnlyList<SupplierAccountLine> Lines);
+    long SupplierId, string Name, string PartyCode, string? Phone, bool IsActive, DateOnly Today, decimal Balance, decimal CustomerBalance, decimal CashToday, decimal CashLimit,
+    bool HasOpening, IReadOnlyList<SupplierDebt> Open, IReadOnlyList<SupplierAccountLine> Lines);
