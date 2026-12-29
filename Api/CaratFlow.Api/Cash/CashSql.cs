@@ -174,6 +174,13 @@ public static class CashSql
          AND NOT EXISTS (SELECT 1 FROM cash.closing cl WHERE cl.branch_id = {row}.branch_id AND cl.business_day = {row}.business_day AND cl.created_at < {row}.created_at))
         """;
 
+    /// <summary>Made after the closing that covers its day: late cash in the next one.</summary>
+    /// <param name="row">As in <see cref="AfterFirstCount"/>.</param>
+    private static string AfterClosing(string row) => $"""
+        EXISTS (SELECT 1 FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
+                WHERE cl.branch_id = {row}.branch_id AND {row}.business_day BETWEEN k.from_day AND cl.business_day AND cl.created_at < {row}.created_at)
+        """;
+
     /// <summary>
     /// Cash payments to suppliers (D27) of <c>@from</c>..<c>@day</c>. No supplier's name, for anybody: whoever may see purchases opens
     /// the payment. The number is left out of the answer to a count (<see cref="CashQueries"/>).
@@ -181,7 +188,7 @@ public static class CashSql
     public static readonly string SupplierCash = $"""
         SELECT sp.id AS "Id", sp.business_day AS "Day", sp.payment_no AS "PaymentNo", CASE WHEN sp.corrects_id IS NULL THEN -sp.amount ELSE sp.amount END AS "Amount",
                sp.created_at AS "CreatedAt", (SELECT u.full_name FROM core.users u WHERE u.id = sp.created_by) AS "CreatedBy",
-               {AfterFirstCount("sp")} AS "AfterFirstCount"
+               {AfterFirstCount("sp")} AS "AfterFirstCount", {AfterClosing("sp")} AS "AfterClosing"
         FROM purchase.payment sp
         WHERE {DrawerSums.BranchSupplierPayments} AND sp.mode = 'CASH' AND sp.business_day BETWEEN @from::date AND @day::date
         ORDER BY sp.id
@@ -214,9 +221,7 @@ public static class CashSql
         (SELECT c.id FROM cash.movement c WHERE c.corrects_id = m.id) AS "CorrectedById", m.closing_id AS "ClosingId",
         m.created_at AS "CreatedAt", (SELECT u.full_name FROM core.users u WHERE u.id = m.created_by) AS "CreatedBy",
         (m.closing_id IS NULL AND {AfterFirstCount("m")}) AS "AfterFirstCount",
-        (m.closing_id IS NULL
-         AND EXISTS (SELECT 1 FROM cash.closing cl JOIN cash.count k ON k.id = cl.count_id
-                     WHERE cl.branch_id = m.branch_id AND m.business_day BETWEEN k.from_day AND cl.business_day AND cl.created_at < m.created_at)) AS "AfterClosing"
+        (m.closing_id IS NULL AND {AfterClosing("m")}) AS "AfterClosing"
         """;
 
     /// <summary>

@@ -153,7 +153,7 @@ describe('CashClose: the blind count (D21)', () => {
     await send(f);
     expect(page(f).querySelector('[data-cf-field="cash.suppliersOut"]')).toBeNull();
     f.componentInstance.result.set({ ...RESULT, count: { ...COUNT, suppliersOut: 12000, suppliersIn: 500 }, suppliersAfterFirstCount: [
-      { id: 0, day: '2026-12-24', paymentNo: null, amount: -8000, createdAt: '2026-12-24T14:40:00Z', createdBy: 'Meena', afterFirstCount: true }] });
+      { id: 0, day: '2026-12-24', paymentNo: null, amount: -8000, createdAt: '2026-12-24T14:40:00Z', createdBy: 'Meena', afterFirstCount: true, afterClosing: false }] });
     await settle(f);
     expect(page(f).querySelector('[data-cf-field="cash.suppliersOut"]')?.textContent).toContain('12,000.00');
     expect(page(f).querySelector('[data-cf-field="cash.suppliersIn"]')?.textContent).toContain('500.00');

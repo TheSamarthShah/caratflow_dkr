@@ -88,7 +88,7 @@ export interface CashCount {
 export interface CashSinceCount { bills: number; refunds: number; entries: number; receipts: number; suppliers: number }
 
 /** C# CashSupplierPayment: cash to a supplier, never whose. The number is only in the day report. */
-export interface CashSupplierPayment { id: number; day: string; paymentNo: string | null; amount: number; createdAt: string; createdBy: string; afterFirstCount: boolean }
+export interface CashSupplierPayment { id: number; day: string; paymentNo: string | null; amount: number; createdAt: string; createdBy: string; afterFirstCount: boolean; afterClosing: boolean }
 
 /** C# CashSupplierCounts: how many, said before the count, which stays blind: never how much. */
 export interface CashSupplierCounts { paid: number; takenBack: number; paidToday: number; takenBackToday: number }

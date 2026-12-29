@@ -53,19 +53,24 @@ public sealed partial class SupplierPaymentTests
         Assert.Equal((-8000m, 0L, true), (Dec(after, "amount"), (long)after["id"]!, after["paymentNo"] is null));
         AssertBlind(seen);
         await CloseAsync(count);
+        // Paid and taken back after the closing: on the closed day's page both say so. Together they move nothing.
+        At(10, 21);
+        await CorrectAsync(await PayAsync(300m, "CASH"), "Typed twice");
 
         // The 11th: that money left after the last closing's count, so it is announced; then it is taken back and another one paid.
         At(11, 10);
         await CorrectAsync(late, "Never collected");
         await PayAsync(500m, "CASH");
-        Assert.Equal((2, 1, 0, 0), Counts(await DayStateAsync(11)));
+        Assert.Equal((3, 2, 0, 0), Counts(await DayStateAsync(11)));
         var next = (await CountAsync(49500m, 11))["count"]!;
         Assert.Equal((50000m, -8000m, 500m, 8000m, 0m),
             (Dec(next, "opening"), Dec(next, "late"), Dec(next, "suppliersOut"), Dec(next, "suppliersIn"), Dec(next, "difference")));
 
         // The day's page (cash.view) names the payment, and the list of days counts it as entered after the first count.
         var report = await DataAsync(await _shop.SendJsonAsync("/api/cash/days/2027-06-10", null, _manager, HttpMethod.Get));
-        Assert.Equal(((string)late["paymentNo"]!, 1), ((string)Assert.Single(report["suppliers"]!.AsArray())!["paymentNo"]!, (int)report["row"]!["entriesAfterFirstCount"]!));
+        var rows = report["suppliers"]!.AsArray();
+        Assert.Equal(((string)late["paymentNo"]!, 1), ((string)rows[0]!["paymentNo"]!, (int)report["row"]!["entriesAfterFirstCount"]!));
+        Assert.Equal([(true, false), (false, true), (false, true)], rows.Select(r => ((bool)r!["afterFirstCount"]!, (bool)r["afterClosing"]!)));
         AssertBlind(report, number: false);
     }
 

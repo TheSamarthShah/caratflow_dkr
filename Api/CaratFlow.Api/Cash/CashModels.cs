@@ -95,6 +95,8 @@ public sealed class CashSupplierPayment
     public DateTimeOffset CreatedAt { get; set; }
     public string CreatedBy { get; set; } = "";
     public bool AfterFirstCount { get; set; }
+    /// <summary>Entered after the closing that covers its day: late cash in the next one.</summary>
+    public bool AfterClosing { get; set; }
 }
 
 /// <summary>

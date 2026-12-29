@@ -30,7 +30,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D24 | Udhaar (customer accounts) | See **D24 in detail** below. A known customer may pay the rest of a bill later, up to `credit_limit_inr` (migration 124, schema `ledger`). The account is append-only rows and the balance is always their SUM; "still due" is worked out by one class, `AccountSettler`. Receipts have their own numbers and pay the oldest debt first unless the counter says otherwise; a mistake is corrected by an opposite row. One shared check for the cash limit of section 186, per day and per bill. A void refunds what was paid at the counter; later receipts stay as credit. One account across all branches. |
 | D25 | Stock import | See **D25 in detail** below. A new shop's stock comes from a CSV file in two steps (migration 125): CHECK writes nothing and names every problem at once, IMPORT repeats the whole check in its transaction and stores all rows or none. The rules are the tag screen's own methods. Old label numbers are kept and move our counter past them. The same rows are imported once per client. No undo. |
 | D26 | Tag labels | See **D26 in detail** below. The small label on a piece: shop name, tag number as text and as a QR code, purity, weights, HUID; never a cost, supplier or price (migration 126). Printed by the browser, one label per page, with our own QR encoder. Every opened print is stored and can't be removed; a stock count lists the found pieces whose label was printed again. |
-| D27 | Purchases | See **D27 in detail** below. A supplier's bill is stored as on the paper and counts down until every piece of it is tagged; what never gets a tag is closed with a reason (migrations 132 and 133, schema `purchase`). A piece's cost is its share of the bill, worked out by the database under the line's lock. The supplier's account is append-only and separate from the customer's. Step 1 of 4: payments, returns and a fine gold balance come later |
+| D27 | Purchases | See **D27 in detail** below. A supplier's bill is stored as on the paper and counts down until every piece of it is tagged; what never gets a tag is closed with a reason (migrations 132 and 133, schema `purchase`). A piece's cost is its share of the bill, worked out by the database under the line's lock. The supplier's account is append-only and separate from the customer's. Step 2 (migration 134): payments with their own numbers, opening balances, what is due and when; cash to a supplier is part of the day close. Steps 1 and 2 of 4: returns and a fine gold balance come later |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -66,6 +66,10 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Take money from a customer and give a receipt (`udhaar.receive`, D24) | ✓ | ✓ | ✓ | ✓ | |
 | Correct a receipt; pay a customer's credit back (`udhaar.correct`, D24) | ✓ | ✓ | ✓ | | |
 | Enter or take back an opening balance (`udhaar.opening`, D24) | ✓ | ✓ | | | |
+| Enter a supplier's bill, cancel it, close a line (`purchase.edit`, D27) | ✓ | ✓ | ✓ | | |
+| See purchase bills, suppliers' accounts, dues and payments (`purchase.view`, D27) | ✓ | ✓ | ✓ | | ✓ |
+| Pay a supplier, take a payment back, print a voucher (`purchase.pay`, D27) | ✓ | ✓ | ✓ | | |
+| Enter or take back a supplier's opening balance (`purchase.opening`, D27) | ✓ | ✓ | | | |
 | Read the day summaries (`summary.view`, D23) | ✓ | ✓ | | | |
 | Change their settings: time, discount limit, sending, phone (`summary.settings`, D23) | ✓ | | | | |
 | Import stock from a CSV file, see past imports (`stock.import`, D25) | ✓ | ✓ | | | |
@@ -203,6 +207,8 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
 | Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23), `inventory.stock_import` (D25), `inventory.tag_label_print` (D26) | SELECT, INSERT |
 | Client | `ledger.account_entry`, `ledger.receipt`, `ledger.receipt_bill` (D24) | SELECT, INSERT |
+| Client | `purchase.bill`, `purchase.bill_line`, `purchase.bill_cancel`, `purchase.line_close`, `purchase.payment`, `purchase.payment_bill`, `purchase.payment_print`, `purchase.opening` (D27) | SELECT, INSERT |
+| Client | `purchase.account_entry`, `purchase.bill_number_series`, `purchase.payment_number_series` (D27) | SELECT (written only by `SECURITY DEFINER` triggers) |
 | Client | `ledger.receipt_number_series` (D24) | SELECT, INSERT, UPDATE |
 | Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23), `inventory.tag_label_setting` (D26) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
@@ -226,6 +232,8 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 
 ### Startup check (`AppRoleCheck`)
 - On the app connection, for the control DB and every client DB listed in it. Refuses to start when the login is a superuser, may create roles or databases, replicates, bypasses RLS, owns the database or any object (or is a member of any other role (`pg_read_all_data` included); when a table's rights differ from the table above (missing or extra, named one by one); when a business schema lacks USAGE or grants CREATE; when a sequence lacks USAGE; when a procedure or non-trigger `SECURITY DEFINER` function is executable; or when a run-once script is not in the journal. The message names each problem and the fix (`migrate clients` with the owner login), never a connection string.
+- **A schema newer than the code** (the journal holds a client script this version doesn't know: a rollback, or a client migrated before the new version starts). Then a table without an entry may hold FEWER rights than full DML, because later migrations revoke what an append-only table doesn't need; each is a warning in the log. TRUNCATE, TRIGGER, REFERENCES and ownership are refused as before, and nothing changes when no unknown script exists.
+- **The release before migration 134 has no such rule and can't START on 134**: it expects full rights on every table it doesn't know. One that is running goes on. So a rollback across 134 needs the database from before it, or a fixed build of the old version. From this release on it works.
 - The tests run the whole API on `caratflow_app`, so every test also checks the grants; `AppRoleTests` checks what the app must not do.
 
 ### Migrations: CLI only in Production
@@ -639,7 +647,7 @@ At the end of the day the shop counts its cash, and CaratFlow says whether it is
 - Guards (CFC01..CFC08, mapped in `PostgresErrorMap`): no UPDATE, DELETE or TRUNCATE for anybody (owner login too); an active user; BANK/OWNER only for OWNER/ADMIN/MANAGER; the correction rules; OPENING after the first closing refused ("the opening money comes from yesterday's count"); a count only after the last closing, with the right `prev_closing_id` and `from_day`; a closing only of the latest count of its day with the same previous closing; a reason when |difference| > the shop setting. The app login has only SELECT, INSERT (D17); the trigger functions are not executable by PUBLIC. Change history (D15) on all three.
 
 ### The expected amount
-`expected = opening + late + cash on bills − cash given back + cash receipts in − out (D24) + other cash in − cash out`, for the closing's range `from_day..day`:
+`expected = opening + late + cash on bills − cash given back + cash receipts in − out (D24) − cash to suppliers + taken back (D27) + other cash in − cash out`, for the closing's range `from_day..day`:
 - **Opening** = the previous closing's `carried_forward` (what was counted, less what was taken to the bank or by the owner). Before the first closing: 0, and the opening money is an `OPENING` entry (it is "other cash in").
 - **Cash on bills / given back** come from `DrawerSums`, the SAME queries as the bills list's "In the drawer" strip (D18): payments of the bills dated in the range (also bills voided later: the money did come in), refunds made in the range. Never a second copy. A test compares the count with the strip.
 - **Other cash in / out**: entries of the range, without the rows taken out at a closing (the closing already took those off what it carried forward).
@@ -664,6 +672,7 @@ At the end of the day the shop counts its cash, and CaratFlow says whether it is
 | Two people close at once | The branch lock makes them wait for each other; the second gets "closed by X at T. Do not take out or bank the money again" |
 | The answer is lost | The screen sends the same key again (Alt+R): `count_key`, `close_key`, `entry_key` are UNIQUE, a repeat returns the stored row |
 | Somebody counted again before the closing | Only the latest count closes the day; the screen shows that count |
+| A supplier is paid in cash (D27) | Leaves the drawer: its own part of the expected amount, its own "seen" count, late cash after a closing. Payments by UPI, bank or cheque change nothing here |
 
 **Cash that moves after a day is closed** is never lost and never changes the closed day: it is dated today (or the closed today) and turns up as late cash in the next closing.
 
@@ -777,13 +786,13 @@ One branch, one day, a few lines: on a page (`/summary`) and as the text of one 
 - **Numbers and codes are stored, not sentences** (`day_summary.content`, with a version). `SummaryLines` makes the lines, for the page and for the message, so the two can't differ. "Never billed" is what was true when the summary was written.
 - **No customer data**: no name, phone or PAN is read. Staff names are.
 - **The reason of a void is not stored and not sent.** People type customers' names into it, and this table can never be changed. The page reads it from the bill, each time.
-- The message has at most 1,024 characters (WhatsApp's longest template text). At most 4 attention and 3 late lines, then "More on the summary page: N". No line is cut in the middle.
+- The message has at most 1,024 characters (WhatsApp's longest template text). At most 4 attention and 3 late lines, then "More on the summary page: N". The attention lines are sorted for it (content version 6): the drawer, voids, missing pieces, cash to suppliers as one line, payments taken back, then the rest. No line is cut in the middle.
 
 ### When
 - `SummaryWorker` looks every 30 seconds: one cheap query per client (index look-ups per branch). Due is: the day is closed, or the shop's time has come (22:30 unless changed; 12:00 to 23:55).
 - **Once per branch and day, never changed**: UNIQUE (branch, day), and triggers refuse UPDATE, DELETE and TRUNCATE (`CFD01`). Days have no gaps (`CFD02`).
 - **Start day**: written per branch when the worker first sees it (`summary.branch_start`). Nothing older is ever counted, so a branch with years of bills starts with a normal first summary.
-- **Late**: `summary.day_item` holds every bill, void, closing, count, estimate, receipt and opening balance (D24) a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
+- **Late**: `summary.day_item` holds every bill, void, closing, count, estimate, receipt, opening balance (D24), purchase and supplier payment (D27) a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
 - **Fast after years**: the search covers at most 31 days and never goes before the start day. Per kind it uses `idx_sales_invoice_branch_date`, `idx_sales_invoice_voided`, `ux_cash_closing_day`, `idx_stock_count_branch`, `idx_sales_estimate_branch_date`, and then the primary key of `day_item`. A test checks that the plan can use them.
 
 | Case | What happens |
@@ -1139,6 +1148,127 @@ The share of the line by net weight, up to and including this piece, minus what 
 Bills entered (the day's part); a cancelled bill and a closed line (needs attention); bills of 7 days ago or more with pieces still untagged, every evening; pieces tagged without a bill since the last summary, only for a branch that enters purchases. "Since the last summary" goes by the newest tag's id, stored in the summary: ids need no clock.
 
 ### Known limits and open questions
-- Payments are step 2. Until then the account's page says that what was paid is not in it, and cash for a supplier stays an expense in the day close. A supplier with a balance can be deactivated.
+- Payments came with step 2, below.
 - Loose stones and bullion by weight have no stock of their own, so they can't be received.
-- Jeweller: rupees or fine gold? Is wastage extra touch, grams, or inside making? Goods on approval? CA: may the cost leave GST out? TDS on purchases, a legal deadline for small suppliers, setting off against a sale?
+- Jeweller: rupees or fine gold? Is wastage extra touch, grams, or inside making? Goods on approval? CA: may the cost leave GST out? The questions about money are at the end of step 2.
+
+## D27 in detail: purchases, step 2: what suppliers are paid (migration 134)
+
+The shop records what it pays a supplier, sees what is due and when, and the day close still matches the drawer. Rupees only. Server: `Purchases/SupplierPaymentService`, `SupplierAccounts`, `SupplierDues`. Screens: Pay a supplier, What is due to suppliers, Payments to suppliers, and the supplier's account.
+
+### Tables (schema `purchase`, all append-only)
+- `payment`: number `MAIN/V2627/000001` (V = voucher) per branch and financial year, the supplier and the shop as they were, one mode, amount, reference (all but cash), the date on a cheque, note, save key. The day is always today in India, from the API's clock.
+- `payment_bill`: which debts it was given for, by ACCOUNT ROW and not by bill, for the reason in the header of 124. What is not named is on account.
+- `payment_print`: every print of a voucher; from the second on the paper says "Reprint, copy N".
+- `opening`: what was owed before CaratFlow, or an advance given. Once per supplier, with the day it stood at. The screen warns not to include bills that are also entered as purchase bills.
+- `account_entry` gets the kinds `PAYMENT` and `OPENING`.
+
+Triggers (SECURITY DEFINER) write the numbers, the names, the cash total of the day, the copy number and the account row, and check the roles.
+
+**No "paid" flag.** What is still due comes from `AccountSettler`, the class of the customers' accounts (D24). It fitted with one addition: a row may have a day it is due on, and debts are then paid in that order, those without a day last. Customers' rows have none, so nothing changed for them.
+
+**Item from the review of step 1:** the app login could change `cost_amount` alone on a piece from a bill. On such a piece the database now keeps the stored cost in every update that leaves the net weight as it is, whatever else changes.
+
+### Cases: which bills
+A = ₹1,00,000 due 10 January, B = ₹60,000 due 20 January, C = ₹40,000 without a day. A minus is an advance.
+
+| Case | Result | Balance |
+|---|---|---|
+| 30,000 for A | A has 70,000 left | 2,00,000 → 1,70,000 |
+| 2,00,000 for A, B and C | All paid, one voucher | 2,00,000 → 0 |
+| 50,000 on account | A has 50,000 left | 2,00,000 → 1,50,000 |
+| Only C open, 50,000 paid | Asked once more: "10,000 more than is owed" | 40,000 → −10,000 |
+| Then a new bill D of 25,000 | D has 15,000 left | −10,000 → 15,000 |
+| Then those 50,000 are taken back | C and D are fully open | 15,000 → 65,000 |
+| 1,60,000 for A and B, taken back | Both are open again | 40,000 → 2,00,000 |
+| Bill E of 80,000 paid, then cancelled (nothing tagged) | An advance | 0 → −80,000 |
+| The same, with F of 50,000 open | Pays F; 30,000 is an advance | 50,000 → −30,000 |
+| E cancelled, then its payment taken back | Nothing left | −80,000 → 0 |
+| An opening balance of 75,000 paid, then taken back | An advance | 0 → −75,000 |
+| Two people pay the same 60,000 | The second is refused and sees the new amounts | 60,000 → 0 |
+| **Post-dated cheque**: 60,000 for B, given today, dated 15 January | B is paid today. The account and the payments list show the cheque's date; the summary names it from 8 January on | 60,000 → 0 |
+| **That cheque bounces** | Taken back with a reason: the opposite payment has its own number and repeats the cheque's date. B is open again, due 20 January as before | 0 → 60,000 |
+
+**Limits for the date on a cheque:** from 3 months back (a bank takes no older one) to 1 year ahead (later is a slip of the finger). A correction repeats the first date, however old.
+
+### What is due
+Overdue, the next 7 days (today to today + 7), later, no day; per bill or per supplier. Each account is settled over ALL branches first and cut to this branch's bills afterwards, or a payment made at another branch would leave a paid bill looking open. Suppliers holding an advance are a filter.
+
+**An inactive supplier.** Step 1 let one with a balance be deactivated: they stay in the list, marked. Paying, correcting, cancelling a bill and opening balances are refused until they are active again. From now on a supplier with a balance either way can't be deactivated or lose the supplier flag. The refusal names no amount, because a cashier may edit parties.
+
+**A supplier who is also a customer** has two balances, shown side by side and never set off. The customer's account shows the supplier's side only with `purchase.view`.
+
+### Locks
+| Action | Order |
+|---|---|
+| Payment, correction | branch (shared) → **supplier** → V series |
+| New bill | supplier → P series |
+| Cancel | the bill's lines → supplier |
+| Opening balance, deactivating, print | supplier |
+| Count, closing | branch only |
+| Tagging | line → tag series |
+
+Nobody who holds a supplier waits for a branch or a line, so nobody waits in a circle. Active flag, dues and the day's cash are read again under the supplier's lock. The branch lock makes a count see a payment whole or not at all.
+
+### Day close (D21)
+Opening ₹20,000, cash bills ₹50,000, a supplier paid ₹30,000 in cash:
+
+| Case | Expected | Counted | Difference |
+|---|---|---|---|
+| Paid before the count | 40,000 | 40,000 | 0 |
+| Paid after the count | 70,000 | 70,000 | 0; before closing: "1 cash payment to a supplier since this count" |
+| Counted again | 40,000 | 40,000 | 0 |
+| Closed anyway | next day 70,000 opening − 30,000 late | 40,000 | 0 |
+| Taken back the next day, the supplier returned the cash | 40,000 + 30,000 | 70,000 | 0 |
+| Taken back the next day, the cash had never left | 40,000, then 1,00,000 | 70,000 on both days | +30,000, then −30,000 |
+| 25,000 by UPI | unchanged | | `upi_total` unchanged |
+
+- Only CASH counts. UPI, bank and cheque payments leave the shop's bank account and are on no slip of the counter's machines.
+- **A cashier** reads before the count how MANY cash payments to suppliers there were since the last closing and how many were taken back: no amount, no name, no voucher number. After it: one line with the sum, and what was paid after the first count with amount, time and who.
+- **The bills list's strip** does not change: it is the money of customers and leaves out expenses too. Both go through `DrawerSums`, and a test holds them together: expected = opening + late + the strip's cash + other cash in − out − suppliers.
+- Earlier such cash was typed as an expense. Those entries stay; the entries screen now says that suppliers are paid under Purchases.
+- **The previous version** knows no payments. With 12,000 paid in cash its closing is 12,000 short, and this version's next closing is 12,000 over (late cash). So close the day with the new version.
+
+### More than ₹10,000 in cash
+To one supplier, on one Indian day, all branches, without what was taken back that day: a warning that must be confirmed, never a refusal. The trigger works the total out under the supplier's lock; if it grew since the screen showed it, the screen asks again. One constant, `SupplierCashRule.DayLimit`. **For the CA:** does section 36(4) of the Income-tax Act 2025 (once 40A(3)) apply with this limit, and to purchases of gold? Two party records of one supplier are not added together.
+
+### Rights
+| | OWNER | ADMIN | MANAGER | CASHIER | AUDITOR |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Pay, take a payment back, print a voucher (`purchase.pay`) | ✓ | ✓ | ✓ | | |
+| Enter or take back an opening balance (`purchase.opening`) | ✓ | ✓ | | | |
+| See dues, payments, accounts (`purchase.view`) | ✓ | ✓ | ✓ | | ✓ |
+
+Every branch pays the same account, but opens and takes back only its own payments.
+
+### What a dishonest manager could still do
+| Trick | What makes it visible, and to whom |
+|---|---|
+| Record cash the supplier never got | The owner, the same evening: every cash payment is a line with number, amount and name. The voucher has no signature. The supplier still asks for the money |
+| **Pay by bank, record cash, take the cash** | The supplier is content and the drawer is right. Only the bank statement beside "Payments to suppliers" shows it, to the owner or the accountant |
+| Have the supplier sign for cash that was a bank transfer | The line above the signature names amount AND mode: "Received Rs 12,000.00 in CASH". Whoever was paid by bank would sign something untrue |
+| Take a real cash payment back in the evening and keep the money | The drawer is short by it; the summary names both numbers and who |
+| Invent a bill and pay it | Its untagged pieces are in the summary after 7 days; closing them needs a reason and is under "attention" |
+
+**The limit of the signature:** a missing or false one helps only if somebody looks at the papers. CaratFlow can't.
+
+### Evening summary (content version 6)
+Payments, corrections and opening balances are each counted once. "Needs attention": every cash payment and every correction as its own line. The day: paid per mode, what is overdue and due within 7 days for this branch's bills, and cheques dated within 7 days (number and sum), so that the bank account can hold enough. Never a supplier's name, a reference or a typed reason.
+
+The message has room for four such lines. Since this step it puts the drawer first, then voids, a count's missing pieces, cash to suppliers as ONE line (how many, how much, how many above the limit) and payments taken back.
+
+### Speed
+500 suppliers, 10,000 bills, 15,000 payments, through the endpoints as `caratflow_app` (Release build, PostgreSQL 18 in a container on the development PC), 20 calls each.
+
+| What | Median | Longest |
+|---|---|---|
+| Due, per bill / per supplier | 211 / 177 ms | 320 / 478 ms |
+| Advances / one supplier's name | 23 / 17 ms | 31 / 22 ms |
+| Payments of 30 days / of a year | 11 / 78 ms | 31 / 374 ms |
+| One account | 6 ms | 8 ms |
+
+### Known limits and open questions
+- A supplier who pays an advance back in money can't be recorded. Returns and debit notes are step 3, fine gold and bhav cutting step 4.
+- A bounced cheque is known only when somebody takes it back; nothing reads the bank's messages.
+- The release before this one can't START on 134 (D17).
+- CA: the cash limit above; TDS on purchases; setting off against a sale; a legal deadline for small suppliers.

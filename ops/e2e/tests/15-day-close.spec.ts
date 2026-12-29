@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { Api } from './support/api';
 import { Counter, Desk, expect, readStrip, test } from './support/fixtures';
 import { Dec, dec, inr, parseInr } from './support/money';
 import { switchTo } from './support/language';
@@ -6,7 +8,8 @@ import { billIdOf, prepare } from './support/setup';
 
 /**
  * A day close (D21) in the browser. The cashier records the opening money, sells for cash and by UPI, the owner voids a
- * cash bill (the cash goes back), the cashier records a small expense. The count is blind: no expected amount before the
+ * cash bill (the cash goes back), the cashier records a small expense, the owner pays a supplier in cash (D27): the cashier is told how
+ * many such payments there were, never whom or how much. The count is blind: no expected amount before the
  * count is sent. The cashier counts ₹500 too much first, then right; the owner sees both counts and closes the day.
  * After the closing a cash bill and an entry still go in: the entry is marked "After the closing" on the closed day.
  *
@@ -113,14 +116,35 @@ test('a day close: opening money, cash and UPI bills, a void, an expense; counte
   await k.page.goto('/cash/entries');
   await entry(k, 'Small expense', '150', 'Tea for the staff');
 
-  // Expected = opening + cash on bills − cash given back + other in − out. The voided bill's cash came in and went back.
-  const expected = dec('2000') + before + cashNet - dec('150');
+  // Cash to a supplier, through the API (its screens are spec 18): 4,000 paid, and 700 paid and taken back.
+  const supplierName = `Drawer ${Date.now().toString(36).toUpperCase()}`;
+  const api = await Api.owner();
+  try {
+    const code = supplierName.replace(' ', '').toUpperCase();
+    await api.post('parties/save', { add: [{ partyCode: code, name: supplierName, isCustomer: false, isSupplier: true, isActive: true }], update: [], delete: [] });
+    const { id: supplierId } = await api.lookupOne('party.supplier', code);
+    const payCash = (amount: string, cashDayTotal: string | null = null) => api.post<{ payment: { id: number } }>('purchases/payments',
+      { saveKey: randomUUID(), supplierId, mode: 'CASH', amount, bills: [], advance: amount, cashDayTotal });
+    await payCash('4000.00');
+    const wrongOne = await payCash('700.00');
+    await api.post(`purchases/payments/${wrongOne.payment.id}/correct`, { saveKey: randomUUID(), note: 'Typed twice' });
+  } finally {
+    await api.dispose();
+  }
+
+  // Expected = opening + cash on bills − cash given back + other in − out − cash to suppliers. The voided bill's cash came in and went back.
+  const expected = dec('2000') + before + cashNet - dec('150') - dec('4000');
 
   // The cashier counts: ₹500 too much first (a reason would be needed), then right.
   await k.page.goto('/cash/close');
+  const told = k.page.locator('[data-cf-field="cash.suppliers"]');
+  await expect(told).toContainText('so far: 2. Taken back: 1.');
+  await expect(told).not.toContainText('4,000');
+  await expect(k.page.locator('body')).not.toContainText(supplierName);
   const wrong = await count(k, expected + dec('500'));
   expect(wrong).toEqual({ expected, counted: expected + dec('500'), difference: dec('500') });
   await expect(k.page.locator('[data-cf-field="cash.reasonNeeded"]')).toBeVisible();
+  await expect(k.page.locator('[data-cf-field="cash.suppliersOut"]')).toContainText('4,700.00');
   await k.watch.visit('day close: counted wrong');
   await k.key('Alt+n');
   const right = await count(k, expected);
