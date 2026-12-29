@@ -83,10 +83,12 @@ public sealed class SupplierRows(IReadOnlyList<SupplierEntry> rows, IReadOnlyLis
     }).ToList(), named);
 
     /// <summary>What is still due, over ALL branches: a payment made at another branch pays this one's bill too.</summary>
-    public IReadOnlyList<SupplierDebt> OpenDebts(long branchId)
+    /// <param name="branchId">The branch that asks: only its own bills can be opened (D2).</param>
+    /// <param name="only">Cut to the debts of this branch, AFTER settling.</param>
+    public IReadOnlyList<SupplierDebt> OpenDebts(long branchId, long? only = null)
     {
         var byId = Rows.ToDictionary(r => r.Id);
-        return Settle().Open.Select(d =>
+        return Settle().Open.Where(d => only is null || d.Entry.BranchId == only).Select(d =>
         {
             var r = byId[d.Entry.Id];
             return new SupplierDebt(r.Id, r.Kind, r.DocNo, r.BranchId == branchId ? r.BillId : null, r.SupplierBillNo, r.BranchName, r.PayBy, r.Amount, d.Due);

@@ -7,7 +7,7 @@ namespace CaratFlow.Api.Purchases;
 /// <summary>Payments to suppliers of the signed-in branch, and opening balances (D27 step 2). Every write is safe to send again with its key.</summary>
 [ApiController]
 [Route("api/purchases")]
-public sealed class SupplierPaymentsController(SupplierPaymentService payments, SupplierOpeningService openings) : ControllerBase
+public sealed class SupplierPaymentsController(SupplierPaymentService payments, SupplierOpeningService openings, SupplierDues dues) : ControllerBase
 {
     [HttpPost("payments")]
     [RequirePermission(Permissions.PurchasePay)]
@@ -34,6 +34,15 @@ public sealed class SupplierPaymentsController(SupplierPaymentService payments, 
     [RequirePermission(Permissions.PurchaseView)]
     public async Task<ActionResult<ApiResponse<SupplierPaymentList>>> List([FromBody] SupplierPaymentListRequest request, CancellationToken ct) =>
         Ok(ApiResponse<SupplierPaymentList>.Ok(await payments.ListAsync(request, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>What must be paid and when; or the suppliers holding an advance of ours.</summary>
+    [HttpPost("due")]
+    [RequirePermission(Permissions.PurchaseView)]
+    public async Task<ActionResult<ApiResponse<SupplierDueResponse>>> Due([FromBody] SupplierDueRequest request, CancellationToken ct)
+    {
+        var (response, meta) = await dues.QueryAsync(request, ct);
+        return Ok(ApiResponse<SupplierDueResponse>.Ok(response, HttpContext.TraceIdentifier, pagination: meta));
+    }
 
     [HttpPost("accounts/{supplierId:long}/opening")]
     [RequirePermission(Permissions.PurchaseOpening)]

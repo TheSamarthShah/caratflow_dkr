@@ -39,7 +39,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         UdhaarOfBill, UdhaarReceiptPrint,
         OldGoldWaiting, OldGoldCheck, OldGoldReason, OldGoldList, OldGoldGet, OldGoldSafe, OldGoldSend, OldGoldBatches, OldGoldBatchGet, OldGoldResult, OldGoldUse,
         PurchaseSetup, PurchaseSave, PurchaseList, PurchaseGet, PurchaseCancel, PurchaseLine, PurchaseLineClose, SupplierAccount,
-        SupplierPay, SupplierCorrect, SupplierPaymentPrint, SupplierPaymentGet, SupplierPaymentList, SupplierOpening, SupplierOpeningCorrect,
+        SupplierPay, SupplierCorrect, SupplierPaymentPrint, SupplierPaymentGet, SupplierPaymentList, SupplierDue, SupplierOpening, SupplierOpeningCorrect,
     }
 
     /// <summary>
@@ -153,6 +153,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.SupplierPaymentPrint] = "POST api/purchases/payments/{id:long}/print",
         [Act.SupplierPaymentGet] = "GET api/purchases/payments/{id:long}",
         [Act.SupplierPaymentList] = "POST api/purchases/payments/list",
+        [Act.SupplierDue] = "POST api/purchases/due",
         [Act.SupplierOpening] = "POST api/purchases/accounts/{supplierId:long}/opening",
         [Act.SupplierOpeningCorrect] = "POST api/purchases/accounts/{supplierId:long}/opening/correct",
         [Act.ImportSetup] = "GET api/stock/import/setup",
@@ -230,7 +231,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] OldGoldSending = [Act.OldGoldSafe, Act.OldGoldSend, Act.OldGoldResult, Act.OldGoldUse];
 
     /// <summary>Purchases (D27) show cost prices: nothing of them for a cashier.</summary>
-    private static readonly Act[] PurchaseLooking = [Act.PurchaseList, Act.PurchaseGet, Act.SupplierAccount, Act.SupplierPaymentGet, Act.SupplierPaymentList];
+    private static readonly Act[] PurchaseLooking = [Act.PurchaseList, Act.PurchaseGet, Act.SupplierAccount, Act.SupplierPaymentGet, Act.SupplierPaymentList, Act.SupplierDue];
     private static readonly Act[] PurchaseAll = [.. PurchaseLooking, Act.PurchaseSetup, Act.PurchaseSave, Act.PurchaseCancel, Act.PurchaseLine, Act.PurchaseLineClose,
         Act.SupplierPay, Act.SupplierCorrect, Act.SupplierPaymentPrint];
     /// <summary>What was owed before CaratFlow: never the manager who pays (D27).</summary>
@@ -523,6 +524,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.SupplierPaymentPrint => _http.SendJsonAsync("/api/purchases/payments/0/print", null, token),
             Act.SupplierPaymentGet => _http.SendJsonAsync("/api/purchases/payments/0", null, token, HttpMethod.Get),
             Act.SupplierPaymentList => _http.SendJsonAsync("/api/purchases/payments/list", new { }, token),
+            Act.SupplierDue => _http.SendJsonAsync("/api/purchases/due", new { }, token),
             Act.SupplierOpening => _http.SendJsonAsync("/api/purchases/accounts/0/opening", new { }, token),
             Act.SupplierOpeningCorrect => _http.SendJsonAsync("/api/purchases/accounts/0/opening/correct", new { }, token),
             Act.CashDay => _http.SendJsonAsync("/api/cash/day?day=2001-01-01", null, token, HttpMethod.Get),
