@@ -5,12 +5,13 @@ using CaratFlow.Api.Inventory.Labels;
 
 namespace CaratFlow.Api.Inventory.Tags;
 
-/// <summary>Values of <c>inventory.tag.status</c>. Only billing sets SOLD (through <see cref="TagStockService.ClaimAsync"/>).</summary>
+/// <summary>Values of <c>inventory.tag.status</c>. Only billing sets SOLD (through <see cref="TagStockService.ClaimAsync"/>), only a return to the supplier SENT_BACK (migration 135).</summary>
 public static class TagStatus
 {
     public const string InStock = "IN_STOCK";
     public const string Sold = "SOLD";
     public const string Removed = "REMOVED";
+    public const string SentBack = "SENT_BACK";
 }
 
 /// <summary>Values of <c>inventory.stock_movement.movement_type</c>.</summary>
@@ -24,6 +25,8 @@ public static class MovementTypes
     public const string Sale = "SALE";
     /// <summary>A voided bill's piece back in stock (migration 116). Its ref_doc_* name the voided bill.</summary>
     public const string SaleVoid = "SALE_VOID";
+    /// <summary>Back to its supplier, and that return taken back (migration 135). ref_doc_* name the document.</summary>
+    public const string SentBack = "SENT_BACK", BackVoid = "BACK_VOID";
 }
 
 /// <summary>Row of <c>inventory.tag</c>: one physical piece.</summary>

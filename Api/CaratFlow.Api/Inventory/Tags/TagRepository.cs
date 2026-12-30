@@ -63,7 +63,7 @@ public sealed class TagRepository(IClientDb db) : BaseRepository<Tag, long>(db)
                    l.net_wt - s.net AS "NetWtLeft", 0.010 * l.pieces AS "Tolerance",
                    EXISTS (SELECT 1 FROM purchase.bill_cancel x WHERE x.bill_id = b.id) OR EXISTS (SELECT 1 FROM purchase.line_close x WHERE x.line_id = l.id) AS "Closed"
             FROM purchase.bill_line l JOIN purchase.bill b ON b.id = l.bill_id
-            CROSS JOIN LATERAL (SELECT count(*)::int AS pieces, COALESCE(sum(t.net_wt), 0) AS net FROM inventory.tag t WHERE t.purchase_line_id = l.id) s
+            CROSS JOIN LATERAL purchase.line_used(l.id) s -- tagged, or gone back without a tag (135)
             WHERE l.id = @lineId AND b.branch_id = @branchId
             """, new { lineId, branchId }, scope.Transaction, cancellationToken: ct));
 

@@ -19,6 +19,8 @@ public sealed class FieldErrors
     public void Add(string code, string field, object? parameters = null) =>
         _errors.Add(AppErrors.Detail(code, field, parameters));
 
+    public void Add(AppErrorDetail error) => _errors.Add(error);
+
     public bool Has(string field) => _errors.Any(e => e.Field == field);
 
     public void Required(string field, string? value)

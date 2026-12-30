@@ -92,7 +92,7 @@ public sealed partial class SupplierReturnTests
         await Task.Delay(300); // it waits for the supplier now, and must not hold the line
         await InsertReturnAsync(one, 30000m, 900m, line: bill.Lines[0], pieces: 1, gross: 10m);
         await tx.CommitAsync();
-        await RefusedAsync(await cancel, System.Net.HttpStatusCode.Conflict, "PURCHASE_HAS_TAGS");
+        await RefusedAsync(await cancel, System.Net.HttpStatusCode.Conflict, "PURCHASE_HAS_RETURNS");
     }
 
     /// <summary>The trap of the order: correcting a tag's weight holds the TAG and waits for its bill LINE. A return of that line's pieces must not hold the line while it waits for a tag.</summary>

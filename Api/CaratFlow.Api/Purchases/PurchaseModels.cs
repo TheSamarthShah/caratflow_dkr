@@ -58,8 +58,10 @@ public sealed class PurchaseBillDto
     public string? Note { get; set; }
     public int Pieces { get; set; }
     public int TaggedPieces { get; set; }
-    /// <summary>On lines closed with a reason: they never got a tag.</summary>
+    /// <summary>On lines closed with a reason: they never got a tag. One that went back later counts as returned.</summary>
     public int ClosedPieces { get; set; }
+    /// <summary>Gone back to the supplier, tagged or not, or claimed as never received (135).</summary>
+    public int ReturnedPieces { get; set; }
     public decimal NetWt { get; set; }
     public DateOnly? CancelledOn { get; set; }
     public string? CancelledBy { get; set; }
@@ -85,6 +87,8 @@ public sealed class PurchaseLineDto
     public decimal Amount { get; set; }
     public int TaggedPieces { get; set; }
     public decimal TaggedNetWt { get; set; }
+    public int ReturnedPieces { get; set; }
+    public decimal ReturnedNetWt { get; set; }
     // Closed with a reason although pieces were left.
     public DateOnly? ClosedOn { get; set; }
     public string? ClosedBy { get; set; }
@@ -95,7 +99,21 @@ public sealed class PurchaseLineDto
 /// <param name="Here">Still this branch's piece, so its page can be opened.</param>
 public sealed record PurchaseTagDto(long Id, string TagNo, int LineNo, decimal GrossWt, decimal NetWt, decimal? CostAmount, string Status, bool Here);
 
-public sealed record PurchaseDetail(PurchaseBillDto Bill, IReadOnlyList<PurchaseLineDto> Lines, IReadOnlyList<PurchaseTagDto> Tags);
+/// <summary>What of this bill one return took. A return may hold pieces of other bills too.</summary>
+public sealed class PurchaseReturnDto
+{
+    public long Id { get; set; }
+    public string ReturnNo { get; set; } = "";
+    public DateOnly Day { get; set; }
+    public int Pieces { get; set; }
+    public int MissingPieces { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>Set: it was taken back, so its pieces count no longer.</summary>
+    public string? TakenBackWith { get; set; }
+}
+
+public sealed record PurchaseDetail(
+    PurchaseBillDto Bill, IReadOnlyList<PurchaseLineDto> Lines, IReadOnlyList<PurchaseTagDto> Tags, IReadOnlyList<PurchaseReturnDto> Returns);
 
 /// <param name="AlreadySaved">The save key was stored before: this is that bill, nothing was written now.</param>
 public sealed record PurchaseSaveAnswer(PurchaseDetail Detail, bool AlreadySaved);

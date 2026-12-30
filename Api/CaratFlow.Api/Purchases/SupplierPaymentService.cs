@@ -21,7 +21,7 @@ namespace CaratFlow.Api.Purchases;
 /// </summary>
 [Scoped]
 public sealed class SupplierPaymentService(
-    InvoicePricer pricer, TransactionRunner transactions, IClientDb db, IClientContext context, TimeProvider clock)
+    SupplierSave save, TransactionRunner transactions, IClientDb db, IClientContext context, TimeProvider clock)
 {
     private const int MaxParts = 200, MaxDays = 366, DefaultDays = 30;
 
@@ -30,7 +30,7 @@ public sealed class SupplierPaymentService(
     public Task<SupplierPaymentResponse> PayAsync(SupplierPaymentRequest request, CancellationToken ct)
     {
         var errors = new FieldErrors();
-        var key = Key(request.SaveKey, errors);
+        var key = SupplierSave.Key(request.SaveKey, errors);
         var money = Check(request, errors);
         if (request.SupplierId is null) errors.Add(MessageCodes.FieldRequired, "supplierId");
         var parts = request.Bills ?? [];
@@ -52,8 +52,8 @@ public sealed class SupplierPaymentService(
             async (branch, today, scope, token) =>
         {
             CheckChequeDate(money, today);
-            await LockSupplierAsync(request.SupplierId!.Value, scope, token);
-            if (await FindAsync(key, scope.Connection, scope.Transaction, token) is not null) return null; // the twin committed while we waited
+            await save.LockSupplierAsync(request.SupplierId!.Value, scope, token);
+            if (await SupplierSave.ExistsAsync(SupplierDocument.Payment, key, scope, token)) return null; // the twin committed while we waited
 
             var account = await SupplierAccounts.ReadOneAsync(request.SupplierId.Value, scope.Connection, scope.Transaction, token);
             var now = account.Settle();
@@ -99,7 +99,7 @@ public sealed class SupplierPaymentService(
     public Task<SupplierPaymentResponse> CorrectAsync(long id, SupplierCorrectRequest request, CancellationToken ct)
     {
         var errors = new FieldErrors();
-        var key = Key(request.SaveKey, errors);
+        var key = SupplierSave.Key(request.SaveKey, errors);
         var note = FieldErrors.Clean(request.Note);
         errors.Required("note", note);
         errors.MaxLength("note", note, 200);
@@ -107,22 +107,12 @@ public sealed class SupplierPaymentService(
 
         return SaveAsync(key, stored => stored.CorrectsId == id && stored.Note == note, async (branch, today, scope, token) =>
         {
-            if (!await scope.Connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-                    "SELECT EXISTS (SELECT 1 FROM purchase.payment WHERE id = @id AND branch_id = @Branch)", new { id, Branch = context.BranchId },
-                    scope.Transaction, cancellationToken: token)))
-                AppErrors.NotFound(MessageCodes.NotFound, new { Id = id });
+            await save.EnsureOwnAsync(SupplierDocument.Payment, id, scope, token);
             return await InsertAsync(key, supplierId: null, new Money("", 0m, null, null, note), id, branch, today, scope, token);
         }, ct);
     }
 
     // ---- checks ------------------------------------------------------------------------------------------------------------
-
-    /// <summary>All zeros is what a broken client sends; as a key it would make every such payment "the same".</summary>
-    internal static Guid Key(Guid? key, FieldErrors errors)
-    {
-        if (key is null || key == Guid.Empty) errors.Add(MessageCodes.ValidationError, "saveKey");
-        return key ?? Guid.Empty;
-    }
 
     /// <summary>Amounts are never rounded: too many decimals is an error.</summary>
     private static Money Check(SupplierPaymentRequest r, FieldErrors errors)
@@ -151,60 +141,16 @@ public sealed class SupplierPaymentService(
 
     private static string Shown(DateOnly day) => day.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>An active supplier of this branch, locked (FOR NO KEY UPDATE): bills, cancels and other payments of theirs wait here.</summary>
-    private async Task LockSupplierAsync(long supplierId, ClientWriteScope scope, CancellationToken ct)
-    {
-        var party = await scope.Connection.QuerySingleOrDefaultAsync<(long? BranchId, bool Active, bool Supplier)?>(new CommandDefinition(
-            "SELECT branch_id, is_active, is_supplier FROM core.parties WHERE id = @supplierId FOR NO KEY UPDATE", new { supplierId }, scope.Transaction, cancellationToken: ct));
-        if (party is not { } p || (p.BranchId is { } owner && owner != context.BranchId)) AppErrors.Validation(MessageCodes.SupplierNotFound, "supplierId");
-        else if (!p.Active || !p.Supplier) AppErrors.Conflict(MessageCodes.SupplierInactive);
-    }
-
     private static object Name(SupplierEntry? row) => row?.DocNo is { } no ? no : new MessageKeys(["SUPPLIER_KIND_OPENING"]);
 
     // ---- writing -----------------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Safe to send again: the key is looked up first, before any check, because a repeat of a payment that did arrive must answer it even
-    /// if the bill is paid by now. <paramref name="write"/> looks again under the supplier's lock; the unique index is the last stop.
-    /// </summary>
     private async Task<SupplierPaymentResponse> SaveAsync(
         Guid key, Func<SupplierPaymentDto, bool> isSame, Func<BillingBranch, DateOnly, ClientWriteScope, CancellationToken, Task<long?>> write, CancellationToken ct)
     {
-        if (await StoredAsync() is { } stored) return stored;
-        try
-        {
-            var id = await transactions.ExecuteAsync(async (scope, token) =>
-            {
-                var branch = await pricer.BranchAsync(scope, token); // FOR SHARE: a count of the drawer waits for us, or we for it
-                return await write(branch, clock.TodayIst(), scope, token); // the clock is read once, after that wait
-            }, ct);
-            if (id is { } written) return new SupplierPaymentResponse(await GetAsync(written, ct), AlreadySaved: false, Different: false);
-        }
-        catch (Exception ex) when (ex is PostgresException or AppException)
-        {
-            // The same save at the same moment: this one failed on what the first one stored, and the key is there now.
-            if (await StoredAsync() is { } first) return first;
-            throw;
-        }
-        return await StoredAsync() ?? throw new AppException(MessageCodes.ConcurrencyConflict, StatusCodes.Status409Conflict);
-
-        async Task<SupplierPaymentResponse?> StoredAsync()
-        {
-            Found? found;
-            await using (var conn = await db.OpenAsync(ct)) found = await FindAsync(key, conn, null, ct);
-            if (found is null) return null;
-            if (found.BranchId != context.BranchId) AppErrors.Conflict(MessageCodes.SupplierKeyOtherBranch);
-            var payment = await GetAsync(found.Id, ct);
-            return new SupplierPaymentResponse(payment, AlreadySaved: true, Different: !isSame(payment));
-        }
+        var a = await save.RunAsync(SupplierDocument.Payment, key, id => GetAsync(id, ct), isSame, write, ct);
+        return new SupplierPaymentResponse(a.Document, a.AlreadySaved, a.Different);
     }
-
-    private sealed record Found(long Id, long BranchId);
-
-    private static Task<Found?> FindAsync(Guid key, NpgsqlConnection conn, NpgsqlTransaction? tx, CancellationToken ct) =>
-        conn.QuerySingleOrDefaultAsync<Found>(new CommandDefinition(
-            """SELECT id AS "Id", branch_id AS "BranchId" FROM purchase.payment WHERE save_key = @key""", new { key }, tx, cancellationToken: ct));
 
     private async Task<long?> InsertAsync(
         Guid key, long? supplierId, Money money, long? correctsId, BillingBranch branch, DateOnly today, ClientWriteScope scope, CancellationToken ct) =>

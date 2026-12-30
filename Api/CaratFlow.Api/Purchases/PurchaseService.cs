@@ -27,20 +27,26 @@ public sealed class PurchaseService(
     private const int MaxLines = 200, MaxPieces = 10_000, MaxDays = 366, DefaultDays = 90;
     private const decimal MaxRoundOff = 10m;
 
-    /// <summary>One row per bill with what was tagged. @Branch is always bound.</summary>
+    /// <summary>
+    /// One row per bill with what became of its pieces, each in one place only: a tagged piece that went back counts as returned, and so
+    /// does one of a closed line. @Branch is always bound.
+    /// </summary>
     private const string BillSelect = """
         SELECT b.id AS "Id", b.bill_no AS "BillNo", b.business_day AS "EnteredOn", (SELECT u.full_name FROM core.users u WHERE u.id = b.created_by) AS "EnteredBy",
                b.supplier_id AS "SupplierId", b.supplier_name AS "SupplierName", b.supplier_gstin AS "SupplierGstin", b.supplier_bill_no AS "SupplierBillNo",
                b.supplier_bill_date AS "SupplierBillDate", b.pay_by AS "PayBy", b.goods_amount AS "GoodsAmount", b.other_amount AS "OtherAmount",
                b.gst_amount AS "GstAmount", b.gst_kind AS "GstKind", b.round_off AS "RoundOff", b.total_amount AS "TotalAmount", b.note AS "Note",
-               s.pieces AS "Pieces", s.tagged AS "TaggedPieces", s.closed AS "ClosedPieces", s.net AS "NetWt",
+               s.pieces AS "Pieces", s.tagged AS "TaggedPieces", s.closed AS "ClosedPieces", s.returned AS "ReturnedPieces", s.net AS "NetWt",
                x.business_day AS "CancelledOn", (SELECT u.full_name FROM core.users u WHERE u.id = x.cancelled_by) AS "CancelledBy", x.reason AS "CancelReason"
         FROM purchase.bill b
         LEFT JOIN purchase.bill_cancel x ON x.bill_id = b.id
         CROSS JOIN LATERAL (
-            SELECT sum(l.pieces)::int AS pieces, sum(l.net_wt) AS net, COALESCE(sum(c.left_pieces), 0)::int AS closed,
-                   sum((SELECT count(*) FROM inventory.tag t WHERE t.purchase_line_id = l.id))::int AS tagged
-            FROM purchase.bill_line l LEFT JOIN purchase.line_close c ON c.line_id = l.id WHERE l.bill_id = b.id) s
+            SELECT sum(l.pieces)::int AS pieces, sum(l.net_wt) AS net, COALESCE(sum(l.pieces - u.pieces) FILTER (WHERE c.line_id IS NOT NULL), 0)::int AS closed,
+                   sum(u.tagged - k.pieces)::int AS tagged, sum(u.returned + k.pieces)::int AS returned
+            FROM purchase.bill_line l LEFT JOIN purchase.line_close c ON c.line_id = l.id
+            CROSS JOIN LATERAL purchase.line_used(l.id) u
+            CROSS JOIN LATERAL (SELECT count(*)::int AS pieces FROM inventory.tag t WHERE t.purchase_line_id = l.id AND t.status = 'SENT_BACK') k
+            WHERE l.bill_id = b.id) s
         WHERE b.branch_id = @Branch
         """;
 
@@ -208,13 +214,16 @@ public sealed class PurchaseService(
             SELECT l.id AS "Id", l.line_no AS "LineNo", c.name AS "CategoryName", m.code AS "PurityCode", l.metal_type AS "MetalType", l.pieces AS "Pieces",
                    l.gross_wt AS "GrossWt", l.stone_wt AS "StoneWt", l.net_wt AS "NetWt", l.fine_wt AS "FineWt", l.charged_percent AS "ChargedPercent",
                    l.charged_fine_wt AS "ChargedFineWt", l.rate_per_gram AS "RatePerGram", l.extra_amount AS "ExtraAmount", l.amount AS "Amount",
-                   s.pieces AS "TaggedPieces", s.net AS "TaggedNetWt", x.business_day AS "ClosedOn", x.reason AS "CloseReason", x.left_pieces AS "ClosedPieces",
+                   u.tagged - k.pieces AS "TaggedPieces", k.tagged_net - k.net AS "TaggedNetWt", u.returned + k.pieces AS "ReturnedPieces", u.net - k.tagged_net + k.net AS "ReturnedNetWt",
+                   x.business_day AS "ClosedOn", x.reason AS "CloseReason", CASE WHEN x.line_id IS NOT NULL THEN l.pieces - u.pieces END AS "ClosedPieces",
                    (SELECT u.full_name FROM core.users u WHERE u.id = x.closed_by) AS "ClosedBy"
             FROM purchase.bill_line l
             JOIN inventory.item_category c ON c.id = l.category_id
             JOIN core.metal_purities m ON m.id = l.purity_id
             LEFT JOIN purchase.line_close x ON x.line_id = l.id
-            CROSS JOIN LATERAL (SELECT count(*)::int AS pieces, COALESCE(sum(t.net_wt), 0) AS net FROM inventory.tag t WHERE t.purchase_line_id = l.id) s
+            CROSS JOIN LATERAL purchase.line_used(l.id) u
+            CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE t.status = 'SENT_BACK')::int AS pieces, COALESCE(sum(t.net_wt) FILTER (WHERE t.status = 'SENT_BACK'), 0) AS net,
+                                       COALESCE(sum(t.net_wt), 0) AS tagged_net FROM inventory.tag t WHERE t.purchase_line_id = l.id) k
             WHERE l.bill_id = @id ORDER BY l.line_no
             """, p, cancellationToken: ct))).AsList();
         var tags = (await conn.QueryAsync<PurchaseTagDto>(new CommandDefinition("""
@@ -222,7 +231,13 @@ public sealed class PurchaseService(
                    t.status AS "Status", t.branch_id = @Branch AS "Here"
             FROM inventory.tag t JOIN purchase.bill_line l ON l.id = t.purchase_line_id WHERE l.bill_id = @id ORDER BY l.line_no, t.id
             """, p, cancellationToken: ct))).AsList();
-        return new PurchaseDetail(bill, lines, tags);
+        var returns = (await conn.QueryAsync<PurchaseReturnDto>(new CommandDefinition("""
+            SELECT r.id AS "Id", r.return_no AS "ReturnNo", r.business_day AS "Day", sum(x.pieces) FILTER (WHERE x.kind <> 'MISSING')::int AS "Pieces",
+                   sum(x.pieces) FILTER (WHERE x.kind = 'MISSING')::int AS "MissingPieces", sum(x.goods_amount + x.gst_amount) AS "Amount", c.return_no AS "TakenBackWith"
+            FROM purchase.goods_return_line x JOIN purchase.goods_return r ON r.id = x.return_id LEFT JOIN purchase.goods_return c ON c.corrects_id = r.id
+            WHERE x.bill_id = @id GROUP BY r.id, c.return_no ORDER BY r.id
+            """, p, cancellationToken: ct))).AsList();
+        return new PurchaseDetail(bill, lines, tags, returns);
     }
 
     public async Task<PurchaseList> ListAsync(PurchaseListRequest r, CancellationToken ct)
@@ -240,7 +255,7 @@ public sealed class PurchaseService(
         await using var conn = await db.OpenAsync(ct);
         // Open, oldest first: what has waited longest is what somebody should look at.
         var where = show == "OPEN"
-            ? "AND x.bill_id IS NULL AND s.pieces > s.tagged + s.closed ORDER BY b.business_day, b.id"
+            ? "AND x.bill_id IS NULL AND s.pieces > s.tagged + s.closed + s.returned ORDER BY b.business_day, b.id"
             : "AND b.business_day BETWEEN @from AND @to ORDER BY b.business_day DESC, b.id DESC";
         var bills = (await conn.QueryAsync<PurchaseBillDto>(new CommandDefinition($"{BillSelect} {where}", new { Branch = context.BranchId, from, to }, cancellationToken: ct))).AsList();
         return new PurchaseList(today, bills);
@@ -258,7 +273,7 @@ public sealed class PurchaseService(
             JOIN purchase.bill b ON b.id = l.bill_id
             JOIN inventory.item_category c ON c.id = l.category_id
             JOIN core.metal_purities m ON m.id = l.purity_id
-            CROSS JOIN LATERAL (SELECT count(*)::int AS pieces, COALESCE(sum(t.net_wt), 0) AS net FROM inventory.tag t WHERE t.purchase_line_id = l.id) s
+            CROSS JOIN LATERAL purchase.line_used(l.id) s
             CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM purchase.bill_cancel x WHERE x.bill_id = b.id)
                                     OR EXISTS (SELECT 1 FROM purchase.line_close x WHERE x.line_id = l.id) AS gone) g
             WHERE l.id = @id AND b.branch_id = @Branch
@@ -314,6 +329,15 @@ public sealed class PurchaseService(
                 "SELECT b.id FROM purchase.bill b WHERE b.id = @id AND b.branch_id = @Branch",
                 "INSERT INTO purchase.bill_cancel (bill_id, business_day, reason) VALUES (@id, @day, @reason)",
                 "SELECT reason FROM purchase.bill_cancel WHERE bill_id = @id", ct);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorMap.PurchaseHasTags)
+        {
+            // One code for both, because the previous version knows no other (135). Tagged pieces are named first: they never untag.
+            await using var conn = await db.OpenAsync(ct);
+            var tagged = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT EXISTS (SELECT 1 FROM inventory.tag t JOIN purchase.bill_line l ON l.id = t.purchase_line_id WHERE l.bill_id = @id)", new { id }, cancellationToken: ct));
+            if (!tagged) AppErrors.Conflict(MessageCodes.PurchaseHasReturns, inner: ex);
+            throw;
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorMap.PurchaseBillInvalid)
         {

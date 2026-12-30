@@ -22,7 +22,7 @@ public sealed class SupplierOpeningService(PurchaseService purchases, Transactio
     {
         var today = clock.TodayIst();
         var errors = new FieldErrors();
-        var key = SupplierPaymentService.Key(r.SaveKey, errors);
+        var key = SupplierSave.Key(r.SaveKey, errors);
         var note = FieldErrors.Clean(r.Note);
         if (r.WeOwe is null) errors.Add(MessageCodes.FieldRequired, "weOwe");
         if (r.Amount is null) errors.Add(MessageCodes.FieldRequired, "amount");
@@ -47,7 +47,7 @@ public sealed class SupplierOpeningService(PurchaseService purchases, Transactio
     public async Task<SupplierAccount> CorrectAsync(long supplierId, SupplierCorrectRequest r, CancellationToken ct)
     {
         var errors = new FieldErrors();
-        var key = SupplierPaymentService.Key(r.SaveKey, errors);
+        var key = SupplierSave.Key(r.SaveKey, errors);
         var note = FieldErrors.Clean(r.Note);
         errors.Required("note", note);
         errors.MaxLength("note", note, 200);
