@@ -106,11 +106,14 @@ public sealed record SupplierReturnLineDto(
 /// <param name="CorrectedByNo">Set: this return was taken back by that one.</param>
 /// <param name="GrossWt">Weighed, of the pieces that were sent: what the supplier signs for.</param>
 /// <param name="Loss">Shares minus agreed amounts.</param>
+/// <param name="IsConfirmation">The supplier had no GSTIN and there is no GST: a written confirmation closes it, not a GST credit note.</param>
+/// <param name="Waits">Valid, and no valid note yet.</param>
+/// <param name="CreditNotes">All that were entered, withdrawn ones too, in order.</param>
 public sealed record SupplierReturnDto(
     long Id, string ReturnNo, DateOnly Day, long SupplierId, string SupplierName, string? SupplierGstin, string? SupplierPhone, string? SupplierAddress,
     int Pieces, int MissingPieces, decimal GrossWt, decimal GoodsAmount, decimal GstAmount, decimal TotalAmount, decimal Loss, string? Note,
     long? CorrectsId, string? CorrectsNo, long? CorrectedById, string? CorrectedByNo, IReadOnlyList<SupplierReturnLineDto> Lines,
-    InvoiceSeller Seller, DateTimeOffset CreatedAt, string CreatedBy, int Copies);
+    bool IsConfirmation, bool Waits, int WaitingDays, IReadOnlyList<CreditNoteDto> CreditNotes, InvoiceSeller Seller, DateTimeOffset CreatedAt, string CreatedBy, int Copies);
 
 /// <param name="AlreadySaved">This key was saved before: nothing was written now, and this is the stored return.</param>
 /// <param name="Different">With <paramref name="AlreadySaved"/>: the stored return is not what was sent now.</param>

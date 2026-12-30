@@ -309,6 +309,7 @@ public sealed class PurchaseService(
             return new SupplierAccountLine
             {
                 Id = r.Id, Day = r.BusinessDay, Kind = r.Kind, DocNo = r.DocNo, BillId = ours ? r.BillId : null, PaymentId = ours ? r.PaymentId : null,
+                ReturnId = ours ? r.ReturnId : null, MoneyBackId = ours ? r.MoneyBackId : null,
                 BranchName = r.BranchName, SupplierBillNo = r.SupplierBillNo, PayBy = r.PayBy, Mode = r.Mode, Reference = r.Reference,
                 ChequeDate = r.ChequeDate, StoodOn = r.StoodOn, Note = r.Note, TakesBack = r.CorrectsId is not null, TakenBack = takenBack.Contains(r.Id),
                 Amount = r.Amount, Balance = balance,

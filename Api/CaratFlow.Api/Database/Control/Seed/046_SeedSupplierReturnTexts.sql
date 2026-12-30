@@ -13,6 +13,8 @@ VALUES
     ('SUPPLIER_RETURN_REASON', 'SERVER', 'ERROR', 'INLINE', 'Say why.'),
     ('CREDIT_NOTE_EXISTS', 'SERVER', 'ERROR', 'DIALOG', 'The supplier''s credit note is entered for this return. Withdraw it first.'),
     ('MONEY_BACK_TOO_MUCH', 'SERVER', 'ERROR', 'INLINE', 'The supplier holds no more than ₹{{advance}} of the shop''s money.'),
+    ('MONEY_BACK_CASH_LIMIT', 'SERVER', 'ERROR', 'INLINE', 'Cash from one person in a day must stay below ₹{{limit}}. Already taken today, as a customer or a supplier: ₹{{earlier}}; now ₹{{cash}} more. Take the rest by UPI, bank or cheque.'),
+    ('SUPPLIER_KIND_ADVANCE', 'BOTH', 'INFO', 'INLINE', 'the advance of this supplier'),
     ('RETURN_ABOVE_SHARE', 'SERVER', 'ERROR', 'INLINE', 'At most ₹{{most}}: that is this piece''s share of its bill.'),
     ('RETURN_NOTHING', 'SERVER', 'ERROR', 'INLINE', 'A return needs at least one piece and an amount above 0.'),
     ('RETURN_TAG_UNKNOWN', 'SERVER', 'ERROR', 'INLINE', '{{no}}: there is no such piece in this branch.'),

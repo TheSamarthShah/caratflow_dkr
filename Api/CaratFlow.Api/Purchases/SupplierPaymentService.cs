@@ -25,13 +25,11 @@ public sealed class SupplierPaymentService(
 {
     private const int MaxParts = 200, MaxDays = 366, DefaultDays = 30;
 
-    private sealed record Money(string Mode, decimal Amount, string? Reference, DateOnly? ChequeDate, string? Note);
-
     public Task<SupplierPaymentResponse> PayAsync(SupplierPaymentRequest request, CancellationToken ct)
     {
         var errors = new FieldErrors();
         var key = SupplierSave.Key(request.SaveKey, errors);
-        var money = Check(request, errors);
+        var money = SupplierMoney.Check(request.Mode, request.Amount, request.Reference, request.ChequeDate, request.Note, errors);
         if (request.SupplierId is null) errors.Add(MessageCodes.FieldRequired, "supplierId");
         var parts = request.Bills ?? [];
         if (parts.Count > MaxParts || parts.Any(p => p is not { EntryId: not null, Amount: not null, Due: not null })
@@ -48,10 +46,10 @@ public sealed class SupplierPaymentService(
         if (named > money.Amount) AppErrors.Validation(MessageCodes.SupplierPartsTooMuch, "bills", new { amount = money.Amount, named });
 
         return SaveAsync(key, stored => stored.CorrectsId is null && stored.SupplierId == request.SupplierId
-                                        && new Money(stored.Mode, stored.Amount, stored.Reference, stored.ChequeDate, stored.Note) == money,
+                                        && new SupplierMoney(stored.Mode, stored.Amount, stored.Reference, stored.ChequeDate, stored.Note) == money,
             async (branch, today, scope, token) =>
         {
-            CheckChequeDate(money, today);
+            money.CheckChequeDate(today);
             await save.LockSupplierAsync(request.SupplierId!.Value, scope, token);
             if (await SupplierSave.ExistsAsync(SupplierDocument.Payment, key, scope, token)) return null; // the twin committed while we waited
 
@@ -108,38 +106,9 @@ public sealed class SupplierPaymentService(
         return SaveAsync(key, stored => stored.CorrectsId == id && stored.Note == note, async (branch, today, scope, token) =>
         {
             await save.EnsureOwnAsync(SupplierDocument.Payment, id, scope, token);
-            return await InsertAsync(key, supplierId: null, new Money("", 0m, null, null, note), id, branch, today, scope, token);
+            return await InsertAsync(key, supplierId: null, new SupplierMoney("", 0m, null, null, note), id, branch, today, scope, token);
         }, ct);
     }
-
-    // ---- checks ------------------------------------------------------------------------------------------------------------
-
-    /// <summary>Amounts are never rounded: too many decimals is an error.</summary>
-    private static Money Check(SupplierPaymentRequest r, FieldErrors errors)
-    {
-        var mode = FieldErrors.Clean(r.Mode)?.ToUpperInvariant() ?? "";
-        var (reference, note) = (FieldErrors.Clean(r.Reference), FieldErrors.Clean(r.Note));
-        if (mode.Length == 0) errors.Add(MessageCodes.FieldRequired, "mode");
-        else if (mode == PaymentModes.Card || !PaymentModes.All.Contains(mode)) errors.Add(MessageCodes.ValidationError, "mode");
-        if (r.Amount is null) errors.Add(MessageCodes.FieldRequired, "amount");
-        else if (r.Amount <= 0) errors.Add(MessageCodes.ValueMustBePositive, "amount");
-        else errors.Decimal("amount", r.Amount, 14, 2);
-        if (PaymentModes.NeedsReference(mode)) errors.Required("reference", reference);
-        errors.MaxLength("reference", reference, 60);
-        errors.MaxLength("note", note, 200);
-        if (mode == PaymentModes.Cheque && r.ChequeDate is null) errors.Add(MessageCodes.FieldRequired, "chequeDate");
-        if (mode != PaymentModes.Cheque && r.ChequeDate is not null) errors.Add(MessageCodes.ValidationError, "chequeDate");
-        return new Money(mode, r.Amount ?? 0m, reference, r.ChequeDate, note);
-    }
-
-    private static void CheckChequeDate(Money money, DateOnly today)
-    {
-        var (from, to) = (ChequeDates.Earliest(today), ChequeDates.Latest(today));
-        if (money.ChequeDate is { } date && (date < from || date > to))
-            AppErrors.Validation(MessageCodes.SupplierChequeDate, "chequeDate", new { from = Shown(from), to = Shown(to) });
-    }
-
-    private static string Shown(DateOnly day) => day.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
     private static object Name(SupplierEntry? row) => row?.DocNo is { } no ? no : new MessageKeys(["SUPPLIER_KIND_OPENING"]);
 
@@ -153,7 +122,7 @@ public sealed class SupplierPaymentService(
     }
 
     private async Task<long?> InsertAsync(
-        Guid key, long? supplierId, Money money, long? correctsId, BillingBranch branch, DateOnly today, ClientWriteScope scope, CancellationToken ct) =>
+        Guid key, long? supplierId, SupplierMoney money, long? correctsId, BillingBranch branch, DateOnly today, ClientWriteScope scope, CancellationToken ct) =>
         await scope.Connection.ExecuteScalarAsync<long>(new CommandDefinition("""
             INSERT INTO purchase.payment (branch_id, save_key, business_day, supplier_id, mode, amount, reference, cheque_date, note, corrects_id,
                                           seller_name, seller_legal_name, seller_address, seller_phone, seller_gstin)
@@ -209,8 +178,9 @@ public sealed class SupplierPaymentService(
             """, new { id, Branch = context.BranchId }, tx, cancellationToken: ct));
         if (r is null) AppErrors.NotFound(MessageCodes.NotFound, new { Id = id });
         var parts = (await conn.QueryAsync<SupplierPaymentPart>(new CommandDefinition("""
-            SELECT x.entry_id AS "EntryId", e.kind AS "Kind", b.bill_no AS "DocNo", b.supplier_bill_no AS "SupplierBillNo", x.amount AS "Amount"
-            FROM purchase.payment_bill x JOIN purchase.account_entry e ON e.id = x.entry_id LEFT JOIN purchase.bill b ON b.id = e.bill_id
+            SELECT x.entry_id AS "EntryId", e.kind AS "Kind", COALESCE(b.bill_no, m.money_back_no) AS "DocNo", b.supplier_bill_no AS "SupplierBillNo", x.amount AS "Amount"
+            FROM purchase.payment_bill x JOIN purchase.account_entry e ON e.id = x.entry_id
+            LEFT JOIN purchase.bill b ON b.id = e.bill_id LEFT JOIN purchase.money_back m ON m.id = e.money_back_id
             WHERE x.payment_id = @id ORDER BY x.entry_id
             """, new { id }, tx, cancellationToken: ct))).AsList();
         return new SupplierPaymentDto(r.Id, r.PaymentNo, r.BusinessDay, r.SupplierId, r.SupplierName, r.SupplierGstin, r.SupplierPhone, r.Mode, r.Amount,
@@ -285,6 +255,18 @@ public sealed class SupplierPaymentService(
         var sums = rows.GroupBy(x => x.Mode).OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new SupplierModeSum(g.Key, g.Count(x => x.Amount > 0), g.Where(x => x.Amount > 0).Sum(x => x.Amount), -g.Where(x => x.Amount < 0).Sum(x => x.Amount)))
             .ToList();
-        return new SupplierPaymentList(today, from, to, rows, sums);
+        // What came back from suppliers stands on the same bank statement.
+        var back = (await conn.QueryAsync<MoneyBackRow>(new CommandDefinition($"""
+            SELECT p.id AS "Id", p.business_day AS "Day", p.money_back_no AS "MoneyBackNo", p.supplier_id AS "SupplierId", p.supplier_name AS "SupplierName",
+                   p.mode AS "Mode", p.reference AS "Reference", p.cheque_date AS "ChequeDate",
+                   CASE WHEN p.corrects_id IS NULL THEN p.amount ELSE -p.amount END AS "Amount",
+                   (SELECT u.full_name FROM core.users u WHERE u.id = p.created_by) AS "CreatedBy",
+                   first.money_back_no AS "CorrectsNo", second.money_back_no AS "CorrectedByNo"
+            FROM purchase.money_back p
+            LEFT JOIN purchase.money_back first ON first.id = p.corrects_id
+            LEFT JOIN purchase.money_back second ON second.corrects_id = p.id
+            WHERE p.branch_id = @Branch AND (@supplier::bigint IS NULL OR p.supplier_id = @supplier) {where}
+            """, new { Branch = context.BranchId, today, from, to, mode, supplier = r.SupplierId }, cancellationToken: ct))).AsList();
+        return new SupplierPaymentList(today, from, to, rows, sums, back);
     }
 }

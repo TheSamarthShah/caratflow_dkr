@@ -4,6 +4,7 @@ using CaratFlow.Api.Common.Constants;
 using CaratFlow.Api.Common.Data;
 using CaratFlow.Api.Common.DI;
 using CaratFlow.Api.Common.Exceptions;
+using CaratFlow.Api.Common.Utils;
 using CaratFlow.Api.Common.Validation;
 using CaratFlow.Api.Sales.Billing;
 using CaratFlow.Api.Sales.Invoices;
@@ -19,7 +20,7 @@ namespace CaratFlow.Api.Purchases;
 /// <para>LOCK ORDER: branch (shared) → supplier → tags by id → bill lines by id → number series. The lines are locked by the guard: this login may not.</para>
 /// </summary>
 [Scoped]
-public sealed class SupplierReturnService(SupplierSave save, TransactionRunner transactions, IClientDb db, IClientContext context)
+public sealed class SupplierReturnService(SupplierSave save, TransactionRunner transactions, IClientDb db, IClientContext context, TimeProvider clock)
 {
     private const string HuidIndex = "ux_tag_huid_in_stock";
 
@@ -261,10 +262,22 @@ public sealed class SupplierReturnService(SupplierSave save, TransactionRunner t
         var lines = rows.Select(l => new SupplierReturnLineDto(l.LineNo, l.Kind, l.TagId, l.TagNo, l.Huids, l.BillLineId, l.BillId, l.BillNo, l.SupplierBillNo, l.SupplierBillDate,
             l.CategoryName, l.PurityCode, l.Pieces, l.GrossWt, l.StoneWt, l.NetWt, l.ExpectedGrossWt, ReturnWeights.Differs(l.GrossWt, l.ExpectedGrossWt, l.Pieces),
             l.ShareGoods, l.ShareGst, l.GoodsAmount, l.GstAmount, l.Reason)).ToList();
+        var notes = (await conn.QueryAsync<CreditNoteDto>(new CommandDefinition("""
+            SELECT n.id AS "Id", n.is_confirmation AS "IsConfirmation", n.note_no AS "NoteNo", n.note_date AS "NoteDate", n.taxable_amount AS "TaxableAmount",
+                   n.gst_amount AS "GstAmount", n.business_day AS "EnteredOn", (SELECT u.full_name FROM core.users u WHERE u.id = n.created_by) AS "EnteredBy",
+                   (SELECT string_agg(g.return_no, ', ' ORDER BY g.id) FROM purchase.credit_note o JOIN purchase.goods_return g ON g.id = o.return_id
+                    WHERE o.note_key = n.note_key AND o.return_id <> n.return_id AND g.supplier_id = @SupplierId AND o.withdraws_id IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM purchase.credit_note z WHERE z.withdraws_id = o.id)) AS "AlsoOn",
+                   w.business_day AS "WithdrawnOn", (SELECT u.full_name FROM core.users u WHERE u.id = w.created_by) AS "WithdrawnBy", w.reason AS "WithdrawReason"
+            FROM purchase.credit_note n LEFT JOIN purchase.credit_note w ON w.withdraws_id = n.id
+            WHERE n.return_id = @Id AND n.withdraws_id IS NULL ORDER BY n.id
+            """, new { r.Id, r.SupplierId }, tx, cancellationToken: ct))).AsList();
+        var waits = r.CorrectsId is null && r.CorrectedById is null && notes.All(n => n.WithdrawnOn is not null);
         return new SupplierReturnDto(r.Id, r.ReturnNo, r.BusinessDay, r.SupplierId, r.SupplierName, r.SupplierGstin, r.SupplierPhone, r.SupplierAddress, r.Pieces, r.MissingPieces,
             lines.Where(l => l.Kind != ReturnKinds.Missing).Sum(l => l.GrossWt), r.GoodsAmount, r.GstAmount, r.TotalAmount,
             lines.Sum(l => l.ShareGoods is null ? 0m : l.ShareGoods.Value + l.ShareGst!.Value - l.GoodsAmount - l.GstAmount), r.Note,
             r.CorrectsId, r.CorrectsNo, r.CorrectedById, r.CorrectedByNo, lines,
+            IsConfirmation: r.SupplierGstin is null && r.GstAmount == 0, waits, waits ? clock.TodayIst().DayNumber - r.BusinessDay.DayNumber : 0, notes,
             new InvoiceSeller(r.SellerName, r.SellerLegalName, r.SellerAddress, r.SellerPhone, StateCode: null, r.SellerGstin, BisNo: null), r.CreatedAt, r.CreatedByName, r.Copies);
     }
 

@@ -7,8 +7,24 @@ namespace CaratFlow.Api.Purchases;
 /// <summary>Payments to suppliers of the signed-in branch, and opening balances (D27 step 2). Every write is safe to send again with its key.</summary>
 [ApiController]
 [Route("api/purchases")]
-public sealed class SupplierPaymentsController(SupplierPaymentService payments, SupplierOpeningService openings, SupplierDues dues) : ControllerBase
+public sealed class SupplierPaymentsController(SupplierPaymentService payments, SupplierOpeningService openings, SupplierDues dues, MoneyBackService moneyBack) : ControllerBase
 {
+    /// <summary>Money a supplier gives back out of the advance they hold (step 3).</summary>
+    [HttpPost("money-back")]
+    [RequirePermission(Permissions.PurchaseReturn)]
+    public async Task<ActionResult<ApiResponse<MoneyBackResponse>>> MoneyBack([FromBody] MoneyBackRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<MoneyBackResponse>.Ok(await moneyBack.SaveAsync(request, ct), HttpContext.TraceIdentifier));
+
+    [HttpPost("money-back/{id:long}/correct")]
+    [RequirePermission(Permissions.PurchaseReturn)]
+    public async Task<ActionResult<ApiResponse<MoneyBackResponse>>> CorrectMoneyBack(long id, [FromBody] SupplierCorrectRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<MoneyBackResponse>.Ok(await moneyBack.CorrectAsync(id, request, ct), HttpContext.TraceIdentifier));
+
+    [HttpGet("money-back/{id:long}")]
+    [RequirePermission(Permissions.PurchaseView)]
+    public async Task<ActionResult<ApiResponse<MoneyBackDto>>> GetMoneyBack(long id, CancellationToken ct) =>
+        Ok(ApiResponse<MoneyBackDto>.Ok(await moneyBack.GetAsync(id, ct), HttpContext.TraceIdentifier));
+
     [HttpPost("payments")]
     [RequirePermission(Permissions.PurchasePay)]
     public async Task<ActionResult<ApiResponse<SupplierPaymentResponse>>> Pay([FromBody] SupplierPaymentRequest request, CancellationToken ct) =>

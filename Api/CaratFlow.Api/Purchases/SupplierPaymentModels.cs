@@ -42,7 +42,7 @@ public sealed record SupplierPaymentDto(
     string? Reference, DateOnly? ChequeDate, string? Note, decimal? CashDayTotal, long? CorrectsId, string? CorrectsNo, long? CorrectedById, string? CorrectedByNo,
     decimal BalanceAfter, IReadOnlyList<SupplierPaymentPart> Parts, InvoiceSeller Seller, DateTimeOffset CreatedAt, string CreatedBy, int Copies);
 
-/// <param name="DocNo">Our number of the bill; null for an opening balance.</param>
+/// <param name="DocNo">Our number of the bill; or of money they gave back; null for an opening balance.</param>
 public sealed record SupplierPaymentPart(long EntryId, string Kind, string? DocNo, string? SupplierBillNo, decimal Amount);
 
 /// <param name="AlreadySaved">This key was saved before: nothing was written now, and this is the stored payment.</param>
@@ -69,7 +69,26 @@ public sealed class SupplierPaymentRow
     public string? CorrectedByNo { get; set; }
 }
 
+/// <summary>Money a supplier gave back (step 3), on the same days: it stands on the same bank statement, but is in none of the sums above it.</summary>
+public sealed class MoneyBackRow
+{
+    public long Id { get; set; }
+    public DateOnly Day { get; set; }
+    public string MoneyBackNo { get; set; } = "";
+    public long SupplierId { get; set; }
+    public string SupplierName { get; set; } = "";
+    public string Mode { get; set; } = "";
+    public string? Reference { get; set; }
+    public DateOnly? ChequeDate { get; set; }
+    /// <summary>Below 0: this row takes one back.</summary>
+    public decimal Amount { get; set; }
+    public string CreatedBy { get; set; } = "";
+    public string? CorrectsNo { get; set; }
+    public string? CorrectedByNo { get; set; }
+}
+
 /// <summary>One mode's payments of the list. A payment and its correction on another day are each in the sums of their own day.</summary>
 public sealed record SupplierModeSum(string Mode, int Payments, decimal Paid, decimal TakenBack);
 
-public sealed record SupplierPaymentList(DateOnly Today, DateOnly From, DateOnly To, IReadOnlyList<SupplierPaymentRow> Rows, IReadOnlyList<SupplierModeSum> Sums);
+public sealed record SupplierPaymentList(DateOnly Today, DateOnly From, DateOnly To, IReadOnlyList<SupplierPaymentRow> Rows, IReadOnlyList<SupplierModeSum> Sums,
+    IReadOnlyList<MoneyBackRow> MoneyBack);

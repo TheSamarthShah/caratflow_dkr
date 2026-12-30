@@ -41,6 +41,7 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         PurchaseSetup, PurchaseSave, PurchaseList, PurchaseGet, PurchaseCancel, PurchaseLine, PurchaseLineClose, SupplierAccount,
         SupplierPay, SupplierCorrect, SupplierPaymentPrint, SupplierPaymentGet, SupplierPaymentList, SupplierDue, SupplierOpening, SupplierOpeningCorrect,
         ReturnTag, ReturnOfSupplier, ReturnPreview, ReturnSave, ReturnTakeBack, ReturnPrint, ReturnGet,
+        ReturnList, CreditNote, CreditNoteWithdraw, MoneyBack, MoneyBackCorrect, MoneyBackGet,
     }
 
     /// <summary>
@@ -141,6 +142,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
         [Act.OldGoldBatchGet] = "GET api/old-gold/batches/{id:long}",
         [Act.OldGoldResult] = "POST api/old-gold/batches/{id:long}/result",
         [Act.OldGoldUse] = "POST api/old-gold/{id:long}/use",
+        [Act.ReturnList] = "POST api/purchases/returns/list",
+        [Act.CreditNote] = "POST api/purchases/returns/{id:long}/credit-note",
+        [Act.CreditNoteWithdraw] = "POST api/purchases/returns/{id:long}/credit-note/withdraw",
+        [Act.MoneyBack] = "POST api/purchases/money-back",
+        [Act.MoneyBackCorrect] = "POST api/purchases/money-back/{id:long}/correct",
+        [Act.MoneyBackGet] = "GET api/purchases/money-back/{id:long}",
         [Act.ReturnTag] = "POST api/purchases/returns/tag",
         [Act.ReturnOfSupplier] = "GET api/purchases/returns/supplier/{supplierId:long}",
         [Act.ReturnPreview] = "POST api/purchases/returns/preview",
@@ -239,9 +246,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
     private static readonly Act[] OldGoldSending = [Act.OldGoldSafe, Act.OldGoldSend, Act.OldGoldResult, Act.OldGoldUse];
 
     /// <summary>Purchases (D27) show cost prices: nothing of them for a cashier.</summary>
-    private static readonly Act[] PurchaseLooking = [Act.PurchaseList, Act.PurchaseGet, Act.SupplierAccount, Act.SupplierPaymentGet, Act.SupplierPaymentList, Act.SupplierDue, Act.ReturnGet];
+    private static readonly Act[] PurchaseLooking = [Act.PurchaseList, Act.PurchaseGet, Act.SupplierAccount, Act.SupplierPaymentGet, Act.SupplierPaymentList, Act.SupplierDue, Act.ReturnGet, Act.ReturnList, Act.MoneyBackGet];
     private static readonly Act[] PurchaseAll = [.. PurchaseLooking, Act.PurchaseSetup, Act.PurchaseSave, Act.PurchaseCancel, Act.PurchaseLine, Act.PurchaseLineClose,
         Act.ReturnTag, Act.ReturnOfSupplier, Act.ReturnPreview, Act.ReturnSave, Act.ReturnTakeBack, Act.ReturnPrint,
+        Act.CreditNote, Act.CreditNoteWithdraw, Act.MoneyBack, Act.MoneyBackCorrect,
         Act.SupplierPay, Act.SupplierCorrect, Act.SupplierPaymentPrint];
     /// <summary>What was owed before CaratFlow: never the manager who pays (D27).</summary>
     private static readonly Act[] SupplierOpenings = [Act.SupplierOpening, Act.SupplierOpeningCorrect];
@@ -338,9 +346,10 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
                 Act.UdhaarReceive or Act.UdhaarPayBack or Act.UdhaarOpening or Act.UdhaarOpeningCorrect => HttpStatusCode.UnprocessableEntity,
                 // No packet has id 0; an empty weighing or reason is refused by its checks.
                 Act.OldGoldGet or Act.OldGoldBatchGet or Act.PurchaseGet or Act.PurchaseLine or Act.SupplierAccount
-                    or Act.SupplierPaymentGet or Act.SupplierPaymentPrint or Act.ReturnOfSupplier or Act.ReturnPrint or Act.ReturnGet => HttpStatusCode.NotFound,
+                    or Act.SupplierPaymentGet or Act.SupplierPaymentPrint or Act.ReturnOfSupplier or Act.ReturnPrint or Act.ReturnGet or Act.CreditNote or Act.MoneyBackGet => HttpStatusCode.NotFound,
                 Act.PurchaseSave or Act.PurchaseCancel or Act.PurchaseLineClose or Act.SupplierPay or Act.SupplierCorrect or Act.SupplierOpening
-                    or Act.SupplierOpeningCorrect or Act.ReturnTag or Act.ReturnPreview or Act.ReturnSave or Act.ReturnTakeBack => HttpStatusCode.UnprocessableEntity,
+                    or Act.SupplierOpeningCorrect or Act.ReturnTag or Act.ReturnPreview or Act.ReturnSave or Act.ReturnTakeBack
+                    or Act.CreditNoteWithdraw or Act.MoneyBack or Act.MoneyBackCorrect => HttpStatusCode.UnprocessableEntity,
                 Act.OldGoldCheck or Act.OldGoldReason or Act.OldGoldSend or Act.OldGoldResult or Act.OldGoldUse => HttpStatusCode.UnprocessableEntity,
                 Act.SalesPost or Act.ImportRun => HttpStatusCode.Conflict, // ImportRun: an empty file, never checked
                 Act.EstimatesSave or Act.CountStart => HttpStatusCode.UnprocessableEntity,
@@ -520,6 +529,12 @@ public sealed class RoleAccessTests(PostgresFixture db) : IAsyncLifetime
             Act.OldGoldBatchGet => _http.SendJsonAsync("/api/old-gold/batches/0", null, token, HttpMethod.Get),
             Act.OldGoldResult => _http.SendJsonAsync("/api/old-gold/batches/0/result", new { }, token),
             Act.OldGoldUse => _http.SendJsonAsync("/api/old-gold/0/use", new { }, token),
+            Act.ReturnList => _http.SendJsonAsync("/api/purchases/returns/list", new { }, token),
+            Act.CreditNote => _http.SendJsonAsync("/api/purchases/returns/0/credit-note", new { }, token),
+            Act.CreditNoteWithdraw => _http.SendJsonAsync("/api/purchases/returns/0/credit-note/withdraw", new { }, token),
+            Act.MoneyBack => _http.SendJsonAsync("/api/purchases/money-back", new { }, token),
+            Act.MoneyBackCorrect => _http.SendJsonAsync("/api/purchases/money-back/0/correct", new { }, token),
+            Act.MoneyBackGet => _http.SendJsonAsync("/api/purchases/money-back/0", null, token, HttpMethod.Get),
             Act.ReturnTag => _http.SendJsonAsync("/api/purchases/returns/tag", new { }, token),
             Act.ReturnOfSupplier => _http.SendJsonAsync("/api/purchases/returns/supplier/0", null, token, HttpMethod.Get),
             Act.ReturnPreview => _http.SendJsonAsync("/api/purchases/returns/preview", new { }, token),

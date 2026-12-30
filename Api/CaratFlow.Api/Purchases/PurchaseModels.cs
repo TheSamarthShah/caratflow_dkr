@@ -146,15 +146,17 @@ public sealed class SupplierAccountLine
 {
     public long Id { get; set; }
     public DateOnly Day { get; set; }
-    /// <summary>BILL, BILL_CANCEL, PAYMENT or OPENING; returns come later.</summary>
+    /// <summary>One of <see cref="SupplierEntryKinds"/>.</summary>
     public string Kind { get; set; } = "";
-    /// <summary>Our number of the bill or payment; null for an opening balance.</summary>
+    /// <summary>Our number of the document; null for an opening balance.</summary>
     public string? DocNo { get; set; }
     /// <summary>Only for a bill of this branch: another branch's can't be opened (D2).</summary>
     public long? BillId { get; set; }
     public string BranchName { get; set; } = "";
     /// <summary>As <see cref="BillId"/>, for a payment.</summary>
     public long? PaymentId { get; set; }
+    public long? ReturnId { get; set; }
+    public long? MoneyBackId { get; set; }
     public string? SupplierBillNo { get; set; }
     public DateOnly? PayBy { get; set; }
     public string? Mode { get; set; }
@@ -175,7 +177,7 @@ public sealed class SupplierAccountLine
 
 /// <summary>A debt that still stands: what a payment can name.</summary>
 /// <param name="EntryId">Its account row.</param>
-/// <param name="Kind">BILL or OPENING.</param>
+/// <param name="Kind">BILL, OPENING, or MONEY_BACK: the supplier gave money back for goods that are in stock again (step 3).</param>
 /// <param name="BillId">Only for a bill of this branch (D2).</param>
 /// <param name="Due">What is left after all payments, those on account included.</param>
 public sealed record SupplierDebt(

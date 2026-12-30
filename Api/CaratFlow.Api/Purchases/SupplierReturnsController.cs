@@ -7,8 +7,25 @@ namespace CaratFlow.Api.Purchases;
 /// <summary>Goods returned to suppliers by the signed-in branch (D27 step 3). Every write is safe to send again with its key.</summary>
 [ApiController]
 [Route("api/purchases/returns")]
-public sealed class SupplierReturnsController(SupplierReturnService returns) : ControllerBase
+public sealed class SupplierReturnsController(SupplierReturnService returns, CreditNoteService notes) : ControllerBase
 {
+    /// <summary>Returns that wait for the supplier's credit note, oldest first; or all of some days.</summary>
+    [HttpPost("list")]
+    [RequirePermission(Permissions.PurchaseView)]
+    public async Task<ActionResult<ApiResponse<ReturnList>>> List([FromBody] ReturnListRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<ReturnList>.Ok(await notes.ListAsync(request, ct), HttpContext.TraceIdentifier));
+
+    /// <summary>The supplier's credit note, or the written confirmation of one without a GSTIN. The same again is no error.</summary>
+    [HttpPost("{id:long}/credit-note")]
+    [RequirePermission(Permissions.PurchaseReturn)]
+    public async Task<ActionResult<ApiResponse<SupplierReturnDto>>> CreditNote(long id, [FromBody] CreditNoteRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<SupplierReturnDto>.Ok(await notes.EnterAsync(id, request, ct), HttpContext.TraceIdentifier));
+
+    [HttpPost("{id:long}/credit-note/withdraw")]
+    [RequirePermission(Permissions.PurchaseReturn)]
+    public async Task<ActionResult<ApiResponse<SupplierReturnDto>>> WithdrawNote(long id, [FromBody] CreditNoteWithdrawRequest request, CancellationToken ct) =>
+        Ok(ApiResponse<SupplierReturnDto>.Ok(await notes.WithdrawAsync(id, request, ct), HttpContext.TraceIdentifier));
+
     /// <summary>A scanned tag: the piece, or why it can't go back.</summary>
     [HttpPost("tag")]
     [RequirePermission(Permissions.PurchaseReturn)]

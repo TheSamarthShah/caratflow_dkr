@@ -210,6 +210,10 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
     /// Receipts (D24) count with the bills. A corrected one never happened, so it comes off the day it was DATED, whenever it
     /// was corrected. Credit paid back takes nothing off: the cash did come in.
     /// </para>
+    /// <para>
+    /// Cash a SUPPLIER gives back (D27 step 3) counts too, by the same rule: a person who is a customer and a supplier is one person, and
+    /// what they hand over as either is one sum. Cash the shop PAYS them is another rule (<c>SupplierCashRule</c>) and never takes anything off.
+    /// </para>
     /// </summary>
     public static Task<decimal> CashTakenAsync(long? partyId, string? phone, DateOnly day, ClientWriteScope scope, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<decimal>(new CommandDefinition("""
@@ -218,6 +222,10 @@ public sealed class InvoiceRepository(IClientDb db) : BaseRepository<Invoice, lo
                       WHERE c.receipt_date = @Day AND c.mode = 'CASH' AND c.direction = 'IN' AND c.corrects_id IS NULL
                         AND (c.party_id = @PartyId OR c.party_phone = ANY(@Phones))
                         AND NOT EXISTS (SELECT 1 FROM ledger.receipt x WHERE x.corrects_id = c.id))
+                   + (SELECT COALESCE(sum(m.amount), 0) FROM purchase.money_back m
+                      WHERE m.business_day = @Day AND m.mode = 'CASH' AND m.corrects_id IS NULL
+                        AND (m.supplier_id = @PartyId OR m.supplier_phone = ANY(@Phones))
+                        AND NOT EXISTS (SELECT 1 FROM purchase.money_back x WHERE x.corrects_id = m.id))
             FROM (
                 SELECT (SELECT COALESCE(sum(p.amount), 0) FROM sales.invoice_payment p
                         WHERE p.invoice_id = i.id AND p.mode = 'CASH') AS paid,

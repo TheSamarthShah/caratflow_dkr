@@ -595,6 +595,8 @@ public static class MessageCodes
     public const string CreditNoteExists = "CREDIT_NOTE_EXISTS";
     /// <summary>More than the advance the supplier holds (CFB18; field <c>amount</c>, param <c>advance</c>).</summary>
     public const string MoneyBackTooMuch = "MONEY_BACK_TOO_MUCH";
+    /// <summary>Section 186: cash from one person in one day, as a customer or a supplier (params <c>limit</c>, <c>earlier</c>, <c>cash</c>).</summary>
+    public const string MoneyBackCashLimit = "MONEY_BACK_CASH_LIMIT";
     /// <summary>More than the share (fields <c>lines[i].goods</c>, <c>lines[i].gst</c>; param <c>most</c>).</summary>
     public const string ReturnAboveShare = "RETURN_ABOVE_SHARE";
     /// <summary>A return worth nothing.</summary>
