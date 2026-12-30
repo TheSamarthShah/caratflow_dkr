@@ -2181,3 +2181,4 @@ CASH_MONEY_BACK,cash,Money back from a supplier,सप्लायर से प
 CASH_MONEY_BACK_UNDONE,cash,Money back from a supplier undone,सप्लायर से पैसे वापस की एंट्री पलटी,સપ્લાયર પાસેથી પૈસા પાછાની એન્ટ્રી ઊલટાવી
 CASH_PLUS_SUPPLIERS_ALL,cash,+ Cash back from suppliers,+ सप्लायर से वापस आया कैश,+ સપ્લાયર પાસેથી પાછી આવેલી કેશ
 CASH_SUPPLIERS_BOTH_TITLE,cash,Cash to and from suppliers,सप्लायर को और सप्लायर से कैश,સપ્લાયરને અને સપ્લાયર પાસેથી કેશ
+RETURN_GST,purchases/returns,GST,GST,GST

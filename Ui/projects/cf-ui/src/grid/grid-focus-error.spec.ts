@@ -60,3 +60,67 @@ describe('cf-grid: focusFirstError', () => {
     expect(document.activeElement).toBe(before);
   });
 });
+
+describe('cf-grid: Enter and then a shortcut, faster than the grid draws', () => {
+  it('leaves the cursor where the shortcut put it; without one it goes to the next cell', async () => {
+    const { grid, root, render } = await setup();
+    const key = grid.addRow({ mode: 'CASH', amount: 100, reference: 'R1' }, 'system')!;
+    await render();
+    const box = document.body.appendChild(document.createElement('input'));
+    const enter = async () => {
+      grid.focusCell(key, 'mode');
+      await render();
+      const press = () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      press(); // opens the cell
+      await render();
+      press(); // commits; the next cell gets the cursor once the grid is drawn
+    };
+
+    await enter();
+    await render();
+    expect(document.activeElement?.closest('td')?.getAttribute('data-cf-field')).toBe('amount');
+
+    await enter();
+    box.focus(); // F8 on a screen: the scan box
+    await render();
+    expect(document.activeElement).toBe(box);
+    box.remove();
+    root.remove();
+  });
+
+  it('a save in the same moment as the last digit waits for the cell and takes the digit along', async () => {
+    const { grid, root, render } = await setup();
+    const key = grid.addRow({ mode: 'CASH', amount: 100, reference: 'R1' }, 'system')!;
+    await render();
+    grid.focusCell(key, 'amount');
+    await render();
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true }));
+    const flushed = grid.flush();
+    await render();
+    expect(await flushed).toBe(true);
+    expect(grid.submit()).toBe(true);
+    expect(grid.rows()[0]['amount']).toBe(5);
+    root.remove();
+  });
+
+  it.each([true, false])('keeps what was typed when the shortcut comes before the cell can take the cursor (Enter first: %s)', async (enter) => {
+    const { grid, root, render } = await setup();
+    const key = grid.addRow({ mode: 'CASH', amount: 100, reference: 'R1' }, 'system')!;
+    await render();
+    const box = document.body.appendChild(document.createElement('input'));
+    grid.focusCell(key, 'amount');
+    await render();
+    const press = (k: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    press('2'); // opens the editor, which is drawn later: the keys are kept until then
+    press('0');
+    if (enter) press('Enter');
+    box.focus();
+    await render();
+    await render();
+    expect(document.activeElement).toBe(box);
+    expect(grid.rows()[0]['amount']).toBe(20);
+    expect(root.querySelector('.cell-editor')).toBeNull();
+    box.remove();
+    root.remove();
+  });
+});

@@ -57,7 +57,7 @@
       <section class="cf-panel" data-cf-part="creditNotes">
         <header class="cf-panel__head"><h3 class="cf-panel__title">{{ title() | msg }}</h3></header>
         <table class="cf-table prtv-notes">
-          <thead><tr><th>{{ 'CREDIT_NOTE_NO' | msg }}</th><th>{{ 'CREDIT_NOTE_DATE' | msg }}</th><th class="num">{{ 'CREDIT_NOTE_TAXABLE' | msg }}</th><th class="num">{{ 'PURCHASE_GST' | msg }}</th>
+          <thead><tr><th>{{ 'CREDIT_NOTE_NO' | msg }}</th><th>{{ 'CREDIT_NOTE_DATE' | msg }}</th><th class="num">{{ 'CREDIT_NOTE_TAXABLE' | msg }}</th><th class="num">{{ 'RETURN_GST' | msg }}</th>
             <th>{{ 'PURCHASE_ENTERED' | msg }}</th><th>{{ 'CASH_MARKS' | msg }}</th></tr></thead>
           <tbody>
             @for (n of notes(); track n.id) {

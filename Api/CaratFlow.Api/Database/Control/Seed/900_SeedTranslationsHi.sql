@@ -2192,7 +2192,8 @@ FROM (VALUES
     ('CASH_MONEY_BACK', NULL, 'सप्लायर से पैसे वापस'),
     ('CASH_MONEY_BACK_UNDONE', NULL, 'सप्लायर से पैसे वापस की एंट्री पलटी'),
     ('CASH_PLUS_SUPPLIERS_ALL', NULL, '+ सप्लायर से वापस आया कैश'),
-    ('CASH_SUPPLIERS_BOTH_TITLE', NULL, 'सप्लायर को और सप्लायर से कैश')
+    ('CASH_SUPPLIERS_BOTH_TITLE', NULL, 'सप्लायर को और सप्लायर से कैश'),
+    ('RETURN_GST', NULL, 'GST')
 ) AS v(code, title, text)
 JOIN core.app_messages m ON m.code = v.code
 ON CONFLICT (message_code, lang_code) DO UPDATE

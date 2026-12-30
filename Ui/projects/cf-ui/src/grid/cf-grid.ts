@@ -256,12 +256,15 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
   /**
    * Save / Search / F9: resolves the open cell's typed lookup text first (flush 'submit'). False: it could not be
    * resolved; the cell stays open with the typed text and its message, and gets the cursor.
+   * F9 right after a digit can come before the cell's editor is drawn: it waits for the editor, or submit() would refuse in silence.
    */
   async flush(): Promise<boolean> {
     const session = this.editing.session();
-    if (!session?.ready || !session.inputs.ctx.pending()) return true;
+    if (!session) return true;
     const release = this.pending.add();
     try {
+      for (let n = 0; n < 200 && !session.ready && this.editing.session() === session; n++) await new Promise((next) => setTimeout(next, 10));
+      if (!session.ready || this.editing.session() !== session || !session.inputs.ctx.pending()) return true;
       if (await session.inputs.ctx.flush('submit')) return true;
       if (this.editing.session() === session) {
         this.table().nativeElement.querySelector<HTMLElement>('.cell-editor [data-cf-input]')?.focus();
@@ -416,8 +419,16 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     this.position.set(position);
     // A commit may insert, remove or reorder DOM rows. Resolve the cell after MatTable renders.
     afterNextRender(() => {
-      if (this.position() === position && !this.editing.session()) this.focus(position);
+      if (this.position() !== position || this.editing.session()) return;
+      if (!this.elsewhere()) this.focus(position);
     }, { injector: this.injector });
+  }
+
+  /** The cursor is on another control of the screen: a shortcut right after Enter (F8, F6) put it there, and it stays there. */
+  private elsewhere(): Element | null {
+    const table = this.table().nativeElement;
+    const active = table.ownerDocument.activeElement;
+    return active && active !== table.ownerDocument.body && !table.contains(active) && !active.closest('.cdk-overlay-container') ? active : null;
   }
 
   private cancel() {
@@ -455,10 +466,11 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
     const order = this.view().map(r => r.key);
     this.position.set({ row: order.indexOf(key) + 1, col: this.names().indexOf(def.name) });
     const session = this.editing.begin(key, def, order, opener, typed);
+    const from = this.elsewhere();
     const display = (type: Type<unknown>) => {
       if (this.editing.session() !== session) return;
       this.editing.editor.set(type);
-      afterNextRender(() => this.focusEditor(session), { injector: this.injector });
+      afterNextRender(() => this.focusEditor(session, from), { injector: this.injector });
     };
     const fail = (error: unknown) => {
       if (this.editing.session() === session) this.cancel();
@@ -475,8 +487,14 @@ export class CfGrid<T extends GridRow = GridRow> implements CfGridApi<T> {
    * Focus the editor's control. The editor already started with the buffered keys (ctx.start), so no key is
    * replayed: only the caret goes after the started text, so the rest of a scan appends instead of replacing.
    */
-  private focusEditor(session: EditSession) {
+  private focusEditor(session: EditSession, from: Element | null) {
     if (session !== this.editing.session()) return;
+    const now = this.elsewhere();
+    if (now && now !== from) { // a shortcut was faster than the editor: what was typed counts, the cursor stays where it is
+      session.ready = true;
+      void (session.enter ? this.flushThenMove(session, 1, 'enter') : this.leftToNowhere(session));
+      return;
+    }
     const host = this.table().nativeElement.querySelector('.cell-editor');
     const control = host?.querySelector<HTMLElement>('[data-cf-input]:checked,[data-cf-input]:not([type=radio])') ??
       host?.querySelector<HTMLElement>('[data-cf-input]');

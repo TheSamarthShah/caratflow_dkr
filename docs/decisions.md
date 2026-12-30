@@ -30,7 +30,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | D24 | Udhaar (customer accounts) | See **D24 in detail** below. A known customer may pay the rest of a bill later, up to `credit_limit_inr` (migration 124, schema `ledger`). The account is append-only rows and the balance is always their SUM; "still due" is worked out by one class, `AccountSettler`. Receipts have their own numbers and pay the oldest debt first unless the counter says otherwise; a mistake is corrected by an opposite row. One shared check for the cash limit of section 186, per day and per bill. A void refunds what was paid at the counter; later receipts stay as credit. One account across all branches. |
 | D25 | Stock import | See **D25 in detail** below. A new shop's stock comes from a CSV file in two steps (migration 125): CHECK writes nothing and names every problem at once, IMPORT repeats the whole check in its transaction and stores all rows or none. The rules are the tag screen's own methods. Old label numbers are kept and move our counter past them. The same rows are imported once per client. No undo. |
 | D26 | Tag labels | See **D26 in detail** below. The small label on a piece: shop name, tag number as text and as a QR code, purity, weights, HUID; never a cost, supplier or price (migration 126). Printed by the browser, one label per page, with our own QR encoder. Every opened print is stored and can't be removed; a stock count lists the found pieces whose label was printed again. |
-| D27 | Purchases | See **D27 in detail** below. A supplier's bill is stored as on the paper and counts down until every piece of it is tagged; what never gets a tag is closed with a reason (migrations 132 and 133, schema `purchase`). A piece's cost is its share of the bill, worked out by the database under the line's lock. The supplier's account is append-only and separate from the customer's. Step 2 (migration 134): payments with their own numbers, opening balances, what is due and when; cash to a supplier is part of the day close. Steps 1 and 2 of 4: returns and a fine gold balance come later |
+| D27 | Purchases | See **D27 in detail** below. A supplier's bill is stored as on the paper and counts down until every piece of it is tagged; what never gets a tag is closed with a reason (migrations 132 and 133, schema `purchase`). A piece's cost is its share of the bill, worked out by the database under the line's lock. The supplier's account is append-only and separate from the customer's. Step 2 (migration 134): payments with their own numbers, opening balances, what is due and when; cash to a supplier is part of the day close. Step 3 (migration 135): goods sent back with their exact share of goods and GST, the supplier's credit note that a return waits for, money back. Steps 1 to 3 of 4: a fine gold balance comes later |
 
 ## D14 in detail: staff users, sessions and passwords
 
@@ -69,6 +69,7 @@ Settled decisions. `AGENTS.md` and `docs/cf-ui-design.md` follow them; change a 
 | Enter a supplier's bill, cancel it, close a line (`purchase.edit`, D27) | ✓ | ✓ | ✓ | | |
 | See purchase bills, suppliers' accounts, dues and payments (`purchase.view`, D27) | ✓ | ✓ | ✓ | | ✓ |
 | Pay a supplier, take a payment back, print a voucher (`purchase.pay`, D27) | ✓ | ✓ | ✓ | | |
+| Send goods back to a supplier, take that back, its credit note, money back (`purchase.return`, D27) | ✓ | ✓ | ✓ | | |
 | Enter or take back a supplier's opening balance (`purchase.opening`, D27) | ✓ | ✓ | | | |
 | Read the day summaries (`summary.view`, D23) | ✓ | ✓ | | | |
 | Change their settings: time, discount limit, sending, phone (`summary.settings`, D23) | ✓ | | | | |
@@ -207,8 +208,8 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 | Client | `audit.row_change` | SELECT (history comes only from the `SECURITY DEFINER` trigger) |
 | Client | `inventory.stock_movement` (D16), `core.daily_rates` (D12), `sales.invoice_print`, `sales.invoice_refund` (D18), `sales.estimate`, `sales.estimate_line`, `sales.estimate_old_gold` (D19), `inventory.stock_count_start`, `inventory.stock_count_scan`, `inventory.stock_count_piece` (D20), `cash.movement`, `cash.count`, `cash.closing` (D21), `summary.branch_start`, `summary.day_summary`, `summary.day_item`, `summary.message_event` (D23), `inventory.stock_import` (D25), `inventory.tag_label_print` (D26) | SELECT, INSERT |
 | Client | `ledger.account_entry`, `ledger.receipt`, `ledger.receipt_bill` (D24) | SELECT, INSERT |
-| Client | `purchase.bill`, `purchase.bill_line`, `purchase.bill_cancel`, `purchase.line_close`, `purchase.payment`, `purchase.payment_bill`, `purchase.payment_print`, `purchase.opening` (D27) | SELECT, INSERT |
-| Client | `purchase.account_entry`, `purchase.bill_number_series`, `purchase.payment_number_series` (D27) | SELECT (written only by `SECURITY DEFINER` triggers) |
+| Client | `purchase.bill`, `purchase.bill_line`, `purchase.bill_cancel`, `purchase.line_close`, `purchase.payment`, `purchase.payment_bill`, `purchase.payment_print`, `purchase.opening`, `purchase.goods_return`, `purchase.goods_return_line`, `purchase.goods_return_print`, `purchase.credit_note`, `purchase.money_back` (D27) | SELECT, INSERT |
+| Client | `purchase.account_entry`, `purchase.bill_number_series`, `purchase.payment_number_series`, `purchase.goods_return_number_series`, `purchase.money_back_number_series`, the view `purchase.valid_return_line` (D27) | SELECT (written only by `SECURITY DEFINER` triggers) |
 | Client | `ledger.receipt_number_series` (D24) | SELECT, INSERT, UPDATE |
 | Client | `inventory.stock_count` (D20), `summary.message`, `summary.setting` (D23), `inventory.tag_label_setting` (D26) | SELECT, INSERT, UPDATE |
 | Client | sequences of business schemas | USAGE, SELECT |
@@ -219,7 +220,7 @@ The refresh cookie belongs to the browser, not to a tab: when Ravi signs in in t
 | Control | `core.languages`, `core.app_messages`, `core.app_message_translations` | SELECT |
 
 - Never: TRUNCATE, TRIGGER, REFERENCES, CREATE on a schema or the database, TEMP, ownership. `REVOKE ALL ON DATABASE … FROM PUBLIC` leaves CONNECT to the app only.
-- No EXECUTE on routines: the API calls none directly, and triggers fire without an EXECUTE check. EXECUTE is revoked from PUBLIC (default privileges too), so only the owner can `CALL` the `attach_*` / `sync_*` helpers.
+- No EXECUTE on routines, except the four formulas of a return (`purchase.line_used`, `goods_share`, `gst_share`, `gst_of_agreed`; they only read and calculate, D27): the API calls no other directly, and triggers fire without an EXECUTE check. EXECUTE is revoked from PUBLIC (default privileges too), so only the owner can `CALL` the `attach_*` / `sync_*` helpers.
 - **Later client tables**: `ALTER DEFAULT PRIVILEGES` (for the owner login, in each business schema) gives a table or sequence created by a later migration the same rights. An append-only table still needs its own `REVOKE` in its migration. A **new schema** needs `GRANT USAGE` and its default privileges in its migration. **Control tables** get their grants written out by hand (no defaults): exactly what the API uses.
 
 ### The backup login (control migration 008, client migration 117)
@@ -596,6 +597,8 @@ The moment is the start. A piece has **moved** when its latest movement id diffe
 | Moved out during | Left (moved) | Before: Left. After: Unexpected (other branch) |
 | Moved out and back | To check | Found, marked |
 | Removed during | Left (removed, reason) | Before: Left. After: Unexpected (removed) |
+| Sent back to its supplier during (D27) | Left (sent back, return no.) | Before: Left. After: Unexpected (sent back) |
+| Sent back before, that return taken back during | To check | Found |
 | Category changed out of the count | **Missing**: the category at the start decides | Found |
 | Category changed into the count | To check | Found |
 | Weight corrected | Missing | Found, with the weight at closing |
@@ -647,7 +650,7 @@ At the end of the day the shop counts its cash, and CaratFlow says whether it is
 - Guards (CFC01..CFC08, mapped in `PostgresErrorMap`): no UPDATE, DELETE or TRUNCATE for anybody (owner login too); an active user; BANK/OWNER only for OWNER/ADMIN/MANAGER; the correction rules; OPENING after the first closing refused ("the opening money comes from yesterday's count"); a count only after the last closing, with the right `prev_closing_id` and `from_day`; a closing only of the latest count of its day with the same previous closing; a reason when |difference| > the shop setting. The app login has only SELECT, INSERT (D17); the trigger functions are not executable by PUBLIC. Change history (D15) on all three.
 
 ### The expected amount
-`expected = opening + late + cash on bills − cash given back + cash receipts in − out (D24) − cash to suppliers + taken back (D27) + other cash in − cash out`, for the closing's range `from_day..day`:
+`expected = opening + late + cash on bills − cash given back + cash receipts in − out (D24) − cash to suppliers + taken back + cash back from suppliers (D27) + other cash in − cash out`, for the closing's range `from_day..day`:
 - **Opening** = the previous closing's `carried_forward` (what was counted, less what was taken to the bank or by the owner). Before the first closing: 0, and the opening money is an `OPENING` entry (it is "other cash in").
 - **Cash on bills / given back** come from `DrawerSums`, the SAME queries as the bills list's "In the drawer" strip (D18): payments of the bills dated in the range (also bills voided later: the money did come in), refunds made in the range. Never a second copy. A test compares the count with the strip.
 - **Other cash in / out**: entries of the range, without the rows taken out at a closing (the closing already took those off what it carried forward).
@@ -673,6 +676,7 @@ At the end of the day the shop counts its cash, and CaratFlow says whether it is
 | The answer is lost | The screen sends the same key again (Alt+R): `count_key`, `close_key`, `entry_key` are UNIQUE, a repeat returns the stored row |
 | Somebody counted again before the closing | Only the latest count closes the day; the screen shows that count |
 | A supplier is paid in cash (D27) | Leaves the drawer: its own part of the expected amount, its own "seen" count, late cash after a closing. Payments by UPI, bank or cheque change nothing here |
+| A supplier gives money back in cash (D27 step 3) | Comes into the drawer as `suppliers_in`, with its own "seen" count; late cash after a closing |
 
 **Cash that moves after a day is closed** is never lost and never changes the closed day: it is dated today (or the closed today) and turns up as late cash in the next closing.
 
@@ -786,13 +790,13 @@ One branch, one day, a few lines: on a page (`/summary`) and as the text of one 
 - **Numbers and codes are stored, not sentences** (`day_summary.content`, with a version). `SummaryLines` makes the lines, for the page and for the message, so the two can't differ. "Never billed" is what was true when the summary was written.
 - **No customer data**: no name, phone or PAN is read. Staff names are.
 - **The reason of a void is not stored and not sent.** People type customers' names into it, and this table can never be changed. The page reads it from the bill, each time.
-- The message has at most 1,024 characters (WhatsApp's longest template text). At most 4 attention and 3 late lines, then "More on the summary page: N". The attention lines are sorted for it (content version 6): the drawer, voids, missing pieces, cash to suppliers as one line, payments taken back, then the rest. No line is cut in the middle.
+- The message has at most 1,024 characters (WhatsApp's longest template text). At most 4 attention and 3 late lines, then "More on the summary page: N". The attention lines are sorted for it (content version 7): the drawer, missing pieces, goods sent back to suppliers as one line, voids, cash to suppliers as one line, payments taken back, then the rest. No line is cut in the middle.
 
 ### When
 - `SummaryWorker` looks every 30 seconds: one cheap query per client (index look-ups per branch). Due is: the day is closed, or the shop's time has come (22:30 unless changed; 12:00 to 23:55).
 - **Once per branch and day, never changed**: UNIQUE (branch, day), and triggers refuse UPDATE, DELETE and TRUNCATE (`CFD01`). Days have no gaps (`CFD02`).
 - **Start day**: written per branch when the worker first sees it (`summary.branch_start`). Nothing older is ever counted, so a branch with years of bills starts with a normal first summary.
-- **Late**: `summary.day_item` holds every bill, void, closing, count, estimate, receipt, opening balance (D24), purchase and supplier payment (D27) a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
+- **Late**: `summary.day_item` holds every bill, void, closing, count, estimate, receipt, opening balance (D24), purchase, supplier payment, return, credit note and money back (D27) a summary counted, each in one summary only (primary key). Late = dated an earlier day and not in there. No times are compared, so a bill that was still being saved while its summary was written is found the next day.
 - **Fast after years**: the search covers at most 31 days and never goes before the start day. Per kind it uses `idx_sales_invoice_branch_date`, `idx_sales_invoice_voided`, `ux_cash_closing_day`, `idx_stock_count_branch`, `idx_sales_estimate_branch_date`, and then the primary key of `day_item`. A test checks that the plan can use them.
 
 | Case | What happens |
@@ -1203,12 +1207,12 @@ Overdue, the next 7 days (today to today + 7), later, no day; per bill or per su
 |---|---|
 | Payment, correction | branch (shared) → **supplier** → V series |
 | New bill | supplier → P series |
-| Cancel | the bill's lines → supplier |
+| Cancel | the bill's lines → supplier; since step 3: supplier → lines |
 | Opening balance, deactivating, print | supplier |
 | Count, closing | branch only |
-| Tagging | line → tag series |
+| Tagging | tag series → line |
 
-Nobody who holds a supplier waits for a branch or a line, so nobody waits in a circle. Active flag, dues and the day's cash are read again under the supplier's lock. The branch lock makes a count see a payment whole or not at all.
+Nobody who holds a supplier waits for a branch, so nobody waits in a circle. (Step 3 lets a return wait for a line; its order for everybody is below.) Active flag, dues and the day's cash are read again under the supplier's lock. The branch lock makes a count see a payment whole or not at all.
 
 ### Day close (D21)
 Opening ₹20,000, cash bills ₹50,000, a supplier paid ₹30,000 in cash:
@@ -1255,7 +1259,7 @@ Every branch pays the same account, but opens and takes back only its own paymen
 ### Evening summary (content version 6)
 Payments, corrections and opening balances are each counted once. "Needs attention": every cash payment and every correction as its own line. The day: paid per mode, what is overdue and due within 7 days for this branch's bills, and cheques dated within 7 days (number and sum), so that the bank account can hold enough. Never a supplier's name, a reference or a typed reason.
 
-The message has room for four such lines. Since this step it puts the drawer first, then voids, a count's missing pieces, cash to suppliers as ONE line (how many, how much, how many above the limit) and payments taken back.
+The message has room for four such lines. Since this step (step 3 changed the order again) it puts the drawer first, then voids, a count's missing pieces, cash to suppliers as ONE line (how many, how much, how many above the limit) and payments taken back.
 
 ### Speed
 500 suppliers, 10,000 bills, 15,000 payments, through the endpoints as `caratflow_app` (Release build, PostgreSQL 18 in a container on the development PC), 20 calls each.
@@ -1268,7 +1272,164 @@ The message has room for four such lines. Since this step it puts the drawer fir
 | One account | 6 ms | 8 ms |
 
 ### Known limits and open questions
-- A supplier who pays an advance back in money can't be recorded. Returns and debit notes are step 3, fine gold and bhav cutting step 4.
+- Returns, and an advance paid back in money, came with step 3, below. Fine gold and bhav cutting are step 4.
 - A bounced cheque is known only when somebody takes it back; nothing reads the bank's messages.
 - The release before this one can't START on 134 (D17).
 - CA: the cash limit above; TDS on purchases; setting off against a sale; a legal deadline for small suppliers.
+
+## D27 in detail: purchases, step 3: goods sent back to a supplier (migration 135)
+
+Pieces go back to the supplier: they leave the stock, the supplier's account goes down by what was agreed, and the owner sees whether their credit note ever came. Rupees only. Server: `Purchases/SupplierReturnService`, `ReturnFigures`, `CreditNoteService`, `MoneyBackService`. Screens: Return goods, Returns to suppliers, Money back from a supplier. Plan agreed with the user on 2026-12-29/30.
+
+### Tables (schema `purchase`, all append-only)
+- `goods_return`: number `MAIN/G2627/000001` (G = goods) per branch and financial year, save key, both parties as they were, totals, note. A wrong one is taken back whole by one opposite row (`corrects_id`).
+- `goods_return_line`: a tagged piece (`TAG`), pieces of a bill line without a tag (`UNTAGGED`), or pieces on the bill that never came (`MISSING`). The weight off the scales, the expected weight, the share, what was agreed, the reason.
+- `goods_return_print`: every print; from the second on the paper says "Reprint, copy N".
+- `credit_note`: the SUPPLIER's note as on their paper. One valid note per return; withdrawing is a row too.
+- `money_back`: number `MAIN/M2627/000001`, one mode, reference as for payments. Its own table: the previous version would count a new kind of `payment` as money going OUT.
+- `account_entry` gets the kinds `RETURN` and `MONEY_BACK`. `valid_return_line` is the one place that says which lines count.
+
+SECURITY DEFINER triggers write the numbers, shares, book weights, the tag's status, its movement and the account row, and check the roles.
+
+### What can go back
+| Case | Rule |
+|---|---|
+| A tagged piece of a bill, in stock, in this branch | Its share of the bill. The tag becomes `SENT_BACK` |
+| Pieces of a bill line without a tag, also of a line closed before | Their share by net weight. The bill then shows them as returned, not closed |
+| Pieces that were on the bill and never came | The same share, a reason is required. No goods move: the paper calls it a short-supply claim, the summary names it apart |
+| A piece with this supplier and no bill (imported, tagged by hand) | Goods AND GST are typed; 0 is allowed for GST, and needed when the supplier has no GSTIN |
+| Sold, removed, sent back already, no supplier, another supplier, in another branch | Refused, saying why |
+| Its bill was entered at another branch | Refused: transfer the piece there first, the account of that bill goes down there |
+| A cancelled bill | Refused |
+
+One return holds pieces of several bills of ONE supplier. One credit note belongs to one return, so for a supplier who sends one note per bill: one return per bill (the screen says so).
+
+**Weight.** Every piece or lot is weighed gross. The tag's or bill's weight appears only after a weight is typed. More than 0.010 g per piece apart needs a reason, stands on the paper beside the weighed one, and its grams are in the evening summary. The supplier signs for the WEIGHED grams. The stock movement carries the tag's weight, so the books close at zero.
+
+### Money: shares never drift
+- **Goods:** a tag's stored `cost_amount`; for pieces without a tag the formula of step 1, moved to `purchase.goods_share`, which `guard_tag` uses too.
+- **GST:** round(bill GST × goods returned so far, this piece included ÷ (goods + other charges)) − the GST of what went back before. "Before" is the FULL share, not a lower agreed sum; else the next piece would get what was refused for this one. A return taken back no longer counts, as if it was never made: later pieces get those paise again.
+- **Not in it:** hallmarking, freight, their GST and round-off stay owed. If other charges had another GST rate, the split is an estimate: the GST can be lowered by hand with the reason, never raised.
+- **Less than the share:** allowed with a reason, the GST falls in proportion, the loss is shown on the screen, the page and in the summary. More is refused by the database.
+
+A simulation of 200,000 random bills, with and without other charges, returned in random order with takings back, had no paisa of difference. A test does the same through the API.
+
+Bill R: 17.247 g, goods 1,09,999.00, hallmarking 500.00, GST 3,314.97. All back: GST 3,299.97, and 15.00 stays with the hallmarking.
+
+| Piece | Net g | Goods | GST | Credit |
+|---|---:|---:|---:|---:|
+| 1 | 4.120 | 26,276.79 | 788.30 | 27,065.09 |
+| 2 | 5.350 | 34,121.57 | 1,023.65 | 35,145.22 |
+| 3 | 7.777 | 49,600.64 | 1,488.02 | 51,088.66 |
+| **All** | **17.247** | **1,09,999.00** | **3,299.97** | **1,13,298.97** |
+
+### Cases: the account
+A minus is an advance. R without other charges: 1,13,298.97.
+
+| Case | Result | Balance |
+|---|---|---|
+| Piece 1 back, R unpaid | R has 86,233.88 left | 1,13,298.97 → 86,233.88 |
+| Piece 1 back, bill S (20,000) is due earlier | R first, S stays open | 1,33,298.97 → 1,06,233.88 |
+| Piece 1 back, R already paid | An advance | 0 → −27,065.09 |
+| The same, S of 20,000 open | Pays S, the rest is an advance | 20,000 → −7,065.09 |
+| Piece 3, the supplier gives 48,000 for the goods | GST 1,440.00, credit 49,440.00, loss 1,648.66 | 1,13,298.97 → 63,858.97 |
+| Piece 3 for 49,600.65 | Refused | unchanged |
+| A piece without a bill, 12,000 typed | The earliest due first | −12,000 |
+| Two people return one piece | The second is told who was first | once |
+
+**Named money goes by account row.** `AccountSettler` found named money by a payment's id; a return with the same id would have taken the payment's bills. The suppliers' side now gives it `account_entry` ids, which no two kinds share. Tested with a payment and a return that are both 5000. Customers' accounts are untouched.
+
+### Taking a return back
+| Situation | What happens |
+|---|---|
+| Normal | An exact opposite with its own number and a reason: pieces in stock, account as before. It can't be taken back itself |
+| The supplier paid the advance out meanwhile | Allowed. The shop owes that money again: a debt "Money back MAIN/M…" in the due list, which a payment can name |
+| Their credit note is entered | Refused until the note is withdrawn with a reason |
+| A HUID is in stock again under another tag | Refused, naming the tag; if it is in another branch, only that it is |
+| Pieces of a closed line | They are closed again: the closing was never undone |
+
+**Cancel, close, tag.** A bill with a valid return can't be cancelled. Closing a line counts returned pieces in what is left. Tagging counts them in pieces, weight AND cost, so the last piece still takes the exact rest. Taken back, they count no longer. Tagged + closed + returned + left always explains every piece on the bill's page.
+
+### Money back from the supplier
+Never more than the advance the supplier holds, over all branches, worked out again under the supplier's lock. A wrong entry is taken back by its opposite; no printed voucher in this step. Cash comes into the drawer through `DrawerSums` as `suppliers_in`, with its own "seen" in `cash.count` (D21); UPI, bank and cheque change no total.
+
+**Section 186.** The one check of D24, `CashLimitCheck`. One person is one party record or one phone, as customer and supplier TOGETHER, in all branches: 50,000 in cash on their purchases plus 1,49,999.99 back is allowed, 0.01 more is refused, and so is more cash from them as a customer that day. All cash back out of one unbroken advance counts as one transaction, on all days together.
+
+### Stock (D16, D20)
+Status `SENT_BACK`; movements `SENT_BACK` and `BACK_VOID` ("RETURN" stays free for customers, D28). A tag gets the status only from a return that names it. Its HUID is free: the same piece may be bought again under a new tag.
+
+| Place | A piece that went back |
+|---|---|
+| Stock count | Went back while it is open: Left, with the return's number. Scanned before: Left; scanned after: Unexpected. Taken back during the count: To check |
+| Stock list, tag page, movements | "Back at the supplier"; the page names the return |
+| Counter, held bills, labels, transfer, removing, editing | Refused as not in stock |
+| Estimates | Left out: "it went back to the supplier" |
+| HUID search | Free again |
+| "Untagged for 7 days", bill lists | Returned pieces are no longer untagged |
+
+### Locks
+| Action | Order |
+|---|---|
+| Return, taking back | branch (shared) → **supplier** → tags by id → bill lines by id → G series |
+| Money back | branch (shared) → supplier → cash locks → M series |
+| Posting a sale | branch → customer → cash locks → tags by id |
+| Correcting a tag's weight, tagging | tag → its bill line |
+| Cancel | **supplier** → the bill's lines (step 2 had it the other way round) |
+| Transfer, label | tag |
+
+For everybody: branch → supplier or customer → cash locks → tags by id → bill lines by id → number series.
+
+**Two traps.** A return of untagged pieces holds the supplier and waits for a line, so cancelling had to take the supplier first; that is safe, a bill's supplier never changes. And a return row never names the bill line of a TAGGED piece: the foreign key would lock that line, while a weight correction holds it and may wait for our tag. `guard_tag` locks its line `FOR NO KEY UPDATE`, which lets foreign keys pass. Tested: a return beside a sale, a weight correction, a transfer, a label, a cancel, a closing, tagging, and a second return.
+
+### The credit note, and what the CA must confirm
+Under GST the supplier issues the credit note (section 34 CGST). Ours says "This is not a GST credit note." So a return WAITS: the list shows the oldest first, with days. The note is entered once with number, date, taxable amount and GST; a difference from ours is shown, never corrected by itself. The same number on two returns is allowed and marked. A supplier without a GSTIN gives no GST note: the list asks for a written confirmation (a number or a date), GST 0.
+
+CaratFlow does not decide when input tax is reversed. **Assumptions, all in this place, read on 2026-12-30 in commentaries, not in the law itself:**
+1. A supplier may declare a credit note until 30 November after the financial year of the supply, or until their annual return if that is earlier. (From general knowledge, not from the pages below.)
+2. The supplier's tax goes down only if the buyer reversed the input tax (section 34(2), changed by the Finance Act 2025, in force since 1 October 2025).
+3. Sections 15, 34 and 54 were amended again from 1 November 2026. What that changes for returned goods must be read by the CA.
+4. The paper that must travel with the gold: a delivery challan is named by commentaries; e-way bill rules for gold differ by state. Our paper claims to be neither.
+5. All cash back from one advance is one transaction for section 186.
+6. After a return of a paid bill, does the shop owe interest or reversal before the note comes? The 30 days of the reminder are our own number, no legal limit.
+
+Read: TaxGuru (amendments from 1 October 2025 and from 1 November 2026), Busy (purchase returns and e-way bills), ClearTax (e-way bill for gold).
+
+**For the jeweller:** does a supplier send one note per bill or per return? Is wastage or making kept back when a piece goes back, as a fixed part? Do pieces go back for repair or exchange, without money? Is 0.010 g per piece the right limit for a lot?
+
+### Rights
+| | OWNER | ADMIN | MANAGER | CASHIER | AUDITOR |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Send goods back, take a return back, print the paper, enter or withdraw a credit note, money back (`purchase.return`) | ✓ | ✓ | ✓ | | |
+| See returns, credit notes, money back (`purchase.view`) | ✓ | ✓ | ✓ | | ✓ |
+
+This branch's returns only. The triggers check the roles too.
+
+### What a dishonest manager could still do
+| Trick | What makes it visible, and to whom |
+|---|---|
+| "Return" a piece and sell it for cash | The same evening's line to the owner; no credit note after 30 days; the supplier still asks for the money |
+| **Keep the tenth ring and claim it never came** | Its own line the same evening ("claimed as never received"), with a reason on the page. The supplier must agree and send a note. If they do, nothing here can prove it: ask the supplier |
+| Agree on less than the share and split the difference | The loss, on the summary's line and on the page |
+| Invent a credit note's number | Who returned and who entered it; a number used twice is marked. Only the supplier's GST data proves it |
+| Take cash back and record nothing | The advance stays in "What is due", and the supplier says it was paid |
+| Record cash back as UPI | Only the bank statement shows it |
+
+**Still hidden:** a typed weight that never was on the scales, a lighter or impure piece put in place of the real one, a supplier who plays along, a missing signature nobody looks for.
+
+### Evening summary (content version 7)
+Kinds `SUPPLIER_RETURN`, `CREDIT_NOTE` and `SUPPLIER_MONEY_BACK`, each told once. "Needs attention": every return with number, pieces, weight, amount and who, plus the grams that differ and the loss; every claim of short supply apart; every return taken back; a note that differs or was withdrawn. The day: notes entered, money back per mode. **Without a credit note for 30 days or more: ONE line** with how many, their sum and the oldest in days, linked to the list, never one per return. No supplier's name and no typed reason.
+
+In the message: the drawer, a count's missing pieces, returns as one line, voids, cash to suppliers, payments taken back, the rest.
+
+### The previous version on migration 135
+It starts and works (tested: its own test suite on the new schema without a failure, and the real program started and signed in).
+- **A returned piece** shows the bare code `TAG_STATUS_SENT_BACK` and can't be sold. In a count it is "moved out"; scanned, it answers "found" but ends as "left".
+- **Accounts:** the balance is right, but a return pays the earliest due instead of its own bill.
+- **Money back in cash:** its closing is over by that amount, the new version's next one short by it. So close the day with the new version.
+
+### Idea, not built: "Move to the right line"
+For a piece tagged from the wrong line. Only to another line of the SAME bill, only while it is in stock and was never sold, transferred or returned, by OWNER or ADMIN, with a reason and an attention line. Category, purity and cost come from the new line, its weight must fit there, and the label counts as out of date. What a thief could do with it: declare a 22K ring as 18K, put an 18K ring in its place and keep the 22K one; the trace is a 22K line one piece short. Letting removed tags count no longer would be worse: remove a ring, pocket it, tag a cheaper one instead.
+
+### Known limits
+- Fine gold balance is step 4; customers' returns are D28; no e-way bill, no GST return, no goods on approval.
+- A return line can't say which tax rate other charges had.

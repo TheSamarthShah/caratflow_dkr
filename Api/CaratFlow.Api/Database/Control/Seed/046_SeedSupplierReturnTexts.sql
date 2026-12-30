@@ -70,6 +70,7 @@ FROM (VALUES
     ('RETURN_SHARE_GOODS', 'Share of the bill'),
     ('RETURN_SHARE_GST', 'Share of GST'),
     ('RETURN_GOODS', 'Goods'),
+    ('RETURN_GST', 'GST'),
     ('RETURN_NO_BILL', 'no bill'),
     ('RETURN_NO_ROWS', 'Scan a tag or choose a bill line first.'),
     ('RETURN_LINES', 'Bill lines with pieces without a tag'),

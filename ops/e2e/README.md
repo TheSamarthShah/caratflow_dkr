@@ -40,6 +40,7 @@ bug is fixed, that test turns red: remove its `knownBug()` line.
 | 16 | Tag labels by keyboard: set up the label, test label, many labels from the list (Enter prints nothing), one from the tag page, one while the next piece is typed, and the reprints in a count's result (D26) |
 | 17 | A supplier's bill by keyboard (refused while it differs from the paper's total), two pieces tagged from it with their cost, the missing third closed with a reason, the supplier's account; a cashier finds no such page |
 | 18 | A supplier paid by keyboard: ₹12,000 of a bill in cash (warning above ₹10,000), the voucher printed twice, the rest from the due list by post-dated cheque, the payments list, the cash taken back, and the closed day with both rows marked "After the closing"; a cashier finds no such pages |
+| 19 | Goods back to a supplier by keyboard: two pieces without a tag and a tagged one, weighed, with less agreed than paid; the paper printed twice; the supplier's credit note with another GST than ours; the bill whose pieces are all explained; money back in cash on the closed day; a second return taken back; a cashier finds no such pages |
 
 Every money test compares the posted-bills strip (sales, received, given back, in the drawer) before and after with
 what the test did. Every test fails on a console error or a text key shown without its text.

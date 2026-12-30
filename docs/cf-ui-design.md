@@ -458,6 +458,7 @@ All behaviour lives here. Forms and grids just render an editor.
 - **Late answers** are dropped when the user typed again, picked something, or the form was reset or destroyed meanwhile.
 - **Save, Search and post resolve first:** a template calls `form.flush()` / `grid.flush()` or `parts.flushAll()` before it validates. `flushAll()` goes part by part (in their order), stops at the first failure and puts the cursor there with its message. It covers a lookup in an open grid cell too. Editors take part through the `flush(reason)` / `settle()` hooks of `ctx.claim()`; an editor without them always answers "go on".
 - **cf-grid, focus to nowhere:** when an open cell editor blurs with a null `relatedTarget` (a click on empty space), the grid waits one task. If the focus stayed outside the table, an overlay and another session, and the window still has the focus, it settles a pending lookup and then finishes the edit: a blank last line is promoted to a row, exactly as Enter would. A failed settle leaves the editor open with its message.
+- **cf-grid, Enter and then a shortcut:** after a commit the grid gives the next cell the cursor once it is drawn. If a shortcut (F8, F6) moved the cursor out of the grid meanwhile, it stays there. The same while a cell's editor is still loading: what was typed is committed, and the cursor is not taken back. `flush()` waits for such an editor, so F9 in the same moment as the last digit saves that digit.
 
 **Library ↔ app contract.** The library knows no URLs:
 ```ts

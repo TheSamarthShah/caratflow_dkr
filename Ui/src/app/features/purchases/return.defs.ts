@@ -48,7 +48,7 @@ export const RETURN_ROWS: GridDef = {
       number('shareGoods', 'RETURN_SHARE_GOODS', 2),
       number('shareGst', 'RETURN_SHARE_GST', 2),
       { name: 'goodsAmount', label: 'RETURN_GOODS', type: 'number', precision: 14, scale: 2, min: 0, align: 'end' },
-      { name: 'gstAmount', label: 'PURCHASE_GST', type: 'number', precision: 14, scale: 2, min: 0, align: 'end' },
+      { name: 'gstAmount', label: 'RETURN_GST', type: 'number', precision: 14, scale: 2, min: 0, align: 'end' },
       { name: 'reason', label: 'PURCHASE_REASON', type: 'text', maxLength: 200 },
     ],
   },
@@ -92,7 +92,7 @@ const noteForm = (confirmation: boolean): EntityDef => ({
     { name: 'noteNo', label: confirmation ? 'CREDIT_NOTE_CONFIRM_NO' : 'CREDIT_NOTE_NO', type: 'text', maxLength: 40, required: !confirmation },
     { name: 'noteDate', label: 'CREDIT_NOTE_DATE', type: 'date', required: !confirmation },
     rupees('taxableAmount', confirmation ? 'CASH_AMOUNT' : 'CREDIT_NOTE_TAXABLE', { required: true, min: 0 }),
-    ...(confirmation ? [] : [rupees('gstAmount', 'PURCHASE_GST', { required: true, min: 0 })]),
+    ...(confirmation ? [] : [rupees('gstAmount', 'RETURN_GST', { required: true, min: 0 })]),
   ],
 });
 /** Without a GSTIN there is no GST credit note: his written word instead, a number or a date, and no GST. */
@@ -134,7 +134,7 @@ export const RETURNS_GRID: GridDef = {
       number('pieces', 'PURCHASE_PIECES', 0),
       number('missingPieces', 'RETURN_NEVER_CAME', 0),
       number('goodsAmount', 'RETURN_GOODS', 2),
-      number('gstAmount', 'PURCHASE_GST', 2),
+      number('gstAmount', 'RETURN_GST', 2),
       number('totalAmount', 'PURCHASE_TOTAL', 2),
       text('creditNote', 'CREDIT_NOTE_TITLE'),
       text('createdBy', 'CASH_BY'),
