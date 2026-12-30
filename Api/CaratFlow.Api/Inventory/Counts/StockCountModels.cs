@@ -19,7 +19,7 @@ public sealed record StockCountScanRequest(Guid? ScanKey, string? Code, bool Typ
 public sealed class StockCountScanAnswer
 {
     public string Code { get; set; } = "";
-    /// <summary>FOUND, SOLD, REMOVED, OTHER_BRANCH, OTHER_CATEGORY or UNKNOWN.</summary>
+    /// <summary>FOUND, SOLD, REMOVED, SENT_BACK, OTHER_BRANCH, OTHER_CATEGORY or UNKNOWN.</summary>
     public string Answer { get; set; } = "";
     /// <summary>This code was scanned before in this count: it is not counted again.</summary>
     public bool Repeat { get; set; }
@@ -28,7 +28,7 @@ public sealed class StockCountScanAnswer
     public string? CategoryName { get; set; }
     public string? PurityCode { get; set; }
     public decimal? GrossWt { get; set; }
-    /// <summary>SOLD: the bill.</summary>
+    /// <summary>SOLD: the bill. SENT_BACK: the return.</summary>
     public string? BillNo { get; set; }
     public string? RemovedReason { get; set; }
 }

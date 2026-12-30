@@ -147,6 +147,7 @@ public sealed class EstimateService(
             var now = s.Pieces[line.TagId]; // a tag is never deleted (110)
             if (now.BranchId != context.BranchId) { leftOut.Add(new(line.TagNo, LeftOutReasons.OtherBranch, null)); continue; }
             if (now.Status == TagStatus.Sold) { leftOut.Add(new(line.TagNo, LeftOutReasons.Sold, now.SoldOn)); continue; }
+            if (now.Status == TagStatus.SentBack) { leftOut.Add(new(line.TagNo, LeftOutReasons.SentBack, null)); continue; }
             if (now.Status != TagStatus.InStock) { leftOut.Add(new(line.TagNo, LeftOutReasons.Removed, null)); continue; }
             lines.Add(new EstimateBillLine(line.TagId, line.TagNo, now.RowVersion, line.DiscountAmount));
             if (Changes(line, now) is { Count: > 0 } changes) changed.Add(new ChangedPiece(line.TagNo, changes));

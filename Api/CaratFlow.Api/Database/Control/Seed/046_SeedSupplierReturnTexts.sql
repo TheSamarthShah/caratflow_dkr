@@ -37,3 +37,7 @@ ON CONFLICT (code) DO NOTHING;
 INSERT INTO core.app_message_translations (message_code, lang_code, message_text)
 SELECT code, 'en', caption FROM tmp_return_texts
 ON CONFLICT (message_code, lang_code) DO NOTHING;
+
+-- A tag can also be back at its supplier (135). Only the seeded text is changed: one the owner edited is left alone.
+UPDATE core.app_message_translations SET message_text = 'This tag is sold, removed or back at its supplier. Its record stays as it is.'
+WHERE message_code = 'TAG_NOT_EDITABLE' AND lang_code = 'en' AND message_text = 'This tag is sold or removed. Its record stays as it is.';

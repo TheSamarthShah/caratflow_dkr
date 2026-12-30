@@ -117,7 +117,10 @@ public sealed class TagQueries(IClientDb db)
         var movements = await conn.QueryAsync<StockMovementDto>(new CommandDefinition("""
             SELECT sm.id AS "Id", sm.movement_type AS "MovementType", fb.name AS "FromBranchName", tb.name AS "ToBranchName",
                    sm.gross_wt AS "GrossWt", sm.net_wt AS "NetWt", sm.fine_wt AS "FineWt", sm.reason AS "Reason",
-                   sm.ref_doc_type AS "RefDocType", sm.ref_doc_id AS "RefDocId", sm.created_at AS "CreatedAt", sm.created_by AS "CreatedBy"
+                   sm.ref_doc_type AS "RefDocType", sm.ref_doc_id AS "RefDocId",
+                   CASE sm.ref_doc_type WHEN 'sales.invoice' THEN (SELECT i.invoice_no FROM sales.invoice i WHERE i.id = sm.ref_doc_id)
+                                        WHEN 'purchase.goods_return' THEN (SELECT r.return_no FROM purchase.goods_return r WHERE r.id = sm.ref_doc_id) END AS "RefDocNo",
+                   sm.created_at AS "CreatedAt", sm.created_by AS "CreatedBy"
             FROM inventory.stock_movement sm
             LEFT JOIN core.branches fb ON fb.id = sm.from_branch_id
             LEFT JOIN core.branches tb ON tb.id = sm.to_branch_id

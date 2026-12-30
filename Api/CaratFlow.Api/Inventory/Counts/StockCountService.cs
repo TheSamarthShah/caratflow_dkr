@@ -154,7 +154,9 @@ public sealed class StockCountService(TransactionRunner transactions, IClientCon
             SELECT s.code AS "Code", s.answer AS "Answer", s.is_repeat AS "Repeat", first.read_at AS "FirstAt", u.full_name AS "FirstBy",
                    cat.name AS "CategoryName", p.code AS "PurityCode", t.gross_wt AS "GrossWt",
                    CASE WHEN s.answer = 'SOLD' THEN
-                       (SELECT i.invoice_no FROM sales.invoice i WHERE mv.ref_doc_type = 'sales.invoice' AND i.id = mv.ref_doc_id) END AS "BillNo",
+                       (SELECT i.invoice_no FROM sales.invoice i WHERE mv.ref_doc_type = 'sales.invoice' AND i.id = mv.ref_doc_id)
+                        WHEN s.answer = 'SENT_BACK' THEN
+                       (SELECT r.return_no FROM purchase.goods_return r WHERE mv.ref_doc_type = 'purchase.goods_return' AND r.id = mv.ref_doc_id) END AS "BillNo",
                    CASE WHEN s.answer = 'REMOVED' THEN t.removed_reason END AS "RemovedReason"
             FROM inventory.stock_count_scan s
             LEFT JOIN inventory.stock_count_scan first ON s.is_repeat AND first.count_id = s.count_id AND first.code = s.code AND NOT first.is_repeat

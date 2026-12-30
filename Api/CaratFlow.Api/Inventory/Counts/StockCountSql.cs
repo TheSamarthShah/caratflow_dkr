@@ -17,9 +17,9 @@ public static class CountOutcome
     public const string Missing = "MISSING";
     /// <summary>In stock, but it arrived or moved during the count, and nobody scanned it.</summary>
     public const string ToCheck = "TO_CHECK";
-    /// <summary>In stock at the start (or scanned while it was), gone from stock at the end: sold, removed, moved out.</summary>
+    /// <summary>In stock at the start (or scanned while it was), gone from stock at the end: sold, removed, back to the supplier, moved out.</summary>
     public const string Left = "LEFT";
-    /// <summary>Scanned, but it does not belong here: sold, removed, another branch, another category, unknown.</summary>
+    /// <summary>Scanned, but it does not belong here: sold, removed, back to the supplier, another branch, another category, unknown.</summary>
     public const string Unexpected = "UNEXPECTED";
 }
 
@@ -69,6 +69,7 @@ public static class StockCountSql
                     WHEN t.branch_id <> c.branch_id THEN 'OTHER_BRANCH'
                     WHEN t.status = 'SOLD' THEN 'SOLD'
                     WHEN t.status = 'REMOVED' THEN 'REMOVED'
+                    WHEN t.status = 'SENT_BACK' THEN 'SENT_BACK'
                     WHEN c.category_id <> t.category_id
                          AND NOT EXISTS (SELECT 1 FROM inventory.stock_count_start st WHERE st.count_id = c.id AND st.tag_id = t.id)
                          THEN 'OTHER_CATEGORY'
@@ -142,9 +143,9 @@ public static class StockCountSql
                     -- In stock before the count and nothing moved: only its category can have brought it in.
                     WHEN one_category AND NOT in_start AND (mv_at IS NULL OR mv_at < started_at) THEN 'CATEGORY'
                     WHEN mv_type = 'TRANSFER' THEN 'MOVED_IN'
-                    WHEN mv_type = 'SALE_VOID' THEN 'SALE_VOID'
+                    WHEN mv_type IN ('SALE_VOID', 'BACK_VOID') THEN mv_type
                     ELSE 'ENTRY' END
-                WHEN 'LEFT' THEN CASE mv_type WHEN 'SALE' THEN 'SOLD' WHEN 'REMOVE' THEN 'REMOVED' ELSE 'MOVED_OUT' END
+                WHEN 'LEFT' THEN CASE mv_type WHEN 'SALE' THEN 'SOLD' WHEN 'REMOVE' THEN 'REMOVED' WHEN 'SENT_BACK' THEN 'SENT_BACK' ELSE 'MOVED_OUT' END
                 WHEN 'UNEXPECTED' THEN CASE WHEN NOT ours THEN 'OTHER_BRANCH' WHEN here THEN 'OTHER_CATEGORY' ELSE status END
                 END AS why
             FROM o

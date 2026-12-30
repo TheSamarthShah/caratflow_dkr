@@ -156,8 +156,12 @@ public sealed class StockCountQueries(IClientDb db, IClientContext context, IUse
         return (page.Rows, page.Meta);
     }
 
+    /// <summary>The number of the bill, or of the return to a supplier (135): a number only, never whose.</summary>
     private static string BillNo(string movement) =>
-        $"(SELECT i.invoice_no FROM sales.invoice i WHERE {movement}.ref_doc_type = 'sales.invoice' AND i.id = {movement}.ref_doc_id)";
+        $"""
+        CASE {movement}.ref_doc_type WHEN 'sales.invoice' THEN (SELECT i.invoice_no FROM sales.invoice i WHERE i.id = {movement}.ref_doc_id)
+                                     WHEN 'purchase.goods_return' THEN (SELECT r.return_no FROM purchase.goods_return r WHERE r.id = {movement}.ref_doc_id) END
+        """;
 
     private static string Source(StockCountHead head) => head.Status == StockCountStatus.Open ? StockCountSql.Result : StockCountSql.Stored;
 

@@ -175,9 +175,10 @@ public sealed record TagStoneDto(
 
 public sealed record TagHuidDto(long Id, string Huid, int RowVersion);
 
+/// <param name="RefDocNo">The number of the bill, or of the return to the supplier.</param>
 public sealed record StockMovementDto(
     long Id, string MovementType, string? FromBranchName, string? ToBranchName, decimal GrossWt, decimal NetWt,
-    decimal FineWt, string? Reason, string? RefDocType, long? RefDocId, DateTimeOffset CreatedAt, string? CreatedBy);
+    decimal FineWt, string? Reason, string? RefDocType, long? RefDocId, string? RefDocNo, DateTimeOffset CreatedAt, string? CreatedBy);
 
 /// <summary>One row of the stock list. <c>CostAmount</c>: as in <see cref="TagDto"/>.</summary>
 public sealed record TagListItem(

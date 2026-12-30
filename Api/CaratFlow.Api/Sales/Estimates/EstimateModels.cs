@@ -73,6 +73,8 @@ public static class LeftOutReasons
     public const string Sold = "SOLD";
     public const string Removed = "REMOVED";
     public const string OtherBranch = "OTHER_BRANCH";
+    /// <summary>Back to its supplier (135).</summary>
+    public const string SentBack = "SENT_BACK";
 }
 
 /// <summary>What changed on a piece since the estimate, where it changes the price.</summary>
@@ -122,7 +124,7 @@ public sealed record EstimateListRequest(
 
 /// <param name="PiecesBilled">Pieces that are on a POSTED bill, this estimate's or any other.</param>
 /// <param name="BillNos">The posted bills made from this estimate.</param>
-/// <param name="RemovedTags">Pieces taken out of stock without a sale: worth a question when the estimate was never billed.</param>
+/// <param name="RemovedTags">Pieces taken out of stock without a sale (not those that went back to their supplier, which have a paper of their own): worth a question when the estimate was never billed.</param>
 public sealed record EstimateListItem(
     long Id, string EstimateNo, DateOnly EstimateDate, DateOnly ValidUntil, string? CustName, string? CustPhone,
     decimal NetPayable, string Status, int Pieces, int PiecesBilled, string? BillNos, string? RemovedTags, string CreatedBy);
