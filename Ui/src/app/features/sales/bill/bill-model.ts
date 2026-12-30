@@ -135,7 +135,7 @@ export interface DraftListItem extends Row {
 }
 
 /** What the counter needs of a TagDto. */
-export interface ScannedTag { id: number; tagNo: string; status: 'IN_STOCK' | 'SOLD' | 'REMOVED'; rowVersion: number }
+export interface ScannedTag { id: number; tagNo: string; status: 'IN_STOCK' | 'SOLD' | 'REMOVED' | 'SENT_BACK'; rowVersion: number }
 
 /** Row keys in request order: message `lines[2].x` belongs to `lines[2]` here, whatever was added or removed since. */
 export interface RowIndex { lines: RowKey[]; oldGold: RowKey[]; payments: RowKey[] }

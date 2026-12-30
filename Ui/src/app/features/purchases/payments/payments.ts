@@ -15,6 +15,7 @@ import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { money } from '../../udhaar/udhaar-text';
 import { PurchaseApi, SupplierPaymentList } from '../purchase-api';
 import { PAYMENTS_FILTER, PAYMENTS_FILTER_LAYOUT, PAYMENTS_GRID } from '../purchase.defs';
+import { MONEY_BACK_GRID } from '../return.defs';
 import { SupplierListsState } from '../supplier-lists.state';
 
 type Row = Record<string, unknown>;
@@ -43,6 +44,7 @@ export class SupplierPayments {
   readonly filterEntity = PAYMENTS_FILTER;
   readonly filterLayout = PAYMENTS_FILTER_LAYOUT;
   readonly def = PAYMENTS_GRID;
+  readonly moneyBackDef = MONEY_BACK_GRID;
 
   private readonly saved = this.state.restore('payments');
   readonly initial = signal<Row>(this.saved?.filters ?? {});
@@ -51,6 +53,11 @@ export class SupplierPayments {
   private readonly answer = signal<SupplierPaymentList | null>(null);
   readonly cheques = signal(this.applied['show'] === 'CHEQUES');
   readonly rows = computed<readonly Row[]>(() => (this.answer()?.rows ?? []).map((r) => ({
+    ...r, modeText: this.text(`PAY_MODE_${r.mode}`),
+    marks: r.correctsNo ? this.text('SUPPLIER_TAKES_BACK', { no: r.correctsNo }) : r.correctedByNo ? this.text('SUPPLIER_TAKEN_BACK_BY', { no: r.correctedByNo }) : '',
+  })));
+  /** What suppliers gave back in the same days: apart, so the sums above stay what the shop paid. */
+  readonly moneyBack = computed<readonly Row[]>(() => (this.answer()?.moneyBack ?? []).map((r) => ({
     ...r, modeText: this.text(`PAY_MODE_${r.mode}`),
     marks: r.correctsNo ? this.text('SUPPLIER_TAKES_BACK', { no: r.correctsNo }) : r.correctedByNo ? this.text('SUPPLIER_TAKEN_BACK_BY', { no: r.correctedByNo }) : '',
   })));
@@ -87,6 +94,10 @@ export class SupplierPayments {
   open(row: Row): void {
     this.openedId = Number(row['id']);
     void this.router.navigate(['/purchases/payments', this.openedId]);
+  }
+
+  openMoneyBack(row: Row): void {
+    void this.router.navigate(['/purchases/money-back', row['id']]);
   }
 
   async search(): Promise<void> {

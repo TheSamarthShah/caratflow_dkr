@@ -95,6 +95,8 @@ export class SummaryDay {
     else if (link.kind === 'VOIDS') this.bills.save({ filters: { ...days, status: 'VOID' }, query: FIRST_PAGE, openedId: null });
     else if (link.kind === 'ESTIMATES') this.estimates.save({ filters: { ...days, neverBilled: true }, query: FIRST_PAGE, openedId: null });
     else if (link.kind === 'SUPPLIER_PAYMENTS') this.suppliers.save('payments', { filters: { show: 'DAYS', ...days }, query: null, openedId: null });
+    else if (link.kind === 'SUPPLIER_RETURNS') this.suppliers.save('returns', { filters: { show: 'ALL', ...days }, query: null, openedId: null });
+    else if (link.kind === 'RETURNS_WAITING') this.suppliers.save('returns', { filters: { show: 'WAITING' }, query: null, openedId: null });
     else if (link.kind === 'SUPPLIER_CHEQUES') this.suppliers.save('payments', { filters: { show: 'CHEQUES' }, query: null, openedId: null });
     else if (link.kind === 'SUPPLIER_DUE') this.suppliers.save('due', { filters: { show: 'BILL', allBranches: false }, query: null, openedId: null });
   }
@@ -158,6 +160,9 @@ function routeOf(link: SummaryLink): string[] {
     case 'SUPPLIER_PAYMENTS':
     case 'SUPPLIER_CHEQUES': return ['/purchases/payments'];
     case 'SUPPLIER_DUE': return ['/purchases/due'];
+    case 'SUPPLIER_RETURN': return ['/purchases/returns', String(link.id)];
+    case 'SUPPLIER_RETURNS':
+    case 'RETURNS_WAITING': return ['/purchases/returns'];
     case 'STOCK': return ['/stock'];
   }
 }

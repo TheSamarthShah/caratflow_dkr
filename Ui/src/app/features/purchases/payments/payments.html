@@ -26,6 +26,12 @@
     <cf-grid label="SUPPLIER_PAYMENTS_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" (exitStart)="filters.focusLast()" />
     @if (!loading() && !rows().length && !error()) { <p class="pbills-hint" data-cf-field="payments.none">{{ 'SUPPLIER_PAYMENTS_NONE' | msg }}</p> }
   </section>
+  @if (moneyBack().length) {
+    <section class="cf-panel" data-cf-part="moneyBack">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'MONEY_BACK_TITLE' | msg }}</h3></header>
+      <cf-grid label="MONEY_BACK_TITLE" [def]="moneyBackDef" mode="Detail" [rows]="moneyBack()" [total]="moneyBack().length" (rowActivated)="openMoneyBack($event)" (exitStart)="grid.focusLast()" />
+    </section>
+  }
 </div>
 
 <cf-status-bar [keys]="statusKeys()" [status]="status()" />

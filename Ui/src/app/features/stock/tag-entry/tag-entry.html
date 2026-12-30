@@ -137,7 +137,7 @@
               <td class="num">{{ m.grossText }}</td>
               <td class="num">{{ m.netText }}</td>
               <td class="num">{{ m.fineText }}</td>
-              <td>{{ m.reason ?? '' }}</td>
+              <td>{{ m.reason ?? '' }}@if (m.refDocNo) { <span data-cf-field="movementDoc">{{ m.refDocNo }}</span> }</td>
               <td>{{ m.createdBy ?? '' }}</td>
             </tr>
           }

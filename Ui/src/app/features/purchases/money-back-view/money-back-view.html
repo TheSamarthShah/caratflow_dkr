@@ -1,0 +1,49 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'MONEY_BACK_TITLE' | msg }}</h2>
+  @if (view(); as v) { <span class="cf-screenbar__doc" data-cf-field="moneyBack.no">{{ v.no }}</span> }
+  <div class="cf-screenbar__actions">
+    @if (canTakeBack()) {
+      <button type="button" class="cf-btn cf-btn--danger" data-cf-action="takeBack" (click)="registry.run('takeBack')">{{ 'SUPPLIER_TAKE_BACK' | msg }}<kbd class="cf-kbd">{{ keys.takeBack }}</kbd></button>
+    }
+    @if (doc()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="account" [disabled]="takingBack()" (click)="registry.run('account')">
+        {{ 'SUPPLIER_ACCOUNT_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.account }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="ppay-work">
+  @if (notice(); as text) { <cf-banner kind="error" data-cf-field="moneyBack.different">{{ text }}</cf-banner> }
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="moneyBack.error">{{ text }}</cf-banner> }
+  @if (takingBack()) {
+    <section class="cf-panel" data-cf-part="takeBack" [attr.inert]="write.busy() ? '' : null">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'SUPPLIER_TAKE_BACK' | msg }}</h3></header>
+      <div class="cf-panel__body">
+        @if (write.lost()) { <cf-banner kind="error" data-cf-field="moneyBack.unknown">{{ 'RECEIPT_CORRECT_UNKNOWN' | msg: { key: keys.send } }}</cf-banner> }
+        @else if (write.error()) { <cf-banner kind="error" data-cf-field="moneyBack.backError">{{ write.error() }}</cf-banner> }
+        <p class="ppay-hint">{{ 'MONEY_BACK_TAKE_BACK_HINT' | msg }}</p>
+        <div [attr.inert]="write.lost() ? '' : null"><cf-form #form [entity]="entity" [layout]="layout" mode="Add" [(value)]="note" [messages]="write.inline()" /></div>
+        <div class="ppay-keys">
+          <button type="button" class="cf-btn cf-btn--danger" data-cf-action="sendBack" [disabled]="write.busy()" (click)="registry.run('sendBack')">{{ 'SUPPLIER_TAKE_BACK' | msg }}<kbd class="cf-kbd">{{ keys.send }}</kbd></button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelBack" [disabled]="write.locked()" (click)="registry.run('cancelBack')">{{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd></button>
+        </div>
+      </div>
+    </section>
+  }
+  @if (view(); as v) {
+    <section class="cf-panel" data-cf-part="moneyBack">
+      <header class="cf-panel__head"><h3 class="cf-panel__title" data-cf-field="moneyBack.supplier">{{ v.supplier }}</h3></header>
+      <div class="cf-panel__body">
+        @if (v.mark) { <p class="ppay-prompt__line" data-cf-field="moneyBack.mark"><strong>{{ v.mark }}</strong></p> }
+        <p class="ppay-balance"><span data-cf-field="moneyBack.amount">₹{{ v.amount }}</span><span data-cf-field="moneyBack.mode">{{ v.mode | msg }}@if (v.reference) { · {{ v.reference }}}</span></p>
+        @if (v.cheque) { <p class="ppay-prompt__line">{{ v.cheque }}</p> }
+        <p class="ppay-prompt__line">{{ v.day }} · {{ v.by }}</p>
+        @if (v.note) { <p class="ppay-prompt__line" data-cf-field="moneyBack.note">{{ 'CASH_NOTE' | msg }}: {{ v.note }}</p> }
+        <p class="ppay-prompt__line" data-cf-field="moneyBack.after">{{ v.after }}</p>
+      </div>
+    </section>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

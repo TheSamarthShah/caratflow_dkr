@@ -36,6 +36,7 @@ export const STOCK_GRID: GridDef = {
           { code: 'IN_STOCK', label: 'TAG_STATUS_IN_STOCK' },
           { code: 'SOLD', label: 'TAG_STATUS_SOLD' },
           { code: 'REMOVED', label: 'TAG_STATUS_REMOVED' },
+          { code: 'SENT_BACK', label: 'TAG_STATUS_SENT_BACK' },
         ],
       },
       { name: 'receivedOn', label: 'TAG_RECEIVED_ON', type: 'date' },

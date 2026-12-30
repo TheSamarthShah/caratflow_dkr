@@ -1,0 +1,105 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'RETURN_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveReturn" [disabled]="locked() || info()?.isActive === false" (click)="registry.run('saveReturn')">
+      {{ 'RETURN_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="pret-work">
+  @if (write.lost()) {
+    <cf-banner kind="error" data-cf-field="return.unknown" [heading]="'RETURN_UNKNOWN_TITLE' | msg">
+      {{ 'RETURN_UNKNOWN' | msg }} {{ write.error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="write.busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (write.error() || problem()) {
+    <cf-banner kind="error" data-cf-field="return.error">{{ write.error() }} {{ problem() }}</cf-banner>
+  }
+  @if (queue.stopped()) {
+    <cf-banner kind="error" data-cf-field="return.scansWait">
+      {{ 'RETURN_SCANS_WAIT' | msg: { n: queue.waiting().length } }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="retryScans" (click)="registry.run('retry')">{{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd></button>
+      </ng-container>
+    </cf-banner>
+  }
+
+  @if (prompt(); as p) {
+    <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 saves, Esc goes back. -->
+    <section #promptPanel class="cf-panel pret-prompt" role="alertdialog" aria-labelledby="return-ask" aria-describedby="return-ask-lines" tabindex="-1"
+      data-cf-part="confirmReturn" (keydown.enter)="$event.preventDefault()">
+      <h3 id="return-ask" class="pret-prompt__title" data-cf-field="return.ask">{{ p.title }}</h3>
+      <div id="return-ask-lines">
+        <p class="pret-prompt__line" lang="en" data-cf-field="return.askWords">{{ p.words }}</p>
+        @for (l of p.lines; track $index) { <p class="pret-prompt__line" data-cf-field="return.askLine">{{ l }}</p> }
+        @for (w of p.warnings; track $index) { <cf-banner kind="info" icon="warning" data-cf-field="return.askWarning">{{ w }}</cf-banner> }
+      </div>
+      <div class="pret-keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmReturn" tabindex="-1" (click)="registry.run('confirmReturn')">
+          {{ 'RECEIPT_SAVE_AGAIN' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelReturn" tabindex="-1" (click)="registry.run('cancelReturn')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
+
+  <div class="pret-parts" [attr.inert]="locked() ? '' : null" [attr.aria-busy]="write.busy() || checking()">
+    <section class="cf-panel" data-cf-part="supplier">
+      <div class="cf-panel__body">
+        <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [initial]="initial()" [(value)]="value" [messages]="formMessages()" (exitEnd)="formDone()" />
+        @if (info()?.isActive === false) { <cf-banner kind="error" data-cf-field="return.inactive">{{ 'SUPPLIER_INACTIVE_NOTE' | msg }}</cf-banner> }
+        <p class="pret-hint" data-cf-field="return.oneNote">{{ 'RETURN_ONE_NOTE_HINT' | msg }}</p>
+      </div>
+    </section>
+
+    <section class="cf-panel pret-scan" data-cf-part="scan">
+      <label class="pret-scan__label" for="return-scan">{{ 'RETURN_SCAN' | msg }}</label>
+      <span class="cf-input pret-scan__input">
+        <input #scan id="return-scan" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" data-cf-field="scan" (keydown)="onKey($event, scan)" (blur)="onBlur()" />
+      </span>
+      <!-- The same as Enter, for the mouse. mousedown keeps the cursor in the box. -->
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="addScan" tabindex="-1" (mousedown)="$event.preventDefault()" (click)="addTyped()">
+        {{ 'BILL_SCAN_ADD' | msg }}<kbd class="cf-kbd">Enter</kbd>
+      </button>
+      <span class="pret-hint">{{ 'RETURN_SCAN_HINT' | msg }}</span>
+    </section>
+    @if (refused(); as text) { <cf-banner kind="error" data-cf-field="return.refused">{{ text }}</cf-banner> }
+
+    <section class="cf-panel" data-cf-part="rows">
+      <header class="cf-panel__head">
+        <h3 class="cf-panel__title">{{ 'RETURN_ROWS' | msg }}</h3>
+        <span class="pret-hint">{{ 'RETURN_ROWS_HINT' | msg }}</span>
+      </header>
+      <cf-grid #grid label="RETURN_ROWS" [def]="def" mode="Add" [rows]="noRows" [serverErrors]="cellErrors()" (exitStart)="registry.run('scanBox')" (exitEnd)="registry.run('scanBox')" />
+      @for (p of problems(); track $index) { <p class="pret-problem" data-cf-field="return.problem">{{ p }}</p> }
+      @if (sums(); as s) {
+        <p class="pret-sums" data-cf-field="return.sums" aria-live="polite">
+          <span>{{ 'RETURN_SUM_GOODS' | msg: { pieces: s.pieces, weight: s.weight } }}</span>
+          @if (s.missing) { <span>{{ 'RETURN_ASK_MISSING' | msg: { pieces: s.missing } }}</span> }
+          <span>{{ 'RETURN_ASK_AMOUNTS' | msg: { goods: s.goods, gst: s.gst } }}</span>
+          <strong data-cf-field="return.total">₹{{ s.total }}</strong>
+          @if (s.loss) { <strong data-cf-field="return.loss">{{ 'RETURN_LOSS' | msg: { amount: s.loss } }}</strong> }
+        </p>
+      }
+    </section>
+
+    @if (lineRows().length) {
+      <section class="cf-panel" data-cf-part="returnable">
+        <header class="cf-panel__head">
+          <h3 class="cf-panel__title">{{ 'RETURN_LINES' | msg }}</h3>
+          <span class="pret-hint">{{ 'RETURN_LINES_HINT' | msg }}</span>
+        </header>
+        <cf-grid #lineGrid label="RETURN_LINES" [def]="linesDef" mode="Detail" [rows]="lineRows()" [total]="lineRows().length" (rowActivated)="addLine($event)" />
+      </section>
+    }
+  </div>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

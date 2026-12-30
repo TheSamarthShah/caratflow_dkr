@@ -12,10 +12,11 @@ import { OldGoldApi } from '../../old-gold/old-gold-api';
 import { CashApi, CashCount, CashCountRequest, CashCountResult, CashDayState } from '../cash-api';
 import { CashClose } from './cash-close';
 
+const NO_MONEY_BACK = { moneyBack: 0, moneyBackUndone: 0, moneyBackToday: 0, moneyBackUndoneToday: 0 };
 const STATE: CashDayState = {
   day: '2026-12-24', today: '2026-12-24', closableDays: ['2026-12-24', '2026-12-23'], fromDay: '2026-12-24',
   lastClosing: { day: '2026-12-23', by: 'Asha', at: '2026-12-23T14:00:00Z' }, closed: null, openingAllowed: false,
-  counts: 0, latestCount: null, todaysCashBills: 0, todaysCashReceipts: 0, suppliers: { paid: 0, takenBack: 0, paidToday: 0, takenBackToday: 0 },
+  counts: 0, latestCount: null, todaysCashBills: 0, todaysCashReceipts: 0, suppliers: { paid: 0, takenBack: 0, paidToday: 0, takenBackToday: 0, ...NO_MONEY_BACK },
 };
 // An expected amount no other number on the page can look like.
 const COUNT: CashCount = {
@@ -26,7 +27,7 @@ const COUNT: CashCount = {
 };
 const RESULT: CashCountResult = {
   count: COUNT, limit: 100, reasonNeeded: true, firstDifference: null, entriesAfterFirstCount: [], suppliersAfterFirstCount: [],
-  sinceCount: { bills: 0, refunds: 0, entries: 0, receipts: 0, suppliers: 0 }, alreadySaved: false,
+  sinceCount: { bills: 0, refunds: 0, entries: 0, receipts: 0, suppliers: 0, moneyBack: 0 }, alreadySaved: false,
 };
 const EXPECTED_TEXT = '1,00,765.43';
 const api = { day: vi.fn(), count: vi.fn(), close: vi.fn() };
@@ -142,7 +143,7 @@ describe('CashClose: the blind count (D21)', () => {
     let f = await open();
     expect(page(f).querySelector('[data-cf-field="cash.suppliers"]')).toBeNull();
     f.destroy();
-    api.day.mockResolvedValue({ ...STATE, lastClosing: null, suppliers: { paid: 3, takenBack: 1, paidToday: 2, takenBackToday: 0 } });
+    api.day.mockResolvedValue({ ...STATE, lastClosing: null, suppliers: { paid: 3, takenBack: 1, paidToday: 2, takenBackToday: 0, ...NO_MONEY_BACK } });
     f = await open();
     expect(page(f).querySelector('[data-cf-field="cash.suppliers"]')?.textContent).toContain('CASH_SUPPLIERS_SO_FAR(3|1)');
     expect(page(f).querySelector('[data-cf-field="cash.todaysSuppliers"]')?.textContent).toContain('CASH_TODAYS_SUPPLIERS_NOT_IN(2|0)');
@@ -153,11 +154,21 @@ describe('CashClose: the blind count (D21)', () => {
     await send(f);
     expect(page(f).querySelector('[data-cf-field="cash.suppliersOut"]')).toBeNull();
     f.componentInstance.result.set({ ...RESULT, count: { ...COUNT, suppliersOut: 12000, suppliersIn: 500 }, suppliersAfterFirstCount: [
-      { id: 0, day: '2026-12-24', paymentNo: null, amount: -8000, createdAt: '2026-12-24T14:40:00Z', createdBy: 'Meena', afterFirstCount: true, afterClosing: false }] });
+      { id: 0, isMoneyBack: false, day: '2026-12-24', paymentNo: null, amount: -8000, createdAt: '2026-12-24T14:40:00Z', createdBy: 'Meena', afterFirstCount: true, afterClosing: false },
+      { id: 0, isMoneyBack: true, day: '2026-12-24', paymentNo: null, amount: 500, createdAt: '2026-12-24T14:45:00Z', createdBy: 'Meena', afterFirstCount: true, afterClosing: false }] });
     await settle(f);
     expect(page(f).querySelector('[data-cf-field="cash.suppliersOut"]')?.textContent).toContain('12,000.00');
     expect(page(f).querySelector('[data-cf-field="cash.suppliersIn"]')?.textContent).toContain('500.00');
     expect(page(f).querySelector('[data-cf-field="cash.afterFirstCount"]')?.textContent).toContain('CASH_SUPPLIER_PAID −8,000.00 Meena · 24/12/2026 20:10');
+    expect(page(f).querySelector('[data-cf-field="cash.afterFirstCount"]')?.textContent).toContain('CASH_MONEY_BACK +500.00 Meena');
+  });
+
+  it('says before the count how often suppliers gave cash back, never how much, and tells what came after it', async () => {
+    api.day.mockResolvedValue({ ...STATE, lastClosing: null, suppliers: { ...STATE.suppliers, moneyBack: 2, moneyBackUndone: 1, moneyBackToday: 1 } });
+    const f = await open();
+    expect(page(f).querySelector('[data-cf-field="cash.suppliers"]')).toBeNull();
+    expect(page(f).querySelector('[data-cf-field="cash.moneyBack"]')?.textContent).toContain('CASH_MONEY_BACK_SO_FAR(2|1)');
+    expect(page(f).querySelector('[data-cf-field="cash.todaysMoneyBack"]')?.textContent).toContain('CASH_TODAYS_MONEY_BACK_NOT_IN(1|0)');
   });
 
   it('the card and UPI sums hold bills and receipts, and say so (D24)', async () => {
@@ -173,7 +184,7 @@ describe('CashClose: the blind count (D21)', () => {
   it('names bills that came after the count once, then closes on F9 again', async () => {
     const f = await open();
     await send(f);
-    api.day.mockResolvedValue({ ...STATE, counts: 1, latestCount: { ...RESULT, sinceCount: { bills: 2, refunds: 0, entries: 1, receipts: 3, suppliers: 4 } } });
+    api.day.mockResolvedValue({ ...STATE, counts: 1, latestCount: { ...RESULT, sinceCount: { bills: 2, refunds: 0, entries: 1, receipts: 3, suppliers: 4, moneyBack: 0 } } });
     api.close.mockResolvedValue({ closing: { id: 9, businessDay: '2026-12-24', countId: 7, reason: 'x', takenOut: 0, carriedForward: 5312.5,
       createdAt: '2026-12-24T14:40:00Z', createdBy: 'Ravi' }, count: RESULT, alreadyClosed: false });
     f.componentInstance.closeValue.set({ reason: 'short, checking' });

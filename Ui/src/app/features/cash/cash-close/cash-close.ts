@@ -12,7 +12,7 @@ import { istTime } from '../../../core/data/ist-time';
 import { MessageService } from '../../../core/services/message.service';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { OldGoldApi, OldGoldWaiting } from '../../old-gold/old-gold-api';
-import { CashApi, CashCloseResult, CashCountRequest, CashCountResult, CashDayState } from '../cash-api';
+import { CashApi, CashCloseResult, CashCountRequest, CashCountResult, CashDayState, supplierCashText } from '../cash-api';
 import { CASH_CLOSE, CASH_CLOSE_LAYOUT, CASH_CLOSE_REASON_ONLY, CASH_COUNT, CASH_COUNT_LAYOUT, NOTES } from '../cash.defs';
 
 type Row = Record<string, unknown>;
@@ -34,8 +34,8 @@ const newKey = (): string => crypto.randomUUID();
  * closes anyway (they go to the next closing).</li>
  * </ul>
  */
-/** Bills, refunds, entries, receipts and payments to suppliers since a count: none. */
-const NOTHING_SINCE = '0/0/0/0/0';
+/** Bills, refunds, entries, receipts, payments to suppliers and money back from them since a count: none. */
+const NOTHING_SINCE = '0/0/0/0/0/0';
 
 @Component({
   selector: 'app-cash-close',
@@ -140,7 +140,7 @@ export class CashClose {
         id: String(e.id), at: e.createdAt, text: `${this.text(`CASH_KIND_${e.kind}`)} ${e.direction === 'IN' ? '+' : '−'}${money(e.amount)} · ${e.note ?? ''}`,
         who: `${e.createdBy} · ${istTime(e.createdAt)}`,
       })), ...r.suppliersAfterFirstCount.map((p, i) => ({ // the server names no supplier and no voucher here (D27)
-        id: `s${i}`, at: p.createdAt, text: `${this.text(p.amount < 0 ? 'CASH_SUPPLIER_PAID' : 'CASH_SUPPLIER_BACK')} ${p.amount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}`,
+        id: `s${i}`, at: p.createdAt, text: `${this.text(supplierCashText(p))} ${p.amount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}`,
         who: `${p.createdBy} · ${istTime(p.createdAt)}`,
       }))].sort((a, b) => a.at.localeCompare(b.at)),
     };
@@ -220,13 +220,14 @@ export class CashClose {
         this.error.set(this.text('CASH_COUNTED_BY_OTHER', { by: fresh.latestCount.count.createdBy }));
         return;
       }
-      const signature = since ? `${since.bills}/${since.refunds}/${since.entries}/${since.receipts}/${since.suppliers}` : NOTHING_SINCE;
+      const signature = since ? `${since.bills}/${since.refunds}/${since.entries}/${since.receipts}/${since.suppliers}/${since.moneyBack}` : NOTHING_SINCE;
       if (signature !== NOTHING_SINCE && this.toldSince() !== signature) {
         this.toldSince.set(signature);
         this.sinceText.set([
           this.text('CASH_SINCE_COUNT', { bills: since!.bills, refunds: since!.refunds, entries: since!.entries }),
           ...(since!.receipts ? [this.text('CASH_SINCE_COUNT_RECEIPTS', { receipts: since!.receipts })] : []),
           ...(since!.suppliers ? [this.text('CASH_SINCE_COUNT_SUPPLIERS', { suppliers: since!.suppliers })] : []),
+          ...(since!.moneyBack ? [this.text('CASH_SINCE_COUNT_MONEY_BACK', { count: since!.moneyBack })] : []),
         ].join(' '));
         return;
       }

@@ -12,7 +12,7 @@ namespace CaratFlow.Api.Tests;
 /// Goods going back to a supplier (D27 step 3, migration 135), with the API and the raw SQL running as <c>caratflow_app</c> (D17). The
 /// figures are those of the plan's tables. Every test has its own branch and supplier, and its own clock.
 /// Other parts: <c>.Database</c> (the guards themselves), <c>.Shares</c>, <c>.Moments</c> (two at once), <c>.Account</c> (settler, credit
-/// note, money back), <c>.Stock</c> (counts, estimates, bills), <c>.Summary</c>.
+/// note, money back), <c>.Stock</c> (counts, estimates, bills), <c>.Evening</c> (day close and summary).
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public sealed partial class SupplierReturnTests(PostgresFixture db) : InvoiceTestBase(db), IAsyncLifetime

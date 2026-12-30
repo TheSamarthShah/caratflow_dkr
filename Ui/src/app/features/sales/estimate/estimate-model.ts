@@ -68,7 +68,7 @@ export interface EstimateForBill {
   custStateCode: string | null;
   custGstin: string | null;
   lines: { tagId: number; tagNo: string; tagRowVersion: number; discountAmount: number }[];
-  leftOut: { tagNo: string; reason: 'SOLD' | 'REMOVED' | 'OTHER_BRANCH'; invoiceNo: string | null }[];
+  leftOut: { tagNo: string; reason: 'SOLD' | 'REMOVED' | 'SENT_BACK' | 'OTHER_BRANCH'; invoiceNo: string | null }[];
   changed: { tagNo: string; changes: ('WEIGHT' | 'PURITY' | 'MAKING' | 'STONES')[] }[];
   oldGold: Row[];
   oldGoldTakenOn: string | null;

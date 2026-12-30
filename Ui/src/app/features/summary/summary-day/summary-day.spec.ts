@@ -95,15 +95,18 @@ describe('SummaryDay (D23)', () => {
     api.day.mockResolvedValue({ ...DATA, lines: [
       line('ATTENTION', 'SUMMARY_SUPPLIER_CASH', 'SUPPLIER_PAYMENT', 7), line('DAY', 'SUMMARY_SUPPLIERS_PAID', 'SUPPLIER_PAYMENTS'),
       line('DAY', 'SUMMARY_CHEQUES_SOON', 'SUPPLIER_CHEQUES'), line('DAY', 'SUMMARY_SUPPLIERS_SOON', 'SUPPLIER_DUE'),
+      line('ATTENTION', 'SUMMARY_SUPPLIER_RETURN', 'SUPPLIER_RETURN', 70), line('ATTENTION', 'SUMMARY_RETURNS_TOTAL', 'SUPPLIER_RETURNS'), line('DAY', 'SUMMARY_RETURNS_WAITING', 'RETURNS_WAITING'),
     ] });
     const f = await open(DAY);
     const links = [...page(f).querySelectorAll<HTMLAnchorElement>('a.sday-line')];
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/purchases/payments/7', '/purchases/payments', '/purchases/payments', '/purchases/due']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/purchases/payments/7', '/purchases/returns/70', '/purchases/returns',
+      '/purchases/payments', '/purchases/payments', '/purchases/due', '/purchases/returns']);
     const save = vi.spyOn(TestBed.inject(SupplierListsState), 'save');
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     links.forEach((a) => a.click());
     expect(save.mock.calls.map(([list, s]) => [list, s.filters])).toEqual([
-      ['payments', { show: 'DAYS', from: DAY, to: DAY }], ['payments', { show: 'CHEQUES' }], ['due', { show: 'BILL', allBranches: false }]]);
+      ['returns', { show: 'ALL', from: DAY, to: DAY }], ['payments', { show: 'DAYS', from: DAY, to: DAY }], ['payments', { show: 'CHEQUES' }], ['due', { show: 'BILL', allBranches: false }],
+      ['returns', { show: 'WAITING' }]]);
   });
 
   it('goes to the day before; there is no day after today', async () => {

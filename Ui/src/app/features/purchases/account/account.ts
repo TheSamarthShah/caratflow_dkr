@@ -23,11 +23,12 @@ import { supplierBalance } from '../supplier-text';
 type Row = Record<string, unknown>;
 /** What F9 sends: the same body again after a lost answer. */
 type Opening = { kind: 'enter'; body: SupplierOpeningRequest } | { kind: 'takeBack'; body: { saveKey: string; note: string } };
-export const SUPPLIER_ACCOUNT_KEYS = { pay: 'Alt+P', opening: 'Alt+O', save: 'F9' };
+export const SUPPLIER_ACCOUNT_KEYS = { pay: 'Alt+P', opening: 'Alt+O', goodsBack: 'Alt+G', moneyBack: 'Alt+M', save: 'F9' };
 
 /**
  * What the shop owes one supplier (D27), over all branches: bills, payments and what was owed before CaratFlow, with what is still due on
- * each. The same party's account as a customer stands beside it and is never set off. Alt+P pays. OWNER and ADMIN enter the opening
+ * each. The same party's account as a customer stands beside it and is never set off. Alt+P pays, Alt+G
+ * sends goods back, and while the supplier holds money of ours Alt+M records what they give back. OWNER and ADMIN enter the opening
  * balance here (Alt+O), once per supplier; a wrong one is taken back and entered again.
  */
 @Component({
@@ -51,6 +52,7 @@ export class SupplierAccountPage {
   readonly keys = SUPPLIER_ACCOUNT_KEYS;
   private readonly session = inject(SessionService);
   readonly mayPay = this.session.can(Permission.purchasePay);
+  readonly mayReturn = this.session.can(Permission.purchaseReturn);
   readonly mayOpen = this.session.can(Permission.purchaseOpening);
 
   /** 'enter': a new opening balance; 'takeBack': the valid one. */
@@ -67,6 +69,8 @@ export class SupplierAccountPage {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
+  /** Only what the supplier holds of ours can come back. */
+  readonly canMoneyBack = computed(() => this.mayReturn && (this.account()?.balance ?? 0) < 0);
   readonly rows = computed<readonly Row[]>(() => {
     const due = new Map(this.account()?.open.map((d) => [d.entryId, d.due]));
     return (this.account()?.lines ?? []).map((l) => ({ ...l, doc: this.docOf(l), due: due.get(l.id) ?? null, marks: this.marksOf(l) }));
@@ -78,7 +82,7 @@ export class SupplierAccountPage {
       customer: a.customerBalance ? this.text(a.customerBalance > 0 ? 'SUPPLIER_OWES_US' : 'SUPPLIER_CREDIT', { amount: formatNumber(Math.abs(a.customerBalance), 2) }) : null,
     };
   });
-  readonly statusKeys = computed(() => keyHints(this.registry.actions(), this.opening() ? ['saveOpening', 'cancelOpening'] : ['pay', 'opening', 'other']));
+  readonly statusKeys = computed(() => keyHints(this.registry.actions(), this.opening() ? ['saveOpening', 'cancelOpening'] : ['pay', 'goodsBack', ...(this.canMoneyBack() ? ['moneyBack'] : []), 'opening', 'other']));
 
   private request = 0;
   private readonly form = viewChild.required<CfForm>('form');
@@ -93,6 +97,14 @@ export class SupplierAccountPage {
       {
         id: 'pay', label: 'SUPPLIER_PAY', shortcut: this.keys.pay, enabled: computed(() => this.mayPay && ready()),
         run: () => { void this.router.navigate(['/purchases/pay'], { queryParams: { supplier: this.account()!.supplierId } }); },
+      },
+      {
+        id: 'goodsBack', label: 'RETURN_TITLE', shortcut: this.keys.goodsBack, enabled: computed(() => this.mayReturn && ready()),
+        run: () => { void this.router.navigate(['/purchases/return'], { queryParams: { supplier: this.account()!.supplierId } }); },
+      },
+      {
+        id: 'moneyBack', label: 'MONEY_BACK_TITLE', shortcut: this.keys.moneyBack, enabled: computed(() => calm() && this.canMoneyBack()),
+        run: () => { void this.router.navigate(['/purchases/money-back'], { queryParams: { supplier: this.account()!.supplierId } }); },
       },
       { id: 'opening', label: 'OPENING_TITLE', shortcut: this.keys.opening, enabled: computed(() => this.mayOpen && ready()), run: () => this.startOpening() },
       { id: 'saveOpening', label: 'OPENING_SAVE', shortcut: this.keys.save, enabled: computed(() => !!this.opening() && !this.write.busy()), run: () => this.saveOpening() },
@@ -118,13 +130,16 @@ export class SupplierAccountPage {
   open(row: Row): void {
     if (row['billId']) void this.router.navigate(['/purchases', row['billId']]);
     else if (row['paymentId']) void this.router.navigate(['/purchases/payments', row['paymentId']]);
+    else if (row['returnId']) void this.router.navigate(['/purchases/returns', row['returnId']]);
+    else if (row['moneyBackId']) void this.router.navigate(['/purchases/money-back', row['moneyBackId']]);
     else this.notice.set(this.text(row['kind'] === 'OPENING' ? 'ACCOUNT_OPENING_NO_DOC' : 'ACCOUNT_OTHER_BRANCH_DOC', { branch: row['branchName'] }));
   }
 
   private docOf(l: SupplierAccountLine): string {
     if (l.kind === 'BILL') return l.docNo!;
     if (l.kind === 'BILL_CANCEL') return this.text('PURCHASE_ACCOUNT_CANCEL', { no: l.docNo });
-    const doc = l.kind === 'OPENING' ? this.text('SUPPLIER_KIND_OPENING') : this.text('SUPPLIER_KIND_PAYMENT', { no: l.docNo, mode: this.text(`PAY_MODE_${l.mode}`) });
+    const doc = l.kind === 'OPENING' ? this.text('SUPPLIER_KIND_OPENING') : l.kind === 'RETURN' ? this.text('SUPPLIER_KIND_RETURN', { no: l.docNo })
+      : this.text(l.kind === 'MONEY_BACK' ? 'SUPPLIER_KIND_MONEY_BACK_MODE' : 'SUPPLIER_KIND_PAYMENT', { no: l.docNo, mode: this.text(`PAY_MODE_${l.mode}`) });
     return l.takesBack ? this.text('SUPPLIER_TAKES_BACK', { no: doc }) : doc;
   }
 

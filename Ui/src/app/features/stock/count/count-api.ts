@@ -9,7 +9,7 @@ import { ApiResponse } from '../../../core/models/api.model';
 
 export type CountStatus = 'OPEN' | 'CLOSED' | 'CANCELLED';
 export type CountOutcome = 'FOUND' | 'MISSING' | 'TO_CHECK' | 'LEFT' | 'UNEXPECTED';
-export type ScanAnswerKind = 'FOUND' | 'SOLD' | 'REMOVED' | 'OTHER_BRANCH' | 'OTHER_CATEGORY' | 'UNKNOWN';
+export type ScanAnswerKind = 'FOUND' | 'SOLD' | 'REMOVED' | 'SENT_BACK' | 'OTHER_BRANCH' | 'OTHER_CATEGORY' | 'UNKNOWN';
 
 /** C# OpenStockCount: how many were scanned, never how many are expected. */
 export interface OpenCount {

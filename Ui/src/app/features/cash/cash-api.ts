@@ -70,7 +70,7 @@ export interface CashCount {
   /** Cash received on customers' accounts, and cash paid back or taken back by a correction (D24). */
   receiptsIn: number;
   receiptsOut: number;
-  /** Cash paid to suppliers, and such payments taken back (D27). */
+  /** Cash paid to suppliers; and cash back from them: a payment taken back, or money they gave back (D27). */
   suppliersOut: number;
   suppliersIn: number;
   expected: number;
@@ -85,13 +85,22 @@ export interface CashCount {
   createdBy: string;
 }
 
-export interface CashSinceCount { bills: number; refunds: number; entries: number; receipts: number; suppliers: number }
+export interface CashSinceCount { bills: number; refunds: number; entries: number; receipts: number; suppliers: number; moneyBack: number }
 
 /** C# CashSupplierPayment: cash to a supplier, never whose. The number is only in the day report. */
-export interface CashSupplierPayment { id: number; day: string; paymentNo: string | null; amount: number; createdAt: string; createdBy: string; afterFirstCount: boolean; afterClosing: boolean }
+export interface CashSupplierPayment {
+  id: number;
+  /** Cash the supplier gave back; the ids of the two kinds are numbered apart. */
+  isMoneyBack: boolean;
+  day: string; paymentNo: string | null; amount: number; createdAt: string; createdBy: string; afterFirstCount: boolean; afterClosing: boolean;
+}
+
+/** What such a row is: paid, a payment taken back, money back, or money back that was undone. */
+export const supplierCashText = (p: CashSupplierPayment): string =>
+  p.isMoneyBack ? (p.amount < 0 ? 'CASH_MONEY_BACK_UNDONE' : 'CASH_MONEY_BACK') : p.amount < 0 ? 'CASH_SUPPLIER_PAID' : 'CASH_SUPPLIER_BACK';
 
 /** C# CashSupplierCounts: how many, said before the count, which stays blind: never how much. */
-export interface CashSupplierCounts { paid: number; takenBack: number; paidToday: number; takenBackToday: number }
+export interface CashSupplierCounts { paid: number; takenBack: number; paidToday: number; takenBackToday: number; moneyBack: number; moneyBackUndone: number; moneyBackToday: number; moneyBackUndoneToday: number }
 
 /** C# CashCountResult. */
 export interface CashCountResult {

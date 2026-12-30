@@ -1,0 +1,53 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'MONEY_BACK_TITLE' | msg }}</h2>
+  <div class="cf-screenbar__actions">
+    <button type="button" class="cf-btn cf-btn--primary" data-cf-action="saveMoneyBack" [disabled]="locked()" (click)="registry.run('saveMoneyBack')">
+      {{ 'MONEY_BACK_SAVE' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+    </button>
+  </div>
+</div>
+
+<div class="ppay-work">
+  @if (write.lost()) {
+    <cf-banner kind="error" data-cf-field="moneyBack.unknown" [heading]="'MONEY_BACK_UNKNOWN_TITLE' | msg">
+      {{ 'MONEY_BACK_UNKNOWN' | msg }} {{ write.error() }}
+      <ng-container cfBannerActions>
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="retry" [disabled]="write.busy()" (click)="registry.run('retry')">
+          {{ 'BILL_RETRY' | msg }}<kbd class="cf-kbd">{{ keys.retry }}</kbd>
+        </button>
+      </ng-container>
+    </cf-banner>
+  } @else if (write.error() || problem()) {
+    <cf-banner kind="error" data-cf-field="moneyBack.error">{{ write.error() }} {{ problem() }}</cf-banner>
+  }
+
+  @if (prompt(); as p) {
+    <!-- Enter does nothing here, also on a focused button: a scanner sends it. F9 saves, Esc goes back. -->
+    <section #promptPanel class="cf-panel ppay-prompt" role="alertdialog" aria-labelledby="money-back-ask" aria-describedby="money-back-lines" tabindex="-1"
+      data-cf-part="confirmMoneyBack" (keydown.enter)="$event.preventDefault()">
+      <h3 id="money-back-ask" class="ppay-prompt__title" data-cf-field="moneyBack.ask">{{ p.title }}</h3>
+      <div id="money-back-lines">@for (l of p.lines; track $index) { <p class="ppay-prompt__line" data-cf-field="moneyBack.askLine">{{ l }}</p> }</div>
+      <div class="ppay-keys">
+        <button type="button" class="cf-btn cf-btn--primary" data-cf-action="confirmMoneyBack" tabindex="-1" (click)="registry.run('confirmMoneyBack')">
+          {{ 'RECEIPT_SAVE_AGAIN' | msg }}<kbd class="cf-kbd">{{ keys.save }}</kbd>
+        </button>
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelMoneyBack" tabindex="-1" (click)="registry.run('cancelMoneyBack')">
+          {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+        </button>
+      </div>
+    </section>
+  }
+
+  <section class="cf-panel" data-cf-part="moneyBack" [attr.inert]="locked() ? '' : null" [attr.aria-busy]="write.busy()">
+    <div class="cf-panel__body">
+      <cf-form #form [entity]="entity" [layout]="layout" mode="Add" [initial]="initial()" [(value)]="value" [messages]="formMessages()" (exitEnd)="registry.run('saveMoneyBack')" />
+      @if (view(); as v) {
+        <p class="ppay-balance" aria-live="polite"><span data-cf-field="moneyBack.now">{{ v.now }}</span></p>
+        @if (v.none) { <cf-banner kind="info" icon="warning" data-cf-field="moneyBack.none">{{ 'MONEY_BACK_NO_ADVANCE' | msg }}</cf-banner> }
+      }
+      <p class="ppay-hint">{{ 'MONEY_BACK_HINT' | msg }}</p>
+    </div>
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

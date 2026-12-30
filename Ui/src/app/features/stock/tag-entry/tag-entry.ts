@@ -45,6 +45,8 @@ interface MovementDto {
   netWt: number;
   fineWt: number;
   reason: string | null;
+  /** The bill's number, or the return's to the supplier. */
+  refDocNo: string | null;
   createdBy: string | null;
 }
 
@@ -52,7 +54,7 @@ interface MovementDto {
 interface TagDto extends Row {
   id: number;
   tagNo: string;
-  status: 'IN_STOCK' | 'SOLD' | 'REMOVED';
+  status: 'IN_STOCK' | 'SOLD' | 'REMOVED' | 'SENT_BACK';
   rowVersion: number;
   stones: Row[];
   huids: Row[];

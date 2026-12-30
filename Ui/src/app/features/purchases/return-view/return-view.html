@@ -1,0 +1,133 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'RETURN_ONE_TITLE' | msg }}</h2>
+  @if (view(); as v) { <span class="cf-screenbar__doc">{{ v.no }}</span> }
+  <div class="cf-screenbar__actions">
+    @if (canTakeBack()) {
+      <button type="button" class="cf-btn cf-btn--danger" data-cf-action="takeBack" (click)="registry.run('takeBack')">
+        {{ 'RETURN_TAKE_BACK' | msg }}<kbd class="cf-kbd">{{ keys.takeBack }}</kbd>
+      </button>
+    }
+    @if (canNote() || canWithdraw()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="note" (click)="registry.run('note')">
+        {{ (canNote() ? title() : 'CREDIT_NOTE_WITHDRAW') | msg }}<kbd class="cf-kbd">{{ keys.note }}</kbd>
+      </button>
+    }
+    @if (doc()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="account" [disabled]="!!open()" (click)="registry.run('account')">
+        {{ 'SUPPLIER_ACCOUNT_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.account }}</kbd>
+      </button>
+    }
+    @if (mayReturn) {
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="print" [disabled]="!doc() || printing() || !!open()" (click)="registry.run('print')">
+        <mat-icon fontSet="material-symbols-outlined" class="cf-icon--sm">print</mat-icon>{{ 'BILL_PRINT' | msg }}<kbd class="cf-kbd">{{ keys.print }}</kbd>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="prtv-work">
+  @if (notice(); as text) { <cf-banner kind="error" data-cf-field="return.different">{{ text }}</cf-banner> }
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="return.error">{{ text }}</cf-banner> }
+
+  @if (open(); as what) {
+    <section class="cf-panel" [attr.data-cf-part]="what" [attr.inert]="write.busy() ? '' : null">
+      <header class="cf-panel__head"><h3 class="cf-panel__title">{{ heading() | msg }}</h3></header>
+      <div class="cf-panel__body">
+        @if (write.lost()) { <cf-banner kind="error" data-cf-field="return.unknown">{{ 'RETURN_CHANGE_UNKNOWN' | msg: { key: keys.send } }}</cf-banner> }
+        @else if (write.error()) { <cf-banner kind="error" data-cf-field="return.changeError">{{ write.error() }}</cf-banner> }
+        <p class="prtv-hint">{{ hint() | msg }}</p>
+        <div [attr.inert]="write.lost() ? '' : null">
+          <cf-form #form [entity]="entity()" [layout]="layout()" mode="Add" [initial]="initial()" [(value)]="typed" [messages]="write.inline()" />
+        </div>
+        <div class="prtv-keys">
+          <button type="button" class="cf-btn" [class.cf-btn--danger]="what !== 'note'" [class.cf-btn--primary]="what === 'note'" data-cf-action="sendChange" [disabled]="write.busy()" (click)="registry.run('sendChange')">
+            {{ (what === 'note' ? 'PURCHASE_REASON_SAVE' : heading()) | msg }}<kbd class="cf-kbd">{{ keys.send }}</kbd>
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelChange" [disabled]="write.locked()" (click)="registry.run('cancelChange')">
+            {{ 'BILL_BACK' | msg }}<kbd class="cf-kbd">Esc</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (view(); as v) {
+    @if (waits(); as text) { <cf-banner kind="info" icon="warning" data-cf-field="return.waits">{{ text }}</cf-banner> }
+    @if (notes().length) {
+      <section class="cf-panel" data-cf-part="creditNotes">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ title() | msg }}</h3></header>
+        <table class="cf-table prtv-notes">
+          <thead><tr><th>{{ 'CREDIT_NOTE_NO' | msg }}</th><th>{{ 'CREDIT_NOTE_DATE' | msg }}</th><th class="num">{{ 'CREDIT_NOTE_TAXABLE' | msg }}</th><th class="num">{{ 'PURCHASE_GST' | msg }}</th>
+            <th>{{ 'PURCHASE_ENTERED' | msg }}</th><th>{{ 'CASH_MARKS' | msg }}</th></tr></thead>
+          <tbody>
+            @for (n of notes(); track n.id) {
+              <tr data-cf-field="return.creditNote" [class.prtv-gone]="n.withdrawn"><td>{{ n.no }}</td><td>{{ n.date }}</td><td class="num">{{ n.taxable }}</td><td class="num">{{ n.gst ?? '–' }}</td><td>{{ n.entered }}</td>
+                <td>@if (n.withdrawn) { <span data-cf-field="return.noteWithdrawn">{{ n.withdrawn }}</span> }
+                  @if (n.differs) { <strong data-cf-field="return.noteDiffers">{{ n.differs }}</strong> } @if (n.alsoOn) { <span data-cf-field="return.noteAlsoOn">{{ n.alsoOn }}</span> }</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+    @if (v.loss) { <p class="prtv-hint" data-cf-field="return.loss">{{ 'RETURN_LOSS' | msg: { amount: v.loss } }}</p> }
+    @for (r of v.reasons; track r.id) { <p class="prtv-hint" data-cf-field="return.reason">{{ r.text }}</p> }
+
+    <!-- The page is the paper: Ctrl+P prints exactly this (print-node.ts), with its copy number. English (D9). Loss and reasons are the shop's own business. -->
+    <article #paper class="cf-panel prtv-paper" lang="en" data-cf-part="returnPaper">
+      <header class="prtv-head">
+        <div>
+          <div class="prtv-shop">{{ v.seller.name }}</div>
+          <div class="prtv-address">{{ v.seller.address }}</div>
+          @if (v.seller.phone) { <div>{{ 'PRINT_PHONE' | msgEn }} {{ v.seller.phone }}</div> }
+          @if (v.seller.gstin) { <div>{{ 'PRINT_GSTIN' | msgEn }} {{ v.seller.gstin }}</div> }
+        </div>
+        <div class="prtv-meta">
+          <div class="prtv-title" data-cf-field="return.title">{{ v.title | msgEn }}</div>
+          <div data-cf-field="return.no"><strong>{{ v.no }}</strong></div>
+          <div>{{ 'PRINT_DATE' | msgEn }} {{ v.date }}</div>
+          @if (copy(); as c) {
+            <div data-cf-field="return.copy">
+              @if (c.n === 1) { {{ 'PRINT_RECEIPT_ORIGINAL' | msgEn }} } @else { <strong class="prtv-copy">{{ 'PRINT_REPRINT' | msgEn: { n: c.n } }}</strong> }
+            </div>
+          }
+        </div>
+      </header>
+      @if (v.correctsNo) { <p class="prtv-band" data-cf-field="return.corrects">{{ 'PRINT_RETURN_CORRECTS' | msgEn: { no: v.correctsNo } }}</p> }
+      @if (v.correctedByNo) { <p class="prtv-band" data-cf-field="return.correctedBy">{{ 'RECEIPT_CORRECTED_BY' | msgEn: { no: v.correctedByNo } }}</p> }
+      <p class="prtv-band" data-cf-field="return.notCreditNote">{{ 'PRINT_RETURN_NO_CREDIT_NOTE' | msgEn }}</p>
+
+      <p>{{ 'PRINT_RETURN_SUPPLIER' | msgEn }} <strong data-cf-field="return.supplier">{{ v.name }}</strong> @if (v.gstin) { · {{ 'PRINT_GSTIN' | msgEn }} {{ v.gstin }} } @if (v.phone) { · {{ v.phone }} }
+        @if (v.address) { <br /><span>{{ v.address }}</span> }</p>
+
+      @for (part of [{ rows: v.sent, missing: false }, { rows: v.missing, missing: true }]; track part.missing) {
+        @if (part.rows.length) {
+          @if (part.missing) { <p class="prtv-claim" data-cf-field="return.claim">{{ 'PRINT_RETURN_SHORT' | msgEn }}</p> }
+          <table class="prtv-table" [attr.data-cf-field]="part.missing ? 'return.missingLines' : 'return.lines'">
+            <thead><tr><th>#</th><th>{{ 'PRINT_RETURN_PIECE' | msgEn }}</th><th>{{ 'PRINT_RETURN_THEIR_BILL' | msgEn }}</th><th class="num">{{ 'PRINT_RETURN_PCS' | msgEn }}</th><th class="num">{{ 'PRINT_RETURN_GROSS' | msgEn }}</th>
+              <th class="num">{{ 'PRINT_RETURN_NET' | msgEn }}</th><th class="num">{{ 'PRINT_RETURN_GOODS' | msgEn }}</th><th class="num">{{ 'PRINT_RETURN_GST' | msgEn }}</th><th class="num">{{ 'PRINT_RETURN_TOTAL' | msgEn }}</th></tr></thead>
+            <tbody>
+              @for (l of part.rows; track l.no) {
+                <tr><td>{{ l.no }}</td><td>@if (l.tag) { <strong>{{ l.tag }}</strong> } {{ l.what }}@if (l.huids) {<br />HUID {{ l.huids }}}</td><td>{{ l.bill ?? '–' }}</td><td class="num">{{ l.pieces }}</td>
+                  <td class="num">{{ l.gross }}@if (l.expected; as e) {<br /><span class="prtv-small" data-cf-field="return.expected">{{ e.code | msgEn: { weight: e.weight } }}</span>}</td><td class="num">{{ l.net }}</td><td class="num">{{ l.goods }}</td><td class="num">{{ l.gst }}</td><td class="num">{{ l.total }}</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+      <!-- Never a signature alone on a second page. -->
+      <div class="prtv-end">
+        <p class="prtv-total"><span>{{ 'PRINT_RETURN_GOODS' | msgEn }} {{ v.goods }} + {{ 'PRINT_RETURN_GST' | msgEn }} {{ v.gst }}</span> <strong data-cf-field="return.total">₹ {{ v.total }}</strong></p>
+        <p data-cf-field="return.words">{{ v.words }}</p>
+        @if (v.note) { <p data-cf-field="return.note">{{ 'RECEIPT_NOTE' | msgEn }}: {{ v.note }}</p> }
+        <footer class="prtv-sign">
+          <span data-cf-field="return.sign">@if (v.sign; as s) { <strong>{{ 'PRINT_RETURN_RECEIVED' | msgEn: s }}</strong><br /> }{{ 'PRINT_SUPPLIER_SIGNATURE' | msgEn }}</span>
+          <span>{{ 'PRINT_FOR' | msgEn: { name: v.seller.legalName || v.seller.name } }}<br />{{ v.no }} · {{ v.by }} · {{ v.at }}</span>
+        </footer>
+        @if (copy(); as c) { @if (c.n > 1) { <p class="prtv-printed" data-cf-field="return.printedAt">{{ 'PRINT_PRINTED_AT' | msgEn: { at: c.at, by: c.by } }}</p> } }
+      </div>
+    </article>
+    <p class="prtv-hint" data-cf-field="return.copies">{{ 'RECEIPT_TIMES_PRINTED' | msg: { n: doc()!.copies } }}</p>
+  }
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="[]" />

@@ -56,6 +56,7 @@ export const TAG_ENTITY: EntityDef = {
         { code: 'IN_STOCK', label: 'TAG_STATUS_IN_STOCK' },
         { code: 'SOLD', label: 'TAG_STATUS_SOLD' },
         { code: 'REMOVED', label: 'TAG_STATUS_REMOVED' },
+        { code: 'SENT_BACK', label: 'TAG_STATUS_SENT_BACK' },
       ],
     },
     { name: 'categoryId', label: 'TAG_CATEGORY', type: 'lookup', storage: 'number', required: true, lookup: CATEGORY_LOOKUP },

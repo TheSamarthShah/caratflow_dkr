@@ -1,0 +1,30 @@
+<div class="cf-screenbar">
+  <h2 class="cf-screenbar__title">{{ 'RETURNS_TITLE' | msg }}</h2>
+  @if (mayReturn) {
+    <div class="cf-screenbar__actions">
+      <button type="button" class="cf-btn cf-btn--primary" data-cf-action="newReturn" (click)="registry.run('newReturn')">
+        {{ 'RETURN_TITLE' | msg }}<kbd class="cf-kbd">{{ cfKeys.newRecord[0] }}</kbd>
+      </button>
+    </div>
+  }
+</div>
+
+<div class="pbills-work">
+  <section class="cf-panel" data-cf-part="filters">
+    <div class="cf-panel__body">
+      <cf-form #filters [entity]="filterEntity" [layout]="filterLayout" mode="Add" [initial]="initial()" [(value)]="filter" (exitEnd)="registry.run('search')" />
+      <p class="pbills-hint">{{ 'RETURNS_HINT' | msg }}</p>
+    </div>
+  </section>
+  @if (error(); as text) { <cf-banner kind="error" data-cf-field="returns.error">{{ text }}</cf-banner> }
+  @if (sums(); as s) {
+    <p class="pbills-sums" aria-live="polite">@if (s.days) { <span>{{ s.days }}</span> } <strong data-cf-field="returns.waiting">{{ s.waiting }}</strong></p>
+  }
+
+  <section class="cf-panel pbills-grid" data-cf-part="returns">
+    <cf-grid label="RETURNS_TITLE" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [loading]="loading()" (rowActivated)="open($event)" (exitStart)="filters.focusLast()" />
+    @if (!loading() && !rows().length && !error()) { <p class="pbills-hint" data-cf-field="returns.none">{{ (waiting() ? 'RETURNS_NONE_WAIT' : 'RETURNS_NONE') | msg }}</p> }
+  </section>
+</div>
+
+<cf-status-bar [keys]="statusKeys()" [status]="status()" />

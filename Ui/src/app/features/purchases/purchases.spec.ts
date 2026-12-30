@@ -19,13 +19,13 @@ type Row = Record<string, unknown>;
 const BILL: PurchaseBill = {
   id: 4, billNo: 'MAIN/P2627/000001', enteredOn: '2026-12-26', enteredBy: 'Ravi', supplierId: 9, supplierName: 'Shree', supplierGstin: '24X', supplierBillNo: 'A-12',
   supplierBillDate: '2026-12-20', payBy: null, goodsAmount: 620000, otherAmount: 0, gstAmount: 18600, gstKind: 'INTRA', roundOff: 0, totalAmount: 638600, note: null,
-  pieces: 10, taggedPieces: 9, closedPieces: 0, netWt: 50, cancelledOn: null, cancelledBy: null, cancelReason: null,
+  pieces: 10, taggedPieces: 9, closedPieces: 0, returnedPieces: 0, netWt: 50, cancelledOn: null, cancelledBy: null, cancelReason: null,
 };
 const LINE: PurchaseLine = {
   id: 11, lineNo: 1, categoryName: 'Ring', purityCode: '22K', metalType: 'GOLD', pieces: 10, grossWt: 52.4, stoneWt: 2.4, netWt: 50, fineWt: 45.8, chargedPercent: 94,
-  chargedFineWt: 47, ratePerGram: 13000, extraAmount: 9000, amount: 620000, taggedPieces: 9, taggedNetWt: 45.1, closedOn: null, closedBy: null, closeReason: null, closedPieces: null,
+  chargedFineWt: 47, ratePerGram: 13000, extraAmount: 9000, amount: 620000, taggedPieces: 9, taggedNetWt: 45.1, returnedPieces: 0, returnedNetWt: 0, closedOn: null, closedBy: null, closeReason: null, closedPieces: null,
 };
-const detail = (bill: Partial<PurchaseBill> = {}, line: Partial<PurchaseLine> = {}) => ({ bill: { ...BILL, ...bill }, lines: [{ ...LINE, ...line }], tags: [] });
+const detail = (bill: Partial<PurchaseBill> = {}, line: Partial<PurchaseLine> = {}) => ({ bill: { ...BILL, ...bill }, lines: [{ ...LINE, ...line }], tags: [], returns: [] });
 /** A failed call as the interceptor hands it on. */
 const refusal = (status: number, code?: string, field: string | null = null) => ({
   success: false, data: null, traceId: 't', timestamp: '', status,
@@ -179,6 +179,21 @@ describe('PurchaseBills, PurchaseBillPage and SupplierAccountPage (D27)', () => 
     expect((await open(PurchaseBillPage, { id: '4' })).text('purchase.mark')).toContain('PURCHASE_LIGHTER');
     api.get.mockResolvedValue(detail({ taggedPieces: 10 }, { taggedPieces: 10, taggedNetWt: 49.95 })); // ten weighings may be 0.100 g off
     expect((await open(PurchaseBillPage, { id: '4' })).text('purchase.mark')).toBeUndefined();
+  });
+
+  it('what went back is no longer left: tagged, closed, returned and left explain every piece, and the bill is not cancelled', async () => {
+    api.get.mockResolvedValue({
+      ...detail({ taggedPieces: 0, returnedPieces: 3 }, { taggedPieces: 0, taggedNetWt: 0, returnedPieces: 3, returnedNetWt: 15 }),
+      returns: [{ id: 70, returnNo: 'G1', day: '2026-12-28', pieces: 2, missingPieces: 1, amount: 1000, takenBackWith: null }],
+    });
+    const s = await open(PurchaseBillPage, { id: '4' });
+    expect(s.page.view()!.explained).toEqual({ tagged: 0, closed: 0, returned: 3, left: 7, pieces: 10 });
+    expect([s.page.rows()[0]['left'], s.page.rows()[0]['leftWt']]).toEqual([7, 35]);
+    expect(s.text('purchase.return')).toContain('G1');
+    expect(s.enabled('cancelBill')).toBe(false);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await s.run('goodsBack');
+    expect(navigate).toHaveBeenCalledWith(['/purchases/return'], { queryParams: { supplier: 9, bill: 4 } });
   });
 
   it('the auditor looks and changes nothing', async () => {

@@ -20,7 +20,7 @@ import { SupplierListsState } from './supplier-lists.state';
 
 type Row = Record<string, unknown>;
 const LINE: SupplierAccountLine = {
-  id: 31, day: '2026-12-01', kind: 'BILL', docNo: 'MAIN/P2627/000004', billId: 4, paymentId: null, branchName: 'Main', supplierBillNo: 'A-12', payBy: '2026-12-20', mode: null,
+  id: 31, day: '2026-12-01', kind: 'BILL', docNo: 'MAIN/P2627/000004', billId: 4, paymentId: null, returnId: null, moneyBackId: null, branchName: 'Main', supplierBillNo: 'A-12', payBy: '2026-12-20', mode: null,
   reference: null, chequeDate: null, stoodOn: null, note: null, takesBack: false, takenBack: false, amount: 60000, balance: 60000,
 };
 /** Owes 90,000: bill 4 of 60,000 (due first) and bill 5 of 30,000. */
@@ -288,6 +288,46 @@ describe('SupplierPaymentView and its voucher (D27)', () => {
     denied = [Permission.purchasePay];
     const s = await open(SupplierPaymentView, { id: '7' });
     expect(['print', 'takeBack', 'nextPayment', 'account'].map(s.enabled)).toEqual([false, false, false, true]);
+  });
+});
+
+describe('returns and money back on the supplier pages (D27 step 3)', () => {
+  it('the account names returns and money back, opens them, and offers money back only while the supplier holds money', async () => {
+    const back = { ...LINE, billId: null, supplierBillNo: null, payBy: null };
+    api.account.mockResolvedValue({ ...ACCOUNT, balance: -500, open: [], lines: [
+      { ...back, id: 1, kind: 'RETURN', docNo: 'G1', returnId: 70, amount: -1500, balance: -1500 },
+      { ...back, id: 2, kind: 'MONEY_BACK', docNo: 'W1', moneyBackId: 3, mode: 'CASH', amount: 1000, balance: -500 },
+    ] });
+    const s = await open(SupplierAccountPage, { id: '9' });
+    expect(s.page.rows().map((r) => r['doc'])).toEqual(['SUPPLIER_KIND_RETURN(G1)', 'SUPPLIER_KIND_MONEY_BACK_MODE(W1|PAY_MODE_CASH)']);
+    s.page.rows().forEach((r) => s.page.open(r));
+    await s.run('moneyBack');
+    await s.run('goodsBack');
+    expect(navigate.mock.calls.map((c: unknown[]) => c[0])).toEqual([['/purchases/returns', 70], ['/purchases/money-back', 3], ['/purchases/money-back'], ['/purchases/return']]);
+    api.account.mockResolvedValue({ ...ACCOUNT, supplierId: 10 });
+    expect((await open(SupplierAccountPage, { id: '10' })).enabled('moneyBack')).toBe(false);
+  });
+
+  it('a debt left by money back has a name on the pay screen, and is paid like any other', async () => {
+    api.account.mockResolvedValue({ ...ACCOUNT, balance: 700, open: [{ ...ACCOUNT.open[0], entryId: 50, kind: 'MONEY_BACK', docNo: 'W1', billId: null, supplierBillNo: null, payBy: null, amount: 700, due: 700 }] });
+    const s = await openPay({ supplier: '9', debt: '50' });
+    await s.set({ reference: 'u1' });
+    await s.run('savePayment');
+    expect(s.texts('payment.askLine')[0]).toBe('SUPPLIER_KIND_MONEY_BACK(W1): ₹700.00');
+    await s.run('confirmPayment');
+    expect(sent().bills).toEqual([{ entryId: 50, amount: '700.00', due: '700.00' }]);
+  });
+
+  it('the payments list shows money back apart from the sums', async () => {
+    api.payments.mockResolvedValue({
+      today: '2026-12-28', from: '2026-11-29', to: '2026-12-28', rows: [], sums: [],
+      moneyBack: [{ id: 3, day: '2026-12-28', moneyBackNo: 'W1', supplierId: 9, supplierName: 'Shree Gold', mode: 'CASH', reference: null, chequeDate: null, amount: 500, createdBy: 'Ravi', correctsNo: null, correctedByNo: null }],
+    });
+    const s = await open(SupplierPayments);
+    expect(s.root.querySelector('[data-cf-part="moneyBack"]')?.textContent).toContain('500.00');
+    expect(s.text('payments.sums')).not.toContain('500');
+    s.page.openMoneyBack(s.page.moneyBack()[0]);
+    expect(navigate).toHaveBeenCalledWith(['/purchases/money-back', 3]);
   });
 });
 

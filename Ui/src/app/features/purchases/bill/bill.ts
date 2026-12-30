@@ -16,14 +16,16 @@ import { PurchaseApi, PurchaseDetail, PurchaseLine } from '../purchase-api';
 import { BILL_LINES, PURCHASE_REASON, PURCHASE_REASON_LAYOUT } from '../purchase.defs';
 
 type Row = Record<string, unknown>;
-export const PURCHASE_KEYS = { tag: 'Alt+T', close: 'Alt+C', cancelBill: 'Alt+X', pay: 'Alt+P', save: 'F9' };
+export const PURCHASE_KEYS = { tag: 'Alt+T', close: 'Alt+C', cancelBill: 'Alt+X', pay: 'Alt+P', goodsBack: 'Alt+G', save: 'F9' };
 
 const what = (l: PurchaseLine) => `${l.lineNo}. ${l.categoryName} ${l.purityCode}`;
-const left = (l: PurchaseLine) => (l.closedOn ? 0 : l.pieces - l.taggedPieces);
+/** Tagged + closed + returned + left are all pieces of the line. */
+const left = (l: PurchaseLine) => (l.closedOn ? 0 : l.pieces - l.taggedPieces - l.returnedPieces);
 
 /**
  * One supplier's bill (D27): its lines, how many pieces have a tag, and the pieces. Enter on a line (or Alt+T) opens the tag screen for its
- * next piece. What can't be tagged is closed with a reason; a bill entered by mistake is cancelled while nothing of it is tagged.
+ * next piece. What can't be tagged is closed with a reason; a bill entered by mistake is cancelled while nothing of it is tagged
+ * or sent back. Alt+G sends pieces of it back; the returns with pieces of this bill stand below.
  */
 @Component({
   selector: 'app-purchase-bill',
@@ -59,13 +61,16 @@ export class PurchaseBillPage {
 
   private readonly line = computed(() => this.detail()?.lines.find((l) => l.id === this.selected()[0]) ?? null);
   readonly canTag = computed(() => this.canEdit && !this.detail()?.bill.cancelledOn && !!this.line() && left(this.line()!) > 0);
-  readonly canCancel = computed(() => this.canEdit && !!this.detail() && !this.detail()!.bill.cancelledOn && this.detail()!.bill.taggedPieces === 0);
+  readonly canCancel = computed(() => this.canEdit && !!this.detail() && !this.detail()!.bill.cancelledOn && this.detail()!.bill.taggedPieces === 0
+    && this.detail()!.bill.returnedPieces === 0);
+  readonly canReturn = computed(() => this.session.can(Permission.purchaseReturn) && !!this.detail() && !this.detail()!.bill.cancelledOn
+    && this.detail()!.bill.returnedPieces < this.detail()!.bill.pieces);
 
   /** Whether anything is still due, the pay screen says: it settles the whole account. */
   readonly canPay = computed(() => this.mayPay && !!this.detail() && !this.detail()!.bill.cancelledOn);
 
   readonly rows = computed<readonly Row[]>(() => (this.detail()?.lines ?? []).map((l) => {
-    const rest = Decimal.from(l.netWt)!.minus(Decimal.from(l.taggedNetWt)!).toNumber();
+    const rest = Decimal.from(l.netWt)!.minus(Decimal.from(l.taggedNetWt)!).minus(Decimal.from(l.returnedNetWt)!).toNumber();
     return {
       ...l, what: what(l), left: this.detail()!.bill.cancelledOn ? 0 : left(l), leftWt: rest,
       mark: l.closedOn ? this.text('PURCHASE_LINE_CLOSED_MARK', { pieces: l.closedPieces, by: l.closedBy, reason: l.closeReason })
@@ -85,12 +90,17 @@ export class PurchaseBillPage {
       entered: `${formatDateOnly(b.enteredOn)} · ${b.enteredBy}`, payBy: b.payBy && formatDateOnly(b.payBy), note: b.note,
       goods: money(b.goodsAmount), other: b.otherAmount ? money(b.otherAmount) : null, round: b.roundOff ? money(b.roundOff) : null, total: money(b.totalAmount),
       gst: b.gstAmount ? { amount: money(b.gstAmount), kind: `PURCHASE_GST_${b.gstKind}` } : null,
-      left: b.cancelledOn ? 0 : b.pieces - b.taggedPieces - b.closedPieces, pieces: b.pieces,
+      left: b.cancelledOn ? 0 : b.pieces - b.taggedPieces - b.closedPieces - b.returnedPieces, pieces: b.pieces,
+      explained: b.returnedPieces && !b.cancelledOn ? { tagged: b.taggedPieces, closed: b.closedPieces, returned: b.returnedPieces, left: b.pieces - b.taggedPieces - b.closedPieces - b.returnedPieces, pieces: b.pieces } : null,
+      returns: d.returns.map((r) => ({
+        id: r.id, no: r.returnNo, day: formatDateOnly(r.day), pieces: r.pieces, missing: r.missingPieces || '', amount: money(r.amount),
+        mark: r.takenBackWith ? this.text('SUPPLIER_TAKEN_BACK_BY', { no: r.takenBackWith }) : '',
+      })),
       cancelled: b.cancelledOn ? { day: formatDateOnly(b.cancelledOn), by: b.cancelledBy, reason: b.cancelReason } : null,
       tags: d.tags.map((t) => ({ ...t, gross: formatNumber(t.grossWt, 3), net: formatNumber(t.netWt, 3), cost: t.costAmount == null ? '–' : money(t.costAmount), state: this.text(`TAG_STATUS_${t.status}`) })),
     };
   });
-  readonly statusKeys = computed(() => keyHints(this.registry.actions(), this.asking() ? ['saveReason', 'back'] : ['tag', 'close', 'pay', 'cancelBill']));
+  readonly statusKeys = computed(() => keyHints(this.registry.actions(), this.asking() ? ['saveReason', 'back'] : ['tag', 'close', 'pay', 'goodsBack', 'cancelBill']));
 
   private request = 0;
   private readonly grid = viewChild<CfGrid>('grid');
@@ -104,6 +114,7 @@ export class PurchaseBillPage {
       { id: 'close', label: 'PURCHASE_CLOSE_LINE', shortcut: this.keys.close, enabled: computed(() => calm() && this.canTag()), run: () => this.ask('close') },
       { id: 'cancelBill', label: 'PURCHASE_CANCEL', shortcut: this.keys.cancelBill, enabled: computed(() => calm() && this.canCancel()), run: () => this.ask('cancel') },
       { id: 'pay', label: 'SUPPLIER_PAY', shortcut: this.keys.pay, enabled: computed(() => calm() && this.canPay()), run: () => this.pay() },
+      { id: 'goodsBack', label: 'RETURN_TITLE', shortcut: this.keys.goodsBack, enabled: computed(() => calm() && this.canReturn()), run: () => this.goodsBack() },
       { id: 'saveReason', label: 'PURCHASE_REASON_SAVE', shortcut: this.keys.save, enabled: computed(() => !!this.asking() && !this.busy()), run: () => this.saveReason() },
       { id: 'back', label: 'BILL_BACK', shortcut: this.cfKeys.cancel, enabled: computed(() => !!this.asking() && !this.busy()), run: () => this.stopAsking() },
     ], { destroyRef });
@@ -131,6 +142,15 @@ export class PurchaseBillPage {
   private pay(): void {
     const { id, supplierId } = this.detail()!.bill;
     void this.router.navigate(['/purchases/pay'], { queryParams: { supplier: supplierId, bill: id } });
+  }
+
+  private goodsBack(): void {
+    const { id, supplierId } = this.detail()!.bill;
+    void this.router.navigate(['/purchases/return'], { queryParams: { supplier: supplierId, bill: id } });
+  }
+
+  openReturn(id: number): void {
+    void this.router.navigate(['/purchases/returns', id]);
   }
 
   openAccount(): void {

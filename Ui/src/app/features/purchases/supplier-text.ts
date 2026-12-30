@@ -10,5 +10,6 @@ export function supplierBalance(balance: unknown, text: Text): string {
   return side === 0 ? text('SUPPLIER_EVEN') : text(side > 0 ? 'SUPPLIER_WE_OWE' : 'SUPPLIER_PAID_AHEAD', { amount: money(value.abs().toNumber()) });
 }
 
-/** "MAIN/P2627/000004", or "Opening balance". */
-export const debtText = (debt: { kind: string; docNo: string | null }, text: Text): string => (debt.kind === 'OPENING' ? text('SUPPLIER_KIND_OPENING') : debt.docNo ?? '');
+/** "MAIN/P2627/000004", "Opening balance", or "Money back MAIN/…": what a taken back return left owing again. */
+export const debtText = (debt: { kind: string; docNo: string | null }, text: Text): string => (
+  debt.kind === 'OPENING' ? text('SUPPLIER_KIND_OPENING') : debt.kind === 'MONEY_BACK' ? text('SUPPLIER_KIND_MONEY_BACK', { no: debt.docNo }) : debt.docNo ?? '');

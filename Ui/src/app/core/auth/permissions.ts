@@ -60,6 +60,8 @@ export const Permission = {
   purchaseView: 'purchase.view',
   /** Pay a supplier, print the voucher, take a payment back (D27): OWNER, ADMIN, MANAGER. */
   purchasePay: 'purchase.pay',
+  /** Send goods back, take a return back, credit notes and money back (D27): OWNER, ADMIN, MANAGER. */
+  purchaseReturn: 'purchase.return',
   /** What the shop owed a supplier before CaratFlow: OWNER, ADMIN. */
   purchaseOpening: 'purchase.opening',
   /** The evening summaries of this branch (D23): OWNER, ADMIN. */

@@ -12,7 +12,7 @@ import { MessageService } from '../../../core/services/message.service';
 import { printNode } from '../../../shared/print-node';
 import { MsgPipe } from '../../../shared/pipes/msg.pipe';
 import { MsgEnPipe } from '../../../shared/pipes/msg-en.pipe';
-import { CashApi, CashDayReport, CashEntry } from '../cash-api';
+import { CashApi, CashDayReport, CashEntry, supplierCashText } from '../cash-api';
 import { NOTES } from '../cash.defs';
 
 export const DAY_KEYS = { print: 'Ctrl+P' };
@@ -69,9 +69,9 @@ export class CashDayView {
       },
       entries: r.entries.map((e) => ({ ...e, time: istTime(e.createdAt), amountText: `${e.direction === 'IN' ? '+' : '−'}${money(e.amount)}`, marks: this.marks(e) })),
       suppliers: r.suppliers.map((p) => ({
-        ...p, time: istTime(p.createdAt), amountText: `${p.amount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}`,
+        ...p, key: `${p.isMoneyBack ? 'm' : 'p'}${p.id}`, time: istTime(p.createdAt), amountText: `${p.amount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}`,
         marks: [
-          p.amount > 0 ? this.messages.resolveEnglish('CASH_SUPPLIER_BACK') : null,
+          p.isMoneyBack || p.amount > 0 ? this.messages.resolveEnglish(supplierCashText(p)) : null,
           p.afterFirstCount ? this.messages.resolveEnglish('CASH_MARK_AFTER_FIRST_COUNT') : null,
           p.afterClosing ? this.messages.resolveEnglish('CASH_MARK_AFTER_CLOSING') : null,
         ].filter(Boolean).join(' · '),

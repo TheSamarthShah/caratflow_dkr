@@ -2,9 +2,9 @@ import { EntityDef, FieldDef, FormLayout, GridColumnDef, GridDef, LookupDef } fr
 import { PURITY_LOOKUP, SUPPLIER_LOOKUP } from '../stock/tag-entry/tag-entry.entity';
 
 /** Lists ordered by the server: no column sorts or filters. */
-const plain = (columns: GridColumnDef[]): GridColumnDef[] => columns.map((c) => ({ sortable: false, filterable: false, ...c }));
-const number = (name: string, label: string, scale: number): FieldDef => ({ name, label, type: 'number', scale, align: 'end', access: 'read' });
-const text = (name: string, label: string): FieldDef => ({ name, label, type: 'text' });
+export const plain = (columns: GridColumnDef[]): GridColumnDef[] => columns.map((c) => ({ sortable: false, filterable: false, ...c }));
+export const number = (name: string, label: string, scale: number): FieldDef => ({ name, label, type: 'number', scale, align: 'end', access: 'read' });
+export const text = (name: string, label: string): FieldDef => ({ name, label, type: 'text' });
 
 // ---- a new bill: header, lines, totals ----
 
@@ -67,7 +67,7 @@ export const PURCHASE_LINES: GridDef = {
   ],
 };
 
-const rupees = (name: string, label: string, more: Partial<FieldDef> = {}): FieldDef =>
+export const rupees = (name: string, label: string, more: Partial<FieldDef> = {}): FieldDef =>
   ({ name, label, type: 'number', precision: 14, scale: 2, prefix: 'UNIT_INR', align: 'end', ...more });
 
 export const PURCHASE_TOTALS: EntityDef = {
@@ -139,6 +139,7 @@ export const BILL_LINES: GridDef = {
       text('what', 'PURCHASE_LINE'),
       number('pieces', 'PURCHASE_PIECES', 0),
       number('taggedPieces', 'PURCHASE_TAGGED', 0),
+      number('returnedPieces', 'PURCHASE_RETURNED', 0),
       number('left', 'PURCHASE_LEFT', 0),
       number('netWt', 'TAG_NET_WT', 3),
       number('leftWt', 'PURCHASE_LEFT_WT', 3),
@@ -151,7 +152,7 @@ export const BILL_LINES: GridDef = {
   },
   data: 'client', paging: false, totals: false, selection: 'single',
   columns: plain([
-    { field: 'what', width: 190 }, { field: 'pieces', width: 75 }, { field: 'taggedPieces', width: 85 }, { field: 'left', width: 100 }, { field: 'netWt', width: 100 },
+    { field: 'what', width: 190 }, { field: 'pieces', width: 75 }, { field: 'taggedPieces', width: 85 }, { field: 'returnedPieces', width: 85 }, { field: 'left', width: 100 }, { field: 'netWt', width: 100 },
     { field: 'leftWt', width: 115 }, { field: 'chargedPercent', width: 100 }, { field: 'chargedFineWt', width: 115 }, { field: 'ratePerGram', width: 110 },
     { field: 'extraAmount', width: 120 }, { field: 'amount', width: 125 },
   ]),
@@ -220,7 +221,7 @@ export const SUPPLIER_OPENING_LAYOUT: FormLayout = { sections: [{ columns: 5, fi
 // ---- paying a supplier ----
 
 /** No CARD: a supplier is paid from the drawer or from the bank account. */
-const MODES = ['CASH', 'UPI', 'BANK', 'CHEQUE'].map((code) => ({ code, label: `PAY_MODE_${code}` }));
+export const MODES = ['CASH', 'UPI', 'BANK', 'CHEQUE'].map((code) => ({ code, label: `PAY_MODE_${code}` }));
 
 export const PAY_FORM: EntityDef = {
   name: 'supplierPayment',

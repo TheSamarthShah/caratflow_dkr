@@ -15,6 +15,11 @@
         {{ 'SUPPLIER_PAY' | msg }}<kbd class="cf-kbd">{{ keys.pay }}</kbd>
       </button>
     }
+    @if (canReturn()) {
+      <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="goodsBack" [disabled]="busy() || !!asking()" (click)="registry.run('goodsBack')">
+        {{ 'RETURN_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.goodsBack }}</kbd>
+      </button>
+    }
     @if (canCancel()) {
       <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="cancelBill" [disabled]="busy() || !!asking()" (click)="registry.run('cancelBill')">
         {{ 'PURCHASE_CANCEL' | msg }}<kbd class="cf-kbd">{{ keys.cancelBill }}</kbd>
@@ -48,8 +53,9 @@
           <dt><strong>{{ 'PURCHASE_TOTAL' | msg }}</strong></dt><dd><strong data-cf-field="purchase.total">₹{{ v.total }}</strong></dd>
         </dl>
         <p class="pbill-left" data-cf-field="purchase.left" aria-live="polite">
-          @if (!v.cancelled) { {{ (v.left ? 'PURCHASE_LEFT_TO_TAG' : 'PURCHASE_ALL_TAGGED') | msg: { left: v.left, pieces: v.pieces } }} }
+          @if (!v.cancelled) { {{ (v.left ? 'PURCHASE_LEFT_TO_TAG' : v.explained ? 'PURCHASE_ALL_SETTLED' : 'PURCHASE_ALL_TAGGED') | msg: { left: v.left, pieces: v.pieces } }} }
         </p>
+        @if (v.explained; as e) { <p class="pbill-hint" data-cf-field="purchase.explained">{{ 'PURCHASE_EXPLAINED' | msg: e }}</p> }
       </div>
     </section>
 
@@ -71,6 +77,22 @@
       <cf-grid label="PURCHASE_LINES" #grid [def]="def" mode="Detail" [rows]="rows()" [total]="rows().length" [(selected)]="selected" (rowActivated)="activate($event)" />
       @for (m of marks(); track m.id) { <p class="pbill-mark" data-cf-field="purchase.mark">{{ m.text }}</p> }
     </section>
+
+    @if (v.returns.length) {
+      <section class="cf-panel" data-cf-part="returns">
+        <header class="cf-panel__head"><h3 class="cf-panel__title">{{ 'RETURNS_TITLE' | msg }}</h3></header>
+        <table class="cf-table pbill-tags">
+          <thead><tr><th>{{ 'RETURN_NO' | msg }}</th><th>{{ 'BILLS_DATE' | msg }}</th><th class="num">{{ 'PURCHASE_PIECES' | msg }}</th><th class="num">{{ 'RETURN_NEVER_CAME' | msg }}</th>
+            <th class="num">{{ 'CASH_AMOUNT' | msg }}</th><th>{{ 'CASH_MARKS' | msg }}</th></tr></thead>
+          <tbody>
+            @for (r of v.returns; track r.id) {
+              <tr data-cf-field="purchase.return"><td><button type="button" class="pbill-link" (click)="openReturn(r.id)">{{ r.no }}</button></td><td>{{ r.day }}</td><td class="num">{{ r.pieces }}</td>
+                <td class="num">{{ r.missing }}</td><td class="num">{{ r.amount }}</td><td>{{ r.mark }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
 
     @if (v.tags.length) {
       <section class="cf-panel" data-cf-part="tags">

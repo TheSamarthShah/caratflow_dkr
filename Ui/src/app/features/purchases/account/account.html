@@ -7,6 +7,16 @@
           {{ (account()!.hasOpening ? 'OPENING_CORRECT' : 'OPENING_TITLE') | msg }}<kbd class="cf-kbd">{{ keys.opening }}</kbd>
         </button>
       }
+      @if (canMoneyBack()) {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="moneyBack" [disabled]="!!opening()" (click)="registry.run('moneyBack')">
+          {{ 'MONEY_BACK_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.moneyBack }}</kbd>
+        </button>
+      }
+      @if (mayReturn) {
+        <button type="button" class="cf-btn cf-btn--secondary" data-cf-action="goodsBack" [disabled]="!!opening()" (click)="registry.run('goodsBack')">
+          {{ 'RETURN_TITLE' | msg }}<kbd class="cf-kbd">{{ keys.goodsBack }}</kbd>
+        </button>
+      }
       @if (mayPay) {
         <button type="button" class="cf-btn cf-btn--primary" data-cf-action="pay" [disabled]="!!opening()" (click)="registry.run('pay')">
           {{ 'SUPPLIER_PAY' | msg }}<kbd class="cf-kbd">{{ keys.pay }}</kbd>
