@@ -1,4 +1,5 @@
 using CaratFlow.Api.Inventory.Counts;
+using CaratFlow.Api.Purchases;
 using CaratFlow.Api.Sales.Estimates;
 using CaratFlow.Api.Sales.Invoices;
 
@@ -39,7 +40,7 @@ public static class SummarySql
     /// Every document dated <c>@lo</c>..<c>@day</c> that no summary has counted yet. Each part walks its own (branch, date)
     /// index over at most <see cref="LateDays"/> days, and looks each hit up in <c>day_item</c>'s primary key:
     /// <c>idx_sales_invoice_branch_date</c>, <c>idx_sales_invoice_voided</c>, <c>ux_cash_closing_day</c>,
-    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>, <c>idx_purchase_bill_day</c>, <c>idx_purchase_cancel_day</c>, <c>idx_purchase_close_day</c>, <c>idx_supplier_payment_day</c>, <c>idx_supplier_opening_day</c>.
+    /// <c>idx_stock_count_branch</c> (a shop's counts are few), <c>idx_sales_estimate_branch_date</c>, <c>idx_receipt_branch_date</c>, <c>idx_account_entry_day</c>, <c>idx_lot_check_day</c>, <c>idx_batch_day</c>, <c>idx_batch_result_day</c>, <c>idx_lot_use_day</c>, <c>idx_purchase_bill_day</c>, <c>idx_purchase_cancel_day</c>, <c>idx_purchase_close_day</c>, <c>idx_supplier_payment_day</c>, <c>idx_supplier_opening_day</c>, <c>idx_goods_return_day</c>, <c>idx_credit_note_day</c>, <c>idx_money_back_day</c>.
     /// <c>@lo</c> is never before the branch's start day. A void is dated the day it was made, not the bill's day.
     /// </summary>
     public static readonly string Uncounted = $"""
@@ -95,9 +96,19 @@ public static class SummarySql
         UNION ALL
         SELECT 'SUPPLIER_OPENING', so.id, so.business_day
         FROM purchase.opening so WHERE so.branch_id = @cf_branch AND so.business_day BETWEEN @lo AND @day AND {NotCounted("SUPPLIER_OPENING", "so.id")}
+        UNION ALL
+        SELECT 'SUPPLIER_RETURN', gr.id, gr.business_day
+        FROM purchase.goods_return gr WHERE gr.branch_id = @cf_branch AND gr.business_day BETWEEN @lo AND @day AND {NotCounted("SUPPLIER_RETURN", "gr.id")}
+        UNION ALL
+        SELECT 'CREDIT_NOTE', cn.id, cn.business_day
+        FROM purchase.credit_note cn JOIN purchase.goods_return gr ON gr.id = cn.return_id
+        WHERE gr.branch_id = @cf_branch AND cn.business_day BETWEEN @lo AND @day AND {NotCounted("CREDIT_NOTE", "cn.id")}
+        UNION ALL
+        SELECT 'SUPPLIER_MONEY_BACK', mb.id, mb.business_day
+        FROM purchase.money_back mb WHERE {DrawerSums.BranchMoneyBack} AND mb.business_day BETWEEN @lo AND @day AND {NotCounted("SUPPLIER_MONEY_BACK", "mb.id")}
         """;
 
-    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed, @purchases, @purchaseCancels, @linesClosed, @supplierPayments, @supplierOpenings ------------------------
+    // ---- one block: @bills (every bill), @sold (those that are sales), @voids, @estimates, @counts, @receipts, @openings, @weighings, @sentOut, @goldBack, @goldUsed, @purchases, @purchaseCancels, @linesClosed, @supplierPayments, @supplierOpenings, @returns, @creditNotes, @moneyBack ------------------------
 
     public static readonly string Sales = DrawerSums.Sales("i.id = ANY(@sold)");
     public static readonly string Received = DrawerSums.Received("i.id = ANY(@bills)", "TRUE") + " ORDER BY 1";
@@ -141,7 +152,7 @@ public static class SummarySql
               AND NOT EXISTS (SELECT 1 FROM purchase.bill_cancel c WHERE c.bill_id = b.id)
               AND EXISTS (SELECT 1 FROM purchase.bill_line l WHERE l.bill_id = b.id
                             AND NOT EXISTS (SELECT 1 FROM purchase.line_close c WHERE c.line_id = l.id)
-                            AND l.pieces > (SELECT count(*) FROM inventory.tag t WHERE t.purchase_line_id = l.id))),
+                            AND l.pieces > (SELECT u.pieces FROM purchase.line_used(l.id) u))), -- tagged, or gone back untagged (135)
         last AS (
             SELECT (d.content #>> '{purchasesOpen,lastTagId}')::bigint AS id FROM summary.day_summary d
             WHERE d.branch_id = @cf_branch ORDER BY d.business_day DESC LIMIT 1)
@@ -185,6 +196,60 @@ public static class SummarySql
         SELECT count(*)::int, COALESCE(sum(sp.amount), 0) FROM purchase.payment sp
         WHERE sp.branch_id = @cf_branch AND sp.cheque_date BETWEEN @day AND @day + @soon AND sp.business_day <= @day AND sp.corrects_id IS NULL
           AND NOT EXISTS (SELECT 1 FROM purchase.payment c WHERE c.corrects_id = sp.id)
+        """;
+
+    // ---- returns to suppliers (D27, step 3). The number leads to whose they are and why; neither is read here.
+
+    /// <summary>
+    /// Every return, also one taken back later, and every taking back (its pieces are those of the first). Weights off the scales against the tag
+    /// or the bill: only lines beyond the limit that asked for a reason, what was too little and what was too much apart, so they can't hide each other.
+    /// </summary>
+    public const string Returns = """
+        SELECT r.id AS "Id", r.return_no AS "No", first.return_no AS "CorrectsNo",
+               s.pieces AS "Pieces", s.weight AS "Weight", s.amount AS "Amount", s.missing AS "Missing", s.missing_weight AS "MissingWeight", s.missing_amount AS "MissingAmount",
+               s.less AS "Less", s.more AS "More", s.below AS "BelowShare", (SELECT u.full_name FROM core.users u WHERE u.id = r.created_by) AS "By"
+        FROM purchase.goods_return r
+        LEFT JOIN purchase.goods_return first ON first.id = r.corrects_id
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(sum(x.pieces) FILTER (WHERE x.kind <> 'MISSING'), 0)::int AS pieces, COALESCE(sum(x.gross_wt) FILTER (WHERE x.kind <> 'MISSING'), 0) AS weight,
+                   COALESCE(sum(x.goods_amount + x.gst_amount) FILTER (WHERE x.kind <> 'MISSING'), 0) AS amount,
+                   COALESCE(sum(x.pieces) FILTER (WHERE x.kind = 'MISSING'), 0)::int AS missing, COALESCE(sum(x.gross_wt) FILTER (WHERE x.kind = 'MISSING'), 0) AS missing_weight,
+                   COALESCE(sum(x.goods_amount + x.gst_amount) FILTER (WHERE x.kind = 'MISSING'), 0) AS missing_amount,
+                   COALESCE(sum(x.expected_gross_wt - x.gross_wt) FILTER (WHERE x.kind <> 'MISSING' AND x.expected_gross_wt - x.gross_wt > @tolerance * x.pieces), 0) AS less,
+                   COALESCE(sum(x.gross_wt - x.expected_gross_wt) FILTER (WHERE x.kind <> 'MISSING' AND x.gross_wt - x.expected_gross_wt > @tolerance * x.pieces), 0) AS more,
+                   COALESCE(sum(x.share_goods + x.share_gst - x.goods_amount - x.gst_amount), 0) AS below
+            FROM purchase.goods_return_line x WHERE x.return_id = COALESCE(r.corrects_id, r.id)) s
+        WHERE r.id = ANY(@returns) ORDER BY r.id
+        """;
+
+    /// <summary>Notes entered, and those withdrawn again.</summary>
+    public const string CreditNotes = """
+        SELECT r.id AS "ReturnId", r.return_no AS "No", n.withdraws_id IS NOT NULL AS "Withdrawn", n.taxable_amount + n.gst_amount AS "Amount",
+               (n.taxable_amount, n.gst_amount) <> (r.goods_amount, r.gst_amount) AS "Differs", r.total_amount AS "Ours",
+               (SELECT u.full_name FROM core.users u WHERE u.id = n.created_by) AS "By"
+        FROM purchase.credit_note n JOIN purchase.goods_return r ON r.id = n.return_id
+        WHERE n.id = ANY(@creditNotes) ORDER BY n.id
+        """;
+
+    /// <summary>The day close's own query, over the money back that is no correction.</summary>
+    public static readonly string MoneyBack = DrawerSums.SupplierMoneyBack("mb.id = ANY(@moneyBack) AND mb.corrects_id IS NULL", "TRUE") + " ORDER BY 1";
+
+    public const string MoneyBackCorrected = """
+        SELECT mb.id AS "Id", mb.money_back_no AS "No", mb.mode AS "Mode", mb.amount AS "Amount", f.money_back_no AS "CorrectsNo",
+               (SELECT u.full_name FROM core.users u WHERE u.id = mb.created_by) AS "By"
+        FROM purchase.money_back mb JOIN purchase.money_back f ON f.id = mb.corrects_id WHERE mb.id = ANY(@moneyBack) ORDER BY mb.id
+        """;
+
+    /// <summary>
+    /// A reading of the moment: returns that have waited long for the supplier's credit note, as the list shows them. It comes every evening,
+    /// so it is ONE line with a sum, never one per return.
+    /// </summary>
+    public const string ReturnsOpen = $"""
+        SELECT count(*)::int AS "Waiting", COALESCE(sum(r.total_amount), 0) AS "Amount", min(r.business_day) AS "OldestDay"
+        FROM purchase.goods_return r
+        WHERE r.branch_id = @cf_branch AND r.business_day <= @day - @remind AND r.corrects_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM purchase.goods_return c WHERE c.corrects_id = r.id)
+          AND NOT EXISTS (SELECT 1 FROM purchase.credit_note n WHERE n.return_id = r.id AND {CreditNoteService.Valid})
         """;
 
     // ---- customers' accounts (D24). A receipt's customer is never read here.
@@ -292,11 +357,12 @@ public static class SummarySql
         WHERE c.id = ANY(@counts) ORDER BY c.id
         """;
 
-    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.) A cash receipt or a cash payment to a supplier moves the drawer too.</summary>
+    /// <summary>Did cash come in or go out by hand on the day? (Bills and refunds are asked separately.) A cash receipt, a cash payment to a supplier and cash back from one move the drawer too.</summary>
     public const string HasEntries = """
         SELECT EXISTS (SELECT 1 FROM cash.movement m WHERE m.branch_id = @cf_branch AND m.business_day = @day AND m.closing_id IS NULL)
             OR EXISTS (SELECT 1 FROM ledger.receipt rc WHERE rc.branch_id = @cf_branch AND rc.receipt_date = @day AND rc.mode = 'CASH')
             OR EXISTS (SELECT 1 FROM purchase.payment sp WHERE sp.branch_id = @cf_branch AND sp.business_day = @day AND sp.mode = 'CASH')
+            OR EXISTS (SELECT 1 FROM purchase.money_back mb WHERE mb.branch_id = @cf_branch AND mb.business_day = @day AND mb.mode = 'CASH')
         """;
 
     /// <summary>

@@ -1,3 +1,4 @@
+using CaratFlow.Api.Purchases;
 using CaratFlow.Api.Sales.Invoices;
 
 namespace CaratFlow.Api.Summary;
@@ -12,13 +13,14 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryContent(
     decimal DiscountLimit, SummaryPrevious? Previous, SummaryDayCash Cash, SummaryBlock Day, SummaryBlock? Late,
     SummaryOldGoldOpen? OldGoldOpen = null, SummaryPurchasesOpen? PurchasesOpen = null,
-    SummarySuppliersOpen? SuppliersOpen = null)
+    SummarySuppliersOpen? SuppliersOpen = null, SummaryReturnsOpen? ReturnsOpen = null)
 {
     /// <summary>Goes up when the shape changes; an old row keeps its number, so the reader can tell.</summary>
     /// <remarks>2: customers' accounts (D24). A row of version 1 has none of those fields: they are null, and nothing is said of them.
     /// 3: the old gold book (D22), null in rows before it. 4: old gold sent out, melted, sold or used.
-    /// 5: purchases (D27). 6: payments to suppliers and what is due to them (D27, step 2).</remarks>
-    public const short Version = 6;
+    /// 5: purchases (D27). 6: payments to suppliers and what is due to them (D27, step 2).
+    /// 7: goods returned to suppliers, their credit notes and money back (D27, step 3).</remarks>
+    public const short Version = 7;
 }
 
 /// <param name="State">GIVEN_UP, UNKNOWN, WAITING, or MISSED: no message was made, because the server was off too long.</param>
@@ -68,7 +70,30 @@ public sealed record SummaryBlock(
     // From version 5 (D27).
     SummaryPurchases? Purchases = null,
     // From version 6 (D27, step 2).
-    SummarySuppliers? Suppliers = null);
+    SummarySuppliers? Suppliers = null,
+    // From version 7 (D27, step 3).
+    SummaryReturns? Returns = null);
+
+/// <summary>Goods that went back to suppliers and what came for them. Never a supplier's name or a typed reason: the numbers lead there.</summary>
+/// <param name="MoneyBack">Per mode, also one taken back later: it did come.</param>
+/// <param name="Corrected">Money back that was taken back.</param>
+public sealed record SummaryReturns(
+    IReadOnlyList<SummaryReturn> Returns, IReadOnlyList<SummaryCreditNote> CreditNotes, IReadOnlyList<ModeTotal> MoneyBack, IReadOnlyList<SummaryReceipt> Corrected);
+
+/// <param name="CorrectsNo">Set: this one takes that return back, and the figures are its.</param>
+/// <param name="Pieces">Sent back, with their weight off the scales. Pieces claimed as never received are apart, in <paramref name="Missing"/>.</param>
+/// <param name="Less">Grams the scales showed less than the tags or the bill, over the lines beyond the limit; <paramref name="More"/>: more.</param>
+/// <param name="BelowShare">What the supplier gave less than the pieces' share of their bills.</param>
+public sealed record SummaryReturn(
+    long Id, string No, string? CorrectsNo, int Pieces, decimal Weight, decimal Amount, int Missing, decimal MissingWeight, decimal MissingAmount,
+    decimal Less, decimal More, decimal BelowShare, string? By);
+
+/// <param name="Differs">The supplier's taxable amount or GST is not ours.</param>
+/// <param name="Ours">The return's total.</param>
+public sealed record SummaryCreditNote(long ReturnId, string No, bool Withdrawn, decimal Amount, bool Differs, decimal Ours, string? By);
+
+/// <summary>Returns that have waited <see cref="CreditNoteRule.RemindAfterDays"/> days or more for a credit note, at the moment of writing.</summary>
+public sealed record SummaryReturnsOpen(int Waiting, decimal Amount, DateOnly? OldestDay);
 
 /// <summary>Money to and from suppliers. Never a supplier's name: the voucher's number leads to it.</summary>
 /// <param name="Paid">Payments per mode, also one taken back later: it was given.</param>

@@ -9,7 +9,7 @@ namespace CaratFlow.Api.Summary;
 public sealed record SummaryText(string Code, IReadOnlyDictionary<string, object?> Params);
 
 /// <summary>Where a line leads: the list or document behind it. The page turns the kind into a route.</summary>
-/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT, PURCHASE, PURCHASES, STOCK, SUPPLIER_PAYMENT, SUPPLIER_PAYMENTS, SUPPLIER_DUE, SUPPLIER_CHEQUES.</param>
+/// <param name="Kind">BILL, BILLS, VOIDS, ESTIMATES, COUNT, CASH_DAY, CASH_DAYS, SUMMARY, RECEIPT, OWING, OLD_GOLD, OLD_GOLD_BATCH, OLD_GOLD_OUT, PURCHASE, PURCHASES, STOCK, SUPPLIER_PAYMENT, SUPPLIER_PAYMENTS, SUPPLIER_DUE, SUPPLIER_CHEQUES, SUPPLIER_RETURN, SUPPLIER_RETURNS (all of the days), RETURNS_WAITING.</param>
 public sealed record SummaryLink(string Kind, DateOnly From, DateOnly To, long? Id = null);
 
 /// <param name="Section">ATTENTION, LATE or DAY, in that order.</param>
@@ -66,6 +66,10 @@ public static class SummaryLines
             lines.Add(new(Attention, "SUMMARY_PURCHASE_WAITING", P(("count", open.Waiting), ("no", open.OldestNo ?? "?"), ("days", SummaryPurchasesOpen.WaitingDays)),
                 new("PURCHASES", day, day), []));
 
+        if (c.ReturnsOpen is { Waiting: > 0 } noNote)
+            lines.Add(new(Attention, "SUMMARY_RETURNS_WAITING", P(("count", noNote.Waiting), ("amount", Money(noNote.Amount)),
+                ("days", noNote.OldestDay is { } oldest ? day.DayNumber - oldest.DayNumber : 0)), new("RETURNS_WAITING", day, day), []));
+
         if (c.Late is { } late)
             lines.AddRange(BlockLines(late).Where(l => l.Attention || !l.OnlyForDay).OrderByDescending(l => l.Attention)
                 .Select(l => l.Line with { Section = Late }));
@@ -87,30 +91,69 @@ public static class SummaryLines
     }
 
     /// <summary>
-    /// The same lines for the MESSAGE, which has room for the first few: the drawer, voids and a count's missing pieces come first, so that
-    /// ten payments of one evening can't push them out; then the cash given to suppliers as ONE line, payments taken back, and the rest as
-    /// on the page. The page still lists each cash payment.
+    /// The same lines for the MESSAGE, which has room for the first few: the drawer, a count's missing pieces, goods sent back to suppliers
+    /// and voids come first, so that ten payments of one evening can't push them out; then the cash given to suppliers as ONE line, payments
+    /// taken back, and the rest as on the page. Several returns are ONE line too. The page still lists each return and each cash payment.
     /// </summary>
     public static IReadOnlyList<SummaryLine> ForMessage(DateOnly day, SummaryContent c)
     {
         var lines = From(day, c).Where(l => l.Code != CashPayment).ToList();
+        AddReturns(c.Day, Attention);
+        if (c.Late is { } lateReturns) AddReturns(lateReturns, Late);
         if (CashTotal(c.Day) is { } own) lines.Add(own with { Section = Attention });
         if (c.Late is { } late && CashTotal(late) is { } before) lines.Add(before with { Section = Late });
         return lines.OrderBy(l => l.Section == OfDay ? 0 : Rank(l.Code)).ToList(); // OrderBy is stable: equal ranks keep the page's order
+
+        // One return says more by its own line (number, by whom); from two on, one line for all of them.
+        void AddReturns(SummaryBlock b, string section)
+        {
+            foreach (var (code, total) in new[] { (Returned, ReturnsTotal(b)), (ShortSupply, ShortTotal(b)) })
+            {
+                if (total is null) continue;
+                lines.RemoveAll(l => l.Section == section && l.Code == code);
+                lines.Add(total with { Section = section });
+            }
+        }
     }
 
-    private const string CashPayment = "SUMMARY_SUPPLIER_CASH";
+    private const string CashPayment = "SUMMARY_SUPPLIER_CASH", Returned = "SUMMARY_SUPPLIER_RETURN", ShortSupply = "SUMMARY_SHORT_SUPPLY";
 
     private static int Rank(string code) => code switch
     {
         _ when code.StartsWith("SUMMARY_PREV_", StringComparison.Ordinal) => 0,
         "SUMMARY_COUNTED_NOT_CLOSED" or "SUMMARY_NOT_CLOSED" or "SUMMARY_CLOSED_SHORT" or "SUMMARY_CLOSED_OVER" => 1,
-        "SUMMARY_VOID" => 2,
-        "SUMMARY_COUNT_MISSING" => 3,
-        "SUMMARY_SUPPLIER_CASH_TOTAL" => 4,
-        "SUMMARY_SUPPLIER_CORRECTED" => 5,
-        _ => 6,
+        "SUMMARY_COUNT_MISSING" => 2, // before voids: gold that is not there is worse than a bill that was undone
+        Returned or "SUMMARY_RETURNS_TOTAL" or ShortSupply or "SUMMARY_SHORT_TOTAL" => 3,
+        "SUMMARY_VOID" => 4,
+        "SUMMARY_SUPPLIER_CASH_TOTAL" => 5,
+        "SUMMARY_SUPPLIER_CORRECTED" => 6,
+        _ => 7,
     };
+
+    private static SummaryLine? ReturnsTotal(SummaryBlock b)
+    {
+        var sent = b.Returns?.Returns.Where(r => r.CorrectsNo is null && r.Pieces > 0).ToList() ?? [];
+        return sent.Count < 2 ? null : new(OfDay, "SUMMARY_RETURNS_TOTAL",
+            P(("count", sent.Count), ("pieces", sent.Sum(r => r.Pieces)), ("weight", Weight(sent.Sum(r => r.Weight))), ("amount", Money(sent.Sum(r => r.Amount)))),
+            new("SUPPLIER_RETURNS", b.From, b.To), ReturnParts(sent.Sum(r => r.Less), sent.Sum(r => r.More), sent.Sum(r => r.BelowShare)));
+    }
+
+    private static SummaryLine? ShortTotal(SummaryBlock b)
+    {
+        var claims = b.Returns?.Returns.Where(r => r.CorrectsNo is null && r.Missing > 0).ToList() ?? [];
+        return claims.Count < 2 ? null : new(OfDay, "SUMMARY_SHORT_TOTAL",
+            P(("count", claims.Count), ("pieces", claims.Sum(r => r.Missing)), ("weight", Weight(claims.Sum(r => r.MissingWeight))), ("amount", Money(claims.Sum(r => r.MissingAmount)))),
+            new("SUPPLIER_RETURNS", b.From, b.To), []);
+    }
+
+    private static List<SummaryText> ReturnParts(decimal less, decimal more, decimal below)
+    {
+        var parts = new List<SummaryText>();
+        if (less > 0) parts.Add(new("SUMMARY_PART_WEIGHED_LESS", P(("weight", Weight(less)))));
+        if (more > 0) parts.Add(new("SUMMARY_PART_WEIGHED_MORE", P(("weight", Weight(more)))));
+        if (below > 0) parts.Add(new("SUMMARY_PART_BELOW_SHARE", P(("amount", Money(below)))));
+        return parts;
+    }
 
     private static SummaryLine? CashTotal(SummaryBlock b)
     {
@@ -150,6 +193,29 @@ public static class SummaryLines
         foreach (var e in b.Purchases?.Attention ?? [])
             yield return new(L($"SUMMARY_PURCHASE_{e.Kind}", P(("no", e.No), ("pieces", e.Pieces), ("weight", Weight(e.Weight)), ("amount", Money(e.Amount)), ("by", e.By ?? "?")),
                 Link("PURCHASE", e.BillId)), Attention: true);
+        foreach (var r in b.Returns?.Returns ?? [])
+        {
+            if (r.CorrectsNo is { } first)
+            {
+                yield return new(L("SUMMARY_RETURN_TAKEN_BACK", P(("no", r.No), ("first", first), ("pieces", r.Pieces + r.Missing), ("amount", Money(r.Amount + r.MissingAmount)),
+                    ("by", r.By ?? "?")), Link("SUPPLIER_RETURN", r.Id)), Attention: true);
+                continue;
+            }
+            // One paper may hold both; they are two different things: gold that left, and gold that is said never to have come.
+            if (r.Pieces > 0)
+                yield return new(L(Returned, P(("no", r.No), ("pieces", r.Pieces), ("weight", Weight(r.Weight)), ("amount", Money(r.Amount)), ("by", r.By ?? "?")),
+                    Link("SUPPLIER_RETURN", r.Id), ReturnParts(r.Less, r.More, r.BelowShare)), Attention: true);
+            if (r.Missing > 0)
+                yield return new(L(ShortSupply, P(("no", r.No), ("pieces", r.Missing), ("weight", Weight(r.MissingWeight)), ("amount", Money(r.MissingAmount)), ("by", r.By ?? "?")),
+                    Link("SUPPLIER_RETURN", r.Id)), Attention: true);
+        }
+        foreach (var n in b.Returns?.CreditNotes ?? [])
+            if (n.Withdrawn || n.Differs)
+                yield return new(L(n.Withdrawn ? "SUMMARY_CREDIT_NOTE_WITHDRAWN" : "SUMMARY_CREDIT_NOTE_DIFFERS",
+                    P(("no", n.No), ("amount", Money(n.Amount)), ("ours", Money(n.Ours)), ("by", n.By ?? "?")), Link("SUPPLIER_RETURN", n.ReturnId)), Attention: true);
+        foreach (var r in b.Returns?.Corrected ?? [])
+            yield return new(L("SUMMARY_MONEY_BACK_CORRECTED", P(("no", r.No), ("first", r.CorrectsNo ?? ""), ("by", r.By ?? "?")), Link("SUPPLIER_PAYMENTS"),
+                Modes([new(r.Mode, r.Amount)])), Attention: true);
         foreach (var r in b.Suppliers?.Corrected ?? [])
             yield return new(L("SUMMARY_SUPPLIER_CORRECTED", P(("no", r.No), ("first", r.CorrectsNo ?? ""), ("by", r.By ?? "?")), Link("SUPPLIER_PAYMENT", r.Id),
                 Modes([new(r.Mode, r.Amount)])), Attention: true);
@@ -197,6 +263,12 @@ public static class SummaryLines
             if (paid.Paid.Count > 0) yield return new(L("SUMMARY_SUPPLIERS_PAID", P(), Link("SUPPLIER_PAYMENTS"), Modes(paid.Paid)));
             if (paid.Openings > 0)
                 yield return new(L("SUMMARY_SUPPLIER_OPENINGS", P(("count", paid.Openings), ("owed", Money(paid.Owed)), ("advances", Money(paid.Advances))), Link("SUPPLIER_DUE")));
+        }
+        if (b.Returns is { } sentBack)
+        {
+            if (sentBack.MoneyBack.Count > 0) yield return new(L("SUMMARY_MONEY_BACK", P(), Link("SUPPLIER_PAYMENTS"), Modes(sentBack.MoneyBack)));
+            if (sentBack.CreditNotes.Count(n => !n.Withdrawn) is > 0 and var notes)
+                yield return new(L("SUMMARY_CREDIT_NOTES", P(("count", notes), ("amount", Money(sentBack.CreditNotes.Where(n => !n.Withdrawn).Sum(n => n.Amount)))), Link("SUPPLIER_RETURNS")));
         }
         if (b.Estimates > 0)
             yield return new(L("SUMMARY_ESTIMATES", P(("made", b.Estimates), ("open", b.EstimatesNeverBilled)), Link("ESTIMATES")), OnlyForDay: b.EstimatesNeverBilled == 0);

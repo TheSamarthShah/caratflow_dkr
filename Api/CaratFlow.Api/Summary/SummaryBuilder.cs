@@ -9,7 +9,7 @@ using Npgsql;
 
 namespace CaratFlow.Api.Summary;
 
-/// <summary>A document a summary counts: its kind (BILL, VOID, CLOSING, COUNT, ESTIMATE, RECEIPT, OPENING, WEIGHING, SENT_OUT, GOLD_BACK, GOLD_USED, PURCHASE, PURCHASE_CANCEL, LINE_CLOSED, SUPPLIER_PAYMENT, SUPPLIER_OPENING), id and Indian day.</summary>
+/// <summary>A document a summary counts: its kind (BILL, VOID, CLOSING, COUNT, ESTIMATE, RECEIPT, OPENING, WEIGHING, SENT_OUT, GOLD_BACK, GOLD_USED, PURCHASE, PURCHASE_CANCEL, LINE_CLOSED, SUPPLIER_PAYMENT, SUPPLIER_OPENING, SUPPLIER_RETURN, CREDIT_NOTE, SUPPLIER_MONEY_BACK), id and Indian day.</summary>
 public sealed record SummaryItem(string Kind, long Id, DateOnly Day);
 
 /// <summary>
@@ -50,7 +50,9 @@ public static class SummaryBuilder
         var purchases = await conn.QuerySingleAsync<SummaryPurchasesOpen>(Sql(SummarySql.PurchasesOpen,
             new { cf_branch = branchId, day, waiting = SummaryPurchasesOpen.WaitingDays }));
 
-        return (new SummaryContent(discountLimit, previous, new SummaryDayCash(moved, counted?.Difference), today, late, gold, purchases, await SuppliersOpenAsync()), items);
+        var waiting = await conn.QuerySingleAsync<SummaryReturnsOpen>(Sql(SummarySql.ReturnsOpen, new { cf_branch = branchId, day, remind = CreditNoteRule.RemindAfterDays }));
+
+        return (new SummaryContent(discountLimit, previous, new SummaryDayCash(moved, counted?.Difference), today, late, gold, purchases, await SuppliersOpenAsync(), waiting), items);
 
         // The due list's own reading (settled over all branches, then this branch's debts) and its own idea of "soon".
         async Task<SummarySuppliersOpen> SuppliersOpenAsync()
@@ -76,6 +78,7 @@ public static class SummaryBuilder
                 sentOut = Ids("SENT_OUT"), goldBack = Ids("GOLD_BACK"), goldUsed = Ids("GOLD_USED"),
                 purchases = Ids("PURCHASE").Except(Ids("PURCHASE_CANCEL")).ToArray(), purchaseCancels = Ids("PURCHASE_CANCEL"), linesClosed = Ids("LINE_CLOSED"),
                 supplierPayments = Ids("SUPPLIER_PAYMENT"), supplierOpenings = Ids("SUPPLIER_OPENING"),
+                returns = Ids("SUPPLIER_RETURN"), creditNotes = Ids("CREDIT_NOTE"), moneyBack = Ids("SUPPLIER_MONEY_BACK"), tolerance = ReturnWeights.TolerancePerPiece,
             };
 
             var sales = await conn.QuerySingleAsync<(int Bills, decimal Net)>(Sql(SummarySql.Sales, p));
@@ -99,6 +102,12 @@ public static class SummaryBuilder
                 (await conn.QueryAsync<SummaryReceipt>(Sql(SummarySql.SuppliersCorrected, p))).AsList(),
                 opened.Count, opened.Owed, opened.Advances, (await conn.QueryAsync<SummaryOpening>(Sql(SummarySql.SupplierOpeningsCorrected, p))).AsList());
 
+            var returns = new SummaryReturns(
+                (await conn.QueryAsync<SummaryReturn>(Sql(SummarySql.Returns, p))).AsList(),
+                (await conn.QueryAsync<SummaryCreditNote>(Sql(SummarySql.CreditNotes, p))).AsList(),
+                (await conn.QueryAsync<SupplierTotal>(Sql(SummarySql.MoneyBack, p))).Select(r => new ModeTotal(r.Mode, r.In)).ToList(),
+                (await conn.QueryAsync<SummaryReceipt>(Sql(SummarySql.MoneyBackCorrected, p))).AsList());
+
             // One day at a time, from the day list's own query (D21): what the cash days screen shows for that day.
             var closingIds = Ids("CLOSING").ToHashSet();
             var closings = new List<SummaryClosing>();
@@ -117,7 +126,7 @@ public static class SummaryBuilder
                 estimates.Made, estimates.NeverBilled,
                 (await conn.QueryAsync<SummaryCount>(Sql(SummarySql.Missing, p))).AsList(), udhaar,
                 (await conn.QueryAsync<SummaryWeighing>(Sql(SummarySql.Weighings, p))).AsList(),
-                (await conn.QueryAsync<SummaryGoldMove>(Sql(SummarySql.GoldMoves, p))).AsList(), purchases, suppliers);
+                (await conn.QueryAsync<SummaryGoldMove>(Sql(SummarySql.GoldMoves, p))).AsList(), purchases, suppliers, returns);
         }
     }
 }

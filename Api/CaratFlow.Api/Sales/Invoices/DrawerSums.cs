@@ -11,6 +11,7 @@ namespace CaratFlow.Api.Sales.Invoices;
 /// are never in it;</item>
 /// <item><see cref="SupplierPayments"/>: money given to suppliers (D27). Only the day close's CASH uses it: the bills list's strip is
 /// what the bills and accounts of customers brought in, and it says so;</item>
+/// <item><see cref="SupplierMoneyBack"/>: money suppliers gave back (D27 step 3), also only for the day close's CASH;</item>
 /// <item><see cref="Drawer"/>: received minus refunded, plus receipts in minus out, per mode.</item>
 /// </list>
 /// Each is its own query over payments or refunds, filtered by conditions on the bill only (<c>i</c>), so a bill paid in
@@ -77,6 +78,20 @@ public static class DrawerSums
         FROM purchase.payment sp
         WHERE {where} AND {days}
         GROUP BY sp.mode
+        """;
+
+    /// <summary>Money back from suppliers: this branch's.</summary>
+    public const string BranchMoneyBack = "mb.branch_id = @cf_branch";
+
+    /// <summary>Money back from suppliers per mode: <c>"In"</c> received, <c>"Out"</c> taken back by a correction, <c>"Count"</c> rows.</summary>
+    /// <param name="where">Conditions on the money back <c>mb</c>; must include <see cref="BranchMoneyBack"/>.</param>
+    /// <param name="days">The range on <c>mb.business_day</c> (or TRUE).</param>
+    public static string SupplierMoneyBack(string where, string days) => $"""
+        SELECT mb.mode AS "Mode", COALESCE(sum(mb.amount) FILTER (WHERE mb.corrects_id IS NOT NULL), 0) AS "Out",
+               COALESCE(sum(mb.amount) FILTER (WHERE mb.corrects_id IS NULL), 0) AS "In", count(*)::int AS "Count"
+        FROM purchase.money_back mb
+        WHERE {where} AND {days}
+        GROUP BY mb.mode
         """;
 
     /// <summary>In the drawer = received − refunded + receipts in − out, per mode. Stored two-decimal sums: nothing to round.</summary>

@@ -108,7 +108,7 @@ public sealed class CashQueries(IClientDb db, IClientContext context, IUserAcces
             p_from = (DateOnly?)null, p_to = (DateOnly?)null,
         }, cancellationToken: ct));
         var since = new CashSinceCount(now.Bills - count.BillsSeen, now.Refunds - count.RefundsSeen, now.Entries - count.EntriesSeen,
-            now.Receipts - count.ReceiptsSeen, now.Suppliers - count.SuppliersSeen);
+            now.Receipts - count.ReceiptsSeen, now.Suppliers - count.SuppliersSeen, now.MoneyBack - count.MoneyBackSeen);
         var suppliers = (await SupplierCashAsync(count.FromDay, count.BusinessDay, conn, ct)).Where(s => s.AfterFirstCount).ToList();
         foreach (var s in suppliers) (s.Id, s.PaymentNo) = (0, null); // a cashier reads this too: that and how much, never which
         return new CashCountResult(count, limit, Math.Abs(count.Difference) > limit, first?.Difference, entries, suppliers, since, alreadySaved);

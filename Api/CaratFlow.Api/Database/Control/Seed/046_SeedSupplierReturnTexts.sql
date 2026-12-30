@@ -28,6 +28,20 @@ VALUES
     ('RETURN_HUID_IN_STOCK', 'SERVER', 'ERROR', 'DIALOG', 'HUID {{huid}} is in stock again under tag {{tagNo}}. The same piece can''t be there twice, so this return can''t be taken back.'),
     ('RETURN_HUID_IN_STOCK_OTHER_BRANCH', 'SERVER', 'ERROR', 'DIALOG', 'HUID {{huid}} is in stock in another branch under another tag, so this return can''t be taken back.'),
     ('CREDIT_NOTE_PAPER', 'SERVER', 'ERROR', 'INLINE', 'Enter the number or the date of the supplier''s written confirmation.'),
+    ('SUMMARY_SUPPLIER_RETURN', 'BOTH', 'INFO', 'INLINE', 'Goods sent back to a supplier: {{no}}, {{pieces}} pcs, {{weight}} g, {{amount}}, by {{by}}{{more}}'),
+    ('SUMMARY_RETURNS_TOTAL', 'BOTH', 'INFO', 'INLINE', 'Goods sent back to suppliers: returns {{count}}, {{pieces}} pcs, {{weight}} g, {{amount}}{{more}}'),
+    ('SUMMARY_PART_WEIGHED_LESS', 'BOTH', 'INFO', 'INLINE', 'weighed {{weight}} g less than tag or bill'),
+    ('SUMMARY_PART_WEIGHED_MORE', 'BOTH', 'INFO', 'INLINE', 'weighed {{weight}} g more than tag or bill'),
+    ('SUMMARY_PART_BELOW_SHARE', 'BOTH', 'INFO', 'INLINE', '{{amount}} less than paid for them'),
+    ('SUMMARY_SHORT_SUPPLY', 'BOTH', 'INFO', 'INLINE', 'Claimed as never received: {{no}}, {{pieces}} pcs, {{weight}} g, {{amount}}, by {{by}}'),
+    ('SUMMARY_SHORT_TOTAL', 'BOTH', 'INFO', 'INLINE', 'Claimed as never received: claims {{count}}, {{pieces}} pcs, {{weight}} g, {{amount}}'),
+    ('SUMMARY_RETURN_TAKEN_BACK', 'BOTH', 'INFO', 'INLINE', 'Return {{first}} undone with {{no}}: {{pieces}} pcs, {{amount}}, by {{by}}'),
+    ('SUMMARY_CREDIT_NOTE_DIFFERS', 'BOTH', 'INFO', 'INLINE', 'Credit note for return {{no}} differs: {{amount}}, ours {{ours}}, entered by {{by}}'),
+    ('SUMMARY_CREDIT_NOTE_WITHDRAWN', 'BOTH', 'INFO', 'INLINE', 'Credit note for return {{no}} withdrawn: {{amount}}, by {{by}}'),
+    ('SUMMARY_CREDIT_NOTES', 'BOTH', 'INFO', 'INLINE', 'Credit notes from suppliers: {{count}}, {{amount}}'),
+    ('SUMMARY_RETURNS_WAITING', 'BOTH', 'INFO', 'INLINE', 'Returns waiting 30 days or more for a credit note: {{count}}, {{amount}}, the oldest {{days}} days'),
+    ('SUMMARY_MONEY_BACK', 'BOTH', 'INFO', 'INLINE', 'Money back from suppliers: {{list}}'),
+    ('SUMMARY_MONEY_BACK_CORRECTED', 'BOTH', 'INFO', 'INLINE', 'Money back from a supplier {{first}} undone with {{no}}: {{list}}, by {{by}}'),
     ('PURCHASE_HAS_RETURNS', 'SERVER', 'ERROR', 'DIALOG', 'Pieces of this bill went back to the supplier, so it can''t be cancelled. Take that return back first.');
 
 INSERT INTO core.app_messages (code, module, scope, severity, display_type)
