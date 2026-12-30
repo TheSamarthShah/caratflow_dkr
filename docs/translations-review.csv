@@ -967,7 +967,7 @@ MASTER_DELETE_NOT_ALLOWED,server: Common | server: Core,"Cannot delete / Masters
 RATE_ADD_ONLY,server: Common | server: Core,Rates can't be changed / A saved rate is never edited or deleted. Enter a new rate to correct it.,भाव नहीं बदल सकते / सेव हुआ भाव कभी बदला या हटाया नहीं जाता। ठीक करने के लिए नया भाव डालें।,ભાવ બદલી શકાતા નથી / સેવ થયેલો ભાવ ક્યારેય બદલાતો કે કાઢી નખાતો નથી. સુધારવા નવો ભાવ નાખો.
 UNAUTHORIZED,server: Common | server: Core | server: Program.cs,Your session has ended. Please log in again.,आपका सेशन ख़त्म हो गया। कृपया फिर से लॉग इन करें।,તમારું સેશન પૂરું થયું. કૃપા કરી ફરી લૉગ ઇન કરો.
 VOID_REASON_REQUIRED,server: Common | server: Core | server: Sales,Enter a reason for voiding.,रद्द करने का कारण लिखें।,રદ કરવાનું કારણ લખો.
-TAG_NOT_EDITABLE,server: Common | server: Inventory,Tag can't be changed / This tag is sold or removed. Its record stays as it is.,टैग नहीं बदल सकता / यह टैग बिक चुका या हटाया जा चुका है। इसका रिकॉर्ड जैसा है वैसा ही रहेगा।,ટેગ બદલી શકાય નહીં / આ ટેગ વેચાઈ ગયો કે કાઢી નખાયો છે. તેનો રેકોર્ડ જેમ છે તેમ જ રહેશે.
+TAG_NOT_EDITABLE,server: Common | server: Inventory,"Tag can't be changed / This tag is sold, removed or back at its supplier. Its record stays as it is.","टैग नहीं बदल सकता / यह टैग बिक चुका, हटाया जा चुका या सप्लायर को वापस जा चुका है। इसका रिकॉर्ड जैसा है वैसा ही रहेगा।","ટેગ બદલી શકાય નહીં / આ ટેગ વેચાઈ ગયો, કાઢી નખાયો કે સપ્લાયરને પાછો ગયો છે. તેનો રેકોર્ડ જેમ છે તેમ જ રહેશે."
 DOCUMENT_POSTED,server: Common | server: Sales,"Document is posted / This document is posted and cannot be changed or deleted. Ask the owner to void it, or issue a credit note.","डॉक्यूमेंट पक्का है / यह डॉक्यूमेंट पक्का है, इसे बदला या हटाया नहीं जा सकता। मालिक से रद्द करवाएँ, या क्रेडिट नोट बनाएँ।","ડૉક્યુમેન્ટ પાકો છે / આ ડૉક્યુમેન્ટ પાકો છે, તેને બદલી કે કાઢી શકાય નહીં. માલિક પાસે રદ કરાવો, અથવા ક્રેડિટ નોટ બનાવો."
 INVOICE_VOID_INCOMPLETE,server: Common | server: Sales,"Void not finished / The void was not saved: the refunds, the old gold or the pieces back in stock did not match the bill. Nothing was changed.","रद्द पूरा नहीं हुआ / रद्द करना सेव नहीं हुआ: वापस दिए पैसे, पुराना सोना या स्टॉक में लौटे पीस बिल से मेल नहीं खाते। कुछ नहीं बदला।","રદ પૂરું થયું નથી / રદ કરવાનું સેવ થયું નથી: પાછા આપેલા પૈસા, જૂનું સોનું કે સ્ટોકમાં પાછા આવેલા પીસ બિલ સાથે મેળ ખાતા નથી. કશું બદલાયું નથી."
 AUDIT_TABLE_INVALID,server: Core,Pick a table from the list.,सूची से टेबल चुनें।,યાદીમાંથી ટેબલ પસંદ કરો.
@@ -2041,3 +2041,143 @@ MENU_SUPPLIER_PAY_HINT,menu,"Cash, UPI, bank or cheque, with a voucher","कै�
 MENU_SUPPLIER_PAYMENTS_HINT,menu,"To compare with the bank, and cheques to come","बैंक से मिलाने के लिए, और आने वाले चेक","બેંક સાથે મેળવવા, અને આવનારા ચેક"
 ACCOUNT_WE_OWE_THEM,udhaar/account,"As a supplier, the shop owes them ₹{{amount}}. This is not set off.",सप्लायर के तौर पर दुकान को उनका ₹{{amount}} देना है। यह इसमें से घटाया नहीं गया है।,સપ્લાયર તરીકે દુકાને તેમને ₹{{amount}} આપવાના છે. તે આમાંથી બાદ કર્યા નથી.
 ACCOUNT_WE_PAID_AHEAD,udhaar/account,"As a supplier, the shop has paid them ₹{{amount}} ahead. This is not added.",सप्लायर के तौर पर दुकान ने उन्हें ₹{{amount}} एडवांस दिया है। यह इसमें जोड़ा नहीं गया है।,સપ્લાયર તરીકે દુકાને તેમને ₹{{amount}} એડવાન્સ આપ્યા છે. તે આમાં ઉમેર્યા નથી.
+SUPPLIER_RETURN_INVALID,purchases/returns,This return could not be saved. Look at the pieces again. Nothing was saved.,यह वापसी सेव नहीं हो सकी। पीस फिर से देखें। कुछ भी सेव नहीं हुआ।,આ વાપસી સેવ થઈ શકી નહીં. પીસ ફરી જુઓ. કંઈ સેવ થયું નથી.
+SUPPLIER_RETURN_NO_PIECES,purchases/returns,So much is not left on this bill line. Look at the bill again.,बिल की इस लाइन पर इतना बाकी नहीं है। बिल फिर से देखें।,બિલની આ લાઇન પર આટલું બાકી નથી. બિલ ફરી જુઓ.
+SUPPLIER_SHARE_CHANGED,purchases/returns,A piece's share of its bill has changed since it was shown. Look at the amounts again. Nothing was saved.,दिखाए जाने के बाद बिल में किसी पीस का हिस्सा बदल गया है। रकम फिर से देखें। कुछ भी सेव नहीं हुआ।,દેખાડ્યા પછી બિલમાં કોઈ પીસનો હિસ્સો બદલાયો છે. રકમ ફરી જુઓ. કંઈ સેવ થયું નથી.
+SUPPLIER_RETURN_REASON,purchases/returns,Say why.,कारण लिखें।,કારણ લખો.
+CREDIT_NOTE_EXISTS,purchases/returns,The supplier's credit note is entered for this return. Withdraw it first.,इस वापसी के लिए सप्लायर का क्रेडिट नोट डाला जा चुका है। पहले उसे हटाएँ।,આ વાપસી માટે સપ્લાયરની ક્રેડિટ નોટ નાખેલી છે. પહેલાં તેને પાછી ખેંચો.
+MONEY_BACK_TOO_MUCH,purchases/returns,The supplier holds no more than ₹{{advance}} of the shop's money.,सप्लायर के पास दुकान के ₹{{advance}} से ज़्यादा नहीं हैं।,સપ્લાયર પાસે દુકાનના ₹{{advance}} થી વધારે નથી.
+MONEY_BACK_CASH_LIMIT,purchases/returns,"Cash from one person in a day must stay below ₹{{limit}}. Already taken today, as a customer or a supplier: ₹{{earlier}}; now ₹{{cash}} more. Take the rest by UPI, bank or cheque.","एक व्यक्ति से एक दिन में कैश ₹{{limit}} से कम ही रहना चाहिए। आज पहले लिया, ग्राहक या सप्लायर के तौर पर: ₹{{earlier}}; अब ₹{{cash}} और। बाकी UPI, बैंक या चेक से लें।","એક વ્યક્તિ પાસેથી એક દિવસમાં કેશ ₹{{limit}} થી ઓછી જ રહેવી જોઈએ. આજે પહેલાં લીધી, ગ્રાહક કે સપ્લાયર તરીકે: ₹{{earlier}}; હવે ₹{{cash}} વધુ. બાકી UPI, બેંક કે ચેકથી લો."
+SUPPLIER_KIND_MONEY_BACK,purchases/returns,Money back {{no}},पैसे वापस {{no}},પૈસા પાછા {{no}}
+SUPPLIER_KIND_ADVANCE,purchases/returns,the advance of this supplier,इस सप्लायर का एडवांस,આ સપ્લાયરનો એડવાન્સ
+RETURN_ABOVE_SHARE,purchases/returns,At most ₹{{most}}: that is this piece's share of its bill.,ज़्यादा से ज़्यादा ₹{{most}}: बिल में इस पीस का हिस्सा इतना ही है।,વધુમાં વધુ ₹{{most}}: બિલમાં આ પીસનો હિસ્સો આટલો જ છે.
+RETURN_NOTHING,purchases/returns,A return needs at least one piece and an amount above 0.,वापसी में कम से कम एक पीस और 0 से ज़्यादा रकम होनी चाहिए।,વાપસીમાં ઓછામાં ઓછો એક પીસ અને 0 થી વધારે રકમ હોવી જોઈએ.
+RETURN_TAG_UNKNOWN,purchases/returns,{{no}}: there is no such piece in this branch.,{{no}}: इस ब्रांच में ऐसा कोई पीस नहीं है।,{{no}}: આ બ્રાન્ચમાં આવો કોઈ પીસ નથી.
+RETURN_TAG_SOLD,purchases/returns,{{no}} is sold. A sold piece can't go back to its supplier.,{{no}} बिक चुका है। बिका हुआ पीस सप्लायर को वापस नहीं जा सकता।,{{no}} વેચાઈ ગયો છે. વેચાયેલો પીસ સપ્લાયરને પાછો ન જઈ શકે.
+RETURN_TAG_REMOVED,purchases/returns,{{no}} was taken out of the stock before.,{{no}} पहले ही स्टॉक से हटाया जा चुका है।,{{no}} પહેલેથી સ્ટોકમાંથી કાઢી નખાયો છે.
+RETURN_TAG_SENT_BACK,purchases/returns,{{no}} already went back with {{doc}}.,{{no}} पहले ही {{doc}} से वापस जा चुका है।,{{no}} પહેલેથી {{doc}} થી પાછો ગયો છે.
+RETURN_TAG_NO_SUPPLIER,purchases/returns,{{no}} has no supplier. Enter the supplier on the tag first.,{{no}} पर सप्लायर नहीं है। पहले टैग पर सप्लायर डालें।,{{no}} પર સપ્લાયર નથી. પહેલાં ટેગ પર સપ્લાયર નાખો.
+RETURN_TAG_OTHER_SUPPLIER,purchases/returns,{{no}} is from another supplier: {{supplier}}.,{{no}} दूसरे सप्लायर का है: {{supplier}}।,{{no}} બીજા સપ્લાયરનો છે: {{supplier}}.
+RETURN_TAG_OTHER_BRANCH_BILL,purchases/returns,The bill of {{no}} was entered in another branch. Transfer the piece there first; it goes back from there.,{{no}} का बिल दूसरी ब्रांच में डाला गया था। पहले पीस वहाँ ट्रांसफ़र करें; वापसी वहीं से होगी।,{{no}} નું બિલ બીજી બ્રાન્ચમાં નાખેલું છે. પહેલાં પીસ ત્યાં ટ્રાન્સફર કરો; વાપસી ત્યાંથી થશે.
+RETURN_TAG_CHANGED,purchases/returns,{{no}} was changed since it was scanned. Remove the row and scan it again.,स्कैन के बाद {{no}} बदला गया है। लाइन हटाकर फिर से स्कैन करें।,સ્કેન પછી {{no}} બદલાયો છે. લાઇન કાઢીને ફરી સ્કેન કરો.
+RETURN_HUID_IN_STOCK,purchases/returns,"HUID {{huid}} is in stock again under tag {{tagNo}}. The same piece can't be there twice, so this return can't be taken back.","HUID {{huid}} टैग {{tagNo}} पर फिर से स्टॉक में है। एक ही पीस दो बार नहीं हो सकता, इसलिए यह वापसी पलटी नहीं जा सकती।","HUID {{huid}} ટેગ {{tagNo}} પર ફરી સ્ટોકમાં છે. એક જ પીસ બે વાર ન હોઈ શકે, તેથી આ વાપસી ઊલટાવી શકાતી નથી."
+RETURN_HUID_IN_STOCK_OTHER_BRANCH,purchases/returns,"HUID {{huid}} is in stock in another branch under another tag, so this return can't be taken back.","HUID {{huid}} दूसरी ब्रांच में दूसरे टैग पर स्टॉक में है, इसलिए यह वापसी पलटी नहीं जा सकती।","HUID {{huid}} બીજી બ્રાન્ચમાં બીજા ટેગ પર સ્ટોકમાં છે, તેથી આ વાપસી ઊલટાવી શકાતી નથી."
+CREDIT_NOTE_PAPER,purchases/returns,Enter the number or the date of the supplier's written confirmation.,सप्लायर की लिखित पुष्टि का नंबर या तारीख डालें।,સપ્લાયરની લેખિત પુષ્ટિનો નંબર કે તારીખ નાખો.
+SUMMARY_SUPPLIER_RETURN,summary,"Goods sent back to a supplier: {{no}}, {{pieces}} pcs, {{weight}} g, {{amount}}, by {{by}}{{more}}","सप्लायर को माल वापस भेजा: {{no}}, {{pieces}} पीस, {{weight}} g, {{amount}}, {{by}} ने{{more}}","સપ્લાયરને માલ પાછો મોકલ્યો: {{no}}, {{pieces}} પીસ, {{weight}} g, {{amount}}, {{by}} એ{{more}}"
+SUMMARY_RETURNS_TOTAL,summary,"Goods sent back to suppliers: returns {{count}}, {{pieces}} pcs, {{weight}} g, {{amount}}{{more}}","सप्लायर को माल वापस भेजा: वापसी {{count}}, {{pieces}} पीस, {{weight}} g, {{amount}}{{more}}","સપ્લાયરને માલ પાછો મોકલ્યો: વાપસી {{count}}, {{pieces}} પીસ, {{weight}} g, {{amount}}{{more}}"
+SUMMARY_PART_WEIGHED_LESS,summary,weighed {{weight}} g less than tag or bill,टैग या बिल से {{weight}} g कम तौला,ટેગ કે બિલથી {{weight}} g ઓછું તોલાયું
+SUMMARY_PART_WEIGHED_MORE,summary,weighed {{weight}} g more than tag or bill,टैग या बिल से {{weight}} g ज़्यादा तौला,ટેગ કે બિલથી {{weight}} g વધારે તોલાયું
+SUMMARY_PART_BELOW_SHARE,summary,{{amount}} less than paid for them,जितने में लिया था उससे {{amount}} कम,જેટલામાં લીધું હતું તેનાથી {{amount}} ઓછા
+SUMMARY_SHORT_SUPPLY,summary,"Claimed as never received: {{no}}, {{pieces}} pcs, {{weight}} g, {{amount}}, by {{by}}","कभी मिला ही नहीं, इसका दावा: {{no}}, {{pieces}} पीस, {{weight}} g, {{amount}}, {{by}} ने","ક્યારેય મળ્યું જ નથી, તેનો દાવો: {{no}}, {{pieces}} પીસ, {{weight}} g, {{amount}}, {{by}} એ"
+SUMMARY_SHORT_TOTAL,summary,"Claimed as never received: claims {{count}}, {{pieces}} pcs, {{weight}} g, {{amount}}","कभी मिला ही नहीं, इसके दावे: {{count}}, {{pieces}} पीस, {{weight}} g, {{amount}}","ક્યારેય મળ્યું જ નથી, તેના દાવા: {{count}}, {{pieces}} પીસ, {{weight}} g, {{amount}}"
+SUMMARY_RETURN_TAKEN_BACK,summary,"Return {{first}} undone with {{no}}: {{pieces}} pcs, {{amount}}, by {{by}}","वापसी {{first}} पलटी गई, {{no}} से: {{pieces}} पीस, {{amount}}, {{by}} ने","વાપસી {{first}} ઊલટાવી, {{no}} થી: {{pieces}} પીસ, {{amount}}, {{by}} એ"
+SUMMARY_CREDIT_NOTE_DIFFERS,summary,"Credit note for return {{no}} differs: {{amount}}, ours {{ours}}, entered by {{by}}","वापसी {{no}} का क्रेडिट नोट अलग है: {{amount}}, हमारा {{ours}}, {{by}} ने डाला","વાપસી {{no}} ની ક્રેડિટ નોટ અલગ છે: {{amount}}, આપણું {{ours}}, {{by}} એ નાખી"
+SUMMARY_CREDIT_NOTE_WITHDRAWN,summary,"Credit note for return {{no}} withdrawn: {{amount}}, by {{by}}","वापसी {{no}} का क्रेडिट नोट हटाया गया: {{amount}}, {{by}} ने","વાપસી {{no}} ની ક્રેડિટ નોટ પાછી ખેંચી: {{amount}}, {{by}} એ"
+SUMMARY_CREDIT_NOTES,summary,"Credit notes from suppliers: {{count}}, {{amount}}","सप्लायर के क्रेडिट नोट: {{count}}, {{amount}}","સપ્લાયરની ક્રેડિટ નોટ: {{count}}, {{amount}}"
+SUMMARY_RETURNS_WAITING,summary,"Returns waiting 30 days or more for a credit note: {{count}}, {{amount}}, the oldest {{days}} days","30 दिन या उससे ज़्यादा से क्रेडिट नोट की राह देखती वापसी: {{count}}, {{amount}}, सबसे पुरानी {{days}} दिन","30 દિવસ કે તેથી વધારેથી ક્રેડિટ નોટની રાહ જોતી વાપસી: {{count}}, {{amount}}, સૌથી જૂની {{days}} દિવસ"
+SUMMARY_MONEY_BACK,summary,Money back from suppliers: {{list}},सप्लायर से पैसे वापस: {{list}},સપ્લાયર પાસેથી પૈસા પાછા: {{list}}
+SUMMARY_MONEY_BACK_CORRECTED,summary,"Money back from a supplier {{first}} undone with {{no}}: {{list}}, by {{by}}","सप्लायर से पैसे वापस {{first}} की एंट्री पलटी गई, {{no}} से: {{list}}, {{by}} ने","સપ્લાયર પાસેથી પૈસા પાછા {{first}} ની એન્ટ્રી ઊલટાવી, {{no}} થી: {{list}}, {{by}} એ"
+PURCHASE_HAS_RETURNS,purchases/returns,"Pieces of this bill went back to the supplier, so it can't be cancelled. Take that return back first.","इस बिल के पीस सप्लायर को वापस जा चुके हैं, इसलिए यह रद्द नहीं हो सकता। पहले वह वापसी पलटें।","આ બિલના પીસ સપ્લાયરને પાછા ગયા છે, તેથી તે રદ થઈ શકે નહીં. પહેલાં તે વાપસી ઊલટાવો."
+MENU_RETURN_HINT,menu,"Send pieces back: scan their tags, weigh them, print the paper","पीस वापस भेजें: टैग स्कैन करें, तौलें, काग़ज़ प्रिंट करें","પીસ પાછા મોકલો: ટેગ સ્કેન કરો, તોલો, કાગળ પ્રિન્ટ કરો"
+MENU_RETURNS_HINT,menu,"Returns, and which still wait for the supplier's credit note","वापसी, और किनका क्रेडिट नोट सप्लायर से अभी आना है","વાપસી, અને કોની ક્રેડિટ નોટ સપ્લાયર પાસેથી હજી આવવાની છે"
+RETURN_TITLE,purchases/returns,Return goods,माल वापस भेजें,માલ પાછો મોકલો
+RETURN_SAVE,purchases/returns,Save the return,वापसी सेव करें,વાપસી સેવ કરો
+RETURN_SUPPLIER_HINT,purchases/returns,The first scanned tag fills it in.,पहला स्कैन किया टैग इसे भर देता है।,પહેલો સ્કેન કરેલો ટેગ આ ભરી દે છે.
+RETURN_ONE_NOTE_HINT,purchases/returns,One credit note per bill from this supplier? Then make one return per bill.,क्या यह सप्लायर हर बिल का अलग क्रेडिट नोट देता है? तो हर बिल की अलग वापसी बनाएँ।,શું આ સપ્લાયર દરેક બિલની અલગ ક્રેડિટ નોટ આપે છે? તો દરેક બિલની અલગ વાપસી બનાવો.
+RETURN_SCAN,purchases/returns,Scan a tag,टैग स्कैन करें,ટેગ સ્કેન કરો
+RETURN_SCAN_HINT,purchases/returns,"When the box is empty, press Enter to go to the first piece without a weight.",बॉक्स ख़ाली हो तो बिना वज़न वाले पहले पीस पर जाने के लिए Enter दबाएँ।,બોક્સ ખાલી હોય ત્યારે વજન વગરના પહેલા પીસ પર જવા Enter દબાવો.
+RETURN_SCANS_WAIT,purchases/returns,No answer. Scans waiting: {{n}}. They are kept here. Try again when the connection is back.,जवाब नहीं आया। रुके हुए स्कैन: {{n}}। वे यहीं रखे हैं। कनेक्शन आने पर फिर से कोशिश करें।,જવાબ આવ્યો નહીં. રોકાયેલા સ્કેન: {{n}}. તે અહીં જ રાખ્યા છે. કનેક્શન આવે ત્યારે ફરી પ્રયત્ન કરો.
+RETURN_TAG_TWICE,purchases/returns,{{no}} is already in the list.,{{no}} पहले से सूची में है।,{{no}} પહેલેથી યાદીમાં છે.
+RETURN_ROWS,purchases/returns,Pieces of this return,इस वापसी के पीस,આ વાપસીના પીસ
+RETURN_ROWS_HINT,purchases/returns,Weigh every piece. The weight of the tag or bill is shown after that. Ctrl+Delete takes a row out.,हर पीस तौलें। टैग या बिल का वज़न उसके बाद दिखता है। Ctrl+Delete लाइन हटाता है।,દરેક પીસ તોલો. ટેગ કે બિલનું વજન ત્યાર પછી દેખાય છે. Ctrl+Delete લાઇન કાઢે છે.
+RETURN_WHAT,purchases/returns,Piece,पीस,પીસ
+RETURN_NEVER_CAME,purchases/returns,Never came,आया ही नहीं,આવ્યો જ નહીં
+RETURN_WEIGHED,purchases/returns,Weighed (g),तौला (g),તોલ્યું (g)
+RETURN_TAG_WEIGHT,purchases/returns,Tag or bill (g),टैग या बिल (g),ટેગ કે બિલ (g)
+RETURN_DIFFERENCE,purchases/returns,Difference (g),फ़र्क (g),ફરક (g)
+RETURN_SHARE_GOODS,purchases/returns,Share of the bill,बिल में हिस्सा,બિલમાં હિસ્સો
+RETURN_SHARE_GST,purchases/returns,Share of GST,GST में हिस्सा,GST માં હિસ્સો
+RETURN_GOODS,purchases/returns,Goods,माल,માલ
+RETURN_NO_BILL,purchases/returns,no bill,बिल नहीं,બિલ નથી
+RETURN_NO_ROWS,purchases/returns,Scan a tag or choose a bill line first.,पहले टैग स्कैन करें या बिल की लाइन चुनें।,પહેલાં ટેગ સ્કેન કરો કે બિલની લાઇન પસંદ કરો.
+RETURN_LINES,purchases/returns,Bill lines with pieces without a tag,बिल की लाइनें जिनमें बिना टैग के पीस हैं,બિલની લાઇનો જેમાં ટેગ વગરના પીસ છે
+RETURN_LINES_HINT,purchases/returns,"Press Enter to put the pieces into the list. Tick ""Never came"" there if they were not in the parcel.","पीस सूची में लाने के लिए Enter दबाएँ। पार्सल में नहीं थे तो वहाँ ""आया ही नहीं"" पर टिक करें।","પીસ યાદીમાં લાવવા Enter દબાવો. પાર્સલમાં ન હતા તો ત્યાં ""આવ્યો જ નહીં"" પર ટિક કરો."
+RETURN_LINE_CLOSED,purchases/returns,Closed before; may still go back,पहले बंद की गई; फिर भी वापस जा सकती है,પહેલાં બંધ કરેલી; છતાં પાછી જઈ શકે
+RETURN_LINE_TWICE,purchases/returns,All pieces of {{line}} are already in the list.,{{line}} के सारे पीस पहले से सूची में हैं।,{{line}} ના બધા પીસ પહેલેથી યાદીમાં છે.
+RETURN_NO_TAG,purchases/returns,Without a tag,बिना टैग,ટેગ વગર
+RETURN_SUM_GOODS,purchases/returns,"Going back: {{pieces}} pcs, {{weight}} g","वापस जा रहा है: {{pieces}} पीस, {{weight}} g","પાછું જાય છે: {{pieces}} પીસ, {{weight}} g"
+RETURN_LOSS,purchases/returns,The supplier gives ₹{{amount}} less than the shop paid for them.,"दुकान ने जितना दिया था, सप्लायर उससे ₹{{amount}} कम दे रहा है।","દુકાને જેટલા આપ્યા હતા, સપ્લાયર તેનાથી ₹{{amount}} ઓછા આપે છે."
+RETURN_ASK,purchases/returns,"Send back {{pieces}} pcs, {{weight}} g, for ₹{{amount}} to {{supplier}}?","{{supplier}} को {{pieces}} पीस, {{weight}} g, ₹{{amount}} में वापस भेजें?","{{supplier}} ને {{pieces}} પીસ, {{weight}} g, ₹{{amount}} માં પાછા મોકલવા છે?"
+RETURN_ASK_AMOUNTS,purchases/returns,"Goods ₹{{goods}}, GST ₹{{gst}}","माल ₹{{goods}}, GST ₹{{gst}}","માલ ₹{{goods}}, GST ₹{{gst}}"
+RETURN_ASK_MISSING,purchases/returns,Claimed as never received: {{pieces}} pcs,"कभी मिले ही नहीं, इसका दावा: {{pieces}} पीस","ક્યારેય મળ્યા જ નથી, તેનો દાવો: {{pieces}} પીસ"
+RETURN_ASK_WEIGHT,purchases/returns,"{{what}}: weighed {{weighed}} g, tag or bill says {{expected}} g","{{what}}: तौला {{weighed}} g, टैग या बिल पर {{expected}} g","{{what}}: તોલ્યું {{weighed}} g, ટેગ કે બિલ પર {{expected}} g"
+RETURN_UNKNOWN_TITLE,purchases/returns,Is the return saved? Not known,वापसी सेव हुई? पता नहीं,વાપસી સેવ થઈ? ખબર નથી
+RETURN_UNKNOWN,purchases/returns,There was no answer. Send it again: it is never saved twice.,जवाब नहीं आया। फिर से भेजें: यह कभी दो बार सेव नहीं होती।,જવાબ આવ્યો નહીં. ફરી મોકલો: તે ક્યારેય બે વાર સેવ થતી નથી.
+RETURN_LEAVE_UNKNOWN,purchases/returns,"Nobody knows whether this return is saved. If you leave, look in the list of returns before you enter it again.",पता नहीं कि यह वापसी सेव हुई या नहीं। छोड़ें तो फिर से डालने से पहले वापसी की सूची देखें।,ખબર નથી કે આ વાપસી સેવ થઈ કે નહીં. છોડો તો ફરી નાખતાં પહેલાં વાપસીની યાદી જુઓ.
+RETURN_SAVED_NO,purchases/returns,The return is saved as {{no}}. Its page could not be opened.,वापसी {{no}} नाम से सेव हो गई। उसका पेज नहीं खुल सका।,વાપસી {{no}} તરીકે સેવ થઈ. તેનું પેજ ખૂલી શક્યું નહીં.
+RETURN_ONE_TITLE,purchases/returns,Return to a supplier,सप्लायर को वापसी,સપ્લાયરને વાપસી
+RETURN_NO,purchases/returns,Return no.,वापसी नं.,વાપસી નં.
+RETURN_NEXT,purchases/returns,Next return,अगली वापसी,આગલી વાપસી
+RETURN_DIFFERENT,purchases/returns,"This return was already saved before, with other content than you sent now. Check it.","यह वापसी पहले ही सेव हो चुकी थी, और वह वैसी नहीं है जैसी आपने अभी भेजी। इसे जाँच लें।","આ વાપસી પહેલેથી સેવ થઈ ગઈ હતી, અને તે તમે હમણાં મોકલી તેવી નથી. તેને તપાસી લો."
+RETURN_PRINT_USE_BUTTON,purchases/returns,"Print this return with the Print button or Ctrl+P in CaratFlow, so that every copy is counted.","यह वापसी CaratFlow में प्रिंट बटन या Ctrl+P से प्रिंट करें, ताकि हर कॉपी गिनी जाए।","આ વાપસી CaratFlow માં પ્રિન્ટ બટન કે Ctrl+P થી પ્રિન્ટ કરો, જેથી દરેક કૉપી ગણાય."
+RETURN_TAKE_BACK,purchases/returns,Take the return back,वापसी पलटें,વાપસી ઊલટાવો
+RETURN_TAKE_BACK_HINT,purchases/returns,"The whole return is undone: the pieces are in stock again and the account is as before. If the supplier already paid the money back, the shop owes it to them again.","पूरी वापसी पलट जाती है: पीस फिर से स्टॉक में और खाता पहले जैसा। अगर सप्लायर पैसे लौटा चुका है, तो दुकान को वे उसे फिर देने होंगे।","આખી વાપસી ઊલટાય છે: પીસ ફરી સ્ટોકમાં અને ખાતું પહેલાં જેવું. જો સપ્લાયરે પૈસા પાછા આપી દીધા હોય, તો દુકાને તે તેમને ફરી આપવાના રહેશે."
+RETURN_CHANGE_UNKNOWN,purchases/returns,There was no answer. Press {{key}} again: nothing is saved twice.,जवाब नहीं आया। {{key}} फिर से दबाएँ: कुछ भी दो बार सेव नहीं होता।,જવાબ આવ્યો નહીં. {{key}} ફરી દબાવો: કંઈ બે વાર સેવ થતું નથી.
+RETURN_WAITS,purchases/returns,Waiting for the supplier's credit note for {{days}} days.,सप्लायर के क्रेडिट नोट की {{days}} दिन से राह देख रही है।,સપ્લાયરની ક્રેડિટ નોટની {{days}} દિવસથી રાહ જોવાય છે.
+RETURN_WAITS_CONFIRM,purchases/returns,Waiting for the supplier's written confirmation for {{days}} days. Without a GSTIN there is no GST credit note.,सप्लायर की लिखित पुष्टि की {{days}} दिन से राह देख रही है। GSTIN के बिना GST क्रेडिट नोट नहीं होता।,સપ્લાયરની લેખિત પુષ્ટિની {{days}} દિવસથી રાહ જોવાય છે. GSTIN વગર GST ક્રેડિટ નોટ ન હોય.
+CREDIT_NOTE_TITLE,purchases/returns,Supplier's credit note,सप्लायर का क्रेडिट नोट,સપ્લાયરની ક્રેડિટ નોટ
+CREDIT_NOTE_NO,purchases/returns,Credit note no.,क्रेडिट नोट नं.,ક્રેડિટ નોટ નં.
+CREDIT_NOTE_DATE,purchases/returns,Its date,उसकी तारीख,તેની તારીખ
+CREDIT_NOTE_TAXABLE,purchases/returns,Taxable amount,कर योग्य रकम,કરપાત્ર રકમ
+CREDIT_NOTE_HINT,purchases/returns,"Type it exactly as it stands on the supplier's paper. A difference from the return is shown, nothing is corrected.","जैसा सप्लायर के काग़ज़ पर है वैसा ही डालें। वापसी से फ़र्क दिखाया जाता है, कुछ बदला नहीं जाता।","સપ્લાયરના કાગળ પર છે તેવું જ નાખો. વાપસીથી ફરક દેખાડાય છે, કંઈ બદલાતું નથી."
+CREDIT_NOTE_CONFIRM_TITLE,purchases/returns,Supplier's confirmation,सप्लायर की पुष्टि,સપ્લાયરની પુષ્ટિ
+CREDIT_NOTE_CONFIRM_NO,purchases/returns,"Number, if there is one","नंबर, अगर हो","નંબર, જો હોય"
+CREDIT_NOTE_CONFIRM_HINT,purchases/returns,"This supplier has no GSTIN. Enter the number or the date of their written confirmation, and its amount.",इस सप्लायर का GSTIN नहीं है। उनकी लिखित पुष्टि का नंबर या तारीख और रकम डालें।,આ સપ્લાયરનો GSTIN નથી. તેમની લેખિત પુષ્ટિનો નંબર કે તારીખ અને રકમ નાખો.
+CREDIT_NOTE_DIFFERS,purchases/returns,It says ₹{{note}} (GST ₹{{noteGst}}); the return is ₹{{ours}} (GST ₹{{ourGst}}).,इस पर ₹{{note}} (GST ₹{{noteGst}}) है; वापसी ₹{{ours}} (GST ₹{{ourGst}}) की है।,તેના પર ₹{{note}} (GST ₹{{noteGst}}) છે; વાપસી ₹{{ours}} (GST ₹{{ourGst}}) ની છે.
+CREDIT_NOTE_ALSO_ON,purchases/returns,The same number is also on {{returns}}.,यही नंबर {{returns}} पर भी है।,આ જ નંબર {{returns}} પર પણ છે.
+CREDIT_NOTE_WITHDRAW,purchases/returns,Withdraw the credit note,क्रेडिट नोट हटाएँ,ક્રેડિટ નોટ પાછી ખેંચો
+CREDIT_NOTE_WITHDRAW_HINT,purchases/returns,Only for a typing mistake. It stays in the list as withdrawn; then enter the right one.,सिर्फ़ टाइप की ग़लती के लिए। वह सूची में हटाए गए के तौर पर रहता है; फिर सही वाला डालें।,ફક્ત ટાઇપની ભૂલ માટે. તે યાદીમાં પાછી ખેંચેલી તરીકે રહે છે; પછી સાચી નાખો.
+CREDIT_NOTE_WITHDRAWN,purchases/returns,Withdrawn {{day}} by {{by}}: {{reason}},{{by}} ने {{day}} को हटाया: {{reason}},{{by}} એ {{day}} એ પાછી ખેંચી: {{reason}}
+RETURNS_TITLE,purchases/returns,Returns to suppliers,सप्लायर को हुई वापसी,સપ્લાયરને થયેલી વાપસી
+RETURNS_WAITING,purchases/returns,Waiting for a credit note,क्रेडिट नोट की राह में,ક્રેડિટ નોટની રાહમાં
+RETURNS_ALL,purchases/returns,All returns of these days,इन दिनों की सारी वापसी,આ દિવસોની બધી વાપસી
+RETURNS_HINT,purchases/returns,Enter opens the return. The supplier's credit note is entered there.,Enter से वापसी खुलती है। सप्लायर का क्रेडिट नोट वहीं डाला जाता है।,Enter થી વાપસી ખૂલે છે. સપ્લાયરની ક્રેડિટ નોટ ત્યાં જ નખાય છે.
+RETURNS_DAYS,purchases/returns,Days,दिन,દિવસ
+RETURNS_WAITING_SUM,purchases/returns,"Waiting for a credit note: {{count}}, ₹{{amount}}","क्रेडिट नोट की राह में: {{count}}, ₹{{amount}}","ક્રેડિટ નોટની રાહમાં: {{count}}, ₹{{amount}}"
+RETURNS_WAIT_NOTE,purchases/returns,waiting,राह देख रहे हैं,રાહ જોઈએ છીએ
+RETURNS_WAIT_CONFIRM,purchases/returns,waiting for a confirmation (no GSTIN),पुष्टि की राह में (GSTIN नहीं),પુષ્ટિની રાહમાં (GSTIN નથી)
+RETURNS_NONE,purchases/returns,No returns in these days.,इन दिनों कोई वापसी नहीं।,આ દિવસોમાં કોઈ વાપસી નથી.
+RETURNS_NONE_WAIT,purchases/returns,No return waits for a credit note.,किसी वापसी का क्रेडिट नोट बाकी नहीं।,કોઈ વાપસીની ક્રેડિટ નોટ બાકી નથી.
+MONEY_BACK_TITLE,purchases/returns,Money back from a supplier,सप्लायर से पैसे वापस,સપ્લાયર પાસેથી પૈસા પાછા
+MONEY_BACK_NO,purchases/returns,Money back no.,पैसे वापस नं.,પૈસા પાછા નં.
+MONEY_BACK_SAVE,purchases/returns,Save the money back,पैसे वापस सेव करें,પૈસા પાછા સેવ કરો
+MONEY_BACK_HINT,purchases/returns,Only money of the shop that the supplier still holds can come back.,सिर्फ़ दुकान का वही पैसा वापस आ सकता है जो अभी सप्लायर के पास है।,ફક્ત દુકાનના તે જ પૈસા પાછા આવી શકે જે હજી સપ્લાયર પાસે છે.
+MONEY_BACK_NO_ADVANCE,purchases/returns,"This supplier holds no money of the shop, so nothing can come back.","इस सप्लायर के पास दुकान का कोई पैसा नहीं है, इसलिए कुछ वापस नहीं आ सकता।","આ સપ્લાયર પાસે દુકાનના કોઈ પૈસા નથી, તેથી કંઈ પાછું ન આવી શકે."
+MONEY_BACK_ASK,purchases/returns,₹{{amount}} back by {{mode}} from {{supplier}}?,{{supplier}} से {{mode}} से ₹{{amount}} वापस मिले?,{{supplier}} પાસેથી {{mode}} થી ₹{{amount}} પાછા મળ્યા?
+MONEY_BACK_UNKNOWN_TITLE,purchases/returns,Is it saved? Not known,सेव हुआ? पता नहीं,સેવ થયું? ખબર નથી
+MONEY_BACK_UNKNOWN,purchases/returns,There was no answer. Send it again: it is never saved twice.,जवाब नहीं आया। फिर से भेजें: यह कभी दो बार सेव नहीं होता।,જવાબ આવ્યો નહીં. ફરી મોકલો: તે ક્યારેય બે વાર સેવ થતું નથી.
+MONEY_BACK_LEAVE_UNKNOWN,purchases/returns,"Nobody knows whether this money is saved. If you leave, look at the supplier's account before you enter it again.",पता नहीं कि ये पैसे सेव हुए या नहीं। छोड़ें तो फिर से डालने से पहले सप्लायर का खाता देखें।,ખબર નથી કે આ પૈસા સેવ થયા કે નહીં. છોડો તો ફરી નાખતાં પહેલાં સપ્લાયરનું ખાતું જુઓ.
+MONEY_BACK_SAVED_NO,purchases/returns,It is saved as {{no}}. Its page could not be opened.,यह {{no}} नाम से सेव हो गया। इसका पेज नहीं खुल सका।,આ {{no}} તરીકે સેવ થયું. તેનું પેજ ખૂલી શક્યું નહીં.
+MONEY_BACK_DIFFERENT,purchases/returns,"This was already saved before, with other content than you sent now. Check it.","यह पहले ही सेव हो चुका था, और वह वैसा नहीं है जैसा आपने अभी भेजा। इसे जाँच लें।","આ પહેલેથી સેવ થઈ ગયું હતું, અને તે તમે હમણાં મોકલ્યું તેવું નથી. તેને તપાસી લો."
+MONEY_BACK_TAKE_BACK_HINT,purchases/returns,"For a mistake, or a cheque that bounced. The whole amount is undone, and the supplier holds the money again.","ग़लती के लिए, या बाउंस हुए चेक के लिए। पूरी रकम पलट जाती है, और पैसे फिर सप्लायर के पास माने जाते हैं।","ભૂલ માટે, કે બાઉન્સ થયેલા ચેક માટે. આખી રકમ ઊલટાય છે, અને પૈસા ફરી સપ્લાયર પાસે ગણાય છે."
+SUPPLIER_KIND_RETURN,purchases/returns,Return {{no}},वापसी {{no}},વાપસી {{no}}
+SUPPLIER_KIND_MONEY_BACK_MODE,purchases/returns,Money back {{no}} · {{mode}},पैसे वापस {{no}} · {{mode}},પૈસા પાછા {{no}} · {{mode}}
+PURCHASE_RETURNED,purchases/returns,Returned,वापस गए,પાછા ગયા
+PURCHASE_ALL_SETTLED,purchases/returns,Every piece of this bill is accounted for.,इस बिल के हर पीस का हिसाब हो गया है।,આ બિલના દરેક પીસનો હિસાબ થઈ ગયો છે.
+PURCHASE_EXPLAINED,purchases/returns,Tagged {{tagged}} + closed {{closed}} + returned {{returned}} + left {{left}} = {{pieces}} pcs,टैग बने {{tagged}} + बंद {{closed}} + वापस {{returned}} + बाकी {{left}} = {{pieces}} पीस,ટેગ બન્યા {{tagged}} + બંધ {{closed}} + પાછા {{returned}} + બાકી {{left}} = {{pieces}} પીસ
+TAG_STATUS_SENT_BACK,stock,Back at the supplier,सप्लायर को वापस,સપ્લાયરને પાછો
+MOVEMENT_SENT_BACK,stock,Sent back to the supplier,सप्लायर को वापस भेजा,સપ્લાયરને પાછો મોકલ્યો
+MOVEMENT_BACK_VOID,stock,Return taken back,वापसी पलटी गई,વાપસી ઊલટાવી
+COUNT_ANSWER_SENT_BACK,stock,Sent back to the supplier with {{no}}.,{{no}} से सप्लायर को वापस भेजा गया।,{{no}} થી સપ્લાયરને પાછું મોકલ્યું.
+COUNT_WHY_SENT_BACK,stock,Sent back to the supplier with {{no}}.,{{no}} से सप्लायर को वापस भेजा गया।,{{no}} થી સપ્લાયરને પાછું મોકલ્યું.
+COUNT_MOVE_SENT_BACK,stock,Sent back,वापस भेजा,પાછું મોકલ્યું
+COUNT_MOVE_BACK_VOID,stock,Return taken back,वापसी पलटी गई,વાપસી ઊલટાવી
+ESTIMATE_LEFT_OUT_SENT_BACK,sales/estimate,{{tagNo}} is left out: it went back to its supplier.,{{tagNo}} छोड़ दिया गया: वह सप्लायर को वापस जा चुका है।,{{tagNo}} છોડી દીધો: તે સપ્લાયરને પાછો ગયો છે.
+CASH_MONEY_BACK_SINCE,cash,"Since the last closing, cash back from suppliers: {{count}}. Undone: {{undone}}. Money that came back must be in the drawer.",पिछले दिन बंद के बाद सप्लायर से कैश वापस: {{count}}। पलटे गए: {{undone}}। वापस आया पैसा गल्ले में होना चाहिए।,છેલ્લા દિવસ બંધ પછી સપ્લાયર પાસેથી કેશ પાછી: {{count}}. ઊલટાવ્યા: {{undone}}. પાછા આવેલા પૈસા ગલ્લામાં હોવા જોઈએ.
+CASH_MONEY_BACK_SO_FAR,cash,Cash back from suppliers so far: {{count}}. Undone: {{undone}}. Money that came back must be in the drawer.,अब तक सप्लायर से कैश वापस: {{count}}। पलटे गए: {{undone}}। वापस आया पैसा गल्ले में होना चाहिए।,અત્યાર સુધી સપ્લાયર પાસેથી કેશ પાછી: {{count}}. ઊલટાવ્યા: {{undone}}. પાછા આવેલા પૈસા ગલ્લામાં હોવા જોઈએ.
+CASH_TODAYS_MONEY_BACK_NOT_IN,cash,Cash back from suppliers today: {{count}}. Undone: {{undone}}. It is not in this closing. It is counted when today is closed.,आज सप्लायर से कैश वापस: {{count}}। पलटे गए: {{undone}}। यह इस दिन बंद में नहीं है। यह आज का दिन बंद करते समय गिना जाएगा।,આજે સપ્લાયર પાસેથી કેશ પાછી: {{count}}. ઊલટાવ્યા: {{undone}}. તે આ દિવસ બંધમાં નથી. તે આજનો દિવસ બંધ કરતી વખતે ગણાશે.
+CASH_SINCE_COUNT_MONEY_BACK,cash,Cash back from suppliers since the count: {{count}}.,गिनने के बाद सप्लायर से कैश वापस: {{count}}।,ગણ્યા પછી સપ્લાયર પાસેથી કેશ પાછી: {{count}}.
+CASH_MONEY_BACK,cash,Money back from a supplier,सप्लायर से पैसे वापस,સપ્લાયર પાસેથી પૈસા પાછા
+CASH_MONEY_BACK_UNDONE,cash,Money back from a supplier undone,सप्लायर से पैसे वापस की एंट्री पलटी,સપ્લાયર પાસેથી પૈસા પાછાની એન્ટ્રી ઊલટાવી
+CASH_PLUS_SUPPLIERS_ALL,cash,+ Cash back from suppliers,+ सप्लायर से वापस आया कैश,+ સપ્લાયર પાસેથી પાછી આવેલી કેશ
+CASH_SUPPLIERS_BOTH_TITLE,cash,Cash to and from suppliers,सप्लायर को और सप्लायर से कैश,સપ્લાયરને અને સપ્લાયર પાસેથી કેશ
