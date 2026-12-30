@@ -162,6 +162,18 @@ public static class PostgresErrorMap
     public const string SupplierInactive = "CFB11";
     /// <summary>A payment or opening balance taken back a second time (migration 134, D27).</summary>
     public const string SupplierAlreadyCorrected = "CFB12";
+    /// <summary>A return of a piece that is not in stock here or not from this supplier, a late line, sums that differ (migration 135, D27).</summary>
+    public const string SupplierReturnInvalid = "CFB13";
+    /// <summary>More untagged pieces sent back or claimed than the bill line has left (migration 135, D27).</summary>
+    public const string SupplierReturnNoPieces = "CFB14";
+    /// <summary>More than a piece's share of its bill, or less without a reason (migration 135, D27).</summary>
+    public const string SupplierShareChanged = "CFB15";
+    /// <summary>A weight that differs, or pieces that never came, without a reason (migration 135, D27).</summary>
+    public const string SupplierReturnReason = "CFB16";
+    /// <summary>A second valid credit note, or a return taken back while its note stands (migration 135, D27).</summary>
+    public const string CreditNoteExists = "CFB17";
+    /// <summary>More money back than the advance the supplier holds (migration 135, D27).</summary>
+    public const string MoneyBackTooMuch = "CFB18";
 
     public static AppException? ToAppException(PostgresException ex) => ex.SqlState switch
     {
@@ -236,6 +248,12 @@ public static class PostgresErrorMap
         SupplierOpeningExists => new AppException(MessageCodes.SupplierOpeningExists, StatusCodes.Status409Conflict, innerException: ex),
         SupplierInactive => new AppException(MessageCodes.SupplierInactive, StatusCodes.Status409Conflict, innerException: ex),
         SupplierAlreadyCorrected => new AppException(MessageCodes.SupplierAlreadyCorrected, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierReturnInvalid => new AppException(MessageCodes.SupplierReturnInvalid, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierReturnNoPieces => new AppException(MessageCodes.SupplierReturnNoPieces, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierShareChanged => new AppException(MessageCodes.SupplierShareChanged, StatusCodes.Status409Conflict, innerException: ex),
+        SupplierReturnReason => new AppException(MessageCodes.SupplierReturnReason, StatusCodes.Status409Conflict, innerException: ex),
+        CreditNoteExists => new AppException(MessageCodes.CreditNoteExists, StatusCodes.Status409Conflict, innerException: ex),
+        MoneyBackTooMuch => new AppException(MessageCodes.MoneyBackTooMuch, StatusCodes.Status409Conflict, innerException: ex),
         _ => null,
     };
 }

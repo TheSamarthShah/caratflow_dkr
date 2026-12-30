@@ -115,6 +115,8 @@ public static class Permissions
     public const string PurchaseView = "purchase.view";
     /// <summary>Pay a supplier, take a payment back, print the voucher (D27): OWNER, ADMIN, MANAGER. The database checks the role too.</summary>
     public const string PurchasePay = "purchase.pay";
+    /// <summary>Send goods back to a supplier, take that back, enter their credit note (D27): OWNER, ADMIN, MANAGER. The database checks the role too.</summary>
+    public const string PurchaseReturn = "purchase.return";
     /// <summary>What the shop owed a supplier before CaratFlow (D27): OWNER, ADMIN. The database checks the role too.</summary>
     public const string PurchaseOpening = "purchase.opening";
 }
@@ -144,7 +146,7 @@ public static class RolePermissions
     private static readonly string[] OldGoldWork = [Permissions.OldGoldCheck, Permissions.OldGoldView, Permissions.OldGoldSend];
 
     /// <summary>Purchases of OWNER, ADMIN and MANAGER (D27). An AUDITOR only looks.</summary>
-    private static readonly string[] PurchaseWork = [Permissions.PurchaseEdit, Permissions.PurchaseView, Permissions.PurchasePay];
+    private static readonly string[] PurchaseWork = [Permissions.PurchaseEdit, Permissions.PurchaseView, Permissions.PurchasePay, Permissions.PurchaseReturn];
 
     // FrozenDictionary / FrozenSet (.NET 8+): immutable collections optimised for many reads after one build.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, string[]>

@@ -69,6 +69,13 @@ public static class AppRoleCheck
         ["purchase.payment_print"] = [Select, Insert],
         ["purchase.opening"] = [Select, Insert],
         ["purchase.payment_number_series"] = [Select],      // D27: written only by a SECURITY DEFINER trigger
+        ["purchase.goods_return"] = [Select, Insert],       // D27: append-only (client script 135)
+        ["purchase.goods_return_line"] = [Select, Insert],
+        ["purchase.goods_return_print"] = [Select, Insert],
+        ["purchase.credit_note"] = [Select, Insert],
+        ["purchase.money_back"] = [Select, Insert],
+        ["purchase.goods_return_number_series"] = [Select], // D27: these two are written only by SECURITY DEFINER triggers
+        ["purchase.money_back_number_series"] = [Select],
         ["public.schemaversions"] = [Select],               // DbUp journal: the pending-scripts check
     };
 

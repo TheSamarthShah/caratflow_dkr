@@ -42,13 +42,7 @@ public sealed partial class SupplierPaymentTests(PostgresFixture db) : InvoiceTe
         // The rule for every test: the account is bills - cancels - payments + payments taken back + openings, to the paisa.
         await using (var conn = Db.OpenClient(Client))
         {
-            var wrong = await conn.ExecuteScalarAsync<decimal>("""
-                SELECT (SELECT COALESCE(sum(amount), 0) FROM purchase.account_entry) - (SELECT COALESCE(sum(total_amount), 0) FROM purchase.bill)
-                     + (SELECT COALESCE(sum(b.total_amount), 0) FROM purchase.bill_cancel c JOIN purchase.bill b ON b.id = c.bill_id)
-                     + (SELECT COALESCE(sum(CASE WHEN corrects_id IS NULL THEN amount ELSE -amount END), 0) FROM purchase.payment)
-                     - (SELECT COALESCE(sum(amount), 0) FROM purchase.opening)
-                """);
-            Assert.Equal(0m, wrong);
+            Assert.Equal(0m, await conn.ExecuteScalarAsync<decimal>(SupplierReturnTests.AccountRule)); // the database is shared with the returns' tests
         }
         _shop.Dispose();
         await _app.DisposeAsync();

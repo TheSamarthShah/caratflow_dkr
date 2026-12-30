@@ -581,4 +581,42 @@ public static class MessageCodes
     public const string SupplierKeyOtherBranch = "SUPPLIER_KEY_OTHER_BRANCH";
     /// <summary>A supplier whose account is not settled can't be deactivated or lose the supplier flag. Without the amount: a cashier edits parties too.</summary>
     public const string SupplierNotSettled = "SUPPLIER_NOT_SETTLED";
+
+    // ---- returns to suppliers, their credit notes, money back (D27 step 3, migration 135) ----
+    /// <summary>The database refused a return that the API's own checks let through (CFB13).</summary>
+    public const string SupplierReturnInvalid = "SUPPLIER_RETURN_INVALID";
+    /// <summary>More untagged pieces than the bill line has left, or heavier than all of them (CFB14; params <c>pieces</c>, <c>weight</c>).</summary>
+    public const string SupplierReturnNoPieces = "SUPPLIER_RETURN_NO_PIECES";
+    /// <summary>A piece's share of its bill is not what the screen showed (CFB15).</summary>
+    public const string SupplierShareChanged = "SUPPLIER_SHARE_CHANGED";
+    /// <summary>A line needs a reason: another weight, less money, or never received (CFB16; field <c>lines[i].reason</c>).</summary>
+    public const string SupplierReturnReason = "SUPPLIER_RETURN_REASON";
+    /// <summary>The return has a valid credit note: withdraw that one first (CFB17).</summary>
+    public const string CreditNoteExists = "CREDIT_NOTE_EXISTS";
+    /// <summary>More than the advance the supplier holds (CFB18; field <c>amount</c>, param <c>advance</c>).</summary>
+    public const string MoneyBackTooMuch = "MONEY_BACK_TOO_MUCH";
+    /// <summary>More than the share (fields <c>lines[i].goods</c>, <c>lines[i].gst</c>; param <c>most</c>).</summary>
+    public const string ReturnAboveShare = "RETURN_ABOVE_SHARE";
+    /// <summary>A return worth nothing.</summary>
+    public const string ReturnNothing = "RETURN_NOTHING";
+    /// <summary>Why a scanned piece can't go back (param <c>no</c>): unknown here, sold, removed, gone already, whose it is, whose bill.</summary>
+    public const string ReturnTagUnknown = "RETURN_TAG_UNKNOWN";
+    public const string ReturnTagSold = "RETURN_TAG_SOLD";
+    public const string ReturnTagRemoved = "RETURN_TAG_REMOVED";
+    /// <summary>Param <c>doc</c>: the return it left with.</summary>
+    public const string ReturnTagSentBack = "RETURN_TAG_SENT_BACK";
+    public const string ReturnTagNoSupplier = "RETURN_TAG_NO_SUPPLIER";
+    /// <summary>Param <c>supplier</c>.</summary>
+    public const string ReturnTagOtherSupplier = "RETURN_TAG_OTHER_SUPPLIER";
+    public const string ReturnTagOtherBranchBill = "RETURN_TAG_OTHER_BRANCH_BILL";
+    /// <summary>Edited since it was scanned (D4).</summary>
+    public const string ReturnTagChanged = "RETURN_TAG_CHANGED";
+    /// <summary>Taking a return back: a HUID of it is in stock under another tag (params <c>huid</c>, <c>tagNo</c>).</summary>
+    public const string ReturnHuidInStock = "RETURN_HUID_IN_STOCK";
+    /// <summary>The same in another branch, whose tag number is not told (D2).</summary>
+    public const string ReturnHuidInStockOtherBranch = "RETURN_HUID_IN_STOCK_OTHER_BRANCH";
+    /// <summary>A credit note needs its number and date, a written confirmation one of the two.</summary>
+    public const string CreditNotePaper = "CREDIT_NOTE_PAPER";
+    /// <summary>A bill with valid returns can't be cancelled: it would be credited twice.</summary>
+    public const string PurchaseHasReturns = "PURCHASE_HAS_RETURNS";
 }
